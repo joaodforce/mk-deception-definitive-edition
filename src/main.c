@@ -1,6 +1,7 @@
 /* Scorpion in the fight stance, drawn natively.
    scorpion [data file] [--shot picture.png] [--frame n] [--size 1920x1080]
             [--turn degrees] [--pitch d] [--distance d] [--height h] [--fov d] [--bench frames] */
+#include <unistd.h>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <math.h>
@@ -10,7 +11,6 @@
 #include <string.h>
 #if defined(SDL_PLATFORM_TVOS) || defined(SDL_PLATFORM_IOS)
 #include <os/proc.h>
-#include <unistd.h>
 #endif
 #ifdef SDL_PLATFORM_TVOS
 enum { ON_TV = 1 };
@@ -23,9 +23,6 @@ enum { ON_PHONE = 1, SIMULATED = TARGET_OS_SIMULATOR };       /* an iPhone or iP
 enum { ON_PHONE = 0, SIMULATED = 0 };
 #endif
 enum { IN_APP = ON_TV || ON_PHONE };      /* always the whole screen, and files only where the system lets an app write */
-#ifdef MKD_ICLOUD
-#include <unistd.h>
-#endif
 #include "host_data.h"
 #include "agree.h"
 #include "msl.h"
@@ -41,6 +38,8 @@ enum { IN_APP = ON_TV || ON_PHONE };      /* always the whole screen, and files 
 #include "snapshot.h"
 
 static float eye_matrix[4][4];
+static int empty;
+static float alone = -1;      /* from black to white: only the first fighter, before that */
 static int in_arena;
 static float aim[3];
 static float turn = 0, pitch = 0, distance = 3.4f, aim_height = 0.92f, fov = 40;
@@ -118,8 +117,9 @@ static SceneModel** scene(int* count) {
     int n;
     SceneModel* parts = arena_parts(&n);
     int k = 0;
+    if (alone >= 0) { SceneLights* l = stage_lights(); n = 0; l->back[0] = l->back[1] = l->back[2] = alone; }
     if (n + STAGE_FIGHTERS > room) all = realloc(all, (room = n + 64) * sizeof *all);
-    for (int i = 0; i < STAGE_FIGHTERS; i++) if (stage_model(i)) all[k++] = stage_model(i);
+    for (int i = 0; i < (alone >= 0 ? 1 : STAGE_FIGHTERS) && !empty; i++) if (stage_model(i)) all[k++] = stage_model(i);
     const char* skip = getenv("MKD_SKIP");      /* leaves one part out, to find which one draws what */
     for (int i = 0; i < n; i++) if (skip == 0 || atoi(skip) != i) all[k++] = &parts[i];
     *count = k;
@@ -244,7 +244,10 @@ static unsigned int scripted_remote(const char* list, int tick) {
 static Pointer mouse;
 static float mouse_at[2];           /* in the window, 0 to 1 */
 static Uint64 mouse_seen;
+/* Another window is in front: the player may be writing there. Only controllers still count then. */
+static bool behind(void) { return !IN_APP && SDL_GetKeyboardFocus() == 0; }
 static void point(const SDL_Event* e) {
+    if (behind()) { if (e->type >= SDL_EVENT_MOUSE_MOTION && e->type <= SDL_EVENT_MOUSE_WHEEL) mouse.choose = mouse.back = 0; return; }
     SDL_Window* w = SDL_GetWindowFromEvent(e);
     int width, height;
     if (e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
@@ -280,7 +283,7 @@ static void touched(void) {
 #endif
 }
 static void show_mouse(void) {
-    bool show = pointer_wanted() && SDL_GetTicks() - mouse_seen < 3000;
+    bool show = behind() || (pointer_wanted() && SDL_GetTicks() - mouse_seen < 3000);
     if (show != SDL_CursorVisible()) { if (show) SDL_ShowCursor(); else SDL_HideCursor(); }
 }
 /* For tests: tick:x:y or tick:x:y:what, one after the other with commas: from then on the mouse is there, on the game's 640 by 480
@@ -521,6 +524,10 @@ int finishers_go_dark = 1;       /* the arena darkens during a finishing move, a
 int main(int argc, char** argv) {
 #if defined(SDL_PLATFORM_TVOS) || defined(SDL_PLATFORM_IOS) || defined(MKD_ICLOUD)      /* an app, with its data inside */
     if (chdir(SDL_GetBasePath())) fprintf(stderr, "cannot reach the app's files\n");
+#else
+    char beside[1024];                 /* its own data, whatever folder it is started from */
+    SDL_snprintf(beside, sizeof beside, "%sdata/gameart.ssf", SDL_GetBasePath() ? SDL_GetBasePath() : "");
+    if (SDL_GetBasePath() && SDL_GetPathInfo(beside, 0) && chdir(SDL_GetBasePath())) fprintf(stderr, "cannot reach the game's files\n");
 #endif
     if (ON_PHONE) {
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");        /* touch.c does it better */
@@ -546,7 +553,9 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--versus")) { select = 1; begin = 3; continue; }        /* two people */
         else if (!strcmp(argv[i], "--screen")) { select = 1; begin = atoi(v); }
         else if (!strcmp(argv[i], "--mode")) { select = 1; begin = 0; if (!shortcut_take(v)) { fprintf(stderr, "no such mode: %s\n", v); return 2; } }      /* as from an Apple TV's Top Shelf */
+        else if (!strcmp(argv[i], "--alone")) alone = atof(v);              /* for tools/stage_pictures.py too */
         else if (!strcmp(argv[i], "--practice")) { practice = 1; continue; }
+        else if (!strcmp(argv[i], "--empty")) { empty = 1; continue; }        /* only the arena, for its picture (tools/stage_pictures.py) */
         else if (!strcmp(argv[i], "--lit-finishers")) { finishers_go_dark = 0; continue; }
         else if (!strcmp(argv[i], "--deep-blacks")) { renderer_deep_blacks(deep_blacks = 1); continue; }
         else if (!strcmp(argv[i], "--crt")) renderer_crt((crt_asked = atoi(v)) / 100.0f);
@@ -694,7 +703,7 @@ int main(int argc, char** argv) {
         printf("scenery all round %g %g %g fog %g %g %g %g from %g to %g back %g %g %g\n", lights->scenery_ambient[0], lights->scenery_ambient[1], lights->scenery_ambient[2], lights->fog[0], lights->fog[1], lights->fog[2], lights->fog[3], lights->fog_from, lights->fog_to, lights->back[0], lights->back[1], lights->back[2]); }
     if (getenv("MKD_LIGHTS")) for (int i = 0; i < 2; i++) printf("light %g %g %g from %g %g %g, all round %g %g %g\n", lights->color[i][0], lights->color[i][1], lights->color[i][2], lights->dir[i][0], lights->dir[i][1], lights->dir[i][2], lights->ambient[0], lights->ambient[1], lights->ambient[2]);
     if (dump) return !stage_dump(dump_which, dump);
-    if (window_test) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");      /* a hidden window never has the focus */
+    if (!IN_APP) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");      /* a controller plays on while another window is in front; so does a test, whose hidden window never is */
     if (!draw_from && !renderer_start(w, h, window_test && !IN_APP ? 2 : !shot && !bench)) return 1;
     if (fighting) game_view(vp, lights, renderer_shape()); else if (!view) camera(vp, lights);
     if (in_arena) arena_camera(eye_matrix);
@@ -703,6 +712,8 @@ int main(int argc, char** argv) {
     if (in_arena) arena_update(eye_matrix);
     for (int i = 0; i < before; i++) { stage_step(1); if (in_arena) arena_update(eye_matrix); }
     if (fighting) sprites_gather();
+    if (empty || alone >= 0) sprites_clear(1);
+    if (alone >= 0) models = scene(&model_count);
     if (shot) {
         renderer_draw(models, model_count, lights, vp);
         if (!renderer_save(shot)) return 1;
@@ -714,7 +725,7 @@ int main(int argc, char** argv) {
         printf("drawing %dx%d, 4x edge smoothing: %.3f ms a frame\n", w, h, renderer_gpu_ms(bench, models, model_count, lights, vp));
     }
     if (!shot && !bench) {
-        SDL_AddEventWatch(leaving, 0);
+        if (IN_APP) SDL_AddEventWatch(leaving, 0);
         cursor_show();
         if (fighting) sound_start();
         Uint64 last = SDL_GetTicksNS();

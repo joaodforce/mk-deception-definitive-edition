@@ -20,6 +20,7 @@ It runs on Macs with Apple silicon and on 64-bit Windows 10 and 11. Windows is n
 |---|---|
 | GameCube | Required, and enough to play |
 | PS2 | Optional, for the best result: sharper textures and clearer music and voices |
+| PS2, *Mortal Kombat: Deadly Alliance* | Optional: adds its Test Your Might and Test Your Sight to the main menu, for one or two players, fifteen of its stages to the arena choice, and two outfits each for six fighters |
 
 With both, everything you see and hear comes from the PS2 disc, except Goro and Shao Kahn, who are only on the GameCube disc. You can play as them either way. [More about the two discs](docs/DECISIONS.md#two-discs).
 
@@ -56,6 +57,8 @@ With both, everything you see and hear comes from the PS2 disc, except Goro and 
    ```
 
    If you have the PS2 disc too, add `--ps2 "path/to/ps2 game"`. You can also do that later.
+
+   For the minigames, stages and outfits of *Mortal Kombat: Deadly Alliance*, add `--deadly-alliance "path/to/deadly alliance game"`. If the game is already set up, `python3 tools/deadly_alliance.py "path/to/deadly alliance.iso"` adds only those. Do that before you build, so that the build can take the pictures of the stages.
 
 4. Build and play.
 
@@ -148,6 +151,8 @@ To change the buttons, open the controls page in the options of the main menu, o
 The keys are those of Mortal Kombat 9 on the PC, with its Tag key picking up weapons.
 
 **Two players.** Every controller and the keyboard belong to player 1 until a second player joins from another one: press Start on it during a fight against the computer, or any button on a two-player select screen. The keyboard is for one player. If a player's controller is lost during a fight, the game pauses.
+
+Controllers keep working while another window is in front, and the game goes on. The keyboard and the mouse only count while the game is in front.
 
 On the select screen, throw opens the arena picker. With two players, L2 there opens the handicap (with only the GameCube disc, the triangle button). Quit Game at the end of the main menu closes the game.
 

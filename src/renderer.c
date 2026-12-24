@@ -26,7 +26,7 @@ typedef struct VertexFrame {
 
 typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4]; } SceneryFrame;
 
-typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4]; } Surface;
+typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4]; } Surface;
 
 typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; size_t bytes; int materials; char stale, *full, *full_pictures; float chin; /* pieces painted at full strength, and materials whose picture has no hole; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
 
@@ -606,6 +606,19 @@ static ModelBuffers* upload(SceneModel* model) {
     return b;
 }
 
+/* It went to another shape. */
+static void resend(ModelBuffers* b, NativeMesh* mesh) {
+    SDL_GPUTransferBuffer* own;
+    Uint32 size = mesh->vertex_count * sizeof(NativeVertex);
+    if (size == 0) return;
+    SDL_GPUTransferBufferLocation from = stage(mesh->vertices, size, &own);
+    SDL_GPUBufferRegion to = {b->vertices, 0, size};
+    SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(loading);
+    SDL_UploadToGPUBuffer(pass, &from, &to, true);
+    SDL_EndGPUCopyPass(pass);
+    if (own) SDL_ReleaseGPUTransferBuffer(gpu, own);
+}
+
 /* After a snapshot is put back: other pictures and models may stand at the same addresses, so all are sent afresh. */
 void renderer_forget(void) {
     send_loaded();
@@ -754,7 +767,7 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         for (int k = 0; k < 3; k++) s.shine[k] = glows ? 0 : m->iced ? 0.4f : s.shine[k] * lights->shine_color[k];
         if (model->limbs_off) use_limb(c, &frame, model, m->limb);
         if (glows) for (int k = 0; k < 4; k++) s.ambient[k] = 1;
-        memcpy(s.eyes, m->eyes, 16); memcpy(s.gaze, m->gaze, 16);
+        memcpy(s.eyes, m->eyes, 16); memcpy(s.gaze, m->gaze, 16); memcpy(s.slide, m->slide, 16);
         s.glare[0] = m->glare > 0 ? m->glare : 1; s.glare[1] = glows; s.glare[2] = m->only_red; s.glare[3] = m->limb == 0 ? b->chin : 1000;
         if (hdr) glare(pass, 0);
         SDL_PushGPUVertexUniformData(c, 1, &s, sizeof s);
@@ -896,6 +909,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     float depth = lights->fog_to - lights->fog_from;
     frame.fog_range[0] = depth > 0 ? 1 / depth : 1; frame.fog_range[1] = lights->fog_to;
     place_glows(model, frame.point_at, frame.point_color);
+    if (!model->lights && !model->sky && lights->lamp_at[3] > 0) { memcpy(frame.point_at[1], lights->lamp_at, 16); memcpy(frame.point_color[1], lights->lamp_color, 16); }
     if (model->lights) {
         memcpy(frame.lamp_dir, lights->dir[0], 16); memcpy(frame.lamp_color, lights->color[0], 16); memset(frame.lamp2_color, 0, 16);
     } else {
@@ -1137,7 +1151,11 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
     SDL_GPUDepthStencilTargetInfo z = {0};
     scene = lights;
     if (count > room) sorted = realloc(sorted, (room = count) * sizeof *sorted);
-    for (int i = 0; i < count; i++) if (models[i]->mesh->gpu == 0) models[i]->mesh->gpu = upload(models[i]); else follow_pictures(models[i]);
+    for (int i = 0; i < count; i++) if (models[i]->mesh->gpu == 0) models[i]->mesh->gpu = upload(models[i]); else {
+        follow_pictures(models[i]);
+        if (models[i]->mesh->moved) resend(models[i]->mesh->gpu, models[i]->mesh);
+    }
+    for (int i = 0; i < count; i++) models[i]->mesh->moved = 0;
 
     for (int i = 0; i < SPRITE_LISTS; i++) send_sprites(c, i);
     SceneModel* casters[STAGE_FIGHTERS];
@@ -1171,11 +1189,23 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
     int over = boards_in_front();
     draw_sprites(c, pass, 2, flat);
     for (int i = 3; i <= 4 && !over; i++) draw_sprites(c, pass, i, flat);
-    int marked = 0;
+    int marked = -1, left = 0;
     for (int i = 0; i <= n; i++) {
-        if (!marked && (i == n || sorted[i].model->order >= 0x12 && !sorted[i].model->sky)) {
-            marked = marked_turn = 1;
-            for (int k = 0; k < i; k++) if (!sorted[k].model->scenery) draw_fighter(c, pass, sorted[k].model, sorted[k].model->lights ? sorted[k].model->lights : lights, vp);
+        /* A fighter's marked pieces go after the see-through scenery behind them: they fill in the depth too, and would keep it from being drawn. */
+        if (i == n || (sorted[i].model->order >= 0x12 && !sorted[i].model->sky)) {
+            if (marked < 0) for (int k = marked = left = 0; k < i; k++) if (!sorted[k].model->scenery && sorted[k].model->order < 0x12) {
+                sorted[k].depth = vp[3][3];
+                for (int j = 0; j < 3; j++) sorted[k].depth += vp[j][3] * sorted[k].model->world[3][j];
+                marked = k + 1; left++;
+            }
+            marked_turn = 1;
+            while (left > 0) {      /* the farthest first */
+                int far = -1;
+                for (int k = 0; k < marked; k++) if (!sorted[k].model->scenery && sorted[k].model->order < 0x12 && sorted[k].at >= 0 && (far < 0 || sorted[k].depth > sorted[far].depth)) far = k;
+                if (far < 0 || (i < n && sorted[i].model->order == 0x12 && sorted[i].depth > sorted[far].depth)) break;
+                draw_fighter(c, pass, sorted[far].model, sorted[far].model->lights ? sorted[far].model->lights : lights, vp);
+                sorted[far].at = -1; left--;
+            }
             marked_turn = 0;
         }
         if (i == n) break;
@@ -1442,11 +1472,13 @@ void renderer_draw(SceneModel** models, int count, SceneLights* lights, const fl
     if (!(film_on = draw_film(c))) draw_scene(c, models, count, lights, vp);
     draw_notice(c);
     if (window) {
-        SDL_GPUTexture* screen; Uint32 w, h;
-        if (SDL_WaitAndAcquireGPUSwapchainTexture(c, window, &screen, &w, &h) && screen) {
+        SDL_GPUTexture* screen = 0; Uint32 w, h;
+        SDL_WindowFlags f = SDL_GetWindowFlags(window);
+        bool unseen = !(f & SDL_WINDOW_HIDDEN) && (f & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED));      /* the system might make us wait long for a picture nobody sees; the game goes on, as a controller still plays it */
+        if (!unseen && SDL_WaitAndAcquireGPUSwapchainTexture(c, window, &screen, &w, &h) && screen) {
             finish(c, screen, SDL_GetGPUSwapchainTextureFormat(gpu, window), w, h, hdr);
             draw_signs(c, screen, SDL_GetGPUSwapchainTextureFormat(gpu, window), w, h);
-        }
+        } else SDL_DelayNS(8000000);        /* no screen to wait for */
     }
     SDL_SubmitGPUCommandBuffer(c);
 }

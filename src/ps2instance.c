@@ -17,7 +17,7 @@ static unsigned char* here(RWbastreamUnk02* s) { return s->unk0C.span.unk08 + s-
 
 static void discard(RWbaresourUnk03* entry) {
     NativeMesh* mesh = *(NativeMesh**)(entry + 1);
-    free(mesh->vertices); free(mesh->indices); free(mesh->subs); free(mesh);
+    free(mesh->vertices); free(mesh->rest); free(mesh->indices); free(mesh->subs); free(mesh);
 }
 
 static RWbaresourUnk03* keep_mesh(RpGeometry* geometry, NativeMesh* mesh) {
@@ -144,6 +144,8 @@ static NativeMesh* plain_mesh(RpGeometry* g) {
     NativeMesh* mesh = calloc(1, sizeof *mesh);
     const float *place = g->morphTarget->verts, *normal = g->morphTarget->normals;
     const unsigned char* color = g->preLitLum;
+    const RpSkin* skin = RpSkinGeometryGetSkin(g);
+    mesh->plain = 1;
     mesh->vertex_count = g->numVertices;
     mesh->vertices = calloc(g->numVertices, sizeof *mesh->vertices);
     for (int i = 0; i < g->numVertices; i++) {
@@ -154,6 +156,7 @@ static NativeMesh* plain_mesh(RpGeometry* g) {
         memcpy(v->uv2, g->texCoords[1] ? (float*)g->texCoords[1] + i * 2 : v->uv, 8);
         for (int c = 0; c < 4; c++) v->color[c] = color ? (color[i * 4 + c] + 1) / 2 : c == 3 ? 128 : 0;     /* 128 is full in packets */
         v->weight[0] = 1;
+        if (skin && skin->vertexBoneIndices) for (int k = 0; k < 3; k++) { v->bone[k] = skin->vertexBoneIndices[i] >> 8 * k & 0xFF; v->weight[k] = skin->vertexBoneWeights[i].values[k]; }      /* a fourth bone is never in use */
     }
     mesh->indices = calloc(g->numTriangles * 3, sizeof *mesh->indices);
     mesh->subs = calloc(g->matList.numMaterials, sizeof *mesh->subs);
@@ -164,6 +167,24 @@ static NativeMesh* plain_mesh(RpGeometry* g) {
         sub->index_count = mesh->index_count - sub->first_index;
     }
     return mesh;
+}
+
+/* Some of Deadly Alliance's scenery, such as banners and ghosts, goes from one shape to the next; the game's own code says how far it is. */
+void pose_mesh(const RpAtomic* atomic) {
+    const RpGeometry* g = atomic->geometry;
+    const RpInterpolator* at = &atomic->interpolator;
+    NativeMesh* mesh = g->numMorphTargets > 1 && g->repEntry ? *(NativeMesh**)(g->repEntry + 1) : 0;
+    int from = at->startMorphTarget, to = at->endMorphTarget;
+    if (mesh == 0 || !mesh->plain || from < 0 || to < 0 || from >= g->numMorphTargets || to >= g->numMorphTargets) return;
+    if (mesh->shape[0] == from && mesh->shape[1] == to && mesh->between == at->position) return;
+    const RpMorphTarget *a = &g->morphTarget[from], *b = &g->morphTarget[to];
+    if (a->verts == 0 || b->verts == 0) return;
+    for (unsigned int i = 0; i < mesh->vertex_count; i++) for (int k = 0; k < 3; k++) {
+        const float *p = (const float*)a->verts + i * 3 + k, *q = (const float*)b->verts + i * 3 + k;
+        mesh->vertices[i].pos[k] = *p + (*q - *p) * at->position;
+        if (a->normals && b->normals) { p = (const float*)a->normals + i * 3 + k; q = (const float*)b->normals + i * 3 + k; mesh->vertices[i].normal[k] = *p + (*q - *p) * at->position; }
+    }
+    mesh->shape[0] = from; mesh->shape[1] = to; mesh->between = at->position; mesh->moved = 1;
 }
 
 NativeMesh* native_mesh(RpGeometry* geometry) {

@@ -15,7 +15,7 @@ typedef struct SceneMaterial {
     int limb;                       /* which of a fighter's 15 limbs it belongs to, or -1 */
     int sampling;                   /* the engine's filter and wrap flags */
     const unsigned char* shadow;    /* scenery: a second picture whose alpha darkens the first */
-    int shadow_width, shadow_height, shadow_sampling, shadow_covers;    /* or it lies over the first, where its alpha says */
+    int shadow_width, shadow_height, shadow_sampling, shadow_covers;    /* 1: it lies over the first, where its alpha says; 2: it adds light there */
     const unsigned char* mirror;    /* a picture reflected instead of the round highlight, such as ice */
     int mirror_width, mirror_height, iced;     /* iced: all over, not only where the picture is glossy */
     float slide[4];                 /* how far moving textures have scrolled */
@@ -35,6 +35,7 @@ typedef struct SceneLights {
     float scenery_dir[2][4], scenery_color[2][4];       /* most arenas have none: their light is painted on */
     float scenery_ambient[4], back[4], near_clip, far_clip;
     float point_at[2][4], point_color[2][4];    /* glows from hits and projectiles: w of the place is how far they reach, 0 for none */
+    float lamp_at[4], lamp_color[4];        /* a lamp that hangs in the arena and shines on the scenery alone, kept as those are */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
     float shadow_axes[3][4], shadow_strength, shadow_floor;
@@ -200,6 +201,10 @@ unsigned int hdr_setup(unsigned int held);
 void controls_open(int in_game), controls_gone(void), controls_draw(void);      /* controls.c: the page that says what each button does */
 int controls_shown(void), controls_hides(const char* picture);
 unsigned int controls_step(unsigned int held);
+void page_sign(const unsigned char* picture, float x, float y, float size);      /* its middle, in the 640 by 480 of the menus */
+float page_words(const char* text, float x, float y, float size, int side, int shade);    /* side: 0 begins at x, 1 around x, 2 ends at x; gives the width */
+unsigned int pointer_outfit_button(void);       /* changes the outfit on the character select */
+int pointer_on_fighters(int user);              /* this player's cursor is on the fighters there */
 void pause_options(unsigned int held[2]), pause_options_draw(void);         /* pauseoptions.c */
 int pause_options_up(void);
 unsigned int pause_options_point(const Pointer* p);

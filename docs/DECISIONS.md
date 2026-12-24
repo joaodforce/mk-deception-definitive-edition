@@ -203,6 +203,10 @@ In 16 of the 22 arenas, the lamps that light the fighters turn with the camera, 
 
 Some capes, veils, straps and fringes are marked in the model file as see-through. They are drawn after everything solid, lowest number first, and mixed with what is behind them by the alpha in their picture. As on the PS2, this takes two passes: first the sides that face away from the camera, from the lowest number up, then the sides that face it, from the highest down.
 
+These parts fill in the depth as well, so see-through scenery behind them must be drawn first, or it goes missing there. In Deadly Alliance's Palace Grounds, whose far background is see-through, the lights on Kabal's back left a grey cone. Each fighter's parts now wait for the scenery behind that fighter.
+
+Some of their pictures move by themselves, at the speed in the model file. That makes the lights on Kabal's back go on and off, and Smoke's smoke drift. The place of the picture is worked out from the game's clock, so nothing is added to what online play compares.
+
 Fighters' scripts also give some pieces a small depth bonus, so that a layer lying just behind another can still win. Mileena's skirt depends on it: its dark layer is 5 mm behind the bright one. A bonus of -0.05 is worth 0.001 of the PS2's depth range, which we measured there and convert to ours.
 
 That bonus is a fixed step in the depth buffer, so its real length grows with the square of the distance: 4 cm at 3 units from the camera, 14 cm at 6, and 29 whole units at 100. From afar, Tanya's back hair came through the face, loincloths came through legs, and robes showed through the ground in Golden Desert's intro. This is one place where we leave the original's arithmetic, for all fighters alike (`draw_fighter`):
@@ -306,6 +310,10 @@ On a screen with room above white, HDR in Game Options, Video lets fire, sparks,
 - Videos stay as they are. With HDR off, or on a screen without room above white, nothing here applies.
 - It takes 1.2 to 1.5 ms more per picture at 1920x1080 on a GTX 960. 
 - SDL does not tell an Apple TV's HDR, and tvOS gives no usable brightness for the television. The port asks tvOS whether the television has HDR, and the setup asks the player to raise a square until it no longer stands out from the brightest white. The picture itself goes out the same way as on a Mac.
+
+## Bruises
+
+A fighter who is hit often gets a bruised and bloody face, in four steps. The game changes the face's picture for that, and until the outfits were added we read a fighter's pictures only once, so nobody showed it.
 
 ## One fix to the original picture
 
@@ -426,6 +434,50 @@ It is the game's own code, with the PS2's numbers for pictures and sounds where 
 - **The GameCube's weights** in the Beetle Lair are blank. "1 TON" is written only on the PS2's.
 - Two mistakes in the original's code read or wrote outside of their memory without harm on a console: counting the pieces of an empty column, and a message that outlived its match. Both are fixed.
 
+### Minigames: Test Your Might and Test Your Sight
+
+*Mortal Kombat: Deadly Alliance* (2002), the game before this one, has both. Its disc is optional. With it, the main menu has the line MINIGAMES, which opens a page with the two (`src/minigames.c`); without it, that line is not there.
+
+- **From its disc.** Both games keep their files almost alike. `tools/deadly_alliance.py` brings the rooms, objects, crowds, movements and sounds up to Deception's format, in `data/tymight.ssf`, `data/tysight.ssf` and a bank of sounds for each. Only the USA PS2 disc is read so far.
+- **In Deception's look.** Only what stands in the rooms is Deadly Alliance's. The bars, the ring with the clock, letters, koins, dust, flames and the pause menu are this game's own (`src/minihud.c`), so the two do not look like guests.
+- **Written anew.** The rules follow that game's program. For Test Your Might (`src/might.c`): ten seconds, how much each press adds and how fast the bar falls, how high it has to be for each object, the five camera flights, the lamps, the dust and the koins. For Test Your Sight (`src/sight.c`): three to six jars, how many times and how fast they change places, the camera that sways from the fourth level on, five seconds to choose, and the koins. Winning leads to the next level, losing to the one before.
+- **Buttons for the jars** are shown as those of the controller or keyboard in use, from the left as they lie on a controller. That order is ours; we could not read the original's with certainty. Two players see one row, or one each with their names if they hold different things.
+- **Not skippable there, but here:** a button ends the camera's flight and the opening words of Test Your Sight.
+- **Deception's fighters** do the movements of Deadly Alliance's. In Test Your Might, those who are new move like the one there who is most like them.
+- **Two players** stand side by side. The second one joins at character select, as in arcade mode.
+- `might_begin()` or `sight_begin()` and the select screen are all it takes to start one, so that they can be opened from other places later.
+
+### Deadly Alliance's stages
+
+The same disc adds fifteen stages to the arena choice, after Deception's own: House of Pekara, Wu Shi Academy, the Palace Grounds, Shang Tsung's Palace, the Lost Tomb, the Nethership, the Acid Bath, the Lin Kuei Temple, the Lava Shrine, the Dragonfly, the Drum Arena, the Lung Hai Temple, the Sarna Ruins, Moloch's Lair and the Portal. Those that Deception already has, such as Kuatan Palace, are left out. Deception has a Portal too, but another place, so this one is called DEADLY ALLIANCE PORTAL. Without the files they are not listed.
+
+- **Ordinary arena files.** `tools/deadly_alliance.py` writes each as an arena of Deception, `data/da_*.ssf`, with its lamps, fog, walls and size from that game's program, and its sounds in a bank of its own. What the program did besides is in `src/stages.c`: ghosts, hail, lightning and thunder, flames, souls, a ship that rides the waves, snow, falling rocks and lava, beating wings, a crowd and its drummers, rowers, waterfalls, a tornado and blowing sand, wood and scraps that fly out of a portal, a boat that rocks, and walls that hide when the camera is behind them.
+- **The statues in the Lost Tomb** rock when a fighter walks into them and break when hit. They are breakable obstacles of Deception's own kind, so the computer's fighters know them too. The six spires of ice in the Lin Kuei Temple work the same way: hit one, or throw somebody into it, and its top falls and shatters. Obstacles have to be numbered from 61 on for that; the game does not report the lower ones.
+- **The columns in Moloch's Lair** break when somebody is thrown at them, and the skull on top falls off.
+- **Its torchlight** needed a lamp that shines from one spot, which Deception's scenery does not have. The renderer now gives scenery one such lamp.
+- **People and things with bones** in the scenery, such as the drummers, stand in the scenery's lamps. Those with their light painted on them, such as the tornado and the Dragonfly's wings, keep it.
+- **The Acid Bath's statues** spit at whoever stands before them, and it costs life.
+- **A second texture layer** lies over many walls and floors, mostly shadows and reflections. It is drawn as that game does, in all of them. What the ice mirrors is drawn before the ice.
+- **The weather on the Nethership** is that game's: rain three times in four, and otherwise waves that break over the side.
+- **Music** is the stage's own: its tune during the rounds, one for the finishing move and one for the end.
+- **Where the fighters start** is that game's: the same side in every stage. They stand as far apart as in Deception's arenas.
+- **Pictures for the arena choice** are not on that disc in a form we use. `tools/stage_pictures.py` takes them with the game itself at the end of a build.
+- **Only by choice.** The arcade ladder and random arenas keep to Deception's, and the stages are not offered online, as the other player may not have the disc.
+
+### Outfits
+
+One button on the character select, square or X, changes the outfit of the fighter one is on. The large picture and a line above the name show which it is, and holding Start while choosing still gives the second outfit. With only the GameCube disc square goes back, so circle does it there; on an Xbox gamepad it is X with either. A click or touch on the large picture works too, and Play/Pause on the Apple TV's remote.
+
+- **From Deadly Alliance** come both outfits of Raiden, Scorpion, Sub-Zero, Li Mei, Kenshi and Bo' Rai Cho. `tools/deadly_outfits.py` brings them into the shape Deception's have and writes `data/outfits.ssf`. The fighter's own file is still loaded, for the weapons, wounds and movements; the outfit goes on top of it, where things are looked for by name first (`src/sections.c`).
+- **Limbs.** In Deception's models each part that can come off is a small skeleton of its own. Deadly Alliance's have one for the whole body, so the tool cuts it up in the same fifteen places, and the cut ends come from the fighter's own outfit.
+- **Loose cloth** hangs as that game's program sets it up. `src/outfits.c` has those steps as tables.
+- **Effects.** The fire on Scorpion's skull, the lightning about Raiden with its crackle, and the mist behind Sub-Zero's arms are that game's.
+- **Faces** move as that game moves them, since each head has bones of its own for it. With Deception's movements the burning skull's jaw hung open.
+- **The same outfit twice:** the second player gets its other colours, as in both games.
+- **The Monster** is in Deception itself: `freak.ssf`, a skin of Scorpion's that can otherwise not be chosen. It is there without the other disc. No disc has a picture of him for the character select, so `tools/stage_pictures.py` takes one with the game.
+- **Not locked.** Deadly Alliance's outfits and the Monster are there from the start. Deception's second ones still come from the Krypt.
+- **Where:** in every mode with that character select, also online, where both players' games have to be made from the same discs anyway. Puzzle and Chess Kombat keep their own.
+
 ### Konquest
 
 It is the game's own code, with the scripts, people and realms of whichever disc you have.
@@ -508,6 +560,7 @@ Moves and their timing are the original's. A fatality has to be entered within 5
 - **Menus ignore the choices.** They always use the usual buttons, so no choice can lock anybody out.
 - **Character select goes back like every other screen.** On the PS2's disc, that one screen and its arena picker went back with L2, and triangle opened the handicap; Puzzle and Chess Kombat's select screens already used triangle. `usual_back` in `src/screens.cpp` swaps the two when the screen is read. The GameCube's disc needs no change. Online play got a new version number for it, because both computers must read the buttons alike.
 - **A button that is already in use** trades places with the one it replaces, so every action always has a button.
+- **Another window in front.** Controllers go on playing (SDL's `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`), so that a player can take notes beside the game. The keyboard and the mouse do not, also when the mouse passes over the game's window. Nothing pauses or goes silent. A window that is covered or minimized gets no pictures, and the game keeps its speed without them.
 - **The choices belong to the device**, in `profiles.mkd.controls`, and are not shared through iCloud: another device has other controllers.
 - **Everybody is player one** until somebody joins from another device. Two players on one keyboard are not supported: they would be cramped, and many keyboards miss keys when several are held.
 - **The keyboard starts with Mortal Kombat 9's PC keys**: W A S D, T, U, G and J to attack, Space, Left Shift and Left Ctrl. Its Tag key, Tab, picks up weapons. Pressing Shift five times makes Windows ask about Sticky Keys, so that question is off while the game has the keyboard, and put back afterwards. If the game is killed in between, the next start puts it back, from a note beside the saves.
@@ -594,8 +647,8 @@ If the router does not open the port, the game asks a public STUN server (Google
   ```
 
   `--input` presses buttons at given ticks: `u d l r`, `1 2 3 4`, `b` block, `s` style, `t` throw, `i` pick up, `-` nothing. `any7` presses random buttons that are the same every time. Without `--shot`, a window opens.
-- `--screen N` starts at one of the game's screens: 0 its own beginning, 1 the main menu, 2 and 3 character select for one or two players, 4 the credits, 9 and 10 Puzzle Kombat's character select for one or two players, 11 the Krypt.
-- `--mode chess` starts like that shortcut of the Apple TV; also `arcade`, `versus`, `konquest`, `puzzle` and `krypt`. `MKD_MODE_AT=600:krypt` chooses one in tick 600.
+- `--screen N` starts at one of the game's screens: 0 its own beginning, 1 the main menu, 2 and 3 character select for one or two players, 4 the credits, 9 and 10 Puzzle Kombat's character select for one or two players, 11 the Krypt, 14 and 15 Test Your Might for one or two players, 16 and 17 Test Your Sight. For those four, `MKD_WHO=9,16` says which fighters, `MKD_MIGHT` or `MKD_SIGHT=0` to `7` which level, and `MKD_MIGHT_CAMERA` or `MKD_SIGHT_CAMERA=0` to `4` which flight. `MKD_SIGHT_PICK=10` lets player one choose right and player two wrong.
+- `--mode chess` starts like that shortcut of the Apple TV; also `arcade`, `versus`, `konquest`, `puzzle`, `krypt` and `might`. `MKD_MODE_AT=600:krypt` chooses one in tick 600.
 - `MKD_SIMULATOR=1 apple-tv/build.sh` puts the app on the running Apple TV simulator. The shortcuts show there, but the game cannot draw: SDL's GPU interface does not support that simulator.
 - `--made-mouse 170:60:404:l,300:80:200` moves a made-up mouse: tick, place on the game's 640 by 480, and `l` click, `r` right click, `h` hold, `u` and `d` the wheel. `--made-remote 200:0:-50,240:0:80,250:0:0:c` moves a finger on a made-up Apple TV remote, in hundredths; `c` clicks, `b` is Back, `s` Play/Pause, and `u` `d` `l` `r` press the ring; `MKD_NO_RING=1` is a remote without one. The game has to draw during these tests, so use `--draw-from 1`. `MKD_POINTER=1` prints what can be pointed at. `MKD_GAMEPAD_AT=300` is a television where a gamepad is connected at tick 300.
 - `--made-pad 200:3,205:_` plays a made-up controller through SDL, `--made-pad2` a second one and `--made-keys` the keyboard. The letters are those of `--input`, and `p` is Start. `MKD_MADE_PADS=ps5,xbox` says what they are (also `nintendo`). `MKD_SIGNS=keys` (or `playstation`, `xbox`, `nintendo`, `remote`) only changes the pictures. `MKD_INPUT=1` prints who pressed what.

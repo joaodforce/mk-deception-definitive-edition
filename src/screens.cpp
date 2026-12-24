@@ -564,7 +564,9 @@ public:
 
 /* The page behind MK ONLINE (src/lobby.c): the main menu's own list, with lines that say and do something else. A line that is
    chosen only leaves its number in the menu's variable for the last choice; CHOSEN + 0 is the first line's, BACK the button's. */
-struct OnlinePage { enum { MOST = 10 }; SEObject_t* line[MOST]; SEText_t* text[MOST][3]; SEText_t* help; int count, shown; };
+extern "C" int might_there(void);
+extern "C" int sight_there(void);
+struct OnlinePage { enum { MOST = 12 }; SEObject_t* line[MOST]; SEText_t* text[MOST][3]; SEText_t* help; int count, shown; };
 OnlinePage page;
 char page_text[OnlinePage::MOST][24], page_help[OnlinePage::MOST][120];
 bool page_wanted;
@@ -711,20 +713,27 @@ public:
         without_kode(s->objects, 0);
         page.shown = page.count;
     }
-    explicit QuitLine(SEScreen_t* s) : LineCopy(s, 0, 0, "puzzle_kombat", "QUIT_GAME") {
+    /* MINIGAMES, for those who have Deadly Alliance's disc (src/minigames.c), is made in the same way */
+    enum { MINIGAMES = 11, MODE_MINIGAMES = 29 };
+    QuitLine(SEScreen_t* s, const char* name, const char* help, int chosen, int mode) : LineCopy(s, 0, 0, "puzzle_kombat", name) {
         SEObject_t *like = 0, *parent = s->animScenes ? list(s->objects, &like) : 0;
         if (parent == 0) return;
         SEObject_t *top = (SEObject_t*)parent->children->entries[0], *last = (SEObject_t*)parent->children->entries[parent->children->count - 1];
         if (!holds(top) || !holds(last) || last->transform == 0) return;
         SEObject_t* added = (SEObject_t*)copy((SEBaseElement_t*)like);
         wire();
-        if (SEAttributes_t* a = does(added, LEAVE_FOR, 1, MODE_PUZZLE, 0)) a->attributes[0]->value = MODE_QUIT;
-        if (SEAttributes_t* a = does(added, SET_NUMBER, 2, LINE_CHOSEN, 0)) a->attributes[1]->value = QUIT;
-        if (SEAttributes_t* a = does(added, SET_TEXT, 2, 0, 0)) a->attributes[1]->value = (size_t)"QUIT_GAME_HELP";
+        if (SEAttributes_t* a = does(added, LEAVE_FOR, 1, MODE_PUZZLE, 0)) a->attributes[0]->value = mode;
+        if (SEAttributes_t* a = does(added, SET_NUMBER, 2, LINE_CHOSEN, 0)) a->attributes[1]->value = chosen;
+        if (SEAttributes_t* a = does(added, SET_TEXT, 2, 0, 0)) a->attributes[1]->value = (size_t)help;
         added->transform->translation.y = last->transform->translation.y + BETWEEN;
         parent->children = with(parent->children, (SEBaseElement_t*)added); join(last, added, BETWEEN, AFTER);      /* the lines come in one after the other */
         lead(added, UP, last); lead(added, DOWN, top); lead(last, DOWN, added); lead(top, UP, added);
         keep_scenes();
+    }
+public:
+    static void add(SEScreen_t* s) {
+        if (might_there() && sight_there()) QuitLine(s, "MINIGAMES", "MINIGAMES_HELP", MINIGAMES, MODE_MINIGAMES);
+        QuitLine(s, "QUIT_GAME", "QUIT_GAME_HELP", QUIT, MODE_QUIT);
     }
 };
 
@@ -1071,7 +1080,7 @@ public:
 /* SINGLE MATCH behind KOMBAT, below PRACTICE. The lists behind KOMBAT, KONTENT, PROFILES and GAME OPTIONS are one list given other texts;
    here its fourth line, hidden under KOMBAT until now, is shown there as well. */
 class SingleLine {
-    enum { ONLY_IF = 0x2AF9, SET_NUMBER = 0x2AF8, SET_TEXT = 0x2AFA, VISIBLE = 0x3F0, ENABLED = 0x403, LEAVE_FOR = 0x1389, LIST = 0x238D, KOMBAT = 1, CHOSEN = 0x68, MODE_SINGLE = 27, CHOOSE = 0x3F2, LIGHT_UP = 0x3EC, MODE_ARCADE = 6 };
+    enum { ONLY_IF = 0x2AF9, SET_NUMBER = 0x2AF8, SET_TEXT = 0x2AFA, VISIBLE = 0x3F0, ENABLED = 0x403, LEAVE_FOR = 0x1389, LIST = 0x238D, KOMBAT = 1, CHOSEN = 0x68, MODE_SINGLE = 30, CHOOSE = 0x3F2, LIGHT_UP = 0x3EC, MODE_ARCADE = 6 };
     SEObject_t *list = 0, *fourth = 0;
     SEEvent_t* opens = 0;
     const SEAction_t *texts[3], *help = 0, *condition = 0, *note = 0, *leave = 0;
@@ -1212,6 +1221,8 @@ extern "C" char* extra_option_text(const char* name) {
     if (!strcmp(name, "SINGLE_MATCH")) return (char*)"SINGLE MATCH";
     if (!strcmp(name, "SINGLE_MATCH_HELP")) return (char*)"One match against\nthe computer";
     if (!strcmp(name, "QUIT_GAME")) return (char*)"QUIT GAME";
+    if (!strcmp(name, "MINIGAMES")) return (char*)"MINIGAMES";
+    if (!strcmp(name, "MINIGAMES_HELP")) return (char*)"Tests of might and sight";
     if (!strcmp(name, "QUIT_GAME_HELP")) return (char*)"Close the game";
     for (int i = 0; i < EXTRA_OPTIONS; i++) if (!strcmp(name, extra_options[i].name)) return (char*)extra_options[i].text;
     return 0;
@@ -1313,7 +1324,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         if (!strcmp(made->names[i], "mc_main")) { ProfileScreens change(*to); change.first(); }
         Places::edges(*to, made->names[i]);
         if (getenv("MKD_DUMP_SCREEN") && !strcmp(made->names[i], getenv("MKD_DUMP_SCREEN"))) { dump_part((SEBaseElement_t*)(*to)->objects, 0); dump_scenes(*to); }
-        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to); SingleLine single(*to); QuitLine::show_online(*to); QuitLine add(*to); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
+        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to); SingleLine single(*to); QuitLine::show_online(*to); QuitLine::add(*to); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
         game_free(r.seen);
         screen->m_data = *to;
         CreateScreen(screen, *to);

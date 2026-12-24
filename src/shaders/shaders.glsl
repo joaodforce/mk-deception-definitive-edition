@@ -72,7 +72,7 @@ layout(set = 1, binding = 1)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform Surface { vec4 color, ambient, shine, mirrors, eyes, gaze, glare; } s;       // glare: added light's strength, its colour's, 1 if only what is red in the eyes' part glows; how high the head begins
+uniform Surface { vec4 color, ambient, shine, mirrors, eyes, gaze, glare, slide; } s;       // glare: added light's strength, its colour's, 1 if only what is red in the eyes' part glows; how high the head begins
 #endif
 
 #ifdef skin_vertex
@@ -89,7 +89,7 @@ void main() {
     lit += glow(p.xyz, n);
     // hair may win over the back it hangs down, but beside the face that much would bring its far side through the cheeks
     gl_Position = f.vp * p; gl_Position.z += s.mirrors.w * mix(1.0, 0.15, smoothstep(s.glare.w - 0.06, s.glare.w + 0.02, v_pos.y)) * gl_Position.w;
-    uv = v_uv; lighting = min(lit * s.mirrors.z, vec3(1)) * s.color.rgb;
+    uv = v_uv + s.slide.xy; lighting = min(lit * s.mirrors.z, vec3(1)) * s.color.rgb;
     spot = vec2(dot(n, f.half_right.xyz), dot(n, f.half_up.xyz)); facing = dot(n, f.eye.xyz - p.xyz);
 }
 #endif
@@ -191,7 +191,7 @@ void main() {
     }
 #endif
     if (f.shine.w > 0) c.rgb += f.shine.rgb * (t.a * pow(max(0.0, 1.0 - dot(spot, spot)), 0.5 * (2.0 + f.shine.w)));
-    c.rgb = f.second.x > 0 ? mix(c.rgb, over.rgb * color.rgb, over.a) : c.rgb * over.a;
+    c.rgb = f.second.x > 1 ? c.rgb + over.rgb * color.rgb * over.a : f.second.x > 0 ? mix(c.rgb, over.rgb * color.rgb, over.a) : c.rgb * over.a;
     result = vec4(mix(f.fog.rgb, c.rgb, clamp(clear, 0.0, 1.0)), c.a);
 #ifdef scenery_glow_fragment
     result = light_added(result, f.second.z > 0 ? 1.0 : result.a, 1.0 + f.second.w);

@@ -2,6 +2,7 @@
    table, its lights, and the script that sets the scene. */
 #include "runtime/light.h"
 #include "assets.h"
+#include "outfits.h"
 #ifndef _WIN32
 #include <dlfcn.h>
 #endif
@@ -54,6 +55,8 @@ static unsigned int* lives;             /* each owner's instance number; it chan
 static unsigned char* own_file;
 static int count;
 static SceneLights skinned_lights;   /* what flags and bodies are lit by */
+static SceneLights struck_lights;    /* what is to be broken in Test Your Might */
+static int in_might;
 static ArenaTable* table;
 static ArenaLevel* level;
 static SceneLights* scene_lights;
@@ -74,6 +77,8 @@ extern void start_uv_scroll_proc(void);
 extern struct UvScrollControl* material_start_uv_scroll(MkObj* owner, RpMaterial* material, float u1, float v1, float u2, float v2);
 extern void initialize_bgnd_collisions(BgndDataTable* background);
 extern int native_missing_ok;
+extern const MkFileEntry* stage_file(const char* name, const unsigned int* head);
+extern void pose_mesh(const RpAtomic* atomic), stage_begin(const char* name);
 
 /* The PS2 disc's scripts number the game's functions a little differently from the
    GameCube source's table. tools/script_map.py learned these steps from both discs. */
@@ -243,6 +248,28 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     return atomic;
 }
 
+/* Boned models with their light painted on them, such as Deadly Alliance's tornado, are drawn like the scenery around them. */
+static void pose_painted(SceneModel* m) {
+    NativeMesh* mesh = m->mesh;
+    if (mesh->rest == 0) { mesh->rest = malloc(mesh->vertex_count * sizeof *mesh->rest); memcpy(mesh->rest, mesh->vertices, mesh->vertex_count * sizeof *mesh->rest); }
+    for (unsigned int i = 0; i < mesh->vertex_count; i++) {
+        const NativeVertex* v = &mesh->rest[i];
+        float to[3] = {0};
+        for (int b = 0; b < 3; b++) if (v->weight[b] > 0 && v->bone[b] < m->bone_count) {
+            const float (*at)[4] = (const float (*)[4])m->bones[v->bone[b]];
+            for (int k = 0; k < 3; k++) to[k] += v->weight[b] * (at[0][k] * v->pos[0] + at[1][k] * v->pos[1] + at[2][k] * v->pos[2] + at[3][k]);
+        }
+        memcpy(mesh->vertices[i].pos, to, sizeof to);
+    }
+    mesh->moved = 1; m->scenery = 1;
+}
+/* The people in a stage stand in the lamps of its scenery. */
+void people_in_scenery(void) {
+    memcpy(skinned_lights.ambient, scene_lights->scenery_ambient, sizeof skinned_lights.ambient);
+    memcpy(skinned_lights.dir, scene_lights->scenery_dir, sizeof skinned_lights.dir); memcpy(skinned_lights.color, scene_lights->scenery_color, sizeof skinned_lights.color);
+    memcpy(skinned_lights.shine_dir, skinned_lights.dir[0], sizeof skinned_lights.shine_dir);
+}
+
 static RwFrame* list_frames(RwFrame* f, void* depth) {
     const RwMatrix *m = &f->modelling, *l = RwFrameGetLTM(f);
     printf("frame %*s at %.2f %.2f %.2f world %.2f %.2f %.2f skeleton %d\n", (int)(intptr_t)depth, "", m->pos.x, m->pos.y, m->pos.z, l->pos.x, l->pos.y, l->pos.z, RpHAnimFrameGetHierarchy(f) != 0);
@@ -303,7 +330,7 @@ static void turn_with_camera(float* to, const float* angles) {
     if (angles && room >= 0) { turning[room].to = to; turning[room].x = angles[0]; turning[room].y = angles[1]; }
 }
 static SceneLights sky_lights;       /* what reaches Konquest's sky */
-static int follows(const Light* l) { return l->callback == (Ref)(uintptr_t)p_track_cam_ang_y_light; }
+static int follows(const Light* l) { return l->callback == 1 /* tools/deadly_alliance.py cannot know the number */ || l->callback == (Ref)(uintptr_t)p_track_cam_ang_y_light; }
 static void lamp_direction(float d[3], const float* angles) {
     d[0] = sinf(angles[1]) * cosf(angles[0]); d[1] = -sinf(angles[0]); d[2] = cosf(angles[1]) * cosf(angles[0]);
 }
@@ -385,7 +412,9 @@ static void read_lights(Ref refs, float ambient[4], float dir[2][4], float color
             float x = l->angles[0], y = l->angles[1];
             float d[3] = {sinf(y) * cosf(x), -sinf(x), cosf(y) * cosf(x)};
             memcpy(dir[n], d, sizeof d); turn_with_camera(dir[n], follows(l) ? l->angles : 0); memcpy(color[n++], l->color, 12);
-        } else fprintf(stderr, "a light of type %d is not drawn\n", l->type);
+        } else if (l->type == 2 && color == scene_lights->scenery_color) {      /* how far, where; the last of that is where nothing else was */
+            memcpy(scene_lights->lamp_at, (float[]){l->angles[1], l->angles[2], l->color[3], l->angles[0]}, 16); memcpy(scene_lights->lamp_color, l->color, 12);
+        } else if (l->type != 2) fprintf(stderr, "a light of type %d is not drawn\n", l->type);
     }
 }
 
@@ -636,6 +665,8 @@ static void open_disc_file(const char* path) {
     const char* name = strrchr(path, '/');
     name = name ? name + 1 : path;
     for (int i = 0; native_disc_files[i]; i++) if (!strcmp(native_disc_files[i]->info->name, name)) { load_ssf(native_disc_files[i]); return; }
+    const MkFileEntry* ours = stage_file(name, (const unsigned int*)asset_file);
+    if (ours) load_ssf(ours);
 }
 
 /* Once, before any script is loaded. */
@@ -670,7 +701,7 @@ static void load_arena_effects(MkObj* back) {
 /* No place at all, for menus that show a model of their own, evenly lit. */
 static float sight;     /* how far an arena is drawn */
 void arena_none(SceneLights* lights, float light) {
-    sight = 0;
+    sight = 0; in_might = 0;
     scene_lights = lights;
     lights->near_clip = 0.25f; lights->far_clip = 125;     /* as init_camera sets them */
     memset(lights->scenery_shine_color, 0, 16);
@@ -678,9 +709,45 @@ void arena_none(SceneLights* lights, float light) {
     start_uv_scroll_proc();
 }
 
+/* Deadly Alliance's room for Test Your Might (src/might.c): its lamps and fog are in that game's program. The room itself has only the
+   light painted on it. What is to be broken (light_flags 8) has a lamp of its own. */
+void arena_might(SceneLights* lights) {
+    static const float crowd[2] = {1.37f, 0}, lamps[2][2] = {{1.2f, 4.48f}, {0.12f, 1.84f}}, struck[2] = {0.78f, 3.14f};
+    static const float crowd_color[3] = {0.18f, 0.13f, 0.18f}, colors[2][3] = {{0.8f, 0.8f, 0.8f}, {0.25f, 0.31f, 0.37f}};
+    static const float struck_color[3] = {0.63f, 0.59f, 0.56f}, struck_ambient[3] = {0.23f, 0.19f, 0.16f};
+    arena_none(lights, 0);
+    memset(lights->ambient, 0, sizeof lights->ambient); memset(skinned_lights.ambient, 0, sizeof skinned_lights.ambient);
+    memset(lights->scenery_dir, 0, sizeof lights->scenery_dir); memset(lights->scenery_color, 0, sizeof lights->scenery_color);
+    for (int i = 0; i < 2; i++) { lamp_direction(lights->dir[i], lamps[i]); turn_with_camera(lights->dir[i], lamps[i]); memcpy(lights->color[i], colors[i], 12); }
+    lamp_direction(lights->shine_dir, lamps[0]); turn_with_camera(lights->shine_dir, lamps[0]); memcpy(lights->shine_color, colors[0], 12);
+    body_lamp(0, crowd_color, crowd, 0);
+    memset(&struck_lights, 0, sizeof struck_lights);
+    lamp_direction(struck_lights.dir[0], struck); memcpy(struck_lights.color[0], struck_color, 12); memcpy(struck_lights.ambient, struck_ambient, 12);
+    in_might = 1;
+    set_background_color(87, 89, 128, 255); fog_color_real[0] = 0.34f; fog_color_real[1] = 0.35f; fog_color_real[2] = 0.5f; fog_distance = 0.2f; turn_fog_on();
+    if (Camera) Camera->farPlane = 250;
+    lights->near_clip = 0.2f; lights->far_clip = 250; sight = 250;
+}
+
+/* And for Test Your Sight (src/sight.c): its fighters' two lamps and what reaches them from everywhere, the crowd's one and the jars' two. */
+void arena_sight(SceneLights* lights) {
+    static const float crowd[2] = {1.5708f, 0}, lamps[2][2] = {{1.1f, 5.4f}, {5.2f, 0.7f}}, jars[2][2] = {{1.15f, 3.14f}, {0.34f, 0}};
+    static const float crowd_color[3] = {0.45f, 0.45f, 0.45f}, colors[2][3] = {{0.92f, 0.9f, 0.8f}, {0.58f, 0.55f, 0.52f}}, jar_colors[2][3] = {{0.64f, 0.56f, 0.52f}, {0.15f, 0.15f, 0.15f}};
+    static const float everywhere[3] = {0.23f, 0.23f, 0.23f};
+    arena_might(lights);
+    for (int i = 0; i < 2; i++) { lamp_direction(lights->dir[i], lamps[i]); turn_with_camera(lights->dir[i], lamps[i]); memcpy(lights->color[i], colors[i], 12); }
+    memcpy(lights->ambient, everywhere, 12);
+    lamp_direction(lights->shine_dir, lamps[0]); turn_with_camera(lights->shine_dir, lamps[0]); memcpy(lights->shine_color, colors[0], 12);
+    body_lamp(0, crowd_color, crowd, 0);
+    memset(&struck_lights, 0, sizeof struck_lights);
+    for (int i = 0; i < 2; i++) { lamp_direction(struck_lights.dir[i], jars[i]); memcpy(struck_lights.color[i], jar_colors[i], 12); }
+    memcpy(struck_lights.ambient, everywhere, 12);
+    set_background_color(0, 0, 0, 255); fog_color_real[0] = 0.29f; fog_color_real[1] = 0.26f; fog_color_real[2] = 0.23f; fog_distance = -32;
+}
+
 /* Lamps, fog, shadows and how far one sees, from the script's tables. */
 static void light_place(SceneLights* lights) {
-    scene_lights = lights;
+    scene_lights = lights; in_might = 0; memset(lights->lamp_at, 0, sizeof lights->lamp_at);
     read_lights(level->lights_bgnd, lights->scenery_ambient, lights->scenery_dir, lights->scenery_color);
     /* get_bgnd_specular_light: the first lamp of the arena's own list, or a standard one */
     static const struct { float color[4], dir[4]; } standard = {{0.75f, 0.75f, 0.75f}, {0.2654f, -0.0998f, 0.959f}};
@@ -747,6 +814,7 @@ int arena_load(const char* path, SceneLights* lights) {
     if (g_game_info.section->anims) load_background_anims(g_game_info.section->anims, arena_number);      /* after the art, which empties their slot first */
     run_script(table->load_script);
     run_script(level->script);
+    stage_begin(WIDE(table->art_name));
     update_objects();   /* new objects settle on their first update */
     asset_file = keep;
     printf("arena: %d parts, fog %s\n", count, table->fog_on ? "on" : "off");
@@ -846,6 +914,7 @@ void arena_update(const float eye[4][4]) {
         RpAtomic* atomic = atomics[i];
         MksobjPluginData* plug = MK_ATOMIC_PLUGIN(atomic);
         MkSobj* s = plug->sobj;
+        pose_mesh(atomic);
         m->hidden = m->put_away || (atomic->object.flags & 4) == 0 || owners[i]->flags.hidden || owners[i]->oid == 0x900D || owners[i]->oid == 0x5013;     /* one only carries the moving camera, the other is a weapon's reflection in a wet floor, which is not done yet: nothing moves it */
         m->flat_shadow = owners[i]->oid == 0x7F00;
         m->sky = owners[i] == g_game_info.sky ? 1 + in_konquest : 0;
@@ -883,7 +952,19 @@ void arena_update(const float eye[4][4]) {
         if (m->bones && !m->hidden && RpSkinGeometryGetSkin(atomic->geometry)) {
             RpHAnimHierarchy* skeleton = 0;
             find_skeleton(owners[i]->clumps[0]->object.parent, &skeleton);
-            if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
+            MkObj* wearer = owners[i]->oid == 0x500D ? outfit_lightning_on(owners[i]) : 0;      /* Raiden's lightning lies on him, bone on bone */
+            if (wearer) {
+                RpHAnimHierarchy* his = 0;
+                find_skeleton(wearer->clumps[0]->object.parent, &his);
+                memset(m->bones, 0, m->bone_count * sizeof *m->bones);
+                for (int b = 0; his && b < m->bone_count; b++) for (int k = 0; k < his->numNodes; k++) if (((his->pNodeInfo[k].nodeID ^ skeleton->pNodeInfo[b].nodeID) & 0x7FFF) == 0) {
+                    RwMatrix bone;
+                    RwMatrixMultiply(&bone, &RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices[b], &his->pMatrixArray[k]);
+                    to_columns(m->bones[b], &bone);
+                    break;
+                }
+                to_columns(m->world, RwFrameGetLTM(wearer->clumps[0]->object.parent));
+            } else            if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
                 memset(m->bones, 0, m->bone_count * sizeof *m->bones);
                 for (int b = 0; b < m->bone_count; b++) for (int k = 0; k < 4; k++) m->bones[b][k][k] = 1;
             } else for (int b = 0; b < m->bone_count; b++) {
@@ -891,6 +972,7 @@ void arena_update(const float eye[4][4]) {
                 RwMatrixMultiply(&bone, &RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices[b], &skeleton->pMatrixArray[b]);
                 to_columns(m->bones[b], &bone);
             }
+            if (owners[i]->oid == 0x3039 && owners[i]->light_flags == 0 && atomic->geometry->flags & 8) pose_painted(m);
         }
         if (m->scenery && owners[i]->oid == 0xC01D && mode_of_play == 9) {     /* the power squares: the fighters' lamps too, but the board shows through their pictures */
             static SceneLights lent;
@@ -902,12 +984,16 @@ void arena_update(const float eye[4][4]) {
             for (int k = 0; k < 4; k++) m->bones[0][k][k] = 1;
         }
         if (!m->scenery || owners[i]->light_flags & 0x800) m->lights = own_lights(owners[i], (owners[i]->light_flags & 5) == 4 ? 0 : m->usual_lights);
+        if (in_might && owners[i]->light_flags == 8) {
+            memcpy(struck_lights.fog, scene_lights->fog, sizeof struck_lights.fog); struck_lights.fog_from = scene_lights->fog_from; struck_lights.fog_to = scene_lights->fog_to;
+            m->lights = &struck_lights;
+        }
         if (in_konquest && m->sky) m->lights = &sky_lights;      /* its own light, by the time of day */
         m->glowed_on = (owners[i]->light_flags & 0x1000) != 0;
-        if (owners[i]->light_flags == 0 && atomic->geometry->flags & 8 && !RpSkinGeometryGetSkin(atomic->geometry)) {
+        if (owners[i]->light_flags == 0 && atomic->geometry->flags & 8 && (owners[i]->oid == 0x3039 || !RpSkinGeometryGetSkin(atomic->geometry))) {
             static SceneLights none;        /* no lamp reaches it: only the colours painted on it, such as the ice ball's */
             static SceneLights hazy;        /* the arena's own parts still fade into its fog */
-            int part = owners[i]->oid == 0x1004 || owners[i]->oid == 0x201F;
+            int part = owners[i]->oid == 0x1004 || owners[i]->oid == 0x201F || owners[i]->oid == 0x3039 || in_might;
             memcpy(hazy.fog, scene_lights->fog, sizeof hazy.fog); hazy.fog_from = scene_lights->fog_from; hazy.fog_to = scene_lights->fog_to;
             m->scenery = 1; m->lights = part ? &hazy : &none;
         }
@@ -921,7 +1007,7 @@ void arena_update(const float eye[4][4]) {
                 m->materials[k].pixels = picture->unk04; m->materials[k].width = picture->unk0C; m->materials[k].height = picture->unk10;
                 m->materials[k].sampling = material->texture->filter_flags;
             }
-            if (m->materials[k].shadow && effects == 4) {       /* so does a second layer: lightning puts the pillars' shadows on the Sky Temple's floor */
+            if (m->materials[k].shadow && (effects == 4 || effects == 6)) {       /* so does a second layer: lightning puts the pillars' shadows on the Sky Temple's floor */
                 RwTexture* layer = RpMatFXMaterialGetDualTexture(material);
                 if (layer && layer->raster) {
                     m->materials[k].shadow = layer->raster->unk04; m->materials[k].shadow_width = layer->raster->unk0C; m->materials[k].shadow_height = layer->raster->unk10;
