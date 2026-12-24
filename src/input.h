@@ -17,6 +17,8 @@ int input_usual(int set);                           /* nothing was changed */
 int input_vibration(int player);
 void input_set_vibration(int player, int on);
 
+int input_second(void);                             /* some device is the second player's */
+int input_another(void);                            /* a gamepad that player one does not use */
 int input_look(int player);                         /* LOOK_ of what this player used last */
 int input_pad_look(int player);                     /* the same, but of a gamepad even if a keyboard was used */
 const char* input_pad_name(int player);             /* 0: there is none */

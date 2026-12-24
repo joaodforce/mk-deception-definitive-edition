@@ -1371,60 +1371,6 @@ public:
 
 }
 
-/* SINGLE MATCH behind KOMBAT, below PRACTICE. The lists behind KOMBAT, KONTENT, PROFILES and GAME OPTIONS are one list given other texts;
-   here its fourth line, hidden under KOMBAT until now, is shown there as well. */
-class SingleLine {
-    enum { ONLY_IF = 0x2AF9, SET_NUMBER = 0x2AF8, SET_TEXT = 0x2AFA, VISIBLE = 0x3F0, ENABLED = 0x403, LEAVE_FOR = 0x1389, LIST = 0x238D, KOMBAT = 1, CHOSEN = 0x68, MODE_SINGLE = 30, CHOOSE = 0x3F2, LIGHT_UP = 0x3EC, MODE_ARCADE = 6 };
-    SEObject_t *list = 0, *fourth = 0;
-    SEEvent_t* opens = 0;
-    const SEAction_t *texts[3], *help = 0, *condition = 0, *note = 0, *leave = 0;
-    int count = 0;
-
-    static bool is(const SEAction_t* a, unsigned int type, unsigned int at, size_t value) { return a->actionType == type && a->attrs && a->attrs->count > at && a->attrs->attributes[at]->value == value; }
-    static bool if_in(const SEAction_t* a, size_t list) { return is(a, ONLY_IF, 0, LIST) && is(a, ONLY_IF, 2, list); }
-    static bool gives(const SEAction_t* a, const char* text) { return a->actionType == SET_TEXT && a->attrs && a->attrs->count > 1 && a->attrs->attributes[1]->type == 4 && !strcmp((const char*)a->attrs->attributes[1]->value, text); }
-    void look(SEObject_t* o) {
-        if (o == 0 || (o->typeTag != kScreenTagOBJ && o->typeTag != kScreenTagGROP)) return;
-        for (int i = 0; o->events && i < o->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)o->events->events[i]) for (unsigned int k = 0; k < e->actionCount; k++) {
-            const SEAction_t* a = &e->actions[k];
-            if (gives(a, "arcade_submenu_PRACTICE")) { list = o; opens = e; }
-            if (gives(a, "option_submenu_control") && count < 3) texts[count++] = a;
-            if (gives(a, "button4kontent_text")) fourth = o;
-            if (gives(a, "button1_text")) help = a;
-            if (is(a, LEAVE_FOR, 0, MODE_ARCADE)) { leave = a; for (unsigned int n = 0; n < e->actionCount; n++) { if (if_in(&e->actions[n], KOMBAT)) condition = &e->actions[n]; if (is(&e->actions[n], SET_NUMBER, 0, LIST) && is(&e->actions[n], SET_NUMBER, 1, 0x65)) note = &e->actions[n]; } }
-        }
-        for (int i = 0; o->children && i < o->children->count; i++) look((SEObject_t*)o->children->entries[i]);
-    }
-    static SEAction_t with(const SEAction_t* like, unsigned int at, size_t value) { SEAction_t a = *like; a.attrs = QuitLine::settings_of(like->attrs); a.attrs->attributes[at]->value = value; return a; }
-    /* one more event: if the list is KOMBAT's, these */
-    void add(SEObject_t* o, unsigned int id, const SEAction_t* actions, int n) {
-        SEEvent_t* e = (SEEvent_t*)game_alloc(sizeof *e + n * sizeof(SEAction_t));
-        e->id = id; e->numActions = 1; e->actionCount = 1 + n;
-        e->actions[0] = *condition; e->actions[0].startOfSubAction = 1; e->actions[0].numOfSubActions = n;
-        memcpy(e->actions + 1, actions, n * sizeof *actions);
-        size_t head = (char*)o->events->events - (char*)o->events, was = o->events->count;
-        char* more = (char*)game_alloc(head + (was + 1) * sizeof(void*));
-        memcpy(more, o->events, head + was * sizeof(void*));
-        *(void**)&o->events = more;
-        o->events->events[was] = (ScreenEvent*)e; o->events->count = was + 1;
-    }
-
-public:
-    explicit SingleLine(SEScreen_t* s) {
-        look(s->objects);
-        if (list == 0 || fourth == 0 || count < 3 || help == 0 || condition == 0 || note == 0 || leave == 0) return;
-        bool here = false;
-        for (unsigned int k = 0; k < opens->actionCount; k++) {
-            SEAction_t* a = &opens->actions[k];
-            if (is(a, ONLY_IF, 0, LIST)) here = if_in(a, KOMBAT);
-            if (here && (is(a, VISIBLE, 0, (size_t)fourth) || is(a, ENABLED, 0, (size_t)fourth))) a->attrs->attributes[1]->value = 1;
-        }
-        SEAction_t says[3] = {with(texts[0], 1, (size_t)"SINGLE_MATCH"), with(texts[1], 1, (size_t)"SINGLE_MATCH"), with(texts[2], 1, (size_t)"SINGLE_MATCH")};
-        SEAction_t explains = with(help, 1, (size_t)"SINGLE_MATCH_HELP"), leaves[2] = {with(note, 1, CHOSEN), with(leave, 0, MODE_SINGLE)};
-        add(list, LIGHT_UP, says, 3); add(fourth, LIGHT_UP, &explains, 1); add(fourth, CHOOSE, leaves, 2);
-    }
-};
-
 /* The main menu's PROFILE REQUIRED, which can also say that a gamepad is. Whether something is missing is asked in one place,
    native_menu_refuses, so the line for Konquest leaves the menu in both of its cases instead of asking for a profile itself. */
 static SEText_t* required;
@@ -1512,8 +1458,6 @@ extern "C" char* extra_option_text(const char* name) {
     for (int i = 0; i < VIDEO_OPTIONS; i++) if (!strcmp(name, video_options[i].name)) return (char*)video_options[i].text;
     if (!strcmp(name, "PAUSE_OPTIONS")) return (char*)"OPTIONS";
     if (!strcmp(name, "PAUSE_QUESTS")) return (char*)"QUESTS";
-    if (!strcmp(name, "SINGLE_MATCH")) return (char*)"SINGLE MATCH";
-    if (!strcmp(name, "SINGLE_MATCH_HELP")) return (char*)"One match against\nthe computer";
     if (!strcmp(name, "QUIT_GAME")) return (char*)"QUIT GAME";
     if (!strcmp(name, "MINIGAMES")) return (char*)"MINIGAMES";
     if (!strcmp(name, "MINIGAMES_HELP")) return (char*)"Tests of might and sight";
@@ -1620,7 +1564,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         if (!strcmp(made->names[i], "mc_main")) { ProfileScreens change(*to); change.first(); }
         Places::edges(*to, made->names[i]);
         if (getenv("MKD_DUMP_SCREEN") && !strcmp(made->names[i], getenv("MKD_DUMP_SCREEN"))) { dump_part((SEBaseElement_t*)(*to)->objects, 0); dump_scenes(*to); }
-        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to); SingleLine single(*to); QuitLine::show_online(*to); QuitLine::add(*to); OptionsMenu::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
+        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to); QuitLine::show_online(*to); QuitLine::add(*to); OptionsMenu::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
         game_free(r.seen);
         screen->m_data = *to;
         CreateScreen(screen, *to);

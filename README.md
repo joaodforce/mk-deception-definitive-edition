@@ -71,7 +71,7 @@ With both, everything you see and hear comes from the PS2 disc, except Goro and 
 
 After updating with `git pull`, run steps 3 and 4 again.
 
-The game starts as the original does, with its logos and title. A second player joins on the character select screen by pressing Start.
+The game starts as the original does, with its logos and title. In Versus, a second player joins on the character select screen by pressing Start.
 
 | Option | What it does |
 |---|---|
@@ -150,7 +150,7 @@ To change the buttons, open the controls page in the options of the main menu, o
 
 The keys are those of Mortal Kombat 9 on the PC, with its Tag key picking up weapons.
 
-**Two players.** Every controller and the keyboard belong to player 1 until a second player joins from another one: press Start on it during a fight against the computer, or any button on a two-player select screen. The keyboard is for one player. If a player's controller is lost during a fight, the game pauses.
+**Two players.** Every controller and the keyboard belong to player 1 until a second player joins from another one: in Versus, press Start on it on the character select screen (Space on the keyboard); in Arcade, press Start during a fight; on other two-player screens, any button. The keyboard is for one player. If a player's controller is lost during a fight, the game pauses.
 
 Controllers keep working while another window is in front, and the game goes on. The keyboard and the mouse only count while the game is in front.
 

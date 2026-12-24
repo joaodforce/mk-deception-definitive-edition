@@ -280,7 +280,7 @@ void input_step(int together) {
     }
     Device* k = &device[KEYBOARD];
     k->pressed = k->started = 0;
-    for (int i = 1; i < SDL_SCANCODE_COUNT; i++) if (key_tapped[i]) { k->pressed = 1; if (is_enter(i)) k->started = 1; }
+    for (int i = 1; i < SDL_SCANCODE_COUNT; i++) if (key_tapped[i]) { k->pressed = 1; if (menu ? i == SDL_SCANCODE_SPACE : is_enter(i)) k->started = 1; }     /* in a menu Enter chooses, and that is still player one's */
 
     int taken = hears(), theirs = 0;
     if (second == SECOND_NONE) for (int i = 0; i < DEVICES; i++) device[i].player = 0;
@@ -325,6 +325,9 @@ void input_step(int together) {
     }
 }
 unsigned int input_buttons(int player) { return now[player]; }
+int input_second(void) { for (int i = 0; i < DEVICES; i++) if (device[i].here && device[i].player == 1) return 1; return 0; }
+/* Another gamepad lies ready: the one whose Start button lets somebody join. */
+int input_another(void) { for (int i = 0; i < MOST_PADS; i++) if (device[i].here && i != current[0]) return 1; return 0; }
 
 /* Whether a control outside the game's own buttons is free for something else, such as the texture filter. */
 int input_free_key(int scancode) { prepare(); for (int i = 0; i < KEY_DOES; i++) if (chosen.bound[SET_KEYS][i] == scancode) return 0; return listening < 0; }
