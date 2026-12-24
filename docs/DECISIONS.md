@@ -357,17 +357,32 @@ The original keeps finishing moves out of its move list. We added a page for the
 
 ### Options of our own
 
-Game Options, Gameplay ends with four lines the original does not have, and a fifth on the Apple TV. Reset puts them back to their defaults.
+The original has one page, Gameplay, for everything that is not sound, picture or controller. With our own settings it had 13 lines, so it is now a page for each topic, chosen straight from Game Options:
+
+| Page | Lines |
+|---|---|
+| Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
+| Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
+| Konquest | Waypoints |
+| General | Skip Loading, and Top Shelf on the Apple TV |
+
+- `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
+- It is still the original's page. It shows only the topic's lines, and Reset only resets those. Where and how settings are saved has not changed.
+- The list in Game Options is shared with Kombat, Kontent and Profiles in the main menu, so its lines get events of their own for Game Options (`OptionsMenu` in `src/screens.cpp`). Each says below the list what is behind it, and coming back from a page, its line is chosen again.
+
+These lines are not in the original:
 
 | Line | Default | What it does |
 |---|---|---|
 | Dark Fatalities | On | The original darkens the arena during finishing moves. Off keeps it lit |
 | Skip Loading | Off | On goes through a short black screen in place of the loading pictures, which the original keeps up for a set time |
 | Detailed Tower | On | [The arcade tower with full models](#the-arcade-tower). Off is the original's |
+| Random Tower | Off | [Other opponents each time](#the-arcade-tower). Off keeps the original's 14 towers |
+| Waypoints | On | [Fast travel in Konquest](#konquest) |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
 
-- The lines are copies of the Death Traps line, made when the screen is loaded (`ExtraOption` in `src/screens.cpp`), so they look, sound and light up like the others. The page has the original's eight places, and the options move through them as the player goes up and down, for any number of options. The game's own small arrow, turned, shows where there is more. The water reflects the lowest three lines on the page, as in the original.
+- The lines are copies of the Death Traps line, made when the screen is loaded (`ExtraOption` in `src/screens.cpp`), so they look, sound and light up like the others. A page has the original's eight places. With more lines than that, they move through them as the player goes up and down. The game's own small arrow, turned, shows where there is more. The water reflects the lowest three lines on the page, as in the original.
 - They are saved in places in the profile file that the original leaves at zero, and zero means the default. Older files therefore stay valid.
 
 The Video page set up a television: contrast, brightness, widescreen, progressive scan and the picture's position. The port sets the picture's shape from the window, and the others did nothing, so they are gone. The page now holds four lines: Deep Blacks, off by default, which leaves out the PS2's lighter picture, [CRT Look](#crt-look), [Texture Filter](#texture-filter) and [HDR](#hdr).
@@ -376,6 +391,7 @@ The Video page set up a television: contrast, brightness, widescreen, progressiv
 
 The pause menus of the fights, Chess, Puzzle and Konquest have a line OPTIONS that the original does not have. It opens a page at the side of the paused picture, without the menu's dimming, so each change shows at once.
 
+- It has the same topics as Game Options, as far as they have something to change here: Kombat, Audio, Video and Controls. Back goes from a topic to their list, Start closes it all.
 - It holds what can change in the middle of a game and leaves the game itself as it is: CRT Look, Texture Filter, HDR, Deep Blacks, Blood Level, Dark Fatalities and the five volumes. Without blood there are no fatalities, so the page only goes from Low to Max; None stays in Game Options, and the line is away while it is chosen there.
 - The line is a copy of the menu's last one, and each mode's lines are spread anew (`PauseLine` in `src/screens.cpp`). The page is our own (`src/pauseoptions.c`).
 - The page's window is built from the pause menu's own pieces, which are in memory in every mode: roof, sides, foot, the line under the title, the textured background, the letters and the light behind the chosen line (`src/window.c`). They stand to each other as in the menu and only the straight parts are longer, so Konquest gets its red cloth and the other modes their brown leather and the dragon. The quest list uses the same window.
@@ -393,6 +409,13 @@ The original shows simplified models from Konquest on the tower, and Onaga only 
 - Poses, places and camera are the original's. The poses were made for the simple models' skeleton, so `full_model_bones` in `ladder.c` says which bone is which. Hands are set apart, because the simple models have no fingers.
 - Each fighter's own script says which hair and clothes move, as in a fight. It runs with a stand-in player, so it must not reach for a match (Baraka's blades and Jade's boomerang did).
 - Each stands on a ledge at a different height, so cloth there stops at the wearer's own ledge and not at the arena's floor.
+- Other outfits are set up on copies of joints, made for limbs that come off. Cloth hung there needs the joint that was copied worked out too, or sleeves turn into long stiff rods.
+- **Random Tower** (`draw_random_ladder` in `ladder.c`) draws six different fighters for every new tower. Noob-Smoke and Onaga keep the top two places, and Onaga his arena.
+  - Every other opponent, on average, wears one of their other outfits, Deadly Alliance's included.
+  - The arenas are Deception's and, with that disc, Deadly Alliance's, whose own pictures go on the tower.
+  - It picks from the fighters, outfits and arenas that are open, so whatever is added later takes part by itself. Goro and Shao Kahn, who are on none of the original towers, do too. They have no simple model and always stand there with the full one.
+  - With Detailed Tower off, the simple models only have the usual clothes, also for an opponent who comes in others.
+  - Losing and going on keeps the tower.
 - It adds about 37 MB and one frame of about 80 ms while the screen is black. Drawing takes less than a fight does.
 
 ### The Krypt and Kontent
@@ -462,7 +485,7 @@ The same disc adds fifteen stages to the arena choice, after Deception's own: Ho
 - **Music** is the stage's own: its tune during the rounds, one for the finishing move and one for the end.
 - **Where the fighters start** is that game's: the same side in every stage. They stand as far apart as in Deception's arenas.
 - **Pictures for the arena choice** are not on that disc in a form we use. `tools/stage_pictures.py` takes them with the game itself at the end of a build.
-- **Only by choice.** The arcade ladder and random arenas keep to Deception's, and the stages are not offered online, as the other player may not have the disc.
+- **Only by choice.** The arcade ladder, unless [Random Tower](#the-arcade-tower) is on, and random arenas keep to Deception's, and the stages are not offered online, as the other player may not have the disc.
 
 ### Outfits
 
@@ -487,7 +510,8 @@ Jax and Shang Tsung, who are not in Deception, come from the same disc. They kee
 - **REVERSAL.** The word slides in as it does there.
 - **No hara-kiri without one.** The computer does not try to finish itself with a fighter who has none. That also goes for Deception's own bosses, who fell over instead.
 - **Victory poses, winner's name and shells.** Both have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
-- **No finishing moves yet.** They can be finished, but have no fatality or hara-kiri of their own.
+- **Their own fatality.** Each has the one from Deadly Alliance, with its buttons, animations, camera and sounds. It runs like the third fatality below and is their only one. Shang Tsung's beam and souls and the pieces on the floor are drawn by `src/deadly_fatal.c` with that game's pictures. The large pools of blood are several of Deception's side by side, which makes them a little brighter than there. The time after Shang Tsung's is longer, because the souls keep coming.
+- **No hara-kiri**, as in that game. The computer does not try one with them.
 
 ### A third fatality
 
@@ -529,7 +553,7 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - The map also shows the other realms you have been to, if you unlocked a waypoint there and could leave through the portal at that moment. The Earthrealm of Shujinko's youth is left for good, as in the story.
   - You cannot travel from inside houses, nor from Orderrealm's jail while the story keeps you there.
   - Which ones are unlocked is kept in the story's save, in five bytes that the original leaves unused, so it syncs like the rest.
-  - They are on by default. Waypoints in Game Options, Gameplay turns them off; what you unlocked stays saved.
+  - They are on by default. Waypoints in Game Options, Konquest turns them off; what you unlocked stays saved.
 - **The quest list** is ours too (`src/quests.c`). It is a page with the side quests of each realm, active ones first and finished ones below, opened by QUESTS in Konquest's pause menu or by a button on the map, which starts at the realm the map shows.
   - The game itself already keeps, for each of its "mini missions", whether it was started and whether it was completed, and has a line of text for almost all of them. The page only reads both, so it also knows what an older save has done. `src/quests.inc` says which mission belongs to which realm; three have no text on the disc and got our own words.
   - Only quests somebody has given you are shown. For the rest there is just the count, such as "4 of 9 found".
@@ -676,7 +700,7 @@ If the router does not open the port, the game asks a public STUN server (Google
 - Tests save nothing. `MKD_SAVES=folder` lets them, in a folder of their own. `MKD_WAV=file.wav` keeps the sound a test would have made.
 - `MKD_PROFILE=0` to `7` makes that saved profile player one's from the start. The main menu lets go of it again, as in the original.
 - `MKD_WIN=0` or `1` lets that side win every round, which is the quick way up the tower, also Puzzle Kombat's. `MKD_PUZZLE=place,super` picks one of its six places (-1 for any) and gives the first player that super move.
-- `MKD_LADDER=list,beaten` starts the arcade tower with that one of its 14 lists of opponents and so many of them already beaten.
+- `MKD_LADDER=list,beaten` starts the arcade tower with that one of its 14 lists of opponents and so many of them already beaten. List -1 is a random tower, and `MKD_TOWER="fighter,outfit,arena ..."` puts those on it from the bottom up.
 - `MKD_FINISH=who,kind` ends a test fight quickly with a finishing move: fighter 0 or 1, then 1 or 2 for a fatality and 3 for a hara-kiri. 4 is the third fatality of those who have one. 11 to 14 do the same by pressing the buttons; give the winner to a person then, with `--input`, as a computer would press others.
 - `MKD_CLOSE=1` keeps the loser of such a fight within reach, and `MKD_PICK=1` keeps the first fighter beside the arena's weapon until someone picks it up. With `--shot`, `MKD_SHOTS=60` saves a picture every 60 ticks from then on.
 - `MKD_AT=x,z` keeps the second fighter at that place with the first beside them, until the arena takes over; `x,z,a,b` puts the first on the side a,b. After a space, a second place is for a lower level. `MKD_TRAP=n,obstacle` then sets off function n of the arena's script as if they had touched that obstacle. `MKD_AFTER=tick` leaves both alone until then. The piranhas of Yin Yang Island in the dark are `MKD_AT=-14,0`. The statue in Golden Desert is `MKD_AT="20.3,23 26,-4.5,0,1" MKD_TRAP=231,76`.

@@ -138,13 +138,23 @@ static float p_sign(void) {         /* a button puts it away */
     m.sign = 0;
     return -1;
 }
+static int may_choose(void) { return m.side[0].may || m.side[1].may; }
+
 /* The button of each jar, from the left as they lie on a controller. */
 static unsigned int button_of(int jar) {
     static const unsigned int three[3] = {PAD_1, PAD_2, PAD_4}, all[6] = {PAD_STYLE, PAD_1, PAD_2, PAD_3, PAD_4, PAD_THROW};
     return now->jars == 3 ? three[jar] : all[jar + (now->jars == 4)];
 }
 static float jar_x(int jar) { return (jar - (now->jars - 1) / 2.0f) * 0.3f; }
+/* A finger at x, counted from the middle of the picture: the button of the jar there, and before one may choose, one that goes on. */
+unsigned int sight_tap(float x) {
+    int jar = (int)floorf(x / 100 + now->jars / 2.0f);
+    if (!may_choose()) return PAD_3;
+    return jar >= 0 && jar < now->jars ? button_of(jar) : 0;
+}
+extern int native_style_y;
 static void show_buttons(void) {        /* one row when both hold the same, else one for each with its player's name */
+    if (m.people == 1 && native_style_y) {      /* that: by touch */ string_center_xy(HUD_JARS, 5, "TAP A JAR", screen_width / 2, 78, 0x1C); return; }
     int rows = m.people == 2 && input_look(0) != input_look(1) ? 2 : 1, first = m.side[0].in ? 0 : 1;
     for (int r = 0; r < rows; r++) {
         int p = rows == 2 ? r : first, y = rows == 1 ? 60 : r ? 34 : 74;
@@ -364,7 +374,6 @@ static float p_buttons(void) {      /* goes on while everything else stands stil
     }
     return 1;
 }
-static int may_choose(void) { return m.side[0].may || m.side[1].may; }
 
 static void bank_here(void* r) {}
 float p_sight_mode(void) {

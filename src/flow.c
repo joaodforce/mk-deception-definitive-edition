@@ -91,7 +91,8 @@ static OUTLIVES int together;       /* two computers play this */
 static float shape_now(void) { return together ? 16 / 9.0f : wide; }
 float flow_shape(void) { return wide_screen && !together ? 0 : (float)screen_width / screen_height; }
 int menu_running(void) { return !only_fights && !in_3d; }
-static int might_running(void) { return running == p_might_mode || running == p_sight_mode; }
+int flow_minigame(void) { return running == p_might_mode ? 1 : running == p_sight_mode ? 2 : 0; }
+static int might_running(void) { return flow_minigame() != 0; }
 int flow_place(void) {
     return running == p_attract_mode ? PLACE_TITLE : running == p_krypt_mode ? PLACE_KRYPT : running == p_mk_chess || running == p_mk_chess_continue ? PLACE_CHESS
         : running == p_konquest_mode ? PLACE_KONQUEST : running == p_gamelogic || might_running() || puzzle ? PLACE_FIGHT : PLACE_MENU;
