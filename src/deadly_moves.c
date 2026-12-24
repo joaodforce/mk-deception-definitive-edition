@@ -222,6 +222,12 @@ static void sonya_kick(void) { smoke_on(plyr_obj, am_i_flipped() ? 10 : 11, (Puf
 
 /* ---- which number is which ---- */
 
+/* What a fighter has on him when nobody plays him, on the tower and the chess board. */
+const char* deadly_worn(const PlyrPdata* me) {
+    int who = me->plyr_info->player_index;
+    if (who == KUNG_LAO) { hair(me->tracked_obj.obj, outfit_look(me->plyr_info) == LOOK_DEADLY_2); return hat_place(me); }
+    return who == JAX ? "mkda_jax_gun_back_desc" : 0;
+}
 static void holds(const char* place) { WeaponDefinition* d = gun_place(place); if (d) load_aux_weapon(d); }
 int deadly_moves(int n) {
     static const struct { int fighter, number; void (*what)(void); } calls[] = {

@@ -494,12 +494,21 @@ protected:
 /* The fighters from Deadly Alliance on the character select: a board of eleven by four, a column more at each side of Deception's grid and a
    row below it. Its places are three quarters of their size, so it is no higher than before. The frame is put together from pieces of the
    game's own: its ends in their size, the middle of the roof a little narrower, and for each place the bars around one and its bare stone.
-   src/deadlypage.c has who stands where. The copies come from the first place of the second row. */
-static const float SIZE = 0.75f, HEAD_X = 30, HEAD_Y = 40, BOARD_X = 54.25f, BOARD_Y = 39.5f;        /* of the places, and the first face there and here */
+   src/deadlypage.c has who stands where. The copies come from the first place of the second row.
+   Chess Kombat's screen on the PS2's disc has eight by three places, so three of our 26 fighters had none. It gets the same board; without
+   Deadly Alliance's fighters, one of nine by three. */
+struct GridShape {
+    int cells, columns, rows; float size, head_x, head_y, board_x, board_y;        /* of the places, and the first face there and here */
+    float roof, seam, end, low, tip;        /* where the frame is cut: the right end of the roof's middle, the first picture's end, the frame's right end and lower end; how much higher the roof's ends are cut */
+};
+static const GridShape grid_fight = {27, 11, 4, 0.75f, 30, 40, 54.25f, 39.5f, 480, 514, 642, 201, 7},
+    grid_chess = {24, 11, 4, 0.75f, 29, 33, 20.25f, 32.5f, 420, 513, 566, 193, 0}, grid_chess_small = {24, 9, 3, 528 / 594.0f, 29, 33, 29, 33, 420, 513, 566, 193, 0};
 class WideGrid : LineCopy {
-    enum { CELLS = 27, ADDED = DEADLY_FIGHTERS, LIKE = 9, ACROSS = 66, DOWN_BY = 50, COLUMNS = 11, ROWS = 4, LEFT = 0x3F0, RIGHT = 0x3F1, GO = 0x1F40, IF = 0x2AF9, FOCUS = 0x3F6 };
-    static float column(int n) { int c, r; deadly_place(n, &c, &r); return c; }
-    static float row(int n) { int c, r; deadly_place(n, &c, &r); return r; }
+    enum { MOST = 18, LIKE = 9, ACROSS = 66, DOWN_BY = 50, LEFT = 0x3F0, RIGHT = 0x3F1, GO = 0x1F40, IF = 0x2AF9, FOCUS = 0x3F6 };
+    const GridShape& is;
+    const int CELLS, ADDED;
+    float column(int n) const { int c, r; if (is.columns < 11) return n % 9; deadly_place(n, &c, &r); return c; }
+    float row(int n) const { int c, r; if (is.columns < 11) return n / 9; deadly_place(n, &c, &r); return r; }
     static bool is_frame(const SEBaseElement_t* e) { return e->typeTag == kScreenTagPOLY && ((const SEPoly_t*)e)->textureString && !strcmp(((const SEPoly_t*)e)->textureString, "ps_frameBkgd_Clarge"); }
     static SEObject_t* inside(SEObject_t* o) { return holds(o) && o->children && o->children->count ? (SEObject_t*)o->children->entries[0] : 0; }
     static SEObject_t* grid(SEObject_t* o, int deep = 0) {          /* the object with the frame and the places */
@@ -529,14 +538,14 @@ class WideGrid : LineCopy {
         to->entries[to->count++] = (SEBaseElement_t*)p;
     }
     /* a cursor's place: it lies a little beside its face, by as much as in the original */
-    static void stand(SEObject_t* o, int n, float x, float y) {
+    void stand(SEObject_t* o, int n, float x, float y) const {
         o->transform = again(o->transform, sizeof(SETransform));
-        o->transform->scale.x = o->transform->scale.y = SIZE;
-        o->transform->translation.x = BOARD_X + (column(n) * ACROSS + x) * SIZE;
-        o->transform->translation.y = BOARD_Y + (row(n) * DOWN_BY + y) * SIZE;
+        o->transform->scale.x = o->transform->scale.y = is.size;
+        o->transform->translation.x = is.board_x + (column(n) * ACROSS + x) * is.size;
+        o->transform->translation.y = is.board_y + (row(n) * DOWN_BY + y) * is.size;
     }
     /* "if the number is 26, that place" is the last of a long row of such questions: more follow */
-    void also(SEObject_t* whole, unsigned int id, SEObject_t* const added[ADDED]) {
+    void also(SEObject_t* whole, unsigned int id, SEObject_t* const* added) {
         for (int i = 0; whole->events && i < whole->events->count; i++) {
             SEEvent_t* old = (SEEvent_t*)whole->events->events[i];
             if (old == 0 || old->id != id || old->actionCount < 4) continue;
@@ -557,11 +566,13 @@ class WideGrid : LineCopy {
         }
     }
 public:
-    WideGrid(SEScreen_t* s) : LineCopy(s, 0xFFFFFFFF, 0, "\1", "") {
+    WideGrid(SEScreen_t* s, const GridShape& shape) : LineCopy(s, 0xFFFFFFFF, 0, "\1", ""), is(shape), CELLS(shape.cells), ADDED((shape.columns < 11 ? 27 : DECEPTIONS + DEADLY_FIGHTERS) - shape.cells) {
+        const float SIZE = is.size, HEAD_X = is.head_x, HEAD_Y = is.head_y, BOARD_X = is.board_x, BOARD_Y = is.board_y;
+        const int COLUMNS = is.columns, ROWS = is.rows;
         SEObject_t* whole = grid(s->objects);
         if (whole == 0 || s->animScenes == 0) return;
         SEObject_t* g = inside(whole);
-        SEObject_t *board = 0, *heads = 0, *cells[2] = {0, 0}, *added[2][ADDED];
+        SEObject_t *board = 0, *heads = 0, *cells[2] = {0, 0}, *added[2][MOST];
         for (int i = 1; i < g->children->count; i++) {
             SEObject_t* o = (SEObject_t*)g->children->entries[i];
             if (!holds(o) || o->children == 0) continue;
@@ -607,7 +618,7 @@ public:
             }
             for (int n = 0; n < CELLS + ADDED; n++) {
                 static const unsigned int ways[4] = {LEFT, RIGHT, UP, DOWN};
-                for (int w = 0; w < 4; w++) go((SEObject_t*)cells[user]->children->entries[n], ways[w], deadly_step(n, w));
+                for (int w = 0; w < 4; w++) go((SEObject_t*)cells[user]->children->entries[n], ways[w], native_step(n, w));
             }
             also(whole, user ? 8169 : 8168, added[user]);
         }
@@ -627,34 +638,34 @@ public:
             for (int n = 0; n < CELLS + ADDED; n++) stand((SEObject_t*)cells[user]->children->entries[n], n, x, y);
         }
 
-        /* the frame */
-        enum { L = 26, M = 160, R = 480, SEAM = 514, TOP = 7, FACE = 5 };         /* where it is cut: its left end, the roof's middle, the picture's end */
-        const float T = 35.5f, B = 185.5f, E = 619.5f, END = 642, LOW = 201;        /* where the places begin and end */
-        const float x = BOARD_X - FACE * SIZE, y = BOARD_Y - FACE * SIZE, w = COLUMNS * ACROSS * SIZE, l = x - L, r = x + w - E, d = y - T;
+        /* the frame: x, y and so wide here; what is above the places moves by d, what is below them by b */
+        enum { M = 160, FACE = 5 };         /* the left end of the roof's middle */
+        const float L = HEAD_X - 4, T = HEAD_Y - 4.5f, B = T + 3 * DOWN_BY, E = HEAD_X + CELLS / 3 * ACROSS - 4.5f, R = is.roof, SEAM = is.seam, END = is.end, LOW = is.low, TOP = is.tip, HALF = (T + B) / 2;
+        const float x = BOARD_X - FACE * SIZE, y = BOARD_Y - FACE * SIZE, w = COLUMNS * ACROSS * SIZE, l = x - L, r = x + w - E, d = y - T, b = y + ROWS * DOWN_BY * SIZE - B;
         const SEPoly_t* frame = (const SEPoly_t*)g->children->entries[0]; const SEPoly_t* rest = 0;
         SEElements_t* was = g->children;
         for (int i = 1; i < was->count; i++) if (was->entries[i]->typeTag == kScreenTagPOLY) {
             SEPoly_t* p = (SEPoly_t*)was->entries[i];
             if (rest == 0) rest = again(p, sizeof *p);
-            for (int c = 0; c < 4; c++) p->positions[c].x += r;
+            for (int c = 0; c < 4; c++) { p->positions[c].x += r; p->positions[c].y += d; }
         }
         if (rest == 0) return;
-        SEElements_t* all = (SEElements_t*)game_alloc(list_size(was) + (COLUMNS * ROWS + 12) * sizeof(void*));
+        SEElements_t* all = (SEElements_t*)game_alloc(list_size(was) + (COLUMNS * ROWS + 14) * sizeof(void*));
         all->count = 0;
         const float at = HEAD_X + ACROSS - FACE, down = HEAD_Y + DOWN_BY - FACE;
         for (int n = 0; n < COLUMNS * ROWS; n++) {
             float cx = x + n % COLUMNS * ACROSS * SIZE, cy = y + n / COLUMNS * DOWN_BY * SIZE;
             piece(all, frame, at, down, at + ACROSS, down + DOWN_BY, cx, cy, cx + ACROSS * SIZE, cy + DOWN_BY * SIZE);
         }
-        piece(all, frame, frame->positions[0].x, TOP, L, LOW, frame->positions[0].x + l, TOP + d, x, LOW + d);
         for (int k = 0; k < 2; k++) {
-            float t = k ? B : TOP, b = k ? LOW : T;
-            piece(all, frame, L, t, M, b, x, t + d, M + l, b + d);
-            piece(all, frame, M, t, R, b, M + l, t + d, R + r, b + d);
-            piece(all, frame, R, t, SEAM, b, R + r, t + d, SEAM + r, b + d);
-            piece(all, rest, SEAM, t, E, b, SEAM + r, t + d, E + r, b + d);
+            float t = k ? B : TOP, e = k ? LOW : T, by = k ? b : d, from = k ? HALF : TOP, to = k ? LOW : HALF, half = y + ROWS * DOWN_BY * SIZE / 2;
+            piece(all, frame, frame->positions[0].x, from, L, to, frame->positions[0].x + l, k ? half : from + d, x, k ? to + b : half);
+            piece(all, rest, E, from, END, to, E + r, k ? half : from + d, END + r, k ? to + b : half);
+            piece(all, frame, L, t, M, e, x, t + by, M + l, e + by);
+            piece(all, frame, M, t, R, e, M + l, t + by, R + r, e + by);
+            piece(all, frame, R, t, SEAM, e, R + r, t + by, SEAM + r, e + by);
+            piece(all, rest, SEAM, t, E, e, SEAM + r, t + by, E + r, e + by);
         }
-        piece(all, rest, E, TOP, END, LOW, E + r, TOP + d, END + r, LOW + d);
         for (int i = 2; i < was->count; i++) all->entries[all->count++] = was->entries[i];
         g->children = all;
     }
@@ -1608,7 +1619,8 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         *to = r.screen();
         if (!strcmp(made->names[i], "op_options")) add_options(*to);
 #ifdef MKD_PS2
-        if (deadly_here() && (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_practice"))) WideGrid wide(*to);
+        if (deadly_here() && (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_practice"))) WideGrid wide(*to, grid_fight);
+        if (!strcmp(made->names[i], "bg_player_select")) WideGrid wide(*to, deadly_here() ? grid_chess : grid_chess_small);
         if (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_arena") || !strcmp(made->names[i], "p_practice")) { usual_back((*to)->objects, false); usual_back((*to)->objects, true); }
 #endif
         if (!strcmp(made->names[i], "pp_view_profile")) { ProfileScreens change(*to); change.view(); }

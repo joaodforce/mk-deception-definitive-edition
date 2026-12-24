@@ -14,6 +14,7 @@ int deadly_here(void);                                  /* whether tools/deadly_
 enum { DECEPTIONS = 27, DEADLY_FIGHTERS = 15 };          /* places on the character select: those of its own table, then theirs */
 int deadly_ready(int which);                            /* the number of the nth of them as a fighter; -1: not in the game yet */
 void deadly_place(int place, int* column, int* row);    /* where a place is on the board */
+int native_step(int place, int way);                     /* pselect.c: the same, also without them */
 int deadly_step(int place, int way);                    /* the place beside it: 0 left, 1 right, 2 up, 3 down */
 void deadly_says(int which);                            /* the announcer, by the number of a sound in Deadly Alliance */
 int deadly_wins(const struct PlyrPdata* who);            /* the announcer says who won; 0: he is not one of them */
@@ -23,6 +24,7 @@ void deadly_caught(void);                               /* the running fighter h
 enum { DEADLY_NAME = 0x20000 };                         /* in place of a sound's number there: deadly_says */
 struct RwTexture; struct RwTexture* deadly_to_come(int slot, int which);
 struct RwTexture* deadly_picture(int slot, const char* name);     /* one of theirs as the select screen shows it; 0: not theirs */
+struct RwTexture *deadly_standing(int slot, const char* name), *deadly_portrait(int fighter);        /* the same for Chess Kombat; the second may change the current file */
 /* the fatalities of the fighters who are in both games: src/deadly_fatal.c */
 enum { THIRD_FATALITY = 4, FATALITY_SLOT = 0x7E00 };    /* what g_game_info.field_200 is during one; where src/sections.c has its files */
 struct AnimScript; struct MkProc; struct AnimPdata; struct PlyrInfo;

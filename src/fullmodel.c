@@ -8,6 +8,7 @@
 #include "game/game_info.h"
 #include "game/plyr.h"
 #include "game/plyr_globals.h"
+#include "game/weapon.h"
 #include "math/gxMat.h"
 #include "runtime/anim_api.h"
 #include "runtime/anim_api_ext.h"
@@ -82,6 +83,17 @@ static void hang_from_parent(MkBone* bone) {
 }
 
 extern AnimPdata* plyr_anim_pdata;
+extern WeaponDefinition* gun_place(const char* name);
+extern const char* deadly_worn(const PlyrPdata* me);
+
+/* What a fighter from Deadly Alliance has on him besides his clothes: Kung Lao's hat, the gun on Jax's back. */
+static void wears(int place, const char* what) {
+    WeaponDefinition* where = what ? gun_place(what) : 0;
+    MkObj* thing = where ? load_weapon_from_slot(native_weapon(where), FULL_MODEL_SLOT + place) : 0;
+    if (thing == 0) return;
+    plyr_aux_weapon_grab(plyr_pdata, thing);
+    thing->flags.hidden = 0;
+}
 
 /* Hair and clothes move, as the fighter's own script says. */
 void full_model_dress(int place, MkObj* object, AnimPdata* animation, FighterRuntimeData* data, PlyrInfo* info) {
@@ -156,6 +168,7 @@ void full_model_dress(int place, MkObj* object, AnimPdata* animation, FighterRun
         cmdscript_execute(script);
     }
     outfit_dress();
+    if (deadly) wears(place, deadly_worn(wearer));
     info->pdata = 0;
     active_cmdscript = previous_script;
     plyr_pdata = previous_player;
