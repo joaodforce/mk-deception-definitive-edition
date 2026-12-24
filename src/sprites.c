@@ -384,7 +384,7 @@ void sprites_gather(void) {
     particles_gather();
     blend_from = 5; blend_to = 6;
     render_2d_objs(0);
-    { extern void outfits_draw(void); outfits_draw(); }
+    { extern void outfits_draw(void), yellow_names_draw(void); outfits_draw(); yellow_names_draw(); }
     controls_draw();
     pause_options_draw();
     quests_draw();

@@ -29,6 +29,9 @@
 #include "scene.h"
 #include "runtime/outlive.h"
 #include "game/pselect.h"
+#include "runtime/fonts.h"
+#include "game/plyr_globals.h"
+#include "libmkparticle/pfxfont.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -672,6 +675,26 @@ void outfits_draw(void) {
             page_sign(sign, NAME_END[1] + 9, LINE, 20);
             line_words(says, NAME_END[1] + (sign ? 22 : 0), 0, mine ? 235 : 160);
         }
+    }
+}
+/* Deadly Alliance's fighters keep that game's yellow names. Its letters are in this game too, on the life bars; pselect_get_player_name
+   leaves the usual name out. */
+extern int screen_height;
+void yellow_names_draw(void) {
+    enum { LETTERS = 5 };
+    static const float LINE_AT = 278, SIZE = 1.45f;
+    if (!fighters_shown()) return;
+    for (int i = 0; i < 2; i++) {
+        int fighter = native_outfit_shown(i);
+        if (!deadly_fighter(fighter) || mode_of_play == 4 && choosing(menu_player + 1) != i) continue;
+        PfxFontSlot* font = &font_table[LETTERS].slot;
+        if (font->face == 0) return;
+        PfxFontString s;
+        pfxfont_string_init(&s); pfxfont_string_set(&s, font, global_player_data[fighter].name, 0, 0);
+        float (*m)[4] = (float (*)[4])s.transform->elements, wide = s.width * SIZE;
+        m[0][0] = m[1][1] = SIZE;
+        pfxfont_begin_render(); pfxfont_string_render(&s, (i ? NAME_END[1] : NAME_END[0] - wide) + (screen_width - 640) / 2, screen_height - LINE_AT); pfxfont_end_render();
+        pfxfont_string_cleanup(&s);
     }
 }
 int outfits_under(float x, float y) {

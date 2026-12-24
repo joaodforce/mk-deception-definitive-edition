@@ -518,6 +518,12 @@ unsigned int pointer_usual_back(void) { return BACK_BUTTON; }
 /* ---- the outfits on the character select: src/outfits.c ---- */
 
 unsigned int pointer_outfit_button(void) { return BACK_BUTTON == PAD_1 ? PAD_4 : PAD_1; }      /* the one beside the button that goes back; X on an Xbox gamepad either way */
+int fighters_shown(void) {         /* the character select is on, also under the window of something else */
+    ScreenMgr* m = native_screens();
+    if (!screen_open()) return 0;
+    const char* name = m->m_stack[m->m_activeCount]->GetName();
+    return !strcmp(name, "p_select") || !strcmp(name, "p_practice");
+}
 int pointer_on_fighters(int user) {
     ScreenMgr* m = native_screens();
     if (!screen_open() || m->m_eventsEnabled == 0) return 0;
