@@ -16,7 +16,7 @@ LIMBS = [0x1010, 0x1019, 0x1015, 0x1011, 0x1018, 0x1014, 0x100F, 0x1008, 0x1005,
 TORSO, PELVIS = 14, 13
 HANGS_ON = {12: 13, 9: 13, 11: 12, 10: 11, 8: 9, 7: 8, 3: 14, 6: 14, 0: 14, 2: 3, 1: 2, 5: 6, 4: 5}
 
-def convert(tool, load, program):       # -> what goes into outfits.ssf: for each outfit both colours, then the pictures of the character select
+def shaper(tool):                       # -> costume, below, and how a material names a picture; tools/deadly_fighters.py has use for them too
     new = tool.NEW
     chunk = lambda kind, x: struct.pack('<3I', kind, len(x), new) + x
     def split(b):
@@ -34,11 +34,11 @@ def convert(tool, load, program):       # -> what goes into outfits.ssf: for eac
             world.append((m, t)); extra = [x for kind, x in split(parts[1 + i][1]) if kind == 0x11E]
             number, nodes = struct.unpack_from('<4x2i', extra[0]) if extra else (None, 0)
             ids.append((number, parent))
-            if nodes: order = [struct.unpack_from('<i', extra[0], 20 + 12 * k)[0] for k in range(nodes)]
+            if nodes: order = [struct.unpack_from('<i', extra[0], 20 + 12 * k)[0] & 0xFFFF for k in range(nodes)]
         return world, ids, order
-    def costume(x):
+    def costume(x, ready=False):
         """One shape of all its parts, as each Deception outfit is, and every triangle under the number of the part of the body it goes with, so that it can come off with it."""
-        parts = split(split(tool.chunks(x[8:]))[0][1]); shapes = split(parts[2][1])[1:]; atomic = next(x for kind, x in parts if kind == 0x14)
+        parts = split(split(x[8:] if ready else tool.chunks(x[8:]))[0][1]); shapes = split(parts[2][1])[1:]; atomic = next(x for kind, x in parts if kind == 0x14)
         world, ids, order = skeleton(parts[1][1]); frame = {number: i for i, (number, _) in enumerate(ids) if number is not None}; at = [world[frame[n]][1] for n in order]
         def limb(number):
             while number not in LIMBS:
@@ -121,6 +121,10 @@ def convert(tool, load, program):       # -> what goes into outfits.ssf: for eac
                 + chunk(0x14, atomic) + chunk(3, b''))
         return x[:8] + chunk(0x10, body), b''.join(struct.pack('<2I', *d) for d in depth)
 
+    return costume, name
+
+def convert(tool, load, program):       # -> what goes into outfits.ssf: for each outfit both colours, then the pictures of the character select
+    costume, name = shaper(tool)
     effects = tool.members(load('gameart.ssf')[0][1])[1]; art = [tool.members(x)[1] for kind, x in load('pselart.ssf') if x[:4] == b' CES']; out, pictures = [], []
     for n, (file, title, (page, first), table, rows, *faces) in enumerate(OUTFITS):
         parts = load(file + '.ssf'); shared = tool.members(parts[2][1])[1]

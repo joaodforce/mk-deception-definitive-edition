@@ -11363,7 +11363,7 @@ index 65b3a807..7c91bc75 100644
 +}
 +#endif
 diff --git a/src/runtime/mk_obj.c b/src/runtime/mk_obj.c
-index f0a5710e..b2eb5861 100644
+index f0a5710e..ec94845f 100644
 --- a/src/runtime/mk_obj.c
 +++ b/src/runtime/mk_obj.c
 @@ -433,12 +433,31 @@ void obj_get_ang_vel(MkObj* obj, Vec* out) {
@@ -11443,26 +11443,22 @@ index f0a5710e..b2eb5861 100644
      if (get_player_number(obj) == 0) {
          if (g_game_info.plyr0.pdata->sidekick_active != 0) {
              return 0x400;
-@@ -3421,6 +3451,18 @@ static void _move_bones_from_obj_to_limbobj(
+@@ -3421,6 +3451,14 @@ static void _move_bones_from_obj_to_limbobj(
  
  
  
 +#ifdef MKD_NATIVE
-+/* Deadly Alliance's models, and Deception's own unfinished ones, are of one piece: only their first bone names a limb. */
++/* Deception's own unfinished fighters are of one piece: past their first bone none names a limb. */
 +static int in_one_piece(const MkObj* obj) {
-+    unsigned int i;
-+    for (i = 0; i < obj->bone_count; i++) {
-+        const MkBone* bone = obj->bones[i];
-+        if (bone != 0 && bone->parent_matrix != 0 && bone->limb_id >= 0 && bone->limb_id != 13 && bone->limb_id != 15) return 0;
-+    }
-+    return 1;
++    const MkBone* head = obj->bone_count > 16 ? obj->bones[16] : 0;
++    return head != 0 && head->limb_id == 15;
 +}
 +#endif
 +
  MkObj* obj_sever_limb(
      MkObj* obj, int limb, Vec* limb_velocities, int include_children) {
      MkObj* source;
-@@ -3452,6 +3494,9 @@ MkObj* obj_sever_limb(
+@@ -3452,6 +3490,9 @@ MkObj* obj_sever_limb(
      unsigned int i;
  
      source = obj;
@@ -11472,7 +11468,7 @@ index f0a5710e..b2eb5861 100644
      player = 0;
      if (source->oid == 0x1001) {
          player = &g_game_info.plyr0;
-@@ -3597,9 +3642,9 @@ MkObj* obj_sever_limb(
+@@ -3597,9 +3638,9 @@ MkObj* obj_sever_limb(
                      "ARMCHAIN", player->plyr_num,
                      severed_type, 0);
                  if (chain != 0) {
@@ -11484,7 +11480,7 @@ index f0a5710e..b2eb5861 100644
                      };
                      ClothInitEntry chain_cloth[6] = {
                          {0x0C, 0.25f, 0.5f, 0.7f, 0.0f, 0.0f, 0.0f, 0.0f,
-@@ -3724,7 +3769,7 @@ static void xfer_bone_tree_from_obj_to_limb_obj(int bone_index, MkBone *parent,
+@@ -3724,7 +3765,7 @@ static void xfer_bone_tree_from_obj_to_limb_obj(int bone_index, MkBone *parent,
  
  static inline void scan_tree_to_xfer_bone_tree_from_obj_to_limb_obj(
      MkObj* source_arg, MkObj* limb_arg, int limb_id) {
@@ -11493,7 +11489,7 @@ index f0a5710e..b2eb5861 100644
      unsigned int count;
      MkBone* bone;
      unsigned int read_index;
-@@ -3950,12 +3995,21 @@ MkPtr* insert_particle_mkobj(MkObj* obj) {
+@@ -3950,12 +3991,21 @@ MkPtr* insert_particle_mkobj(MkObj* obj) {
      return mk_insert(&obj->hdr, &particle_mkobj_list);
  }
  
