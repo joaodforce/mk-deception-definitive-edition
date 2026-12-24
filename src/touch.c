@@ -46,12 +46,14 @@ static int buttons(Button* b) {
     }
     b[n++] = (Button){SIGN_1, PAD_1, x - gap, y, LARGE}; b[n++] = (Button){SIGN_3, PAD_3, x, y + gap, LARGE}; b[n++] = (Button){SIGN_4, PAD_4, x + gap, y, LARGE};
     b[n++] = (Button){SIGN_2, PAD_2, x, y - gap, LARGE};
-    b[n++] = (Button){SIGN_BLOCK, PAD_BLOCK, right - 33, below - 33, 33};
+    if (layout != TOUCH_SIGHT) b[n++] = (Button){SIGN_BLOCK, PAD_BLOCK, right - 33, below - 33, 33};
+    if (layout == TOUCH_MIGHT) return n;        /* it strikes, and the others gather strength */
     b[n++] = (Button){SIGN_THROW, PAD_THROW, x - gap - 50, y + gap - 3, SMALL};
     b[n++] = (Button){SIGN_STYLE, PAD_STYLE, right - 33, y - gap - 7, SMALL};
     if (weapon_for) b[n++] = (Button){SIGN_PICK_UP, PAD_ITEM, x - gap - 50, y - gap + 3, SMALL};
     return n;
 }
+static bool with_stick(void) { return layout != TOUCH_MIGHT && layout != TOUCH_SIGHT; }
 static void stick_home(void) { stick_at[0] = SDL_max(safe[0] + 9, 40) + STICK - (layout == TOUCH_PUZZLE ? 10 : 0); stick_at[1] = height - (height > 600 ? 158 : 115); }
 static void pause_at(float at[2]) { at[0] = width / 2; at[1] = height - 32; }
 static void back_at(float at[2]) { at[0] = SDL_max(safe[0], 16) + PAUSE; at[1] = SDL_max(safe[1], 16) + PAUSE + (layout == TOUCH_CHESS ? 44 : 0); }      /* there the player's name is in the corner */
@@ -123,7 +125,7 @@ static void down(Finger* f) {
     if (!shown) { f->use = FREE; return; }
     bool taken = false;
     for (int i = 0; i < FINGERS; i++) taken |= fingers[i].use == ON_STICK;
-    if (!taken && f->x < width * 0.36f && f->y > height * 0.3f) {
+    if (with_stick() && !taken && f->x < width * 0.36f && f->y > height * 0.3f) {
         f->use = ON_STICK;
         if (layout == TOUCH_KONQUEST) { stick_at[0] = SDL_max(f->x, safe[0] + STICK / 2); stick_at[1] = f->y; } else stick_home();
         tapped |= directions();
@@ -181,7 +183,7 @@ void touch_step(int gamepad) {
     layout = touch_layout();
     weapon_for = layout != TOUCH_FIGHT ? 0 : weapon_near() ? 20 : SDL_max(weapon_for - 1, 0);
     menu_shown = (layout == TOUCH_MENU || layout == TOUCH_CHESS) && flow_place() != PLACE_TITLE && flow_place() != PLACE_KRYPT && !pointer_no_back();      /* the Krypt has its own sign for it */
-    shown = !gamepad && (layout == TOUCH_FIGHT || layout == TOUCH_PUZZLE || layout == TOUCH_KONQUEST);
+    shown = !gamepad && (layout == TOUCH_FIGHT || layout == TOUCH_PUZZLE || layout == TOUCH_KONQUEST || !with_stick());
     if (gamepad) was_shown = false; else if (shown) was_shown = true;
     skips = !gamepad && layout == TOUCH_TALK && touch_skips();
     if (layout != TOUCH_TALK) skipping = 0;
@@ -256,8 +258,8 @@ int touch_signs(TouchSign* to, int most) {
         float x = fingers[i].x - stick_at[0], y = fingers[i].y - stick_at[1], far = hypotf(x, y), most_far = STICK - KNOB + 12, k = far > most_far ? most_far / far : 1;
         knob[0] += x * k; knob[1] += y * k;
     }
-    if (shown) sign(to, &n, most, SIGN_STICK, stick_at[0], stick_at[1], STICK, 0, 0.8f);
-    if (shown) sign(to, &n, most, SIGN_KNOB, knob[0], knob[1], KNOB, 0, 0.8f);
+    if (shown && with_stick()) sign(to, &n, most, SIGN_STICK, stick_at[0], stick_at[1], STICK, 0, 0.8f);
+    if (shown && with_stick()) sign(to, &n, most, SIGN_KNOB, knob[0], knob[1], KNOB, 0, 0.8f);
     for (int i = 0; i < count; i++) {
         int pressed = b[i].sign == SIGN_RUN && running;
         for (int k = 0; k < FINGERS; k++) pressed |= fingers[k].use == ON_BUTTONS && fingers[k].button == b[i].sign && b[i].sign != SIGN_RUN;

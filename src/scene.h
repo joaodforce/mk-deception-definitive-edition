@@ -82,7 +82,8 @@ void sprite_pixels(int which, const unsigned char* pixels, int width, int height
 void sprites_gather(void);
 void sprites_behind(void);
 void screen_shape(float wide_over_high);
-enum { TOUCH_MENU, TOUCH_FIGHT, TOUCH_PUZZLE, TOUCH_KONQUEST, TOUCH_CHESS, TOUCH_TALK, TOUCH_WATCH };      /* the last two: somebody speaks, a finishing move is shown */
+enum { TOUCH_MENU, TOUCH_FIGHT, TOUCH_PUZZLE, TOUCH_KONQUEST, TOUCH_CHESS, TOUCH_TALK, TOUCH_WATCH, TOUCH_MIGHT, TOUCH_SIGHT };      /* TALK, WATCH: somebody speaks, a finishing move is shown */
+int flow_minigame(void);                            /* 1 Test Your Might, 2 Test Your Sight */
 int konquest_display(void);                  /* fight.c: the compass and the calendar are shown */
 int touch_layout(void);                     /* fight.c: what buttons there are to touch now */
 int touch_skips(void);                      /* in a talk: the main button ends it now */
