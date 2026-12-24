@@ -7,3 +7,4 @@ void deadly_call(int number);
 enum { OWN_REACTIONS = 315 };
 struct ReactionXferAddress;
 const struct ReactionXferAddress* deadly_reactions(const struct ReactionXferAddress* own);
+int deadly_voice(const struct PlyrPdata* who, int asked, unsigned int* handle);       /* 0: he is not one of them */

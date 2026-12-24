@@ -10,6 +10,7 @@
 #include "game/constrain.h"
 #include "game/ejb.h"
 #include "game/konquest_missions.h"
+#include "game/settings.h"
 #include "game/fx.h"
 #include "game/ground_fx.h"
 #include "game/plyr.h"
@@ -86,7 +87,43 @@ static float leave(int ticks, int attacks, int input, int block, int a, int b) {
     plyr_pdata->blocking_disable_tick_1 = block; plyr_pdata->script_exit_args[1] = a; plyr_pdata->script_exit_arg_2 = b;
     return go(j_exit_6);
 }
-static void noise(int old) { (void)old; }           /* a sound by its number in Deadly Alliance */
+
+/* ---- sounds: the bank that tools/deadly_fighters.py makes has all that the two shout, then what belongs to their moves ---- */
+extern unsigned int mslBankPlayVolPanPitch(void* bank, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags);
+extern void mslBankLoadAsync(void* system, unsigned int flags, char* file, void* response), sound_of_setting(int which, float share);
+enum { VOICES = 117, JAX_SOUNDS = 2 * VOICES, SHANG_SOUNDS = JAX_SOUNDS + 33 };
+static unsigned int heard(int id, int setting, float volume) {
+    static void* bank; static int asked;
+    if (!asked) {
+        static struct { void (*callback)(void*); int status; void* result; } response;
+        asked = 1; mslBankLoadAsync(0, 0, "da_fighters.msb", &response); bank = response.status ? 0 : response.result;
+    }
+    if (bank == 0) return 0;
+    sound_of_setting(setting, volume);
+    return mslBankPlayVolPanPitch(bank, id, -1, 1, volume * game_settings.volume[setting], 0, 1, 1);
+}
+static void noise(int old) {                        /* a sound by its number in Deadly Alliance */
+    static const unsigned char jax[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 16, 17, 18, 20, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}, shang[] = {0, 1, 2, 10, 11, 12, 13, 14, 15, 16, 17};
+    if (old >= 99 && old < 124) heard(JAX_SOUNDS + jax[old - 99], 3, 1);
+    else if (old >= 309 && old < 320) heard(SHANG_SOUNDS + shang[old - 309], 3, 1);
+}
+/* Deception asks for a shout by its number, one of 92 that stand in groups: the first and last of each, then what Deadly Alliance has for it. */
+static const unsigned char shouts[][8] = {
+    {1, 5, 0, 1, 2, 3, 4, 255}, {6, 9, 15, 16, 17, 18, 255}, {10, 12, 20, 21, 22, 255}, {13, 17, 25, 26, 27, 28, 255}, {18, 21, 30, 31, 32, 33, 60, 255},
+    {22, 24, 35, 36, 37, 255}, {25, 27, 40, 41, 42, 255}, {28, 31, 25, 26, 27, 28, 255}, {32, 33, 100, 101, 255}, {34, 35, 40, 41, 42, 255},
+    {36, 37, 65, 66, 75, 255}, {38, 39, 70, 71, 80, 255}, {40, 41, 85, 86, 255}, {43, 44, 90, 91, 255}, {46, 48, 95, 96, 97, 255}, {49, 50, 100, 101, 255},
+    {51, 52, 105, 106, 255}, {53, 56, 110, 111, 255}, {67, 70, 100, 101, 255}, {71, 72, 115, 255},
+};
+int deadly_voice(const PlyrPdata* who, int asked, unsigned int* handle) {
+    int first = who->character_id == JAX ? 0 : who->character_id == SHANG_TSUNG ? VOICES : -1;
+    if (first < 0) return 0;
+    *handle = 0;
+    for (int i = 0; i < (int)(sizeof shouts / sizeof *shouts); i++) if (asked >= shouts[i][0] && asked <= shouts[i][1]) {
+        int n = 0; while (n < 5 && shouts[i][2 + n] != 255) n++;
+        *handle = heard(first + shouts[i][2 + (asked - shouts[i][0]) % n], 4, 0.9f); break;
+    }
+    return 1;
+}
 
 static void deadly_soul(MkObj* from);
 
@@ -501,5 +538,5 @@ static float x_gun(void) {
 /* What the scripts call by a number, in the places that Deception left empty. */
 void deadly_call(int n) {
     if (n == 14) fireballs_close(); else if (n == 15) fireballs_go(); else if (n == 31) forward_zap(); else if (n == 32) fireballs_far();
-    else if (n == 45) gun_start(); else if (n == 47) soul_steal();
+    else if (n == 45) gun_start(); else if (n == 47) soul_steal(); else if (n >= 1000) noise(n - 1000);
 }

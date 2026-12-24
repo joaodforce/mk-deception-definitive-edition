@@ -5,7 +5,7 @@ attack's speed, reach, damage and combinations are rewritten word for word in De
 the old game while playing. Both fighters get files of their own, so whoever shares a style with them keeps the usual one."""
 import bisect, os, re, struct, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from deadly_alliance import Iso, members, animation, picture, chunks, stop
+from deadly_alliance import Iso, members, animation, picture, chunks, stop, sounds
 from mko import Files, Script, Section, FUNCTION, NAMES, put, u32
 
 # ---- the GameCube disc ----
@@ -122,8 +122,9 @@ class Convert:
             elif f == '_random_voice': a = [VOICE[a[0]]]
             elif f == '_shake_hit_voice': a[3] = VOICE[a[3]]
             elif f == '_snd_req':
-                if a[0] not in SOUND: continue
-                a = [SOUND[a[0]]]
+                if a[0] in SOUND: a = [SOUND[a[0]]]
+                elif 99 <= a[0] < 124 or 309 <= a[0] < 320: f, a = '_ejb_call', [1000 + a[0]]     # one of their own
+                else: continue
             elif f == '_player_impale': f, a = '_ejb_call', [25]           # with the weapon in the fighter's hand; where it goes in is in the weapon's data
             elif f == '_ejb_call' and 38 <= a[0] <= 42: continue      # what Jax says in his ending
             elif f == '_exit_4': f = '_exit_6'; a = [a[0], a[1], a[1], a[1], a[2], a[3]]
@@ -290,5 +291,8 @@ def main():
         s.items += [[3, b'WP_STRAIGHTSWORD_000', picture(art[24][1])], [3, b'STRAIGHTSWORD_TRAIL_000', picture(art[25][1])]] + [[2, n, picture(art[i][1])] for n, i in ((b'DA_FIRE', 19), (b'DA_GLOW', 20), (b'DA_SOUL', 22))]
         return s.bytes()
     files.change(here, {'mkda_shang.mko': lambda d: mine, 'sh_mkda_shang.sec': sword}, add); files.save()
+    if two:                                         # what they shout, then the sounds of their moves, numbered as src/deadly.c does
+        b = iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')); wanted = [(bank, i) for bank, n in ((72, 117), (71, 117), (25, 33), (40, 18)) for i in range(n)]
+        open(sys.argv[4] + '/sound/da_fighters.bank', 'wb').write(sounds(b, wanted))
     print('reactions not found:', jax.reactions.lost | shang.reactions.lost)
 if __name__ == '__main__': main()
