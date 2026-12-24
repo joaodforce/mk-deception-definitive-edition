@@ -25,6 +25,7 @@
 #include <string.h>
 
 extern int get_num_puis(void), get_konq_profile_value(int type, int index), get_konquest_game_mode(void);
+extern int is_character_unlocked_in_profile(int character, int alternate);
 extern MkObj* konquest_hero(void);
 extern ScreenObj* konquest_map_mark(const char* name, float x, float z, float size, int layer);       /* on the map that is up */
 extern void enable_trigger(struct KonquestTriggerDefinition* definition, int state);
@@ -47,7 +48,7 @@ static KonquestNpc* person(const char* name) {
 }
 
 /* ---- treasure ---- */
-enum { AFTER = 1, KENSHI, EARLY };      /* when the story is over; when he is unlocked; before the kamidogu of Chaosrealm is brought back */
+enum { AFTER = 1, KENSHI, EARLY, KENSHI_CHEST = 340 };      /* when the story is over; when he is unlocked; before the kamidogu of Chaosrealm is brought back */
 static const struct Treasure { int region, bit; float x, z; int when, weekday, day, from, to, twin; } treasure[] = {
 #include "treasure.inc"
 };
@@ -164,6 +165,7 @@ const char* gate_words(int i) { return i == GATE ? "Enter the village" : "Leave 
 int gate_before_him(void) {
     MkObj* hero = konquest_hero();
     if (!hero) return -1;
+    if (konquest_pdata->region_index == 2 && is_character_unlocked_in_profile(12, 0) && !has(KENSHI_CHEST) && hypotf(-233.3f - hero->pos.value.x, 60.5f - hero->pos.value.z) < 3) return -1;     /* a chest before the gate, which the same button opens */
     for (int i = 0; i < GATES; i++) {
         if (doors[i].region != konquest_pdata->region_index || hypotf(doors[i].x - hero->pos.value.x, doors[i].z - hero->pos.value.z) > doors[i].reach) continue;
         if (i == 0 ? gate_on() && gate_been(1) : gate_been(2)) return GATE + i;       /* the way out is there whatever the setting says */
