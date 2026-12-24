@@ -2,6 +2,7 @@
    did in its own code: which buttons lead to the special moves, and the moves that are more than an animation. */
 #include "tables.h"
 #include "deadly.h"
+#include "flames.h"
 #include "game/game_info.h"
 #include "game/moves.h"
 #include "game/anim_tables.h"
@@ -69,8 +70,17 @@ static unsigned int jax_1[] = {0, OWN_SCRIPT | 30, 7, DOWN, TOWARDS, NONE}, jax_
 static float x_gun(void);
 static unsigned int jax_4[] = {0, 0x01000000 | 27, 0, AWAY, TOWARDS, NONE};       /* the one that is not a script */
 
+static void scan_fatality(int button) {     /* the third fatality of those who are in both games */
+    static unsigned int list[10];
+    int way[12]; float to;
+    if (deadly_fatality_inputs(plyr_pdata->character_id, way, &to) != button - 1) return;
+    list[0] = 0x3FFFFFFE; list[1] = 0x01000000 | 50; list[2] = (unsigned int)(uintptr_t)do_my_3rd_fatality;
+    for (int i = 0; i < 4; i++) list[3 + i] = 0x80000000 | way[i];
+    list[7] = NONE;
+    scan_switch_sequences(list);
+}
 void deadly_scan(int button) {
-    if (!deadly_style(plyr_pdata)) return;
+    if (!deadly_style(plyr_pdata)) { scan_fatality(button); return; }
     unsigned int* list = 0;
     if (plyr_pdata->character_id == JAX) list = button == 1 ? jax_1 : button == 3 ? jax_3 : button == 4 ? jax_4 : 0;
     jax_4[2] = (unsigned int)(uintptr_t)x_gun;
@@ -230,9 +240,6 @@ const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
 
 /* ---- flames ---- */
 
-typedef struct Flame { Vec at, speed; float size, grow, alpha, fade, angle, age, life; } Flame;
-typedef struct Cloud { MkPfx* pfx; unsigned int life; int count, most; Flame* flame; } Cloud;       /* in the data of the process that owns it */
-
 static float p_cloud(void) {
     MkHdr* owner = MK_HDR_LIVE((MkHdr*)apfx->tracked_object, apfx->tracked_object_instance);
     if (owner == 0) return -1;
@@ -251,9 +258,9 @@ static float p_cloud(void) {
     return 1;
 }
 /* A picture of `wide` with `frames` in it, each `one` wide, that lasts `ticks`. */
-static void cloud_start(MkHdr* owner, Cloud* c, Flame* flame, int most, const char* picture, int wide, int one, int frames, float ticks, float depth) {
+void flames_start(MkHdr* owner, Cloud* c, Flame* flame, int most, int slot, const char* picture, int wide, int one, int frames, float ticks, float depth) {
     struct FxPfxDefinition d = {4, 0x272, 3, {0, 0, 0}, 0, 255, 255, 255, 255, 1, most};
-    MkPfx* fx = 0; RwTexture* t = load_named_tga_from_slot(get_shared_art_section_for_plyr_pdata(plyr_pdata), picture);
+    MkPfx* fx = 0; RwTexture* t = load_named_tga_from_slot(slot, picture);
     c->flame = flame; c->most = most; c->count = 0; c->pfx = 0;
     if (t == 0 || create_pfx(0xA035, 0xA035, p_cloud, &fx, &d, "deadly") == 0 || fx == 0) return;
     pfx_set_texture(&fx->vm, t);
@@ -261,13 +268,13 @@ static void cloud_start(MkHdr* owner, Cloud* c, Flame* flame, int most, const ch
     fx->depth_bias = depth; fx->tracked_object = (MkObj*)owner; fx->tracked_object_instance = owner->instance; fx->effect_state = (int)((char*)c - (char*)owner);
     c->pfx = fx; c->life = fx->hdr.instance;
 }
-static Flame* flame(Cloud* c, Vec at, float size, float life) {
+Flame* flame(Cloud* c, Vec at, float size, float life) {
     static Flame none;
     Flame* f = c->flame && c->count < c->most ? &c->flame[c->count++] : &none;
     *f = (Flame){at, {0, 0, 0}, size, 0, 255, 1, sfrand(3.14159f), 0, life};
     return f;
 }
-static void cloud_tick(Cloud* c) {
+void cloud_tick(Cloud* c) {
     for (int i = 0; i < c->count; i++) {
         Flame* f = &c->flame[i];
         f->age += game_speed; f->alpha *= 1 - (1 - f->fade) * game_speed; f->size += f->grow * game_speed;
@@ -275,7 +282,7 @@ static void cloud_tick(Cloud* c) {
         v3_x_v_add_v3(&f->at, &f->speed, game_speed);
     }
 }
-static Vec around(Vec at, float by) { return (Vec){at.x + sfrand(by), at.y + sfrand(by), at.z + sfrand(by)}; }
+Vec around(Vec at, float by) { return (Vec){at.x + sfrand(by), at.y + sfrand(by), at.z + sfrand(by)}; }
 
 /* ---- Shang Tsung's fireballs ---- */
 
@@ -376,8 +383,8 @@ static Tra* tra_new(int bone, int reaction, float radius) {
     t->him = plyr_pdata->his_plyr_pdata; t->his_obj = plyr_pdata->his_obj; t->his_life = t->his_obj->hdr.instance;
     t->me = plyr_pdata; t->obj = plyr_obj; t->obj_life = plyr_obj->hdr.instance; t->anim = plyr_anim_pdata; t->anim_life = plyr_anim_pdata->hdr.instance;
     t->bone = bone; t->reaction = reaction; t->radius = radius; t->state = WAITS; t->size = 0.1f; t->there = t->his_obj->pos.value;
-    cloud_start(&t->hdr, &t->fire, t->flames, SPARKS + 20, "DA_FIRE", 64, 16, 16, 1, -2000);
-    cloud_start(&t->hdr, &t->ball, t->glow, 1, "DA_GLOW", 32, 32, 1, 1, -2000);
+    flames_start(&t->hdr, &t->fire, t->flames, SPARKS + 20, get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_FIRE", 64, 16, 16, 1, -2000);
+    flames_start(&t->hdr, &t->ball, t->glow, 1, get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_GLOW", 32, 32, 1, 1, -2000);
     return t;
 }
 static void each_waiting(void (*what)(Tra*)) {
@@ -438,7 +445,7 @@ static void deadly_soul(MkObj* from) {
     if (p == 0 || s == 0) return;
     s->from = from; s->from_life = from->hdr.instance; s->to = his_obj; s->to_life = his_obj->hdr.instance; s->ticks = 0;
     PlyrPdata* mine = plyr_pdata; plyr_pdata = his_pdata;       /* the picture is his */
-    cloud_start(&s->hdr, &s->cloud, s->flames, SOULS, "DA_SOUL", 128, 128, 1, 1, -1000);
+    flames_start(&s->hdr, &s->cloud, s->flames, SOULS, get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_SOUL", 128, 128, 1, 1, -1000);
     plyr_pdata = mine;
 }
 static PlyrInfo* him(void) { return plyr_pdata == g_game_info.plyr0.pdata ? &g_game_info.plyr1 : &g_game_info.plyr0; }
@@ -507,9 +514,9 @@ static void gun_fires(void) {
     Fire* f = 0; MkProc* p = _create_mkproc_generic_tinystack(0xA037, 0x1F, p_gun_fires, sizeof *f, &f);
     if (p == 0 || f == 0) return;
     f->me = plyr_pdata; f->gun = gun(); f->gun_life = f->gun->hdr.instance; f->obj = plyr_obj; f->obj_life = plyr_obj->hdr.instance; f->ticks = 0; f->round_number = g_game_info.pselect.round_number;
-    cloud_start(&f->hdr, &f->flash, f->a, 1, "MUZZLEFLASH", 64, 32, 4, 1, -2000);
-    cloud_start(&f->hdr, &f->round, f->b, ROUNDS, "TRACER", 0, 0, 1, 1, -2000);
-    cloud_start(&f->hdr, &f->shell, f->c, SHELLS, "BULLETSHELL", 0, 0, 1, 1, -2000);
+    flames_start(&f->hdr, &f->flash, f->a, 1, get_shared_art_section_for_plyr_pdata(plyr_pdata), "MUZZLEFLASH", 64, 32, 4, 1, -2000);
+    flames_start(&f->hdr, &f->round, f->b, ROUNDS, get_shared_art_section_for_plyr_pdata(plyr_pdata), "TRACER", 0, 0, 1, 1, -2000);
+    flames_start(&f->hdr, &f->shell, f->c, SHELLS, get_shared_art_section_for_plyr_pdata(plyr_pdata), "BULLETSHELL", 0, 0, 1, 1, -2000);
 }
 static float x_gun(void) {
     set_my_secondary_state(0x100);
@@ -568,7 +575,7 @@ static void punch_trail(void) {
     Trail* t = 0; MkProc* p = _create_mkproc_generic_tinystack(0xA038, 0x1F, p_trail, sizeof *t, &t);
     if (p == 0 || t == 0) return;
     t->obj = plyr_obj; t->life = plyr_obj->hdr.instance; t->ticks = 0; get_bone_world_pos(plyr_obj, FIST, &t->was);
-    cloud_start(&t->hdr, &t->cloud, t->flames, TRAIL, "DA_JAXBLASTTAIL", 0, 0, 1, 1, -2000);
+    flames_start(&t->hdr, &t->cloud, t->flames, TRAIL, get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_JAXBLASTTAIL", 0, 0, 1, 1, -2000);
 }
 typedef struct Ring { MkHdr hdr; MkObj *obj, *model; unsigned int life, model_life; float ticks, most; int fades, again; } Ring;
 static void punch_ring(MkObj* obj, int first);

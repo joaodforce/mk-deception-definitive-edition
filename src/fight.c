@@ -294,12 +294,12 @@ static void finish_by_buttons(int by, int which) {
     if (told) return;
     if (began == 0) {
         if (!finisher_inputs(p[by]->pdata, which, d, &button, &from, &to)) { printf("%s has no finisher %d\n", global_player_data[p[by]->player_index].name, which + 1); told = 1; return; }
-        if (g_game_info.flag_bits.controllers_disabled || (which < 2 ? p[by] : p[!by])->pdata->state != 0) { g_game_info.pads[0].buttons = g_game_info.pads[1].buttons = 0; return; }
+        if (g_game_info.flag_bits.controllers_disabled || (which != 2 ? p[by] : p[!by])->pdata->state != 0) { g_game_info.pads[0].buttons = g_game_info.pads[1].buttons = 0; return; }
         began = exec_tick_ctr + 30; g_game_info.field_200 = 0;
         while (d[n]) n++;
     }
     int at = exec_tick_ctr - began;
-    if (pressed == 0 && which < 2) {       /* until the last button, as directions also walk */
+    if (pressed == 0 && which != 2) {       /* until the last button, as directions also walk */
         float x = p[!by]->mirror_a->pos.value.x - p[by]->mirror_a->pos.value.x, z = p[!by]->mirror_a->pos.value.z - p[by]->mirror_a->pos.value.z;
         float want = (from + to) / 2 / sqrtf(x * x + z * z);
         p[!by]->mirror_a->pos.value.x = p[by]->mirror_a->pos.value.x + x * want; p[!by]->mirror_a->pos.value.z = p[by]->mirror_a->pos.value.z + z * want;
@@ -310,7 +310,7 @@ static void finish_by_buttons(int by, int which) {
     g_game_info.pads[0].buttons = g_game_info.pads[1].buttons = 0;
     if (at >= 0 && at < 6 * n) {
         if (at % 6 < 3) g_game_info.pads[pad].buttons = bits[d[at / 6]];
-        if (which < 2) g_game_info.pads[pad].buttons |= PAD_BLOCK;      /* or two directions in a row make a dash */
+        if (which != 2) g_game_info.pads[pad].buttons |= PAD_BLOCK;      /* or two directions in a row make a dash */
     } else if (at >= 6 * n) {       /* the button once the fighter stands still, but within the 50 ticks there are */
         if (pressed == 0 && (which == 2 || p[by]->pdata->state == 0 || at > 46)) pressed = at;
         if (pressed && at < pressed + 3) g_game_info.pads[pad].buttons = attack[button];
@@ -319,13 +319,13 @@ static void finish_by_buttons(int by, int which) {
     if (at > 90) { told = 1; printf("%s finisher %d %s (%d)\n", global_player_data[p[by]->player_index].name, which + 1, g_game_info.field_200 == which + 1 ? "works" : "FAILED", g_game_info.field_200); }
 }
 
-/* For tests: MKD_FINISH=who,kind[,wait] has fighter who (0 or 1) win quickly and then do finish move kind (1, 2, or 3 on oneself; 0 leaves it to the buttons; 11 to 13 press the buttons in the moves list), after so
+/* For tests: MKD_FINISH=who,kind[,wait] has fighter who (0 or 1) win quickly and then do finish move kind (1, 2, 4 for Deadly Alliance's, or 3 on oneself; 0 leaves it to the buttons; 11 to 14 press the buttons in the moves list), after so
    many ticks: at 0 the camera may still be on its way round, and the move's own starts from there. */
 static void finish_for_tests(void) {
     static int who = -1, kind, wait, since;
     extern int f_fatality_available, f_fatality_was_done;
     extern float xz_distance_between_players(void);
-    extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void);
+    extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void), start_3rd_fatality(void);
     PlyrInfo* p[2] = {&g_game_info.plyr0, &g_game_info.plyr1};
     if (who == -1) { who = -2; if (getenv("MKD_FINISH")) sscanf(getenv("MKD_FINISH"), "%d,%d,%d", &who, &kind, &wait); }
     if (who < 0) return;
@@ -347,7 +347,7 @@ static void finish_for_tests(void) {
     if (exec_tick_ctr - since < wait) return;
     printf("finish move %d by %d\n", kind, by); finishing_since = exec_tick_ctr;
     f_fatality_was_done = 1;
-    xfer_proc(p[by]->idle_proc, kind == 1 ? start_fatality : kind == 2 ? start_2nd_fatality : start_suicide);
+    xfer_proc(p[by]->idle_proc, kind == 1 ? start_fatality : kind == 2 ? start_2nd_fatality : kind == 4 ? start_3rd_fatality : start_suicide);
 }
 
 /* For tests: MKD_WIN=who wins every round, a second into it. */

@@ -76,6 +76,8 @@ static void publish(void) {
         RpGeometry* shape = body ? body->atomic->geometry : 0;
         for (int i = 0; shape && i < f->model.material_count; i++) {    /* the game shows the cut ends when it needs them */
             f->model.materials[i].hidden = mk_get_specular_material_plugin(shape->matList.materials[i])->flags.bits.hidden != 0;
+            const RpMaterial* its = shape->matList.materials[i];
+            for (int c = 0; c < 3; c++) f->model.materials[i].color[c] = (&its->color.red)[c] / 255.0f * fminf(its->surface.diffuse, 1);      /* one may turn black */
             refresh_material(&f->model.materials[i], shape->matList.materials[i]);
             RwTexture* now = shape->matList.materials[i]->texture;
             if (now && now->raster) { f->model.materials[i].pixels = now->raster->unk04; f->model.materials[i].width = now->raster->unk0C; f->model.materials[i].height = now->raster->unk10; }    /* a beaten face takes another picture */

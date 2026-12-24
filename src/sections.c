@@ -11,6 +11,7 @@
 #include "assets.h"
 #include "files.h"
 #include "outfits.h"
+#include "deadly.h"
 #include "rw/rwstream.h"
 #include "rw/batextur.h"
 #include <stdio.h>
@@ -132,6 +133,22 @@ void outfit_load_pictures(int handle) {
     unsigned int head[4];
     File* f = slot->first ? 0 : disc_file(over[0].name);
     if (f && disc_read(f, head, 28 + 16 * 2 * DEADLY_OUTFITS, 16)) put(slot, &over[0], f, head[1], head[2]);
+}
+/* One fighter's part of data/fatalities.ssf, in a slot of its own: the animations into `clips` and the camera's words. How many of those there are, or 0. */
+int fatality_load(int which, AnimScript** clips, int most, const unsigned int** camera) {
+    static MkFileInfo info = {"fatalities.ssf", 0, MK_FILE_TYPE_SECTION};
+    Slot* slot = get_slot(FATALITY_SLOT);
+    unsigned int head[3][4];
+    File* f = disc_file(info.name);
+    Section* s;
+    unload_section_slot(FATALITY_SLOT);
+    if (f == 0 || !disc_read(f, head, 28 + 16 * 3 * which, sizeof head) || (s = put(slot, &info, f, head[0][1], head[0][2])) == 0) return 0;
+    for (int i = 0; i < s->count && i < most; i++) clips[i] = (AnimScript*)(s->data + s->members[i].offset);
+    if (put(slot, &info, f, head[1][1], head[1][2]) == 0) return 0;
+    void* words = game_alloc(head[2][2]);
+    if (!disc_read(f, words, head[2][1], head[2][2])) return 0;
+    *camera = words;
+    return head[2][2] / 16;
 }
 static int outfit_right(int handle) {
     int n = outfit_section(handle);

@@ -476,6 +476,25 @@ One button on the character select, square or X, changes the outfit of the fight
 - **The same outfit twice:** the second player gets its other colours, as in both games.
 - **The Monster** is in Deception itself: `freak.ssf`, a skin of Scorpion's that can otherwise not be chosen. It is there without the other disc. No disc has a picture of him for the character select, so `tools/stage_pictures.py` takes one with the game.
 - **Not locked.** Deadly Alliance's outfits and the Monster are there from the start. Deception's second ones still come from the Krypt.
+
+### Deadly Alliance's fighters
+
+Jax and Shang Tsung, who are not in Deception, come from the same disc. They keep the whole feel they have there: their three styles, combos, distances, damage and special moves are read from Deadly Alliance's own scripts and animations (`tools/deadly_fighters.py`), and what its code does for them is in `src/deadly.c`.
+
+- **Breaker** is the one thing they gain from Deception. Weapon impalement and the reversal, which Deception dropped, work for them.
+- **The select screen** is wider, so that both have a cell of their own and the button for the stage stays free. The added part is built from the pieces of the screen itself; nothing is stretched.
+- **Yellow names.** They keep the lettering they have in Deadly Alliance.
+- **Victory poses, winner's name and shells.** Both have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
+- **No finishing moves yet.** They can be finished, but have no fatality or hara-kiri of their own.
+
+### A third fatality
+
+Raiden, Scorpion, Sub-Zero, Li Mei, Kenshi and Bo' Rai Cho also have the fatality they had in Deadly Alliance, as their third.
+
+- **Animations, models, cameras and sounds** come from the disc (`tools/deadly_fatalities.py` writes `data/fatalities.ssf`). When what happens is in that game's code, not in a script, so `src/deadly_fatal.c` has the same order of events by the same frames of the animation. Its cameras are lists of simple orders, which `follow_camera_words` in `cam.c` follows.
+- **Blood and pieces** are Deception's own, so that the third does not look like a guest next to the other two.
+- **The same buttons** as in Deadly Alliance, and none of them clashes with a finishing move of Deception's. The moves list shows them, and the computer uses the third too.
+- **Not locked**, and it works in every arena and with every outfit. Without the disc the six have two fatalities, as before.
 - **Where:** in every mode with that character select, also online, where both players' games have to be made from the same discs anyway. Puzzle and Chess Kombat keep their own.
 
 ### Konquest
@@ -656,7 +675,7 @@ If the router does not open the port, the game asks a public STUN server (Google
 - `MKD_PROFILE=0` to `7` makes that saved profile player one's from the start. The main menu lets go of it again, as in the original.
 - `MKD_WIN=0` or `1` lets that side win every round, which is the quick way up the tower, also Puzzle Kombat's. `MKD_PUZZLE=place,super` picks one of its six places (-1 for any) and gives the first player that super move.
 - `MKD_LADDER=list,beaten` starts the arcade tower with that one of its 14 lists of opponents and so many of them already beaten.
-- `MKD_FINISH=who,kind` ends a test fight quickly with a finishing move: fighter 0 or 1, then 1 or 2 for a fatality and 3 for a hara-kiri. 11 to 13 do the same by pressing the buttons.
+- `MKD_FINISH=who,kind` ends a test fight quickly with a finishing move: fighter 0 or 1, then 1 or 2 for a fatality and 3 for a hara-kiri. 4 is the third fatality of those who have one. 11 to 14 do the same by pressing the buttons; give the winner to a person then, with `--input`, as a computer would press others.
 - `MKD_CLOSE=1` keeps the loser of such a fight within reach, and `MKD_PICK=1` keeps the first fighter beside the arena's weapon until someone picks it up. With `--shot`, `MKD_SHOTS=60` saves a picture every 60 ticks from then on.
 - `MKD_AT=x,z` keeps the second fighter at that place with the first beside them, until the arena takes over; `x,z,a,b` puts the first on the side a,b. After a space, a second place is for a lower level. `MKD_TRAP=n,obstacle` then sets off function n of the arena's script as if they had touched that obstacle. `MKD_AFTER=tick` leaves both alone until then. The piranhas of Yin Yang Island in the dark are `MKD_AT=-14,0`. The statue in Golden Desert is `MKD_AT="20.3,23 26,-4.5,0,1" MKD_TRAP=231,76`.
 - `--texture-filter 0` or `1` starts without or with the filter, whatever the settings say. `MKD_TURN=60` switches it every 60 ticks.

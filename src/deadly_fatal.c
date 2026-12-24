@@ -1,0 +1,599 @@
+/* A third fatality for the six fighters who are in Deadly Alliance too: the one they had there. The animations, models, cameras and sounds come from
+   data/fatalities.ssf (tools/deadly_fatalities.py); that game had the order of events in its code, and here it is again, by the frames of the animation.
+   Blood, chunks of meat and shaking are Deception's own. Each runs in the process of the one who does it, and what the victim does in his. */
+#include "deadly.h"
+#include "tables.h"
+#include "platform/main.h"
+#include "game/anim_tables.h"
+#include "game/game_info.h"
+#include "game/ejb.h"
+#include "game/fatality.h"
+#include "game/blood.h"
+#include "game/ncs.h"
+#include "game/moves.h"
+#include "game/plyr.h"
+#include "game/plyr_globals.h"
+#include "game/projectile.h"
+#include "game/reactions.h"
+#include "game/settings.h"
+#include "math/gxMath.h"
+#include "math/mk_math.h"
+#include "libmkparticle/fields.h"
+#include "libmkparticle/particle_render.h"
+#include "runtime/anim_api_ext.h"
+#include "runtime/anim_pdata.h"
+#include "runtime/asset.h"
+#include "runtime/bone_matcher.h"
+#include "runtime/cam.h"
+#include "runtime/cam_shake.h"
+#include "runtime/mk_obj.h"
+#include "runtime/mk_obj_bone.h"
+#include "runtime/mk_particle.h"
+#include "runtime/mk_pdata.h"
+#include "runtime/mk_proc.h"
+#include "runtime/plyr_anim_pdata.h"
+#include "runtime/plyr_pdata.h"
+#include "runtime/section.h"
+#include "runtime/sound.h"
+#include "flames.h"
+#include "files.h"
+#include <math.h>
+#include <string.h>
+
+enum { F = 1, B, U, D };
+enum { RAIDEN, SCORPION, SUBZERO, LIMEI, KENSHI, BORAICHO };
+/* The buttons are Deadly Alliance's; `apart` is how far from each other it puts the two. */
+static const struct { int fighter, button, directions[4]; float apart; } fatalities[] = {
+    [RAIDEN] = {23, 2, {B, F, F, F}, 1.3f}, [SCORPION] = {0, 3, {B, B, D, B}, 2.6f}, [SUBZERO] = {3, 2, {B, F, F, D}, 1.4f},
+    [LIMEI] = {9, 3, {F, F, D, F}, 1.5f}, [KENSHI] = {12, 2, {F, B, F, D}, 2.25f}, [BORAICHO] = {10, 3, {B, B, B, D}, 2.5f}};
+static int fatality_of(int fighter) { for (int i = 0; i < 6; i++) if (fatalities[i].fighter == fighter) return i; return -1; }
+
+int deadly_fatality_inputs(int fighter, int* directions, float* to) {
+    int n = fatality_of(fighter);
+    if (n < 0 || disc_file("fatalities.ssf") == 0) return -1;
+    memcpy(directions, fatalities[n].directions, sizeof fatalities[n].directions); directions[4] = 0;
+    *to = 4;
+    return fatalities[n].button;
+}
+
+/* ---- what they all use ---- */
+
+extern float sfrand(float max), frand(float max), p_animate(void), p_anim_idle(void), player_sleep_forever(void);
+extern int f_fatality_finished, exec_tick_ctr;
+extern void transition_to_anim_script(AnimPdata* anim, AnimScript* script, unsigned int flags, float frames);
+extern unsigned short randu0(unsigned short most);
+extern MkFlippedBoneMap flipped_human_bones;
+extern void obj_set_color_for_all_materials(MkObj* obj, const RwRGBA* color);
+extern int am_i_female(PlyrPdata* fighter);
+extern void obj_set_bone_collapse_flag(MkObj* obj, int bone), obj_clear_bone_collapse_flag(MkObj* obj, int bone), random_voice_him(int group);
+extern unsigned int mslBankPlayVolPanPitch(void* bank, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags);
+extern void mslBankLoadAsync(void* system, unsigned int flags, char* file, void* response), sound_of_setting(int which, float share);
+
+enum { HAND_R = 0x19, HAND_L = 0x18, HEAD = 0x10, CHEST = 9, NECK = 0xD, CLIPS = 18 };
+static AnimScript* clip[CLIPS];         /* first those of who does it, then the victim's */
+static const unsigned int* camera; static int camera_length, reacting;
+static MkProc *victim, *victim_anim_proc; static AnimPdata* victim_anim; static PlyrInfo* victim_info;
+
+int deadly_fatality_load(void) {
+    int n = fatality_of(plyr_pdata->character_id);
+    memset(clip, 0, sizeof clip);
+    return n >= 0 && (camera_length = fatality_load(n, clip, CLIPS, &camera)) > 0;
+}
+
+static void rest(float ticks) { _mkproc_sleep_ticks = ticks; aproc->vtbl->sleep(); }
+static float go(MkProcEntryFn next) { aproc->vtbl->jump_sleep(next, 1); return 1; }
+static float react_ends(void) { reacting = 0; return go(player_sleep_forever); }
+static void he_does(MkProcEntryFn what) { reacting = 1; xfer_player_proc(victim, what); }
+
+enum { DEEP, ZAP, CRACKLE, SCREAM, FRY = SCREAM + 5, SPINE, SKULL = SPINE + 7, TUG, TUG2, TORN, BOUNCE, KICK = BOUNCE + 3, SNAP, SNAP2, SWING, SWING2, FORCE, FORCE2, MIND, POP, TWIST, EYE, EYE2, OUT, SLAM, STOMP, BELLY };
+static void noise(int id) {
+    static void* bank; static int asked;
+    if (!asked) {
+        static struct { void (*callback)(void*); int status; void* result; } response;
+        asked = 1; mslBankLoadAsync(0, 0, "fatalities.msb", &response); bank = response.status ? 0 : response.result;
+    }
+    if (bank == 0) return;
+    float volume = id == SWING || id == SWING2 ? 0.5f : 1;
+    sound_of_setting(3, volume);
+    mslBankPlayVolPanPitch(bank, id, -1, 1, volume * game_settings.volume[3], 0, 1, 1);
+}
+typedef struct Later { MkHdr hdr; int sound; } Later;
+static float p_noise_later(void) { noise(((Later*)pdata_of_proc(aproc))->sound); return -1; }
+static void noise_later(int id, int ticks) {
+    Later* l = 0; MkProc* p = _create_mkproc_generic_tinystack(0xA03A, 0x27, p_noise_later, sizeof *l, &l);
+    if (p && l) { l->sound = id; p->sleep_ticks = ticks; }
+}
+
+/* blood: sprays by the bits of Deception's kinds, and streams that go on until they are stopped */
+enum { SPRAY = 1, LARGE = 2, RAIN = 4, BURST = 8, BURST_FAST = 16 };
+static void spray(int kinds, MkObj* obj, int bone, PlyrPdata* owner) { start_blood_particles(kinds, bone, owner, obj); }
+typedef struct Stream { MkHdr* it; unsigned int life; } Stream;
+static Stream streams[4];
+static void stream(int which, PlyrPdata* owner, MkObj* obj, int bone, Vec at, Vec way) {
+    GusherPdata* g = start_gusher(heart_beat, owner, obj, bone, &at, &way);
+    streams[which] = (Stream){(MkHdr*)g, g ? ((MkHdr*)g)->instance : 0};     /* its header comes first */
+}
+static void stream_stops(int which) {
+    MkHdr* g = streams[which].it;
+    if (g && g->instance == streams[which].life) g->typed_vtbl->destroy(g);
+    streams[which].it = 0;
+}
+static void pool(Vec at) { at.y = g_game_info.ground_height + 0.01f; spawn_bld_splat("blpuddle2", victim_info->pdata, &at); }
+static void drops(MkObj* obj, int bone) { Vec at; get_bone_world_pos(obj, bone, &at); at.y = g_game_info.ground_height + 0.01f; spawn_bld_splat("blsplat", victim_info->pdata, &at); }
+static void meat(MkObj* obj, int bone) { pfx_spawn_at_bid("meatchunk", obj, bone); }
+/* pieces that fly and stay on the floor; Deception has some of each */
+enum { DRUMSTICK = 0x20007, HEART = 0x20008, KIDNEY, LIVER, MEAT_LARGE, MEAT_MEDIUM, MEAT_SMALL, RIBS, STOMACH, GUTS };
+static void piece(int which, MkObj* obj, int bone, float fast) {
+    Vec speed = {sfrand(fast), fast + frand(fast), sfrand(fast)}, turn = {sfrand(0.2f), sfrand(0.2f), sfrand(0.2f)};
+    start_gore2_pebbles(which, bone, obj, victim_info->pdata, &speed, &turn, 0, 0, -0.004f, -0.4f, 3);
+}
+
+/* an object that is thrown, bounces and comes to rest */
+typedef struct Path { MkHdr hdr; MkObj* obj; unsigned int life; Vec speed, turn; float gravity, keeps, high; int bounces; void (*lands)(struct Path*); } Path;
+static float p_path(void) {
+    Path* p = (Path*)pdata_of_proc(aproc);
+    MkObj* o = MK_HDR_LIVE(p->obj, p->life);
+    if (o == 0) return -1;
+    p->speed.y += p->gravity * game_speed;
+    v3_x_v_add_v3(&o->pos.value, &p->speed, game_speed);
+    float floor = g_game_info.ground_height + p->high; int still = 0;
+    if (o->pos.value.y <= floor && p->speed.y < 0) {
+        o->pos.value.y = floor; p->speed.y *= -p->keeps; p->speed.x *= p->keeps; p->speed.z *= p->keeps; scale_v3(&p->turn, &p->turn, p->keeps);
+        if (p->lands) p->lands(p);
+        p->bounces++;
+        still = p->speed.y < 0.01f || p->bounces > 5;
+    }
+    o->ang.x += p->turn.x * game_speed; o->ang.y += p->turn.y * game_speed; o->ang.z += p->turn.z * game_speed;
+    update_mkobj(o);
+    return still ? -1 : 1;
+}
+static Path* thrown(MkObj* obj, Vec speed, Vec turn, float gravity, float keeps, float high, void (*lands)(Path*)) {
+    Path* p = 0;
+    if (_create_mkproc_generic_tinystack(0x601C, 0x1B, p_path, sizeof *p, &p) == 0 || p == 0) return 0;
+    p->obj = obj; p->life = obj->hdr.instance; p->speed = speed; p->turn = turn; p->gravity = gravity; p->keeps = keeps; p->high = high; p->bounces = 0; p->lands = lands;
+    return p;
+}
+static MkObj* model(const char* name, int kind) {
+    MkObj* o = load_named_model_from_slot(FATALITY_SLOT, name, kind, 0);
+    if (o == 0) return 0;
+    o->light_flags = 4; o->flags.airborne = 1;
+    insert_fgnd_mkobj(o); mk_insert(&o->hdr, &his_obj->child_list);
+    return o;
+}
+
+/* Both take their places: who does it stays, unless that is too near the edge. */
+static void places(float apart) {
+    if (his_obj->flags.bit0A_6 == plyr_obj->flags.bit0A_6) his_obj->flags.bit0A_6 ^= 1;
+    pose_anim(victim_anim, 1);
+    Vec way, a = plyr_obj->pos.value, b = his_obj->pos.value, face = plyr_obj->ang, back = his_obj->ang;
+    xz_unit_vector(&way, &a, &b);
+    face.y = gxMathArcTanYX(way.x, way.z); back.y = norm_angle(face.y + 3.14159265f);
+    b.x = a.x + way.x * apart; b.z = a.z + way.z * apart;
+    const Vec* far = b.x * b.x + b.z * b.z > a.x * a.x + a.z * a.z ? &b : &a;
+    float long_way = sqrtf(far->x * far->x + far->z * far->z);
+    if (long_way > 10) { float x = far->x * (long_way - 10) / long_way, z = far->z * (long_way - 10) / long_way; a.x -= x; a.z -= z; b.x -= x; b.z -= z; }
+    move_player(plyr_obj, &a, &face); move_player(his_obj, &b, &back);
+}
+
+/* ---- Raiden: his hands go into the chest and all that he has follows ---- */
+
+enum { ARCS = 60 };
+typedef struct Crackle { MkHdr hdr; MkObj* obj; unsigned int life; int on_floor; Cloud cloud; Flame flames[ARCS]; } Crackle;
+static int crackles;                    /* bit 0: around the victim, 1: on the floor */
+static float p_crackle(void) {
+    Crackle* c = (Crackle*)pdata_of_proc(aproc); Vec at;
+    if (MK_HDR_LIVE(c->obj, c->life) == 0) return -1;
+    int on = crackles >> c->on_floor & 1;
+    if (on && (c->on_floor || randu0(5) == 1)) for (int i = 0; i < (c->on_floor ? 2 : 4); i++) {
+        if (c->on_floor) { at = c->obj->pos.value; at.y = g_game_info.ground_height + 0.05f; at.x += sfrand(0.5f); at.z += sfrand(0.5f); }
+        else { at = c->obj->pos.value; at.x += sfrand(0.3f); at.y += 0.05f + frand(0.02f); at.z += sfrand(0.3f); }
+        Flame* f = flame(&c->cloud, at, c->on_floor ? 0.1f : 0.2f, c->on_floor ? 32 : 16);
+        f->speed = (Vec){sfrand(0.02f), c->on_floor ? 0.01f + frand(0.03f) : -frand(0.002f), sfrand(0.02f)};
+    }
+    if (c->on_floor) for (int i = 0; i < c->cloud.count; i++) { Flame* f = &c->cloud.flame[i]; f->speed.y -= 0.002f * game_speed; if (f->at.y < g_game_info.ground_height && f->speed.y < 0) f->speed.y *= -0.3f; }
+    cloud_tick(&c->cloud);
+    return on || c->cloud.count ? 1 : -1;
+}
+static void crackle(MkObj* obj, int on_floor) {
+    Crackle* c = 0;
+    if (_create_mkproc_generic_tinystack(0xA03B, 0x1F, p_crackle, sizeof *c, &c) == 0 || c == 0) return;
+    c->obj = obj; c->life = obj->hdr.instance; c->on_floor = on_floor; crackles |= 1 << on_floor;
+    flames_start(&c->hdr, &c->cloud, c->flames, ARCS, FATALITY_SLOT, on_floor ? "DA_SPARK" : "DA_ARC", 64, 16, on_floor ? 4 : 16, on_floor ? 8 : 1, on_floor ? -2000 : -1000);
+}
+typedef struct Burn { MkHdr hdr; MkObj* obj; unsigned int life; int ticks; } Burn;
+static float p_burn(void) {                 /* he turns black */
+    Burn* b = (Burn*)pdata_of_proc(aproc);
+    if (MK_HDR_LIVE(b->obj, b->life) == 0) return -1;
+    float left = 1 - b->ticks++ / 60.0f; unsigned char c = (unsigned char)(255 * (left < 0.12f ? 0.12f : left));
+    RwRGBA colour = {c, c, c, 255};
+    obj_set_color_for_all_materials(b->obj, &colour);
+    return left <= 0.12f ? -1 : 1;
+}
+static void raiden(void) {
+    int hand = get_bid_with_flip(plyr_obj, HAND_R), other = get_bid_with_flip(plyr_obj, HAND_L);
+    transition_to_anim_script(victim_anim, clip[1], 3, 0.1f);
+    ani_to_frame_x(23);
+    BoneMatcherState* held = start_bone_matcher(plyr_obj, HAND_R, his_obj, CHEST, 3);
+    unsigned int held_life = held ? held->hdr.instance : 0;
+    if (held) held->child_weight = 0.8f;
+    ani_to_frame_x(26);
+    spray(SPRAY | LARGE | RAIN, plyr_obj, hand, his_pdata); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
+    obj_set_bone_collapse_flag(plyr_obj, hand); noise(DEEP); random_voice_him(5);
+    ani_to_frame_x(62);
+    spray(SPRAY | LARGE | RAIN, plyr_obj, other, his_pdata); noise(DEEP);
+    obj_set_bone_collapse_flag(plyr_obj, other); random_voice_him(5);
+    ani_to_frame_x(120);
+    his_obj->flags.launched = 0; if (held) held->child_weight = 0.2f;
+    ani_to_frame_x(130);
+    plyr_bleed_large_ext(plyr_pdata, HAND_R, plyr_pdata); plyr_bleed_large_ext(plyr_pdata, HAND_L, plyr_pdata);
+    ani_to_frame_x(160);
+    crackles = 0; crackle(plyr_obj, 1); crackle(his_obj, 0); noise(ZAP); noise(CRACKLE);
+    ani_to_frame_x(180);
+    pfx_spawn_at_bid("generic_smoke_react_torso", his_obj, CHEST);
+    noise(SCREAM + (his_pdata->character_id == 33 ? 0 : am_i_female(his_pdata) ? 1 : 2));
+    ani_to_frame_x(200);
+    noise(CRACKLE);
+    Burn* burn = 0;
+    if (_create_mkproc_generic_tinystack(0xA03C, 0x1F, p_burn, sizeof *burn, &burn) && burn) { burn->obj = his_obj; burn->life = his_obj->hdr.instance; burn->ticks = 0; }
+    ani_to_frame_x(260);
+    noise(ZAP);
+    for (int i = 0; i < 5; i++) { plyr_anim_pdata->frame -= 60; victim_anim->frame -= 60; ani_to_frame_x(260); }
+    ani_to_frame_x(310);
+    noise(FRY);
+    obj_clear_bone_collapse_flag(plyr_obj, hand); obj_clear_bone_collapse_flag(plyr_obj, other);
+    if (held && held->hdr.instance == held_life) held->hdr.typed_vtbl->destroy(&held->hdr);
+    crackles &= ~1;
+    Vec at; get_bone_world_pos(his_obj, 3, &at);
+    meat(his_obj, 3); spray(RAIN | BURST_FAST, his_obj, 3, his_pdata); spray(BURST, his_obj, CHEST, his_pdata);
+    for (int i = 0; i < 10; i++) piece(i < 2 ? MEAT_LARGE : i < 5 ? MEAT_MEDIUM : MEAT_SMALL, his_obj, i & 1 ? 3 : CHEST, 0.05f);
+    piece(RIBS, his_obj, CHEST, 0.04f); piece(HEART, his_obj, CHEST, 0.05f); piece(DRUMSTICK, his_obj, 4, 0.05f); piece(DRUMSTICK, his_obj, 5, 0.05f);
+    hide_player(his_pdata, 1); pool(at);
+    f_fatality_finished = 1;
+    ani_to_frame_x(330); crackles = 0;
+    ani_to_end();
+    rest(60);
+}
+
+/* ---- Scorpion: the spear takes the head off, and what comes back is the skull ---- */
+
+static void skull_lands(Path* p) {
+    static const float up[] = {0.04f, 0.03f, 0.02f};
+    Vec at = p->obj->pos.value; at.y = g_game_info.ground_height + 0.01f;
+    if (p->bounces > 2) { p->speed = (Vec){0, 0, 0}; return; }
+    spawn_bld_splat("blsplat", victim_info->pdata, &at); noise(BOUNCE + p->bounces);
+    p->speed.y = up[p->bounces]; p->gravity = -0.002f;
+}
+static const Vec none = {0, 0, 0};
+static void head_streams(int bone, Vec way) { stream(0, plyr_pdata, plyr_obj, bone, none, way); way.x = -way.x; stream(1, plyr_pdata, plyr_obj, bone, none, way); }
+static float sc_hangs(void) {
+    stream_stops(0); stream_stops(1);
+    blend_to_ani(clip[2], 0, 0.1f);
+    for (;;) { ani_to_end(); ani_1_frame(); rest(1); }
+}
+static float sc_hit(void) {
+    random_voice(14); spray(LARGE | RAIN, plyr_obj, HEAD, plyr_pdata);
+    head_streams(HEAD, (Vec){0.75f, 0.1f, 0});
+    blend_to_ani(clip[1], 3, 0.1f); ani_to_frame_x(10); ani_to_blend_frame(10);
+    return go(sc_hangs);
+}
+static float sc_tugged(void) {
+    head_streams(HEAD, (Vec){0.75f, 0.1f, 0});
+    blend_to_ani(clip[3], 3, 0.1f); ani_to_frame_x(20); ani_to_blend_frame(10);
+    return go(sc_hangs);
+}
+static float sc_falls(void) {
+    stream_stops(0); stream_stops(1);
+    head_streams(NECK, (Vec){0.25f, 0.75f, 0});
+    blend_to_ani(clip[4], 3, 0.1f); ani_to_frame_x(90);
+    plyr_obj->ang.y = norm_angle(plyr_obj->ang.y - 3.14159265f);
+    set_anim_script(plyr_anim_pdata, clip[5], 3); plyr_obj->flags.bit09_4 = 1;
+    ani_to_frame_x(53); random_hit(9); shake_camera(2, 0.015f);
+    ani_to_frame_x(73); random_hit(9); shake_camera(2, 0.015f);
+    pool(plyr_obj->pos.value);
+    ani_to_end();
+    return react_ends();
+}
+static void scorpion(void) {
+    Vec hand, head, way;
+    plyr_anim_pdata->step = 0.75f;
+    ani_to_frame_x(105);
+    noise(SKULL); plyr_anim_pdata->step = 1;
+    get_bone_world_pos(plyr_obj, get_bid_with_flip(plyr_obj, HAND_R), &hand); get_bone_world_pos(his_obj, HEAD, &head);
+    v3_sub_v3(&way, &head, &hand); scale_v3(&way, &way, 0.14f);
+    MkProc* spear = fire_sc_spear(plyr_pdata, &way, HEAD, 1, 0, 0); unsigned int spear_life = spear ? spear->instance : 0;
+    rest(7); he_does(sc_hit);
+    ani_to_frame_x(330); he_does(sc_tugged); random_voice_him(3); noise(TUG);
+    ani_to_frame_x(430); he_does(sc_tugged); random_voice_him(3); noise(TUG2);
+    ani_to_frame_x(548);
+    if (spear && spear->instance == spear_life) xfer_proc(spear, p_sc_spear_retract);
+    ani_to_frame_x(550);
+    f_fatality_finished = 1; shake_camera(3, 0.04f);
+    get_bone_world_pos(his_obj, HEAD, &head);
+    he_does(sc_falls); random_voice_him(3); noise(TORN);
+    ani_1_frame();
+    obj_set_bone_collapse_flag(his_obj, HEAD);
+    get_bone_world_pos(plyr_obj, get_bid_with_flip(plyr_obj, HAND_R), &hand);
+    v3_sub_v3(&way, &hand, &head); scale_v3(&way, &way, 0.014f); way.y = 0.06f;
+    MkObj* skull = model("DA_SKULL", 0x6005);
+    if (skull) {
+        skull->pos.value = head; skull->ang.y = his_obj->ang.y; skull->flags.scale_active = 1; skull->scale = (Vec){1.7f, 1.7f, 1.7f};
+        thrown(skull, way, (Vec){0.06f + sfrand(0.02f), 0.1f + sfrand(0.02f), 0}, -0.004f, 0.7f, 0.18f, skull_lands);
+    }
+    meat(his_obj, NECK); spray(BURST, his_obj, NECK, his_pdata);
+    ani_to_frame_x(615); ani_to_end();
+    while (reacting) rest(5);
+    stream_stops(0); stream_stops(1);
+}
+
+/* ---- Sub-Zero: he takes the spine out ---- */
+
+static void subzero(void) {
+    static const int bones[] = {0x1000, 0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1006, 0x1007, 0x1008, 0x1009, 0x100A, 0x100B, 0x100C, 0x100D, 0x100E, 0x100F, 0x1010, 0x1011, 0x1012, 0x1013, 0x1014, 0x1015, 0x1016,
+        0x1017, 0x1018, 0x1019, 0x101A, 0x101B, 0x101C, 0x101D, 0x101E, 0x101F, 0x1020, 0x1021, 0x1022, 0x1023, 0x1024, 0x1025, 0x1026, 0x1027, 0x1028, 0x1029, 0x102A, 0x102B, 0x102C, 0x102D, 0x1036, 0x1037,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A, 0x200B, 0x200C, 0x200D, 0};
+    static const int at[] = {152, 250, 333, 430}, kinds[] = {SPRAY | LARGE | RAIN, LARGE, LARGE, SPRAY | LARGE | RAIN};
+    int hand = get_bid_with_flip(plyr_obj, HAND_R); BoneMatcherState* held = 0; unsigned int held_life = 0; Vec p;
+    transition_to_anim_script(victim_anim, clip[1], 3, 0.1f);
+    MkObj* spine = load_named_model_from_slot(FATALITY_SLOT, "DA_SPINE", 0x6005, 0);
+    AnimPdata* moves = 0;
+    if (spine && !build_bones_tbl(spine, bones)) spine = 0;
+    if (spine && create_mkproc_anim(0x5002, p_animate, &moves)) {
+        spine->flipped_bone_map = &flipped_human_bones; spine->flags.hidden = 1; spine->flags.bit0A_6 = his_obj->flags.bit0A_6; spine->light_flags = his_obj->light_flags;
+        spine->pos.value = his_obj->pos.value; spine->ang = his_obj->ang;
+        moves->obj = spine; moves->obj_instance = spine->hdr.instance;
+        set_anim_script(moves, clip[2], 3); moves->step = 1;
+        insert_fgnd_mkobj(spine); mk_insert(&spine->hdr, &his_obj->child_list);
+    }
+    ani_to_frame_x(45);
+    plyr_obj->pos_vel.x = plyr_obj->pos_vel.z = 0;
+    for (int i = 0; i < 4; i++) {
+        ani_to_frame_x(at[i]);
+        random_voice_him(i == 0 ? 4 : i == 3 ? 14 : 5);
+        if (i == 0) { shake_camera(2, 0.02f); held = start_bone_matcher(plyr_obj, HAND_R, his_obj, 3, 10); held_life = held ? held->hdr.instance : 0; meat(plyr_obj, hand); }
+        spray(kinds[i], plyr_obj, hand, his_pdata); drops(plyr_obj, hand);
+        noise(SPINE + (i ? i + 1 : 0)); if (i == 0) noise_later(SPINE + 1, 30); if (i == 3) noise_later(SPINE + 5, 10);
+    }
+    ani_to_frame_x(449);
+    f_fatality_finished = 1; noise(SPINE + 6);
+    if (held && held->hdr.instance == held_life) held->hdr.typed_vtbl->destroy(&held->hdr);
+    held = 0;
+    if (spine) { spine->pos.value = his_obj->pos.value; spine->flags.hidden = 0; held = start_bone_matcher(plyr_obj, HAND_R, spine, 3, 0); held_life = held ? held->hdr.instance : 0; }
+    spray(SPRAY | LARGE | RAIN, plyr_obj, hand, his_pdata); meat(his_obj, 3);
+    piece(HEART, his_obj, 3, 0.03f); piece(MEAT_MEDIUM, his_obj, 3, 0.03f); piece(MEAT_LARGE, his_obj, 3, 0.03f); piece(MEAT_SMALL, his_obj, 3, 0.04f);
+    ani_to_frame_x(710);
+    if (held && held->hdr.instance == held_life) held->hdr.typed_vtbl->destroy(&held->hdr);
+    get_bone_world_pos(his_obj, 3, &p); pool(p);
+    ani_to_end();
+    rest(60);
+}
+
+/* ---- Li Mei: a spin that carries the victim along, and a kick that takes the head ---- */
+
+static float lm_falls(void) {
+    shake_hit_voice(2, 2, -1, 0.02f); force_away(0.2f, 6, 0.8f, 8);
+    blend_to_ani(clip[4], 3, 0.5f); set_ani_speed(0.5f); ani_to_frame_x(20);
+    blend_to_ani(clip[3], 3, 0.05f);
+    ani_to_frame_x(53); random_hit(9);
+    ani_to_frame_x(73); random_hit(9); pool(plyr_obj->pos.value);
+    ani_to_end();
+    return react_ends();
+}
+static void both_ways(PlyrPdata* owner, MkObj* obj, int bone, Vec at, Vec way) { stream(0, owner, obj, bone, at, way); way.x = -way.x; stream(1, owner, obj, bone, at, way); }
+static void limei(void) {
+    static const Vec sides = {0.2f, 0.7f, 0.2f};
+    int foot = get_bid_with_flip(plyr_obj, 8); Vec at;
+    ani_to_frame_x(48); random_hit(7); random_voice(10);
+    ani_to_frame_x(132); random_hit(7); ani_to_frame_x(161); random_hit(7); ani_to_frame_x(170); random_hit(7);
+    ani_to_frame_x(178); random_voice(1);
+    at.x = his_obj->pos.value.x - plyr_obj->field_24->at.x * 1.25f - plyr_obj->pos.value.x; at.z = his_obj->pos.value.z - plyr_obj->field_24->at.z * 1.25f - plyr_obj->pos.value.z;
+    plyr_obj->pos_vel.x = at.x * 0.125f; plyr_obj->pos_vel.z = at.z * 0.125f; plyr_obj->flags.moving = 1;
+    ani_to_frame_x(186);
+    noise(KICK); plyr_obj->pos_vel.x = plyr_obj->pos_vel.y = plyr_obj->pos_vel.z = 0;
+    victim_anim->frame = victim_anim->high_frame - 2;
+    transition_to_anim_script_frame(victim_anim, clip[2], 3, 0.5f, 186);
+    his_obj->ang.y = norm_angle(his_obj->ang.y + 3.14159265f);
+    spray(SPRAY | LARGE | RAIN, plyr_obj, foot, his_pdata); meat(his_obj, 3);
+    ani_x_more_frames(10); random_voice_him(14);
+    get_bone_world_pos(plyr_obj, foot, &at); his_obj->pos.value.x = at.x; his_obj->pos.value.z = at.z;
+    ani_to_frame_x(199); spray(SPRAY | RAIN, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, 6, none, sides);
+    ani_to_frame_x(245); noise(SWING); noise(SNAP); stream_stops(0); stream_stops(1); spray(LARGE, plyr_obj, foot, his_pdata);
+    ani_to_frame_x(337); spray(LARGE, plyr_obj, foot, his_pdata); noise(SWING2);
+    ani_to_frame_x(357); noise(SWING); noise(SNAP2); meat(his_obj, 3); spray(SPRAY | LARGE | RAIN, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, 6, none, sides);
+    ani_to_frame_x(380); get_bone_world_pos(plyr_obj, foot, &at); pool(at);
+    ani_to_blend_frame(10); stream_stops(0); stream_stops(1);
+    xfer_proc(plyr_anim_proc, p_anim_idle); rest(60); xfer_proc(plyr_anim_proc, p_animate);
+    plyr_anim_pdata->step = 0.7f; blend_to_ani(clip[1], 3, 0.1f);
+    ani_to_frame_x(11);
+    f_fatality_finished = 1; random_voice(0); meat(his_obj, HEAD); plyr_anim_pdata->step = 0.5f;
+    obj_set_bone_collapse_flag(his_obj, HEAD); for (int i = 0; i < 5; i++) piece(i < 2 ? MEAT_MEDIUM : MEAT_SMALL, his_obj, NECK, 0.04f);
+    he_does(lm_falls);
+    spray(SPRAY | LARGE | RAIN, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, NECK, none, sides);
+    ani_to_end();
+    while (reacting) rest(10);
+    rest(60);
+}
+
+/* ---- Kenshi: his mind does it, one part after the other ---- */
+
+enum { AURA = 90, RINGS = 10 };
+typedef struct Aura { MkHdr hdr; MkObj* obj; unsigned int life; int ticks; Cloud cloud; Flame flames[AURA]; } Aura;
+static float p_aura(void) {
+    static const unsigned char bones[] = {0x10, 9, 3, 0x14, 0x15, 0x18, 0x19, 4, 5, 7, 8};
+    Aura* a = (Aura*)pdata_of_proc(aproc); Vec at;
+    if (MK_HDR_LIVE(a->obj, a->life) == 0) return -1;
+    if (a->ticks++ < 850) for (int i = 0; i < 2; i++) {
+        get_bone_world_pos(a->obj, bones[randu0(sizeof bones)], &at);
+        Flame* f = flame(&a->cloud, around(at, 0.06f), 0.3f, 24); f->alpha = 90; f->speed.y = 0.01f; f->fade = 0.95f;
+    }
+    cloud_tick(&a->cloud);
+    return a->ticks < 850 || a->cloud.count ? 1 : -1;
+}
+static void aura(MkObj* obj) {
+    Aura* a = 0;
+    if (_create_mkproc_generic_tinystack(0xA03D, 0x1F, p_aura, sizeof *a, &a) == 0 || a == 0) return;
+    a->obj = obj; a->life = obj->hdr.instance; a->ticks = 0;
+    flames_start(&a->hdr, &a->cloud, a->flames, AURA, FATALITY_SLOT, "DA_AURA", 0, 0, 1, 1, -1000);
+}
+typedef struct Beam { MkHdr hdr; MkObj *from, *to, *ring[RINGS]; unsigned int from_life, to_life, ring_life[RINGS]; float ticks; } Beam;
+static int beam_on;
+static float p_beam(void) {                 /* rings from his forehead to the victim, wider as they go */
+    Beam* b = (Beam*)pdata_of_proc(aproc); Vec from, to, way;
+    int live = beam_on && MK_HDR_LIVE(b->from, b->from_life) && MK_HDR_LIVE(b->to, b->to_life);
+    if (live) { get_bone_world_pos(b->from, HEAD, &from); get_bone_world_pos(b->to, CHEST, &to); v3_sub_v3(&way, &to, &from); }
+    b->ticks += game_speed;
+    for (int i = 0; i < RINGS; i++) {
+        MkObj* o = MK_HDR_LIVE(b->ring[i], b->ring_life[i]);
+        if (o == 0) continue;
+        if (!live) { o->hdr.typed_vtbl->destroy(&o->hdr); continue; }
+        float s = fmodf(i / (float)RINGS + b->ticks * 0.02f, 1), size = 0.15f + 0.6f * s;
+        o->pos.value = (Vec){from.x + way.x * s, from.y + way.y * s, from.z + way.z * s};
+        o->ang.y = gxMathArcTanYX(way.x, way.z); o->scale = (Vec){size, size, size}; update_mkobj(o);
+    }
+    return live ? 1 : -1;
+}
+static void beam(void) {
+    Beam* b = 0;
+    if (_create_mkproc_generic_tinystack(0xA03E, 0x1B, p_beam, sizeof *b, &b) == 0 || b == 0) return;
+    memset(&b->hdr + 1, 0, sizeof *b - sizeof b->hdr);
+    b->from = plyr_obj; b->from_life = plyr_obj->hdr.instance; b->to = his_obj; b->to_life = his_obj->hdr.instance; beam_on = 1;
+    for (int i = 0; i < RINGS; i++) {
+        MkObj* o = b->ring[i] = model("DA_MIND", 0x6010);
+        if (o == 0) continue;
+        obj_create_sobjs(o); o->flags.scale_active = 1; b->ring_life[i] = o->hdr.instance;
+        MkSobj* s = obj_first_sobj(o); if (s) { s->render_flags = 0x20002; s->z_offset = -1000; }
+    }
+}
+static int hangs_in;                        /* which animation he hangs in */
+static float ke_hangs(void) { blend_to_ani(clip[hangs_in], 0, 0.1f); for (;;) { plyr_anim_pdata->frame = 0; ani_to_end(); } }
+static float ke_part(int which, float frame, int sound, int voice) {
+    blend_to_ani(clip[which], 3, 0.1f); ani_to_frame_x(frame); noise(sound); random_voice(voice);
+    if (which == 13) spray(BURST_FAST, plyr_obj, CHEST, plyr_pdata);
+    ani_to_blend_frame(10); plyr_anim_pdata->step = 1; hangs_in = which + 1;
+    return go(ke_hangs);
+}
+static float ke_lifted(void) { spray(BURST, plyr_obj, 0x11, plyr_pdata); spray(BURST, plyr_obj, 0x12, plyr_pdata); random_voice(9); ani_to_frame_x(109); hangs_in = 6; return go(ke_hangs); }
+static void eye_lands(Path* p) {
+    Vec at = p->obj->pos.value; at.y = g_game_info.ground_height + 0.01f;
+    if (p->bounces < 2) spawn_bld_splat("blsplat", victim_info->pdata, &at);
+    noise(p->bounces ? EYE : EYE2); p->gravity = -0.007f;
+}
+static void eye(float side) {
+    MkObj* o = load_named_model_from_slot(FATALITY_SLOT, "DA_EYE", 0x6005, 0);
+    if (o == 0) return;
+    Vec local = {side, 0.08f, 0.1f}, head, way = {plyr_obj->field_24->at.x * 0.02f, 0.005f, plyr_obj->field_24->at.z * 0.02f};
+    get_bone_world_pos(plyr_obj, HEAD, &head); calc_bone_world_mat(plyr_obj, HEAD);
+    o->light_flags = 4; o->flags.airborne = 1; insert_fgnd_mkobj(o); mk_insert(&o->hdr, &plyr_obj->child_list);
+    v3_x_mat_add_v3(&o->pos.value, &local, &plyr_obj->bones[HEAD]->matrix, &head); o->ang.y = plyr_obj->ang.y - 1.5708f;
+    thrown(o, way, (Vec){sfrand(0.05f), sfrand(0.05f), 0}, -0.002f, 0.7f, 0.08f, eye_lands); noise(OUT);
+}
+static float ke_eyes(void) {
+    blend_to_ani(clip[7], 3, 0.1f); ani_to_frame_x(20); random_voice(2);
+    eye(-0.05f); ani_x_more_frames(10); eye(0.05f); ani_x_more_frames(30);
+    stream(2, plyr_pdata, plyr_obj, HEAD, (Vec){-0.05f, 0.08f, 0.1f}, (Vec){0, 0.2f, 1}); stream(3, plyr_pdata, plyr_obj, HEAD, (Vec){0.05f, 0.08f, 0.1f}, (Vec){0, 0.2f, 1});
+    ani_to_blend_frame(10); plyr_anim_pdata->step = 1; hangs_in = 8;
+    return go(ke_hangs);
+}
+static float ke_right_arm(void) { return ke_part(9, 13, POP, 3); }
+static float ke_left_arm(void) { return ke_part(11, 31, POP, 3); }
+static float ke_torso(void) { return ke_part(13, 27, TWIST, 4); }
+static float ke_right_leg(void) { return ke_part(15, 29, POP, 2); }
+static float ke_left_leg(void) {
+    plyr_anim_pdata->step = 1; plyr_obj->flags.launched = 0;
+    blend_to_ani(clip[17], 3, 0.1f); ani_to_frame_x(17); noise(POP);
+    xfer_proc(plyr_anim_proc, p_anim_idle);
+    Vec by = {plyr_obj->field_24->right.x * 0.05f, plyr_obj->field_24->right.y * 0.05f, plyr_obj->field_24->right.z * 0.05f};
+    for (int i = 30; i > 0; i--) { float way = i & 1 ? -1 : 1; v3_x_v_add_v3(&plyr_obj->pos.value, &by, way); rest(2); }
+    stream_stops(2); stream_stops(3);
+    xfer_proc(plyr_anim_proc, p_animate);
+    ani_to_frame_x(42); noise(SLAM); ani_to_frame_x(58); plyr_obj->flags.launched = 1; pool(plyr_obj->pos.value); ani_to_end();
+    return react_ends();
+}
+static void kenshi(void) {
+    static const struct { MkProcEntryFn what; float frame, step; int sound; } blows[] = {{ke_eyes, 24, 2, FORCE2}, {ke_right_arm, 26, 1, FORCE}, {ke_left_arm, 16.5f, 2, FORCE}, {ke_torso, 25.5f, 2, FORCE2},
+        {ke_right_leg, 24.5f, 2, FORCE}, {ke_left_leg, 22, 1, FORCE}};
+    aura(plyr_obj); aura(his_obj);
+    ani_to_frame_x(15); noise(MIND);
+    transition_to_anim_script(victim_anim, clip[5], 3, 0.1f); he_does(ke_lifted); victim_anim->step = 1;
+    ani_to_blend_frame(10); beam();
+    for (int i = 0; i < 6; i++) {
+        blend_to_ani(clip[1], 0, 0.1f);
+        if (i < 2) { plyr_anim_pdata->frame = 0; ani_to_end(); while (hangs_in != (i ? 8 : 6)) { plyr_anim_pdata->frame = 0; ani_to_end(); } plyr_anim_pdata->frame = 0; }
+        ani_to_blend_frame(10);
+        if (i == 5) f_fatality_finished = 1;
+        blend_to_ani(clip[2], 3, 0.1f); ani_to_frame_x(blows[i].frame);
+        noise(blows[i].sound); victim_anim->step = blows[i].step; he_does(blows[i].what);
+        if (i < 5) ani_to_blend_frame(10);
+    }
+    ani_to_end(); beam_on = 0;
+    blend_to_ani(clip[3], 3, 0.1f); plyr_anim_pdata->step = 0.1f; ani_to_end();
+    blend_to_ani(clip[4], 0, 0.1f); plyr_anim_pdata->step = 1;
+    do { plyr_anim_pdata->frame = 0; ani_to_end(); } while (reacting);
+    rest(60);
+}
+
+/* ---- Bo' Rai Cho: three stomps, and he throws himself on the victim twice ---- */
+
+typedef struct Leap { MkHdr hdr; MkObj* obj; unsigned int life; Vec from, way; float ticks, takes, after; } Leap;
+static float p_leap(void) {
+    Leap* l = (Leap*)pdata_of_proc(aproc);
+    MkObj* o = MK_HDR_LIVE(l->obj, l->life);
+    if (o == 0) return -1;
+    l->ticks += game_speed;
+    if (l->ticks < l->takes) {
+        float half = sqrtf(l->way.x * l->way.x + l->way.z * l->way.z) / 2, s = l->ticks / l->takes, away = (2 * s - 1) * half;
+        o->pos.value = (Vec){l->from.x + l->way.x * s, l->from.y + l->way.y * s + half * half - away * away, l->from.z + l->way.z * s};
+    } else {                                    /* and up once more from where he lies */
+        float t = l->ticks - l->takes; if (t > l->after) t = l->after;
+        o->pos.value = (Vec){l->from.x + l->way.x, l->from.y + l->way.y + 0.003f * t * (l->after - t), l->from.z + l->way.z};
+        if (t == l->after) return -1;
+    }
+    update_mkobj(o);
+    return 1;
+}
+static void limb_gone(int bone, int wound, Vec at, Vec way) { obj_set_bone_collapse_flag(his_obj, bone); meat(his_obj, wound); start_gusher(heart_beat, his_pdata, his_obj, wound, &at, &way); }
+static void slams(void) { noise(BELLY); random_hit(9); pfx_spawn_at_bid("meatchunk", his_obj, CHEST); for (int i = 0; i < 6; i++) piece(i < 3 ? MEAT_MEDIUM : MEAT_SMALL, his_obj, CHEST, 0.04f); }
+static void boraicho(void) {
+    static const int stomps[] = {122, 237, 345};
+    static const Vec down = {0, -0.3f, 0}, out = {0, -0.75f, 0.01f}, side = {0.7f, 0, 0}, other = {-0.7f, 0, 0};
+    for (int i = 0; i < 3; i++) { ani_to_frame_x(stomps[i]); shake_camera(2, 0.02f); noise(STOMP); }
+    ani_to_frame_x(460);
+    plyr_obj->flags.launched = 0; plyr_anim_pdata->flags |= 0x40;
+    Leap* l = 0;
+    if (_create_mkproc_generic_tinystack(0xA03F, 0x1B, p_leap, sizeof *l, &l) && l) {
+        l->obj = plyr_obj; l->life = plyr_obj->hdr.instance; l->from = plyr_obj->pos.value; l->ticks = 0; l->takes = 0x39; l->after = 0x3C;
+        l->way = (Vec){1.1f * (his_obj->pos.value.x - l->from.x), 0.22f, 1.1f * (his_obj->pos.value.z - l->from.z)};
+    }
+    random_voice(9);
+    ani_to_frame_x(513); set_anim_script(victim_anim, clip[3], 3); victim_anim->step = 2.5f;
+    ani_to_frame_x(517); shake_camera(4, 0.05f); xfer_proc(victim_anim_proc, p_anim_idle); victim_anim->step = 1;
+    slams(); limb_gone(0x14, 0xF, down, side); limb_gone(5, 2, down, out); piece(DRUMSTICK, his_obj, 5, 0.05f); piece(RIBS, his_obj, CHEST, 0.04f);
+    plyr_bleed_large_ext(his_pdata, CHEST, his_pdata); pool(his_obj->pos.value);
+    ani_to_end();
+    set_anim_script(plyr_anim_pdata, clip[1], 0);
+    ani_to_frame_x(27); shake_camera(1, 0.01f); slams();
+    transition_to_anim_script_frame(plyr_anim_pdata, clip[2], 3, 0.1f, 40);
+    limb_gone(0x15, 0x11, down, other); limb_gone(4, 1, down, out); piece(DRUMSTICK, his_obj, 4, 0.05f);
+    ani_to_frame_x(70);
+    f_fatality_finished = 1; plyr_obj->flags.launched = 1;
+    ani_to_end();
+    rest(60);
+}
+
+void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, void (*between)(void)) {
+    static void (*const each[])(void) = {[RAIDEN] = raiden, [SCORPION] = scorpion, [SUBZERO] = subzero, [LIMEI] = limei, [KENSHI] = kenshi, [BORAICHO] = boraicho};
+    int n = fatality_of(plyr_pdata->character_id);
+    victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0; crackles = 0; beam_on = 0; hangs_in = 0;
+    memset(streams, 0, sizeof streams);
+    xfer_player_proc(victim, player_sleep_forever); xfer_proc(victim_anim_proc, p_animate);
+    transition_to_anim_script(plyr_anim_pdata, clip[0], 3, 0.1f); xfer_proc(plyr_anim_proc, p_animate);
+    plyr_anim_pdata->step = 1; victim_anim->step = 1;
+    places(fatalities[n].apart);
+    between();
+    MkObj* both[2] = {plyr_obj, his_obj};           /* last: taking hold of the victim makes them face each other */
+    for (int i = 0; i < 2; i++) {
+        MkObjFlags* f = &both[i]->flags;
+        f->face_opponent = f->head_tracking = f->tightrope_restricted = f->bit09_4 = f->still_move = 0; f->launched = 1;
+    }
+    camera_set_attacker(plyr_obj); camera_set_victim(his_obj); run_camera_words(camera, camera_length);
+    each[n]();
+}
