@@ -164,7 +164,7 @@ STAY = 0xFFFFFFFF
 
 class Fighter:
     def __init__(self, cube, two, program, files, name, here, bank):
-        self.program, self.files, self.here, self.bank = program, files, here, bank
+        self.program, self.files, self.here, self.bank, self.cube, self.who = program, files, here, bank, cube, name
         self.parts = cube_members(cube.file('artgc/%s.ssf' % name)); self.two = two(name + '.ssf') if two else None
         self.common = Old(cube_members(cube.file('artgc/misc_anims_list.ssf'))[0][1])
         hands = [clip_name(x, True) for _, x in cube_members(cube_members(cube.file('artgc/misc_anims_list.ssf'))[2][1])]
@@ -248,7 +248,17 @@ class Fighter:
             s.functions[0][1] = len(s.code) // 4; s.functions[1][1] = len(s.code) // 4; c.call('_ejb_call', 45); s.code += bytes(4)
         t = next(t for t in s.defs if s.string(s.names, t[0]) == base[:-4].encode() + b'_styles')
         for i, n in enumerate(styles): put(s.cells, 4 * (t[2] + i), s.add_string(s.text, n.encode() + b'.mko'))
+        listed = next(t for t in s.defs if s.string(s.names, t[0]).endswith(b'_movelist')); rows = self.listed(); s.cells += struct.pack('<I', s.defs.index(listed) + 1); listed[2:] = [len(s.cells) // 4, len(rows)]
+        for style, name, buttons in rows: s.cells += struct.pack('<6I', style, s.add_string(s.text, name), 0, *(s.add_string(s.text, buttons) for _ in 'ab'), 0)
         return s.bytes()
+    def listed(self):
+        """The moves list of the pause menu: style (3: special moves), name and buttons, as Deadly Alliance has it."""
+        x = next(x for _, x in cube_members(self.cube.file('artgc/movelist_data.ssf')) if x[24:].startswith(self.who.encode() + b'_movelist\0'))
+        text = 24 + (len(self.who) + 10 + 3 & ~3); at = x.index(b'\1\3\0\xd0', text); out = []; word = lambda o: x[text + o:x.index(b'\0', text + o)]
+        while x[at:at + 4] == b'\1\3\0\xd0':
+            style, name, buttons = struct.unpack_from('>3I', x, at + 4); at += 16
+            out.append((style, word(name).replace(b'\n', b' ').upper(), word(buttons).translate(bytes.maketrans(b'BYAX', b'YAXB'))))
+        return out
 def clip_name(x, big): return re.sub(r'\.M?K?A?$', '', x[4:24].split(b'\0')[0].decode('latin1').upper()) if x else ''
 
 OWN = {155: 0, 100: 1, 196: 2, 197: 2, 198: 3, 175: 4, 176: 5}       # those that Deception lacks and src/deadly.c has
@@ -291,8 +301,14 @@ def main():
         s.items += [[3, b'WP_STRAIGHTSWORD_000', picture(art[24][1])], [3, b'STRAIGHTSWORD_TRAIL_000', picture(art[25][1])]] + [[2, n, picture(art[i][1])] for n, i in ((b'DA_FIRE', 19), (b'DA_GLOW', 20), (b'DA_SOUL', 22))]
         return s.bytes()
     files.change(here, {'mkda_shang.mko': lambda d: mine, 'sh_mkda_shang.sec': sword}, add); files.save()
+    def pictures(d):                                # for the character select: the small one of each, then the large one in two pieces
+        s = Section(d); art = [members(x)[1] for kind, x in two('pselart.ssf')[:2]]
+        for name, small, page, large in ((b'JAX', 9, 1, 12), (b'SHANG_TSUNG', 15, 1, 2)):
+            s.items += [[2, n + name + m, picture(x[1])] for n, m, x in ((b'HEAD_', b'', art[0][small]), (b'BODY_', b'_TOP', art[page][large]), (b'BODY_', b'', art[page][large + 1]))]
+        return s.bytes()
+    if two: files.change('pselect', {'pselect_art.sec': pictures}); files.save()
     if two:                                         # what they shout, then the sounds of their moves, numbered as src/deadly.c does
-        b = iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')); wanted = [(bank, i) for bank, n in ((72, 117), (71, 117), (25, 33), (40, 18)) for i in range(n)]
+        b = iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')); wanted = [(bank, i) for bank, n in ((72, 117), (71, 117), (25, 33), (40, 18)) for i in range(n)] + [(1, 52), (1, 57), (66, 193)]        # their names, and the sound of a reversal
         open(sys.argv[4] + '/sound/da_fighters.bank', 'wb').write(sounds(b, wanted))
     print('reactions not found:', jax.reactions.lost | shang.reactions.lost)
 if __name__ == '__main__': main()

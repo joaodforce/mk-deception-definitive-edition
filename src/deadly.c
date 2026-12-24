@@ -91,7 +91,7 @@ static float leave(int ticks, int attacks, int input, int block, int a, int b) {
 /* ---- sounds: the bank that tools/deadly_fighters.py makes has all that the two shout, then what belongs to their moves ---- */
 extern unsigned int mslBankPlayVolPanPitch(void* bank, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags);
 extern void mslBankLoadAsync(void* system, unsigned int flags, char* file, void* response), sound_of_setting(int which, float share);
-enum { VOICES = 117, JAX_SOUNDS = 2 * VOICES, SHANG_SOUNDS = JAX_SOUNDS + 33 };
+enum { VOICES = 117, JAX_SOUNDS = 2 * VOICES, SHANG_SOUNDS = JAX_SOUNDS + 33, NAMES = SHANG_SOUNDS + 18 };
 static unsigned int heard(int id, int setting, float volume) {
     static void* bank; static int asked;
     if (!asked) {
@@ -540,3 +540,6 @@ void deadly_call(int n) {
     if (n == 14) fireballs_close(); else if (n == 15) fireballs_go(); else if (n == 31) forward_zap(); else if (n == 32) fireballs_far();
     else if (n == 45) gun_start(); else if (n == 47) soul_steal(); else if (n >= 1000) noise(n - 1000);
 }
+
+void deadly_says(int which) { heard(NAMES + which, which == 2 ? 3 : 4, 1); }
+void deadly_caught(void) { if (deadly_style(plyr_pdata)) deadly_says(2); }

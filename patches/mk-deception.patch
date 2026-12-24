@@ -8479,7 +8479,7 @@ index aa136118..fd0a422d 100644
          if (flight_sound != 0) {
              proj_pdata->flight_sound = flight_sound;
 diff --git a/src/game/pselect.c b/src/game/pselect.c
-index 5afc6cb1..e327558e 100644
+index 5afc6cb1..f78cdb70 100644
 --- a/src/game/pselect.c
 +++ b/src/game/pselect.c
 @@ -1,3 +1,7 @@
@@ -8500,19 +8500,20 @@ index 5afc6cb1..e327558e 100644
  #ifdef VERSION_GQNE5D
  #define PSELECT_HEAD_COUNT 0x1B
  #define PSELECT_HEAD_COLORS(out) ((out).colors)
-@@ -114,6 +121,11 @@ static void check_reset_player_selection(int player, int start_pos);
+@@ -114,6 +121,12 @@ static void check_reset_player_selection(int player, int start_pos);
  static float p_enter_profile_code(void);
  
  static float p_load_alternate_body(void);
 +#ifdef MKD_NATIVE
 +#include "outfits.h"
++#include "deadly.h"
 +static void start_loading_alternate_body(int player);
 +int pselect_get_selbox_pos(int player);
 +#endif
  static float p_play_name_sound(void);
  static float p_name_sound_die(void);
  static float p_random_player_select(void);
-@@ -133,8 +145,8 @@ static RwTexture* p1_alternate;
+@@ -133,8 +146,8 @@ static RwTexture* p1_alternate;
  static RwTexture* p2_alternate;
  static RwTexture* p1_alternate_alpha;
  static RwTexture* p2_alternate_alpha;
@@ -8523,7 +8524,7 @@ index 5afc6cb1..e327558e 100644
  static int f_arena_select_active;
  ProfileUnlockBits64 default_alt_char_bits;
  
-@@ -144,7 +156,14 @@ static const float sleep_ticks_name = 120.0f;
+@@ -144,7 +157,14 @@ static const float sleep_ticks_name = 120.0f;
  
  int wager_koin_order[6] = {5, 4, 3, 2, 1, 0};
  
@@ -8538,7 +8539,7 @@ index 5afc6cb1..e327558e 100644
      {0, "BGS_BEETLE", 6},
      {19, "BGS_SLAUGHTER", 7},
      {18, "BGS_SKYTEMPLE", 7},
-@@ -167,6 +186,13 @@ struct PselectBgndEntry pselect_bgnd_tbl[22] = {
+@@ -167,6 +187,13 @@ struct PselectBgndEntry pselect_bgnd_tbl[22] = {
      {11, "BGS_FOREST", 0},
      {4, "BGS_DKA", 1},
      {15, "BGS_NEXUS", 1},
@@ -8552,7 +8553,30 @@ index 5afc6cb1..e327558e 100644
  };
  
  struct PselectBgndEntry bg_pselect_bgnd_table[5] = {
-@@ -783,7 +809,7 @@ static int pselect_bgnd_check_flag(int flag) {
+@@ -216,6 +243,22 @@ struct PselectCharEntry pselect_char_tbl[27] = {
+     {16, 90, "HEAD_LIUKANG", "HEAD_LIUKANG_LOCKED", "BODY_LIUKANG", "body_liukang_alt.sec", "5", "JUN FAN", "PAO CHUI", "NUNCHAKU"},
+ };
+ 
++#ifdef MKD_NATIVE
++/* Deadly Alliance's fighters are on a second page of the select screen; pselect_char_tbl is the page that is shown. They stand in the first row because the search for a place to begin goes along that. */
++#define NOBODY {0x2C, 0, "HEAD_NOBODY", "HEAD_NOBODY", 0, 0, "", "", "", ""}
++static struct PselectCharEntry other_page[27] = {
++    NOBODY, NOBODY, NOBODY,
++    {33, DEADLY_NAME, "HEAD_JAX", "HEAD_NOBODY", "BODY_JAX", 0, "3", "MUAY THAI", "JUDO", "TONFAS"},
++    {32, 19, "HEAD_RANDOM", "HEAD_RANDOM", "BODY_RANDOM", 0, "?", "?", "?", "?"},
++    {40, DEADLY_NAME + 1, "HEAD_SHANG_TSUNG", "HEAD_NOBODY", "BODY_SHANG_TSUNG", 0, "3", "SNAKE", "CRANE", "STRAIGHT SWORD"},
++    NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY,
++    NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY,
++};
++static int page_shown, place_before[2];
++static struct PselectCharEntry chosen[2];       /* who has chosen keeps the fighter while the other turns the page */
++static int is_chosen[2];
++#endif
++
+ struct PselectCharEntry pselect_pz_char_tbl[12] = {
+     {0, 95, "PZ_HEAD_SCORPION", "PZ_HEAD_SCORPION", "SCORPION_PZ_BODY", 0, "JUMBLE", "JUMBLE_RIGHT", 0, 0},
+     {1, 77, "PZ_HEAD_BARAKA", "PZ_HEAD_BARAKA", "BARAKA_PZ_BODY", 0, "EDGER", "EDGER_RIGHT", 0, 0},
+@@ -783,7 +826,7 @@ static int pselect_bgnd_check_flag(int flag) {
      switch (pselect_mode) {
      case 0:
          tbl = pselect_bgnd_tbl;
@@ -8561,7 +8585,7 @@ index 5afc6cb1..e327558e 100644
          break;
      case 1:
          tbl = bg_pselect_bgnd_table;
-@@ -851,6 +877,9 @@ void pselect_start_code_entry(int player, int port) {
+@@ -851,6 +894,9 @@ void pselect_start_code_entry(int player, int port) {
      pdata->player = player;
      pdata->port = port;
      profile_code_state[player] = 0;
@@ -8571,7 +8595,7 @@ index 5afc6cb1..e327558e 100644
  }
  
  static float p_enter_profile_code(void) {
-@@ -906,6 +935,11 @@ static float p_enter_profile_code(void) {
+@@ -906,6 +952,11 @@ static float p_enter_profile_code(void) {
              fire_screen_studio_event(0x1FAA, player + 1);
              break;
          case 3:
@@ -8583,7 +8607,7 @@ index 5afc6cb1..e327558e 100644
              profile_code_state[player] = 9;
              fire_screen_studio_event(0x1FAA, player + 1);
              break;
-@@ -971,7 +1005,7 @@ int pselect_get_arena_index(void) {
+@@ -971,7 +1022,7 @@ int pselect_get_arena_index(void) {
      switch (pselect_mode) {
      case 0:
          tbl = pselect_bgnd_tbl;
@@ -8592,7 +8616,7 @@ index 5afc6cb1..e327558e 100644
          break;
      case 1:
          tbl = bg_pselect_bgnd_table;
-@@ -1010,7 +1044,7 @@ void pselect_set_arena(int new_pos) {
+@@ -1010,7 +1061,7 @@ void pselect_set_arena(int new_pos) {
      switch (pselect_mode) {
      case 0:
          table = pselect_bgnd_tbl;
@@ -8601,7 +8625,7 @@ index 5afc6cb1..e327558e 100644
          break;
      case 1:
          table = bg_pselect_bgnd_table;
-@@ -1070,7 +1104,7 @@ void pselect_init_arena_select(void) {
+@@ -1070,7 +1121,7 @@ void pselect_init_arena_select(void) {
  int get_num_selectable_bgnds(void) {
      switch (pselect_mode) {
      case 0:
@@ -8610,7 +8634,7 @@ index 5afc6cb1..e327558e 100644
      case 1:
          return 5;
      case 2:
-@@ -1112,7 +1146,7 @@ void get_background_select_textures(PselectTexOut out) {
+@@ -1112,7 +1163,7 @@ void get_background_select_textures(PselectTexOut out) {
      switch (pselect_mode) {
      case 0:
          tbl = pselect_bgnd_tbl;
@@ -8619,7 +8643,7 @@ index 5afc6cb1..e327558e 100644
          break;
      case 1:
          tbl = bg_pselect_bgnd_table;
-@@ -1129,6 +1163,9 @@ void get_background_select_textures(PselectTexOut out) {
+@@ -1129,6 +1180,9 @@ void get_background_select_textures(PselectTexOut out) {
      i = 0;
      while (i < n) {
          out.colors[dst] =
@@ -8629,7 +8653,20 @@ index 5afc6cb1..e327558e 100644
              load_named_tga_from_slot(PSELECT_SEC_SLOT, tbl[i].tex_name);
          out.alphas[dst] = load_named_alpha_texture_from_slot(
              PSELECT_SEC_SLOT, tbl[i].tex_name);
-@@ -1304,7 +1341,11 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
+@@ -1160,6 +1214,12 @@ void get_pselect_body_textures(PselectTexOut out) {
+             out.colors[i] = load_named_tga_from_slot(PSELECT_SEC_SLOT, name);
+             out.alphas[i] =
+                 load_named_alpha_texture_from_slot(PSELECT_SEC_SLOT, name);
++#ifdef MKD_NATIVE
++            RwTexture* theirs = deadly_picture(PSELECT_SEC_SLOT, name);
++            if (theirs != 0) {
++                out.colors[i] = theirs;
++            }
++#endif
+         }
+     }
+ 
+@@ -1304,11 +1364,21 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
  
      for (i = 0; i < n; i++) {
          if (is_char_locked(get_char_from_tbl(i), 0)) {
@@ -8641,7 +8678,41 @@ index 5afc6cb1..e327558e 100644
              PSELECT_HEAD_SET_ALPHA(out, i, load_named_alpha_texture_from_slot(PSELECT_SEC_SLOT, tbl[i].head_lock));
          } else if (tbl[i].head_name != 0) {
              PSELECT_HEAD_COLORS(out)[i] = load_named_tga_from_slot(PSELECT_SEC_SLOT, tbl[i].head_name);
-@@ -1361,6 +1402,11 @@ char* pselect_get_arena_name(void) {
+             PSELECT_HEAD_SET_ALPHA(out, i, load_named_alpha_texture_from_slot(PSELECT_SEC_SLOT, tbl[i].head_name));
++#ifdef MKD_NATIVE
++            RwTexture* theirs = deadly_picture(PSELECT_SEC_SLOT, tbl[i].head_name);
++            if (theirs != 0) {
++                PSELECT_HEAD_COLORS(out)[i] = theirs;
++            }
++#endif
+         } else {
+             PSELECT_HEAD_COLORS(out)[i] = 0;
+             PSELECT_HEAD_SET_ALPHA(out, i, 0);
+@@ -1328,6 +1398,11 @@ char* pselect_get_style_name(int player, int style_idx) {
+     if (pos < 0 || pos >= 0x2C) {
+         return 0;
+     }
++#ifdef MKD_NATIVE
++    if (is_chosen[player]) {
++        return (&chosen[player].style0)[style_idx];
++    }
++#endif
+     return (&pselect_char_tbl[pos].style0)[style_idx];
+ }
+ 
+@@ -1343,6 +1418,11 @@ char* pselect_get_difficulty_level(int player) {
+     if (pos < 0 || pos >= 0x2C) {
+         return 0;
+     }
++#ifdef MKD_NATIVE
++    if (is_chosen[player]) {
++        return chosen[player].difficulty;
++    }
++#endif
+     return pselect_char_tbl[pos].difficulty;
+ }
+ 
+@@ -1361,6 +1441,11 @@ char* pselect_get_arena_name(void) {
          bgnd_id = pz_pselect_bgnd_table[background_selbox_pos].bgnd_id;
          break;
      }
@@ -8653,13 +8724,28 @@ index 5afc6cb1..e327558e 100644
      if (bgnd_id != 0x23) {
          return get_string_by_id(
              (unsigned int)global_background_data[bgnd_id].field8 | 0x10000u);
-@@ -1462,6 +1508,41 @@ static void stop_alternate_load(int player) {
+@@ -1383,6 +1468,11 @@ char* pselect_get_player_name(int player) {
+     }
+ 
+     char_id = get_char_from_tbl(pos);
++#ifdef MKD_NATIVE
++    if (is_chosen[player]) {
++        char_id = chosen[player].char_id;
++    }
++#endif
+     return global_player_data[char_id].name;
+ }
+ 
+@@ -1462,6 +1552,44 @@ static void stop_alternate_load(int player) {
      }
  }
  
 +#ifdef MKD_NATIVE
 +/* The outfit shown for a player on the character select; the next one that is there and not locked. */
 +int native_outfit_shown(int player) {
++    if (is_chosen[player]) {
++        return chosen[player].char_id;
++    }
 +    return pselect_mode == 0 ? get_char_from_tbl(pselect_get_selbox_pos(player)) : -1;
 +}
 +static void native_show_outfit(int player, int look) {
@@ -8695,9 +8781,13 @@ index 5afc6cb1..e327558e 100644
  void pselect_player_canceled(int player) {
      int other_player;
      int start;
-@@ -1473,9 +1554,17 @@ void pselect_player_canceled(int player) {
+@@ -1472,10 +1600,21 @@ void pselect_player_canceled(int player) {
+     }
  
      g_game_info.players[player].player_state = 1;
++#ifdef MKD_NATIVE
++    is_chosen[player] = 0;
++#endif
      name_sound_state -= 1;
 +#ifdef MKD_NATIVE
 +    {   /* what was chosen stays on */
@@ -8713,7 +8803,7 @@ index 5afc6cb1..e327558e 100644
  
      refresh_active_screen();
      if (mode_of_play == 4) {
-@@ -1497,7 +1586,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
+@@ -1497,7 +1636,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
  
      if (g_game_info.plyr0.player_index != g_game_info.plyr1.player_index ||
          g_game_info.plyr0.flags_14_bits.alternate_costume !=
@@ -8726,7 +8816,7 @@ index 5afc6cb1..e327558e 100644
          plyr->flags_14_bits.alternate_palette = 0;
          return;
      }
-@@ -1590,7 +1683,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1590,7 +1733,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
      char_id = get_char_from_tbl(*sel_pos);
      plyr->player_index = char_id;
      flags = &plyr->flags_14_bits;
@@ -8740,7 +8830,7 @@ index 5afc6cb1..e327558e 100644
  
      if (mode_of_play == 4) {
          pad = g_game_info.players[menu_player].pad_index;
-@@ -1601,7 +1700,11 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1601,7 +1750,11 @@ void pselect_player_selected(PlyrInfo* plyr) {
      if (pselect_mode == 0 && check_switch(pad, 0xB) != 0) {
          locked = is_char_locked(plyr->player_index, 1);
          if (locked == 0) {
@@ -8752,9 +8842,27 @@ index 5afc6cb1..e327558e 100644
              if (pselect_mode == 0) {
                  start_loading_alternate_body(plyr->plyr_num);
              }
-@@ -1705,7 +1808,11 @@ int pselect_get_body_texture_index(int player) {
+@@ -1688,6 +1841,11 @@ static float p_play_name_sound(void) {
+     }
+ 
+     name_sound_active = 1;
++#ifdef MKD_NATIVE
++    if (pdata->sound_id >= DEADLY_NAME) {
++        deadly_says(pdata->sound_id - DEADLY_NAME);
++    } else
++#endif
+     snd_req_delay(pdata->sound_id, 0x14);
+     vtbl = aproc->vtbl;
+     jump_sleep = vtbl->jump_sleep;
+@@ -1704,8 +1862,17 @@ static float p_name_sound_die(void) {
+ int pselect_get_body_texture_index(int player) {
      int pos;
  
++#ifdef MKD_NATIVE
++    if (is_chosen[player] && pselect_mode == 0) {
++        return 0x1b + player;
++    }
++#endif
      if (pselect_mode == 0) {
 +#ifdef MKD_NATIVE
 +        if (outfit_look(&g_game_info.players[player]) != LOOK_FIRST) {
@@ -8764,7 +8872,7 @@ index 5afc6cb1..e327558e 100644
              return player == 0 ? 0x1b : 0x1c;
          }
      }
-@@ -1726,6 +1833,13 @@ int pselect_get_selbox_pos(int player) {
+@@ -1726,6 +1893,13 @@ int pselect_get_selbox_pos(int player) {
      return 0;
  }
  
@@ -8778,7 +8886,7 @@ index 5afc6cb1..e327558e 100644
  void pselect_update_selbox_pos(int player, int new_pos) {
      int* pos_p;
      int n_cells;
-@@ -1813,6 +1927,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+@@ -1813,6 +1987,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
      }
  
      *pos_p = new_pos;
@@ -8790,6 +8898,75 @@ index 5afc6cb1..e327558e 100644
      if (player == 0) {
          g_game_info.plyr0.player_index = get_char_from_tbl(new_pos);
      } else if (player == 1) {
+@@ -1821,6 +2000,55 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+     fire_screen_studio_event(0x1FA4, player);
+ }
+ 
++#ifdef MKD_NATIVE
++int native_page(void) {
++    return pselect_mode == 0 && deadly_here() ? page_shown : -1;
++}
++static void swap_pages(void) {
++    for (int i = 0; i < 27; i++) {
++        struct PselectCharEntry e = pselect_char_tbl[i];
++        pselect_char_tbl[i] = other_page[i];
++        other_page[i] = e;
++    }
++    page_shown = !page_shown;
++}
++void native_turn_page(int player) {
++    int places[2];
++
++    if (g_game_info.players[player].player_state != 1 && mode_of_play != 4) {
++        return;
++    }
++    for (int i = 0; i < 2; i++) {
++        RwTexture** shown = i == 0 ? &p1_alternate : &p2_alternate;
++        int pos = pselect_get_selbox_pos(i);
++
++        if (g_game_info.players[i].player_state == 2 && !is_chosen[i]) {
++            chosen[i] = pselect_char_tbl[pos];
++            is_chosen[i] = 1;
++            if (*shown == 0) {
++                *shown = deadly_picture(PSELECT_SEC_SLOT, chosen[i].body_name);
++                if (*shown == 0) {
++                    *shown = load_named_tga_from_slot(PSELECT_SEC_SLOT, chosen[i].body_name);
++                }
++            }
++        }
++        places[i] = page_shown ? place_before[i] : i == 0 ? 3 : 5;
++        if (!page_shown) {
++            place_before[i] = pos;
++        }
++    }
++    swap_pages();
++    for (int i = 0; i < 2; i++) {
++        *(i == 0 ? &p1_selbox_pos : &p2_selbox_pos) = places[i];
++        if (g_game_info.players[i].player_state == 1) {
++            native_show_outfit(i, LOOK_FIRST);
++            pselect_update_selbox_pos(i, places[i]);
++        }
++    }
++    refresh_active_screen();
++}
++#endif
++
+ static void check_reset_player_selection(int player, int start_pos) {
+     int pos;
+     int char_id;
+@@ -2346,6 +2574,12 @@ static void pselect_reset_player_state(PlyrInfo* plyr) {
+ }
+ 
+ static void pselect_init(void) {
++#ifdef MKD_NATIVE
++    is_chosen[0] = is_chosen[1] = 0;
++    if (pselect_mode != 0 && page_shown) {
++        swap_pages();
++    }
++#endif
+     init_startup_selboxes();
+     set_section_memory_scheme(0xA);
+     set_menu_mode(-1);
 diff --git a/src/game/pwrbar.c b/src/game/pwrbar.c
 index 4e3da413..dacaf543 100644
 --- a/src/game/pwrbar.c
@@ -9243,7 +9420,7 @@ index 973c45d4..0c842a53 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
 diff --git a/src/game/reactions.c b/src/game/reactions.c
-index 8375705a..0de624d1 100644
+index 8375705a..99898970 100644
 --- a/src/game/reactions.c
 +++ b/src/game/reactions.c
 @@ -66,6 +66,10 @@ static float p_image_fader(void);
@@ -9267,7 +9444,17 @@ index 8375705a..0de624d1 100644
      get_bone_offset_world_pos(
          source->mirror_a, 9, &bone_offset, &world_position);
      world_position.y = y_offset + g_game_info.ground_height;
-@@ -1885,7 +1892,7 @@ float r_enough_air_already(void) {
+@@ -1344,6 +1351,9 @@ static float r_counter_catch_med(void) {
+     blend_to_ani(shared_ani[SHARED_ANI_COUNTER_CAUGHT], 0, 0.1f);
+     plyr_anim_pdata->step = 1.0f;
+     xfer_proc(plyr_anim_proc, p_animate);
++#ifdef MKD_NATIVE
++    deadly_caught();
++#endif
+     set_my_state(0x4202);
+     _mkproc_sleep_ticks = 20.0f;
+     aproc->vtbl->sleep();
+@@ -1885,7 +1895,7 @@ float r_enough_air_already(void) {
      random_hit(4);
      myvel_his_angle_y(0.0f, 0.07f, 0.07f);
      launch_n_land_ani(
@@ -9276,7 +9463,7 @@ index 8375705a..0de624d1 100644
          0.05f, -0.008f, 0.33f);
      shake_hit_voice(2, 0.02f, 9, 8);
      back_rollup_check();
-@@ -1909,7 +1916,7 @@ static float r_airborn_small_lift(void) {
+@@ -1909,7 +1919,7 @@ static float r_airborn_small_lift(void) {
      }
      myvel_his_angle_y(0.0f, 0.06f, 0.06f);
      launch_n_land_ani(
@@ -9285,7 +9472,7 @@ index 8375705a..0de624d1 100644
          0.0325f, -0.006f, 0.33f);
      shake_hit_voice(2, 0.02f, 9, 8);
      back_rollup_check();
-@@ -1937,7 +1944,7 @@ static float r_hit_airborn1(void) {
+@@ -1937,7 +1947,7 @@ static float r_hit_airborn1(void) {
          myvel_his_angle_y(0.0f, 0.04f, 0.04f);
      }
      launch_n_land_ani(
@@ -9294,7 +9481,7 @@ index 8375705a..0de624d1 100644
          0.08f, -0.006f, 0.33f);
      enable_all_my_blocking();
      shake_hit_voice(2, 0.02f, 9, 8);
-@@ -2006,7 +2013,7 @@ static float r_sidehead3_dive(void) {
+@@ -2006,7 +2016,7 @@ static float r_sidehead3_dive(void) {
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
@@ -9303,7 +9490,7 @@ index 8375705a..0de624d1 100644
      got_hit_fx(4, 9, 1, 0, 0, 0.0f, 0);
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_3, 0.0f);
-@@ -2048,7 +2055,7 @@ static float r_feet3_sweptout_rev(void) {
+@@ -2048,7 +2058,7 @@ static float r_feet3_sweptout_rev(void) {
          0.2f, 1.0f, 0.8f);
      myvel_his_angle_y_inout(-1.57f, 0.08f, 0.08f);
      ani_to_frame_x(fpick_a_float(20.0f, 20.0f));
@@ -9312,7 +9499,7 @@ index 8375705a..0de624d1 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
      return 0.0f;
-@@ -2065,7 +2072,7 @@ static float r_feet3_swept_in(void) {
+@@ -2065,7 +2075,7 @@ static float r_feet3_swept_in(void) {
          0.2f, 0.8f, 1.0f);
      myvel_his_angle_y_inout(1.57f, 0.08f, 0.08f);
      ani_to_frame_x(fpick_a_float(20.0f, 20.0f));
@@ -9321,7 +9508,7 @@ index 8375705a..0de624d1 100644
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
-@@ -2088,7 +2095,7 @@ static float r_feet3_swept_out(void) {
+@@ -2088,7 +2098,7 @@ static float r_feet3_swept_out(void) {
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
@@ -9330,7 +9517,7 @@ index 8375705a..0de624d1 100644
      back_rollup_check();
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
-@@ -2105,7 +2112,7 @@ static float r_feet3_sweptin_rev(void) {
+@@ -2105,7 +2115,7 @@ static float r_feet3_sweptin_rev(void) {
          0.2f, 1.0f, 0.8f);
      myvel_his_angle_y_inout(1.57f, 0.08f, 0.08f);
      ani_to_frame_x(fpick_a_float(20.0f, 20.0f));
@@ -9339,7 +9526,7 @@ index 8375705a..0de624d1 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
      return 0.0f;
-@@ -2177,7 +2184,7 @@ static float r_gut3_onbutt(void) {
+@@ -2177,7 +2187,7 @@ static float r_gut3_onbutt(void) {
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
@@ -9348,7 +9535,7 @@ index 8375705a..0de624d1 100644
      _mkproc_sleep_ticks = 10.0f;
      aproc->vtbl->sleep();
      aproc->vtbl->jump_sleep(j_getup_sit_12, 0.0f);
-@@ -2443,7 +2450,7 @@ static float r_throw(void) {
+@@ -2443,7 +2453,7 @@ static float r_throw(void) {
      blend_to_ani(shared_ani[SHARED_ANI_THROW_FALL], 3, 0.2f);
      plyr_anim_pdata->step = 1.0f;
      ani_to_frame_x(39.0f);
@@ -9808,7 +9995,7 @@ index 8bee04c9..ab97a521 100644
      int index;
  
 diff --git a/src/mw/mwScreenEngineGlue.cpp b/src/mw/mwScreenEngineGlue.cpp
-index 6cdebcdd..9c0653fa 100644
+index 6cdebcdd..a4e7706f 100644
 --- a/src/mw/mwScreenEngineGlue.cpp
 +++ b/src/mw/mwScreenEngineGlue.cpp
 @@ -1,3 +1,4 @@
@@ -10356,21 +10543,22 @@ index 6cdebcdd..9c0653fa 100644
  }
  
  void screen_engine_cleanup(void) {
-@@ -6170,7 +6386,13 @@ void check_edge_event(int port, int switches, int player, int switchIndex, int e
+@@ -6170,7 +6386,14 @@ void check_edge_event(int port, int switches, int player, int switchIndex, int e
      }
  }
  
 +#ifdef MKD_NATIVE
-+extern "C" void outfits_switches(unsigned int pressed, int user);
++extern "C" void outfits_switches(unsigned int pressed, int user), deadly_page_switches(unsigned int pressed, int user);
 +#endif
  void screen_engine_fire_switches(int port, unsigned int switches, int plyr_idx) {
 +#ifdef MKD_NATIVE
 +    outfits_switches(switches, plyr_idx + 1);
++    deadly_page_switches(switches, plyr_idx + 1);
 +#endif
      check_edge_event(port, switches, plyr_idx + 1, 0,
                       SE_EVT_L2, 0, 0);
      check_edge_event(port, switches, plyr_idx + 1, 1,
-@@ -6208,6 +6430,10 @@ void screen_engine_fire_switches(int port, unsigned int switches, int plyr_idx)
+@@ -6208,6 +6431,10 @@ void screen_engine_fire_switches(int port, unsigned int switches, int plyr_idx)
      check_stick_edge_event(port, plyr_idx + 1, 19, SE_EVT_CSTICK_LEFT);
  }
  
@@ -10381,7 +10569,7 @@ index 6cdebcdd..9c0653fa 100644
  static float p_handle_screen_engine_controller(void) {
      ScreenCtrlPdata* ctrl;
      PlyrInfo* player;
-@@ -6235,6 +6461,9 @@ static float p_handle_screen_engine_controller(void) {
+@@ -6235,6 +6462,9 @@ static float p_handle_screen_engine_controller(void) {
              plyr_idx = player->plyr_num;
          }
          edge = g_game_info.pads[port].edge;
