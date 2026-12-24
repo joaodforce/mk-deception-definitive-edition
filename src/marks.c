@@ -165,7 +165,7 @@ const char* gate_words(int i) { return i == GATE ? "Enter the village" : "Leave 
 int gate_before_him(void) {
     MkObj* hero = konquest_hero();
     if (!hero) return -1;
-    if (konquest_pdata->region_index == 2 && is_character_unlocked_in_profile(12, 0) && !has(KENSHI_CHEST) && hypotf(-233.3f - hero->pos.value.x, 60.5f - hero->pos.value.z) < 3) return -1;     /* a chest before the gate, which the same button opens */
+    if (konquest_pdata->region_index == 2 && is_character_unlocked_in_profile(12, 0) && !has(KENSHI_CHEST) && hypotf(-233.3f - hero->pos.value.x, 60.5f - hero->pos.value.z) < 2.2f) return -1;     /* a chest before the gate, which the same button opens */
     for (int i = 0; i < GATES; i++) {
         if (doors[i].region != konquest_pdata->region_index || hypotf(doors[i].x - hero->pos.value.x, doors[i].z - hero->pos.value.z) > doors[i].reach) continue;
         if (i == 0 ? gate_on() && gate_been(1) : gate_been(2)) return GATE + i;       /* the way out is there whatever the setting says */
