@@ -362,7 +362,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints |
+| Konquest | Waypoints, Treasure on Map, Village Gate |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -378,6 +378,8 @@ These lines are not in the original:
 | Detailed Tower | On | [The arcade tower with full models](#the-arcade-tower). Off is the original's |
 | Random Tower | Off | [Other opponents each time](#the-arcade-tower). Off keeps the original's 14 towers |
 | Waypoints | On | [Fast travel in Konquest](#konquest) |
+| Treasure on Map | On | [Treasure in Konquest](#konquest) |
+| Village Gate | On | [The way back to the village](#konquest) |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
 
@@ -390,7 +392,7 @@ The Video page set up a television: contrast, brightness, widescreen, progressiv
 
 The pause menus of the fights, Chess, Puzzle and Konquest have a line OPTIONS that the original does not have. It opens a page at the side of the paused picture, without the menu's dimming, so each change shows at once.
 
-- It has the same topics as Game Options, as far as they have something to change here: Kombat, Audio, Video and Controls. Back goes from a topic to their list, Start closes it all.
+- It has the same topics as Game Options, as far as they have something to change here: Kombat, Audio, Video and Controls, and Konquest while that is played. Back goes from a topic to their list, Start closes it all.
 - It holds what can change in the middle of a game and leaves the game itself as it is: CRT Look, Texture Filter, HDR, Deep Blacks, Blood Level, Dark Fatalities and the five volumes. Without blood there are no fatalities, so the page only goes from Low to Max; None stays in Game Options, and the line is away while it is chosen there.
 - The line is a copy of the menu's last one, and each mode's lines are spread anew (`PauseLine` in `src/screens.cpp`). The page is our own (`src/pauseoptions.c`).
 - The page's window is built from the pause menu's own pieces, which are in memory in every mode: roof, sides, foot, the line under the title, the textured background, the letters and the light behind the chosen line (`src/window.c`). They stand to each other as in the menu and only the straight parts are longer, so Konquest gets its red cloth and the other modes their brown leather and the dragon. The quest list uses the same window.
@@ -527,14 +529,22 @@ It is the game's own code, with the scripts, people and realms of whichever disc
 - **Waypoints and fast travel** are ours (`src/waypoints.c`). 38 teleporters stand in the realms, five to seven in each. Stand on or beside one and press the button that talks to unlock it. Each gives 100 koins once.
   - They are Chaosrealm's own teleporters at under half their size, read from the disc, with their lights in one colour for each realm. They are dark until unlocked; then they glow and sparks rise from them. The light is the green beam's model in that colour.
   - An unlocked one opens the map, and so does the usual button. Choose a waypoint with the directions and confirm, or click or touch it. The realm's clock does not move.
-  - The map also shows the other realms you have been to, if you unlocked a waypoint there and could leave through the portal at that moment. The Earthrealm of Shujinko's youth is left for good, as in the story.
+  - The map also shows the other realms you have been to, if you unlocked a waypoint there and could leave through the portal at that moment. The Earthrealm of Shujinko's youth is not among them; the way there is its gate, see below.
   - You cannot travel from inside houses, nor from Orderrealm's jail while the story keeps you there.
   - Which ones are unlocked is kept in the story's save, in five bytes that the original leaves unused, so it syncs like the rest.
   - They are on by default. Waypoints in Game Options, Konquest turns them off; what you unlocked stays saved.
 - **The quest list** is ours too (`src/quests.c`). It is a page with the side quests of each realm, active ones first and finished ones below, opened by QUESTS in Konquest's pause menu or by a button on the map, which starts at the realm the map shows.
   - The game itself already keeps, for each of its "mini missions", whether it was started and whether it was completed, and has a line of text for almost all of them. The page only reads both, so it also knows what an older save has done. `src/quests.inc` says which mission belongs to which realm; three have no text on the disc and got our own words.
   - Only quests somebody has given you are shown. For the rest there is just the count, such as "4 of 9 found".
-  - Quests of Shujinko's youth that he did not finish stand apart, because that Earthrealm cannot be entered again.
+  - Quests of Shujinko's youth stand apart while he is elsewhere: he has to go back to his village for them.
+  - Under each quest stands who asked for it (`src/givers.inc`). Choosing one marks it, and the map then shows that person with the game's medallion: where they are at that moment, or their usual place when they are away or indoors. One quest is marked at a time. Its number is in the last byte of the save's marks for finished quests, which the scripts do not use.
+- **Treasure** (`src/marks.c`, `src/treasure.inc`). The map shows the chests and krypt keys he has found as koins, and how many of how many there are. What is not found is never shown. The quest list has hints for those that are only there at some hour, on some day or after the story. 196 count. Those that the disc has in its lists but nobody can reach do not, and where a chest of the village has a replacement later, the two count as one.
+- **The village gate** (`src/marks.c`). In the original, Shujinko leaves the village of his youth through its big gate and never comes back. Now the button that talks opens it from both sides, once he has been out. His quests and treasure there can still be finished. Bo' Rai Cho and his scenes at the gate are gone by then, and so is Apep's trick in the park, which would hide Kung Lao later. With the setting off the gate stays shut from outside, but still lets him out.
+- **Quests that can be missed.** These close when the story moves on. That is the original's way, and nothing is changed so far:
+  - White Lotus: Master Shen asks only until Shujinko has trained with Baraka in Outworld. Wen then ends it only until Shujinko has trained with Nightwolf. The quest about the Tarkatan and the one from Kung Lao to find Kai come only after it.
+  - The suspicious neighbor and the hut in the south, near Bo' Rai Cho: also until the training with Baraka.
+  - Darrius and the key for the prisoner, and the evidence for or against Hotaru, in Orderrealm: until Hotaru's trial in Outworld.
+  - All those of the village, without the gate.
   - Main story steps and the parts of a longer quest are left out. The Chaosrealm cleric's quest counts as completed the moment it is given, so there the chest decides. Mavado's trade of koins is never completed and stays active.
   - For tests, `MKD_QUESTS=1` prints each page and `2` makes up a state for every quest. `MKD_STAND=x,z,angle` puts Shujinko somewhere, for instance in the way of who gives a quest.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
