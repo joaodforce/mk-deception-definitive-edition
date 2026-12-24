@@ -1459,6 +1459,29 @@ extern "C" void first_profile_arrived(void) {
     if (first_says && first_says->liveObject) first_says->liveObject->SetString(no_text);
 }
 
+/* On the select screens of Chess and Puzzle Kombat the original tells the second player to press Start. With only the keyboard
+   free that is Enter. The two sides have a text each; the original's words stay for a gamepad. */
+static SEText_t* join_text[2];
+static SEScreen_t* join_screen;
+extern "C" ScreenMgr* native_screens(void);
+static void find_joins(SEBaseElement_t* e, int* n) {
+    if (e == 0) return;
+    if (e->typeTag == kScreenTagTEXT) { SEText_t* t = (SEText_t*)e; if (*n < 2 && t->string0 && !strncasecmp(t->string0, "press_start", 11)) join_text[(*n)++] = t; return; }
+    SEObject_t* o = (SEObject_t*)e;
+    for (int i = 0; (o->typeTag == kScreenTagOBJ || o->typeTag == kScreenTagGROP) && o->children && i < o->children->count; i++) find_joins((SEBaseElement_t*)o->children->entries[i], n);
+}
+extern "C" void joins_say(int with_keys, int with_pad) {
+    static char enter[] = "PRESS ENTER", either[] = "START OR ENTER";
+    static char* originals[2];
+    ScreenMgr* m = native_screens();
+    if (join_screen == 0 || m == 0 || m->m_activeCount < 0 || m->m_stack[m->m_activeCount] == 0 || m->m_stack[m->m_activeCount]->m_data != join_screen) return;
+    for (int i = 0; i < 2; i++) if (ScreenText* t = join_text[i] ? join_text[i]->liveObject : 0) {
+        if (t->string != enter && t->string != either) originals[i] = t->string;
+        char* says = !with_keys ? originals[i] : with_pad ? either : enter;
+        if (t->string != says) { t->string = says; t->SetString(says); }
+    }
+}
+
 /* No kode is entered, so the menus speak of the list. ([ is the L1 button.) */
 extern "C" char* changed_text(const char* name) {
     static const char* const texts[][2] = {{"ENTER_KODE", " "}, {"MULTIPLE_PROFILES", "CHOOSE PROFILE"}, {"__ENTER_PROFILE_KODE", "[ CHOOSE PROFILE"}, {"__RESET_PROFILE", "[ CHANGE PROFILE"}};
@@ -1592,6 +1615,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         if (!strcmp(made->names[i], "m_mode_select")) { ProfileScreens change(*to); change.menu(); }
         if (!strcmp(made->names[i], "pause_menu") || !strcmp(made->names[i], "k_pause_menu")) { PauseLine add(*to, made->names[i][0] == 'k'); if (made->names[i][0] == 'k') PauseLine more(*to, true, true); }
         if (!strcmp(made->names[i], "mc_main")) { ProfileScreens change(*to); change.first(); }
+        if (!strcmp(made->names[i], "bg_player_select") || !strcmp(made->names[i], "pf_player_select")) { int n = 0; join_text[0] = join_text[1] = 0; join_screen = *to; find_joins((SEBaseElement_t*)(*to)->objects, &n); }
         Places::edges(*to, made->names[i]);
         if (getenv("MKD_DUMP_SCREEN") && !strcmp(made->names[i], getenv("MKD_DUMP_SCREEN"))) { dump_part((SEBaseElement_t*)(*to)->objects, 0); dump_scenes(*to); }
         if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to); QuitLine::show_online(*to); QuitLine::add(*to); OptionsMenu::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }

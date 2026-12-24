@@ -55,6 +55,7 @@ typedef struct SceneModel {
     float cutoff;                   /* scenery: dots fainter than this are left out */
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
+    int painted;                    /* a fighter's, but with light painted on it, as scenery has */
     int copy_count;                 /* more than 0: drawn once at each of these places instead of at world */
     float (*copies)[4][4];
     float limb_worlds[15][4][4];    /* where the limbs that came off are */

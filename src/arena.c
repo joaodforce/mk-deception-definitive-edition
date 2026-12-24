@@ -216,6 +216,12 @@ static void raise_colors(NativeMesh* mesh) {
     mesh->halved = 0;
 }
 
+/* Whether anything is painted on its corners: light that is there whatever the lamps do. */
+static int painted(const RpAtomic* atomic, const NativeMesh* mesh) {
+    for (unsigned i = 0; atomic->geometry->flags & 8 && i < mesh->vertex_count; i++) if (mesh->vertices[i].color[0] | mesh->vertices[i].color[1] | mesh->vertices[i].color[2]) return 1;
+    return 0;
+}
+
 int fighters_light;     /* the next model is a fighter's: lit with them, not with the arena */
 static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     SceneModel* m;
@@ -239,6 +245,7 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
         m->bone_count = 1;
         m->bones = calloc(1, sizeof *m->bones);
         for (int k = 0; k < 4; k++) m->bones[0][k][k] = 1;
+        m->painted = painted(atomic, m->mesh);
     }
     if (getenv("MKD_VERBOSE"))
         printf("part %3d flags %08x object %02x geometry %08x vertices %5u triangles %5u materials %d at %.2f %.2f %.2f\n", count - 1,
@@ -980,16 +987,23 @@ void arena_update(const float eye[4][4]) {
             }
             if (owners[i]->oid == 0x3039 && owners[i]->light_flags == 0 && atomic->geometry->flags & 8) pose_painted(m);
         }
+        if (m->painted) m->scenery = m->blend_from != 2;        /* what fighters throw, such as Sindel's sparks: painted light and the lamps' together, as on the arena's parts. What is added to the picture is at full strength anyway */
         if (m->scenery && owners[i]->oid == 0xC01D && mode_of_play == 9) {     /* the power squares: the fighters' lamps too, but the board shows through their pictures */
             static SceneLights lent;
             lent = *scene_lights;
             memcpy(lent.scenery_dir, lent.dir, sizeof lent.dir); memcpy(lent.scenery_color, lent.color, sizeof lent.color);
             m->lights = &lent;
-        } else if (m->scenery && (owners[i]->light_flags & 5) == 4) {      /* the fighters' lamps and not the arena's: the arena's weapon, things that are thrown */
+        } else if (m->scenery && !m->painted && (owners[i]->light_flags & 5) == 4) {      /* the fighters' lamps and not the arena's: the arena's weapon, things that are thrown */
             m->scenery = 0; m->bone_count = 1; m->bones = calloc(1, sizeof *m->bones);
             for (int k = 0; k < 4; k++) m->bones[0][k][k] = 1;
         }
         if (!m->scenery || owners[i]->light_flags & 0x800) m->lights = own_lights(owners[i], (owners[i]->light_flags & 5) == 4 ? 0 : m->usual_lights);
+        if (m->painted && m->scenery) {     /* the fighters' lamps, and no haze */
+            static SceneLights thrown;
+            SceneLights* own_ones = own_lights(owners[i], 0);
+            thrown = own_ones ? *own_ones : *scene_lights; thrown.fog[3] = 0;
+            m->lights = &thrown;
+        }
         if (in_might && owners[i]->light_flags == 8) {
             memcpy(struck_lights.fog, scene_lights->fog, sizeof struck_lights.fog); struck_lights.fog_from = scene_lights->fog_from; struck_lights.fog_to = scene_lights->fog_to;
             m->lights = &struck_lights;

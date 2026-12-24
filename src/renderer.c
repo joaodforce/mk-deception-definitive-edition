@@ -28,7 +28,7 @@ typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4]
 
 typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4]; } Surface;
 
-typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; size_t bytes; int materials; char stale, *full, *full_pictures; float chin; /* pieces painted at full strength, and materials whose picture has no hole; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
+typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, *full, *full_pictures; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
 
 static SDL_Window* window;
 static SDL_GPUDevice* gpu;
@@ -577,10 +577,24 @@ static float find_chin(const SceneModel* model) {
     return chin;
 }
 
+/* What a model is made of, in one number. */
+static Uint64 mix(Uint64 h, const void* what, size_t bytes) {
+    const unsigned char* p = what;
+    for (; bytes >= 8; p += 8, bytes -= 8) { Uint64 v; memcpy(&v, p, 8); h = (h ^ v) * 0x9E3779B97F4A7C15u; h ^= h >> 32; }
+    for (; bytes; p++, bytes--) h = (h ^ *p) * 0x100000001B3u;
+    return h;
+}
+static Uint64 made_of(const SceneModel* model) {
+    const NativeMesh* m = model->mesh;
+    Uint64 h = mix(model->material_count + 1, m->vertices, m->vertex_count * sizeof *m->vertices);
+    return mix(mix(h, m->indices, m->index_count * sizeof *m->indices), m->subs, m->sub_count * sizeof *m->subs);
+}
+
 static ModelBuffers* upload(SceneModel* model) {
-    for (int i = 0; i < sent_count; i++) if (sent[i]->of == model->mesh && sent[i]->made_from == model->mesh->vertices && !sent[i]->stale) { model->mesh->gpu = sent[i]; follow_pictures(model); return sent[i]; }       /* sent before the game went back */
+    Uint64 print = made_of(model);      /* what one fighter threw is freed, and the next thing thrown may get the same address */
+    for (int i = 0; i < sent_count; i++) if (sent[i]->of == model->mesh && sent[i]->made_from == model->mesh->vertices && sent[i]->print == print && !sent[i]->stale) { model->mesh->gpu = sent[i]; follow_pictures(model); return sent[i]; }       /* sent before the game went back */
     ModelBuffers* b = calloc(1, sizeof *b);
-    b->of = model->mesh; b->made_from = model->mesh->vertices; b->bytes = model->mesh->vertex_count * sizeof(NativeVertex); b->materials = model->material_count;
+    b->of = model->mesh; b->print = print; b->made_from = model->mesh->vertices; b->bytes = model->mesh->vertex_count * sizeof(NativeVertex); b->materials = model->material_count;
     sent = realloc(sent, (sent_count + 1) * sizeof *sent);
     sent[sent_count++] = b;
     b->vertices = make_buffer(SDL_GPU_BUFFERUSAGE_VERTEX, model->mesh->vertices, (model->mesh->vertex_count + !model->mesh->vertex_count) * sizeof(NativeVertex));
@@ -780,7 +794,10 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         /* marked pieces come last and let what is behind them through, by their picture's alpha */
         if (m->blended && !through && !glows && model->order < 0x12) { through = 1; SDL_BindGPUGraphicsPipeline(pass, clear_pipelines[hdr][1][1]); }
         SDL_BindGPUFragmentSamplers(pass, 0, t, 2);
-        SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0);
+        for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) {        /* sparks and splinters lit by the fighters' lamps */
+            if (model->copy_count) { memcpy(frame.world, model->copies[k], sizeof frame.world); SDL_PushGPUVertexUniformData(c, 0, &frame, sizeof frame); }
+            SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0);
+        }
     }
 }
 
@@ -909,6 +926,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     memcpy(frame.opening, model->opening, sizeof frame.opening); memcpy(frame.seen_from, model->seen_from, sizeof frame.seen_from);
     float depth = lights->fog_to - lights->fog_from;
     frame.fog_range[0] = depth > 0 ? 1 / depth : 1; frame.fog_range[1] = lights->fog_to;
+    frame.fog_range[2] = model->painted;        /* the waves of Sindel's scream fade later than an arena's shadows and windows with the same numbers do */
     place_glows(model, frame.point_at, frame.point_color);
     if (!model->lights && !model->sky && lights->lamp_at[3] > 0) { memcpy(frame.point_at[1], lights->lamp_at, 16); memcpy(frame.point_color[1], lights->lamp_color, 16); }
     if (model->lights) {
