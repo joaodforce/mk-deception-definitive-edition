@@ -6,7 +6,7 @@ extern "C" {
 #endif
 struct PlyrInfo; struct FighterRuntimeData; struct RpClump;
 enum { LOOK_FIRST, LOOK_SECOND, LOOK_DEADLY_1, LOOK_DEADLY_2, LOOK_MONSTER, LOOKS };
-enum { OUTFIT_NUMBERS = 0x7D00, DEADLY_OUTFITS = 16 };                        /* the sections of data/outfits.ssf are numbered from here */
+enum { OUTFIT_NUMBERS = 0x7D00, DEADLY_OUTFITS = 42 };                        /* the sections of data/outfits.ssf are numbered from here */
 enum { IN_METRES = 0x04000000 };       /* on a material: its step in depth is Deadly Alliance's */
 int outfit_look(const struct PlyrInfo* p);
 void outfit_put_on(struct PlyrInfo* p, int look);

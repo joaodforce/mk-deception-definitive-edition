@@ -1,4 +1,4 @@
-/* A third fatality for the six fighters who are in Deadly Alliance too, and the only one of those who come from there: the one they had there. The animations, models, cameras and sounds come from
+/* A third fatality for the six fighters who are in Deadly Alliance too, and the only one of those who come from there (thirteen of them in src/deadly_fatal_cast.h): the one they had there. The animations, models, cameras and sounds come from
    data/fatalities.ssf (tools/deadly_fatalities.py); that game had the order of events in its code, and here it is again, by the frames of the animation.
    Blood, chunks of meat and shaking are Deception's own. Each runs in the process of the one who does it, and what the victim does in his. */
 #include "deadly.h"
@@ -42,12 +42,13 @@
 #include <string.h>
 
 enum { F = 1, B, U, D };
-enum { RAIDEN, SCORPION, SUBZERO, LIMEI, KENSHI, BORAICHO, SHANG, JAX, ALL };
+enum { RAIDEN, SCORPION, SUBZERO, LIMEI, KENSHI, BORAICHO, SHANG, JAX, KUNGLAO, CAGE, SONYA, ALL };
 /* The buttons are Deadly Alliance's; `apart` is how far from each other it puts the two. */
 static const struct { int fighter, button, directions[4]; float apart; } fatalities[] = {
     [RAIDEN] = {23, 2, {B, F, F, F}, 1.3f}, [SCORPION] = {0, 3, {B, B, D, B}, 2.6f}, [SUBZERO] = {3, 2, {B, F, F, D}, 1.4f},
     [LIMEI] = {9, 3, {F, F, D, F}, 1.5f}, [KENSHI] = {12, 2, {F, B, F, D}, 2.25f}, [BORAICHO] = {10, 3, {B, B, B, D}, 2.5f},
-    [SHANG] = {40, 1, {U, D, U, D}, 1.2f}, [JAX] = {33, 1, {D, F, F, D}, 2.25f}};
+    [SHANG] = {40, 1, {U, D, U, D}, 1.2f}, [JAX] = {33, 1, {D, F, F, D}, 2.25f},
+    [KUNGLAO] = {36, 3, {D, U, B, 0}, 2.25f}, [CAGE] = {37, 2, {B, F, F, D}, 2.3f}, [SONYA] = {38, 2, {B, F, F, D}, 2.25f}};
 static int fatality_of(int fighter) { for (int i = 0; i < ALL; i++) if (fatalities[i].fighter == fighter) return i; return -1; }
 
 int deadly_fatality_inputs(int fighter, int* directions, float* to) {
@@ -746,8 +747,11 @@ static void jax(void) {
     rest(60);
 }
 
+#include "deadly_fatal_cast.h"
+
 void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, void (*between)(void)) {
-    static void (*const each[])(void) = {[RAIDEN] = raiden, [SCORPION] = scorpion, [SUBZERO] = subzero, [LIMEI] = limei, [KENSHI] = kenshi, [BORAICHO] = boraicho, [SHANG] = shang, [JAX] = jax};
+    static void (*const each[])(void) = {[RAIDEN] = raiden, [SCORPION] = scorpion, [SUBZERO] = subzero, [LIMEI] = limei, [KENSHI] = kenshi, [BORAICHO] = boraicho, [SHANG] = shang, [JAX] = jax,
+        [KUNGLAO] = kunglao, [CAGE] = cage, [SONYA] = sonya};
     int n = fatality_of(plyr_pdata->character_id);
     victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0; effects = 0; beam_on = 0; hangs_in = 0;
     memset(streams, 0, sizeof streams);

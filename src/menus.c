@@ -44,7 +44,7 @@ void open_everything(void) {
     default_char_bits.value = default_alt_char_bits.value = 0;
     for (int i = 0; i < ROSTER; i++) default_char_bits.value |= 1ull << roster[i];
     default_alt_char_bits = default_char_bits;
-    if (deadly_here()) for (int i = 0; i < 2; i++) default_char_bits.value |= 1ull << deadly_fighters[i];
+    if (deadly_here()) for (int i = 0; i < DEADLY_FIGHTERS; i++) if (deadly_ready(i) >= 0) default_char_bits.value |= 1ull << deadly_ready(i);
     default_bgnd_bits.value = (1ull << ARENAS) - 1;
     for (int i = 0; i < 12; i++) default_pz_char_bits.value |= 1ull << pselect_pz_char_tbl[i].number;
     default_pz_bgnd_bits.value |= 1ull << 9 | 1ull << 21;       /* Liu Kang's Tomb and Yin Yang; the other four are open already */

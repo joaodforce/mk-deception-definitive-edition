@@ -1,4 +1,4 @@
-/* Deadly Alliance's outfits for the six fighters who are in both games and for Jax and Shang Tsung, and Scorpion's Monster skin, which is on Deception's own disc.
+/* Deadly Alliance's outfits for the six fighters who are in both games and for those who are only in that one, and Scorpion's Monster skin, which is on Deception's own disc.
    tools/deadly_outfits.py brings the outfits into data/outfits.ssf. One is loaded over the fighter's first outfit, so whatever it lacks, such as the weapons, is still his own;
    how its loose cloth hangs, and the lightning, fire and mist about three of them, are done here as Deadly Alliance does them. */
 #include "game/plyr.h"
@@ -150,10 +150,135 @@ static const Step jax_2[] = {
     {TOWARDS, 7, 8}, {TOWARDS, 11, 12}, {TOWARDS, 12, 13}, {TOWARDS, 13, 14}, {TOWARDS, 14, 10}, {TOWARDS, 8, 9}, {TOWARDS, 9, 10}, {TOWARDS, 10, 14}, {BETWEEN, 10, 14, {0.062f, 1}},
     {PLANE, 9, 0, {0, 0.7433f, -0.669f, 0.1739f}}, {HANGS, 2}, {HANGS, 3}, {HANGS, 5}, {HANGS, 6}, {PLANE, 9, 0, {0, 0, 1, 0.18f}}, {HANGS, 8}, {HANGS, 9}, {HANGS, 12}, {HANGS, 13},
     {PLANE, 9, 0, {0, 0, 1, 0.21f}}, {HANGS, 10}, {HANGS, 14}, {PLANE, 9, 0, {0, 1, 0, -0.13f}}, {HANGS, 10}, {HANGS, 14}, {0}};
+static const Step plain[] = {{0}};
+static const Step sonya_1[] = {
+    {0}};
+static const Step sonya_2[] = {
+    {0}};
+static const Step kitana_1[] = {
+    {ROUND, 16, 0, 0.11f, 0, 0}, {HANGS, 11}, {ROUND, 16, 0, 0.15f, 0, 0}, {HANGS, 12}, {HANGS, 13}, {PLANE, 9, 0, 0, 0.6247f, -0.7809f, 0.1218f}, {HANGS, 1}, {PLANE, 9, 0, 0, 0.6247f, -0.7809f, 0.0968f},
+    {HANGS, 2}, {PLANE, 9, 0, 0, 0, -1, 0.06f}, {HANGS, 3}, {PLANE, 3, 0, 0, 0, -1, 0.11f}, {HANGS, 4}, {PLANE, 0, 0, 0, 0, -1, 0.12f}, {HANGS, 5}, {HANGS, 6}, {HANGS, 7}, {HANGS, 8}, {HANGS, 9}, {0}};
+static const Step kitana_2[] = {
+    {ROUND, 16, 0, 0.11f, 0, 0}, {HANGS, 11}, {ROUND, 16, 0, 0.15f, 0, 0}, {HANGS, 12}, {HANGS, 13}, {PLANE, 9, 0, 0, 0.6247f, -0.7809f, 0.1218f}, {HANGS, 1}, {PLANE, 9, 0, 0, 0.6247f, -0.7809f, 0.0968f},
+    {HANGS, 2}, {PLANE, 9, 0, 0, 0, -1, 0.06f}, {HANGS, 3}, {PLANE, 3, 0, 0, 0, -1, 0.11f}, {HANGS, 4}, {PLANE, 0, 0, 0, 0, -1, 0.12f}, {HANGS, 5}, {HANGS, 6}, {HANGS, 7}, {HANGS, 8}, {HANGS, 9}, {0}};
+static const Step cage_1[] = {
+    {FLOOR, 1, 0, 0.03f}, {FLOOR, 5, 0, 0.03f}, {FLOOR, 6, 0, 0.03f}, {OFFSET, 6, 0, -0.01f, 0, 0.005f}, {FLOOR, 7, 0, 0.03f}, {OFFSET, 7, 0, -0.01f, 0, 0.005f}, {FLOOR, 8, 0, 0.03f},
+    {OFFSET, 8, 0, -0.01f, 0, 0.005f}, {FLOOR, 2, 0, 0.03f}, {OFFSET, 2, 0, -0.01f, 0, 0.01f}, {FLOOR, 3, 0, 0.03f}, {OFFSET, 3, 0, -0.01f, 0, 0.01f}, {FLOOR, 4, 0, 0.03f}, {OFFSET, 4, 0, -0.01f, 0, 0.01f},
+    {ROUND, 4, 0, 0.105f, 0, 0}, {HANGS, 2}, {HANGS, 6}, {HANGS, 7}, {ROUND, 4, 0, 0.11f, 0, 0}, {HANGS, 3}, {HANGS, 8}, {ROUND, 4, 0, 0.12f, 0, 0}, {HANGS, 4}, {PLANE, 0, 0, 0.7619f, -0.6476f, 0, 0.1402f},
+    {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {HANGS, 6}, {HANGS, 7}, {HANGS, 8}, {0}};
+static const Step quanchi_1[] = {
+    {DEPTH, 1, 0, -0.12f}, {DEPTH, 2, 0, 0.12f}, {OFFSET, 2, 0, 0.03f, 0, 0.04f}, {OFFSET, 3, 0, 0.025f, 0, 0.045f}, {OFFSET, 4, 0, 0.02f, 0, 0.005f}, {OFFSET, 5, 0, 0.02f, 0, 0.005f},
+    {OFFSET, 7, 0, -0.03f, 0, 0.04f}, {OFFSET, 8, 0, -0.025f, 0, 0.045f}, {OFFSET, 9, 0, -0.02f, 0, 0.005f}, {OFFSET, 10, 0, -0.02f, 0, 0.005f}, {POINT, 16, 0, -0.08f, 0, 0.06f},
+    {OFFSET, 16, 0, 0.015f, 0, -0.05f}, {OFFSET, 17, 0, 0.015f, 0, -0.05f}, {POINT, 18, 0, 0, 0.05f, 0}, {OFFSET, 18, 0, 0.015f, 0, -0.05f}, {POINT, 12, 0, 0.08f, 0, 0.06f},
+    {OFFSET, 12, 0, -0.015f, 0, -0.05f}, {POINT, 13, 0, 0, 0.05f, 0}, {OFFSET, 13, 0, -0.015f, 0, -0.05f}, {OFFSET, 14, 0, -0.015f, 0, -0.05f}, {BETWEEN, 8, 3, 0.2f, 0.01f}, {BETWEEN, 9, 4, 0.2f, 0.01f},
+    {BETWEEN, 10, 5, 0.2f, 0.01f}, {ROUND, 1, 0, 0.12f, 0, 0}, {HANGS, 7}, {ROUND, 4, 0, 0.12f, 0, 0}, {HANGS, 7}, {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {HANGS, 12}, {HANGS, 13}, {HANGS, 14},
+    {ROUND, 2, 0, 0.12f, 0, 0}, {HANGS, 2}, {ROUND, 5, 0, 0.12f, 0, 0}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {HANGS, 16}, {HANGS, 17}, {HANGS, 18}, {PLANE, 1, 0, -0.8944f, 0, 0.4472f, 0.0894f},
+    {HANGS, 7}, {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {PLANE, 1, 0, -0.9806f, 0, 0.1961f, 0.1667f}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {PLANE, 2, 0, 0.8944f, 0, 0.4472f, 0.0894f}, {HANGS, 2},
+    {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {PLANE, 2, 0, 0.9806f, 0, 0.1961f, 0.1667f}, {HANGS, 7}, {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {PLANE, 0, 0, 0, -0.0499f, 0.9988f, 0.1398f}, {HANGS, 7}, {HANGS, 8},
+    {HANGS, 9}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {0}};
+static const Step kano_1[] = {
+    {DEPTH, 1, 0, -0.05f}, {DEPTH, 2, 0, 0.02f}, {DEPTH, 3, 0, -0.08f}, {OFFSET, 6, 0, 0.04f, -0.01f, 0}, {OFFSET, 15, 0, -0.04f, -0.01f, 0}, {OFFSET, 10, 0, 0, -0.01f, -0.03f},
+    {OFFSET, 1, 0, 0.03f, -0.01f, 0.02f}, {OFFSET, 19, 0, -0.03f, -0.01f, 0.02f}, {OFFSET, 20, 0, -0.03f, -0.01f, 0.02f}, {OFFSET, 21, 0, -0.03f, -0.01f, 0.02f}, {OFFSET, 22, 0, -0.03f, -0.02f, 0.01f},
+    {OFFSET, 23, 0, -0.03f, -0.02f, 0.01f}, {OFFSET, 2, 0, 0.03f, -0.01f, 0.02f}, {OFFSET, 3, 0, 0.03f, -0.01f, 0.02f}, {OFFSET, 4, 0, 0.03f, -0.02f, 0.01f}, {OFFSET, 5, 0, 0.03f, -0.02f, 0.01f},
+    {OFFSET, 11, 0, 0, -0.01f, -0.03f}, {OFFSET, 12, 0, 0, -0.01f, -0.03f}, {OFFSET, 13, 0, 0, -0.01f, -0.03f}, {OFFSET, 14, 0, 0, -0.01f, -0.03f}, {OFFSET, 16, 0, -0.04f, -0.01f, 0},
+    {OFFSET, 17, 0, -0.04f, -0.01f, 0}, {OFFSET, 18, 0, -0.04f, -0.02f, 0}, {OFFSET, 7, 0, 0.04f, -0.01f, 0}, {OFFSET, 8, 0, 0.04f, -0.01f, 0}, {OFFSET, 9, 0, 0.04f, -0.02f, 0}, {PLANE, 9, 0, 0, 0, 1, 0.1f},
+    {HANGS, 25}, {PLANE, 9, 0, 0, -0.1483f, 0.9889f, 0.1681f}, {HANGS, 26}, {HANGS, 27}, {PLANE, 5, 0, -0.9806f, 0, -0.1961f, 0.0981f}, {HANGS, 18}, {HANGS, 23}, {PLANE, 4, 0, 0.9806f, 0, -0.1961f, 0.0981f},
+    {HANGS, 9}, {HANGS, 5}, {PLANE, 6, 0, 0, 0, -1, 0.12f}, {HANGS, 11}, {HANGS, 12}, {PLANE, 3, 0, 0, 0, -1, 0.12f}, {HANGS, 13}, {HANGS, 14}, {ROUND, 3, 0, 0.15f, 1, 1}, {HANGS, 13}, {HANGS, 14},
+    {ROUND, 3, 0, 0.2f, 1, 1}, {HANGS, 4}, {HANGS, 5}, {HANGS, 22}, {HANGS, 23}, {ROUND, 3, 0, 0.21f, 1, 1}, {HANGS, 8}, {HANGS, 9}, {HANGS, 17}, {HANGS, 18}, {ROUND, 4, 0, 0.12f, 0, 0}, {HANGS, 4},
+    {HANGS, 5}, {ROUND, 5, 0, 0.12f, 0, 0}, {HANGS, 22}, {HANGS, 23}, {BETWEEN, 4, 8, 0.11f, 0.2f}, {BETWEEN, 22, 17, 0.11f, 0.2f}, {BETWEEN, 17, 13, 0.12f, 0.2f}, {BETWEEN, 8, 13, 0.12f, 0.2f},
+    {BETWEEN, 5, 9, 0.12f, 0.2f}, {BETWEEN, 23, 18, 0.12f, 0.2f}, {BETWEEN, 18, 14, 0.13f, 0.2f}, {BETWEEN, 9, 14, 0.13f, 0.2f}, {0}};
+static const Step kano_2[] = {
+    {DEPTH, 4, 0, -0.1f}, {DEPTH, 5, 0, -0.1f}, {DEPTH, 6, 0, -0.1f}, {DEPTH, 7, 0, -0.1f}, {PLANE, 6, 0, 0, 0, 1, 0}, {HANGS, 2}, {PLANE, 6, 0, 0, 0, -1, -0.03f}, {HANGS, 2}, {PLANE, 3, 0, 0, 0, 1, 0},
+    {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {PLANE, 3, 0, 0, 0, -1, -0.03f}, {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {PLANE, 6, 0, -1, 0, 0, -0.11f}, {HANGS, 2}, {PLANE, 3, 0, -1, 0, 0, 0}, {HANGS, 3},
+    {PLANE, 3, 0, -1, 0, 0, 0.11f}, {HANGS, 4}, {PLANE, 3, 0, -1, 0, 0, 0.22f}, {HANGS, 5}, {0}};
+static const Step cyrax_1[] = {
+    {OFFSET, 22, 0, 0, 0, -0.02f}, {OFFSET, 23, 0, 0, 0, -0.02f}, {OFFSET, 24, 0, 0, 0, -0.02f}, {OFFSET, 16, 0, 0, 0, -0.02f}, {OFFSET, 17, 0, 0, 0, -0.02f}, {OFFSET, 18, 0, 0, 0, -0.02f},
+    {OFFSET, 10, 0, 0, 0, -0.02f}, {OFFSET, 11, 0, 0, 0, -0.02f}, {OFFSET, 12, 0, 0, 0, -0.02f}, {OFFSET, 4, 0, 0, 0, -0.02f}, {OFFSET, 5, 0, 0, 0, -0.02f}, {OFFSET, 6, 0, 0, 0, -0.02f},
+    {PLANE, 9, 0, 0, 0.0995f, -0.995f, 0.199f}, {HANGS, 4}, {HANGS, 5}, {HANGS, 6}, {HANGS, 10}, {HANGS, 11}, {HANGS, 12}, {HANGS, 16}, {HANGS, 17}, {HANGS, 18}, {HANGS, 22}, {HANGS, 23}, {HANGS, 24},
+    {ROUND, 9, 0, 0.2f, 0.2f, 0}, {HANGS, 5}, {HANGS, 6}, {HANGS, 11}, {HANGS, 12}, {HANGS, 17}, {HANGS, 18}, {HANGS, 23}, {HANGS, 24}, {ROUND, 18, 0, 0.14f, -0.1f, 0}, {HANGS, 5}, {HANGS, 6}, {HANGS, 11},
+    {HANGS, 12}, {HANGS, 17}, {HANGS, 18}, {HANGS, 23}, {HANGS, 24}, {ROUND, 19, 0, 0.14f, -0.1f, 0}, {HANGS, 5}, {HANGS, 6}, {HANGS, 11}, {HANGS, 12}, {HANGS, 17}, {HANGS, 18}, {HANGS, 23}, {HANGS, 24},
+    {0}};
+static const Step cyrax_2[] = {
+    {DEPTH, 1, 0, 0.05f}, {DEPTH, 2, 0, -0.08f}, {OFFSET, 6, 0, -0.04f, 0, 0.01f}, {OFFSET, 7, 0, -0.04f, 0, 0.01f}, {OFFSET, 8, 0, -0.04f, 0, 0.01f}, {OFFSET, 2, 0, 0.04f, 0, 0.01f},
+    {OFFSET, 3, 0, 0.04f, 0, 0.01f}, {OFFSET, 4, 0, 0.04f, 0, 0.01f}, {ROUND, 4, 0, 0.12f, 0, 0}, {HANGS, 6}, {HANGS, 7}, {HANGS, 8}, {ROUND, 5, 0, 0.12f, 0, 0}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {0}};
+static const Step frost_1[] = {
+    {DEPTH, 1, 0, 0.1f}, {DEPTH, 2, 0, -0.1f}, {DEPTH, 4, 0, -0.1f}, {OFFSET, 12, 0, -0.04f, 0, 0.01f}, {OFFSET, 13, 0, -0.04f, 0, 0.02f}, {OFFSET, 14, 0, -0.04f, 0, 0.02f},
+    {OFFSET, 15, 0, -0.04f, 0, 0.02f}, {OFFSET, 7, 0, 0.04f, 0, 0.01f}, {OFFSET, 8, 0, 0.04f, 0, 0.02f}, {OFFSET, 9, 0, 0.04f, 0, 0.02f}, {OFFSET, 10, 0, 0.04f, 0, 0.02f},
+    {OFFSET, 2, 0, -0.04f, 0.02f, 0.02f}, {OFFSET, 3, 0, -0.04f, 0.02f, 0.02f}, {OFFSET, 4, 0, -0.04f, 0.02f, 0.02f}, {OFFSET, 5, 0, -0.04f, 0.02f, 0.02f}, {ROUND, 2, 0, 0.11f, 0, 0}, {HANGS, 7},
+    {ROUND, 1, 0, 0.11f, 0, 0}, {HANGS, 12}, {ROUND, 5, 0, 0.12f, 0, 0}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {HANGS, 7}, {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {ROUND, 4, 0, 0.11f, 0, 0},
+    {HANGS, 12}, {HANGS, 13}, {HANGS, 14}, {HANGS, 15}, {0}};
+static const Step frost_2[] = {
+    {DEPTH, 1, 0, 0.05f}, {DEPTH, 2, 0, -0.1f}, {DEPTH, 3, 0, 0.05f}, {DEPTH, 4, 0, -0.1f}, {PLANE, 0, 0, 0, 0, -1, 0.12f}, {ROUND, 1, 0, 0.11f, 0.2f, 0.1f}, {ROUND, 2, 0, 0.11f, 0.2f, 0.1f},
+    {ROUND, 4, 0, 0.13f, 0, -0.02f}, {ROUND, 5, 0, 0.13f, 0, -0.02f}, {ROUND, 7, 0, 0.11f, 0, 0}, {ROUND, 8, 0, 0.11f, 0, 0}, {0}};
+static const Step reptile_1[] = {
+    {DEPTH, 1, 0, -0.08f}, {DEPTH, 2, 0, -0.08f}, {POINT, 14, 0, -0.06f, 0, 0}, {POINT, 14, 0, 0.06f, 0, 0}, {OFFSET, 14, 0, 0, 0, 0.04f}, {POINT, 15, 0, -0.04f, 0, 0}, {POINT, 15, 0, 0.04f, 0, 0},
+    {OFFSET, 15, 0, 0, 0, 0.04f}, {FLOOR, 3, 0, 0.1f}, {FLOOR, 4, 0, 0.08f}, {FLOOR, 5, 0, 0.065f}, {FLOOR, 6, 0, 0.05f}, {FLOOR, 7, 0, 0.04f}, {FLOOR, 8, 0, 0.037f}, {FLOOR, 9, 0, 0.033f},
+    {FLOOR, 10, 0, 0.03f}, {FLOOR, 11, 0, 0.023f}, {FLOOR, 12, 0, 0.02f}, {ROUND, 4, 0, 0.12f, 0, 0}, {HANGS, 14}, {HANGS, 15}, {ROUND, 5, 0, 0.12f, 0, 0}, {HANGS, 14}, {HANGS, 15}, {0}};
+static const Step reptile_2[] = {
+    {DEPTH, 1, 0, -0.09f}, {DEPTH, 2, 0, -0.1f}, {POINT, 14, 0, -0.06f, 0, 0}, {POINT, 14, 0, 0.06f, 0, 0}, {OFFSET, 14, 0, 0, 0, 0.04f}, {POINT, 15, 0, -0.05f, 0, 0}, {POINT, 15, 0, 0.05f, 0, 0},
+    {OFFSET, 15, 0, 0, 0, 0.04f}, {FLOOR, 3, 0, 0.1f}, {FLOOR, 4, 0, 0.08f}, {FLOOR, 5, 0, 0.065f}, {FLOOR, 6, 0, 0.05f}, {FLOOR, 7, 0, 0.04f}, {FLOOR, 8, 0, 0.037f}, {FLOOR, 9, 0, 0.033f},
+    {FLOOR, 10, 0, 0.03f}, {FLOOR, 11, 0, 0.023f}, {FLOOR, 12, 0, 0.02f}, {ROUND, 4, 0, 0.12f, 0, 0}, {HANGS, 14}, {HANGS, 15}, {ROUND, 5, 0, 0.12f, 0, 0}, {HANGS, 14}, {HANGS, 15}, {0}};
+static const Step nitara_1[] = {
+    {OFFSET, 20, 0, 0, 0, -0.02f}, {OFFSET, 16, 0, 0, 0, -0.02f}, {OFFSET, 17, 0, 0, 0, -0.02f}, {OFFSET, 18, 0, 0, 0, -0.02f}, {OFFSET, 12, 0, 0, 0, -0.02f}, {OFFSET, 13, 0, 0, 0, -0.02f},
+    {OFFSET, 14, 0, 0, 0, -0.02f}, {PLANE, 9, 0, 0, 0.9285f, 0.3714f, 0.0817f}, {HANGS, 22}, {HANGS, 23}, {HANGS, 24}, {HANGS, 25}, {HANGS, 26}, {PLANE, 0, 0, 0, -0.6247f, -0.7809f, 0.1406f}, {HANGS, 12},
+    {HANGS, 13}, {HANGS, 14}, {HANGS, 16}, {HANGS, 17}, {HANGS, 18}, {HANGS, 20}, {ROUND, 7, 0, 0.12f, 0, 0}, {HANGS, 12}, {HANGS, 13}, {HANGS, 14}, {HANGS, 20}, {ROUND, 8, 0, 0.12f, 0, 0}, {HANGS, 16},
+    {HANGS, 17}, {HANGS, 18}, {HANGS, 20}, {0}};
+static const Step nitara_2[] = {
+    {PLANE, 9, 0, 0, 0.9285f, 0.3714f, 0.0817f}, {HANGS, 22}, {HANGS, 23}, {HANGS, 24}, {HANGS, 25}, {HANGS, 26}, {0}};
+static const Step kunglao_1[] = {
+    {DEPTH, 1, 0, 0.06f}, {DEPTH, 2, 0, -0.06f}, {DEPTH, 3, 0, -0.06f}, {DEPTH, 4, 0, -0.06f}, {DEPTH, 5, 0, -0.06f}, {OFFSET, 1, 0, -0.01f, 0, 0.02f}, {OFFSET, 5, 0, 0.01f, 0, 0.02f},
+    {OFFSET, 22, 0, 0, 0, 0.03f}, {OFFSET, 23, 0, 0, 0, 0.03f}, {OFFSET, 24, 0, 0, 0, 0.03f}, {OFFSET, 14, 0, 0, 0, -0.03f}, {OFFSET, 15, 0, 0, 0, -0.03f}, {OFFSET, 16, 0, 0, 0, -0.03f},
+    {OFFSET, 10, 0, 0, 0, -0.03f}, {OFFSET, 11, 0, 0, 0, -0.03f}, {OFFSET, 12, 0, 0, 0, -0.03f}, {OFFSET, 6, 0, 0.01f, 0, 0.02f}, {OFFSET, 7, 0, 0.01f, 0, 0.02f}, {OFFSET, 8, 0, 0.01f, 0, 0.02f},
+    {OFFSET, 2, 0, -0.01f, 0, 0.02f}, {OFFSET, 3, 0, -0.01f, 0, 0.02f}, {OFFSET, 4, 0, -0.01f, 0, 0.02f}, {BETWEEN, 2, 22, 0.15f, 0.15f}, {BETWEEN, 6, 22, 0.15f, 0.15f}, {BETWEEN, 3, 23, 0.15f, 0.15f},
+    {BETWEEN, 7, 23, 0.15f, 0.15f}, {BETWEEN, 4, 24, 0.15f, 0.15f}, {BETWEEN, 8, 24, 0.15f, 0.15f}, {ROUND, 5, 0, 0.13f, 1, 1}, {HANGS, 6}, {HANGS, 7}, {HANGS, 2}, {HANGS, 3}, {HANGS, 22}, {HANGS, 23},
+    {HANGS, 14}, {HANGS, 15}, {HANGS, 16}, {ROUND, 4, 0, 0.13f, 1, 1}, {HANGS, 6}, {HANGS, 7}, {HANGS, 2}, {HANGS, 3}, {HANGS, 22}, {HANGS, 23}, {HANGS, 10}, {HANGS, 11}, {HANGS, 12},
+    {PLANE, 16, 0, 0, 0.1961f, -0.9806f, 0.1177f}, {HANGS, 18}, {HANGS, 19}, {HANGS, 20}, {PLANE, 0, 0, 0, 0.0995f, 0.995f, 0.1194f}, {HANGS, 4}, {HANGS, 8}, {HANGS, 24},
+    {PLANE, 1, 0, -0.545f, 0, 0.8384f, 0.1593f}, {HANGS, 1}, {HANGS, 2}, {HANGS, 3}, {HANGS, 5}, {HANGS, 6}, {HANGS, 7}, {HANGS, 22}, {HANGS, 22}, {HANGS, 23}, {PLANE, 2, 0, 0.545f, 0, 0.8384f, 0.1593f},
+    {HANGS, 1}, {HANGS, 2}, {HANGS, 3}, {HANGS, 5}, {HANGS, 6}, {HANGS, 7}, {HANGS, 22}, {HANGS, 22}, {HANGS, 23}, {0}};
+static const Step kunglao_2[] = {
+    {DEPTH, 1, 0, -0.09f}, {DEPTH, 2, 0, -0.09f}, {DEPTH, 3, 0, -0.13f}, {OFFSET, 23, 0, 0, 0, 0.08f}, {OFFSET, 14, 0, -0.08f, 0.02f, -0.02f}, {OFFSET, 15, 0, -0.08f, 0.03f, -0.02f},
+    {OFFSET, 16, 0, -0.08f, 0.04f, -0.02f}, {OFFSET, 10, 0, -0.08f, 0.02f, 0.02f}, {OFFSET, 11, 0, -0.08f, 0.03f, 0.02f}, {OFFSET, 12, 0, -0.08f, 0.04f, 0.02f}, {OFFSET, 6, 0, 0.08f, 0.02f, -0.02f},
+    {OFFSET, 7, 0, 0.08f, 0.03f, -0.02f}, {OFFSET, 8, 0, 0.08f, 0.04f, -0.02f}, {OFFSET, 2, 0, 0.08f, 0.02f, 0.02f}, {OFFSET, 3, 0, 0.08f, 0.03f, 0.02f}, {OFFSET, 4, 0, 0.08f, 0.04f, 0.02f},
+    {POINT, 24, 0, 0.04f, 0, 0}, {POINT, 24, 0, -0.04f, 0, 0}, {OFFSET, 24, 0, 0, 0, 0.08f}, {OFFSET, 25, 0, 0.04f, 0, 0.08f}, {OFFSET, 26, 0, -0.04f, 0, 0.08f}, {BETWEEN, 4, 8, 0.088f, 0.3f},
+    {BETWEEN, 12, 16, 0.088f, 0.3f}, {ROUND, 2, 0, 0.14f, -0, 0}, {HANGS, 23}, {HANGS, 24}, {HANGS, 25}, {HANGS, 26}, {ROUND, 1, 0, 0.14f, -0, 0}, {HANGS, 23}, {HANGS, 24}, {HANGS, 25}, {HANGS, 26},
+    {ROUND, 5, 0, 0.14f, -0, 0}, {HANGS, 24}, {HANGS, 25}, {HANGS, 26}, {HANGS, 10}, {HANGS, 11}, {HANGS, 12}, {HANGS, 14}, {HANGS, 15}, {HANGS, 16}, {ROUND, 4, 0, 0.14f, -0, 0}, {HANGS, 24}, {HANGS, 25},
+    {HANGS, 26}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {HANGS, 6}, {HANGS, 7}, {HANGS, 8}, {0}};
+static const Step mavado_1[] = {
+    {DEPTH, 1, 0, 0.05f}, {DEPTH, 2, 0, 0.05f}, {DEPTH, 3, 0, -0.05f}, {DEPTH, 4, 0, -0.05f}, {OFFSET, 28, 0, 0.02f, 0, -0.01f}, {OFFSET, 29, 0, 0.02f, 0, -0.01f}, {OFFSET, 30, 0, 0.02f, 0, -0.01f},
+    {OFFSET, 31, 0, 0.02f, 0, -0.01f}, {OFFSET, 32, 0, 0.02f, 0, -0.01f}, {OFFSET, 16, 0, -0.02f, 0, -0.01f}, {OFFSET, 17, 0, -0.02f, 0, -0.01f}, {OFFSET, 18, 0, -0.02f, 0, -0.01f},
+    {OFFSET, 19, 0, -0.02f, 0, -0.01f}, {OFFSET, 20, 0, -0.02f, 0, -0.01f}, {OFFSET, 22, 0, 0, 0, -0.04f}, {OFFSET, 23, 0, 0, 0, -0.04f}, {OFFSET, 24, 0, 0, 0, -0.04f}, {OFFSET, 25, 0, -0.01f, 0, -0.04f},
+    {OFFSET, 26, 0, 0.01f, 0, -0.04f}, {OFFSET, 9, 0, -0.01f, 0, 0.01f}, {OFFSET, 10, 0, -0.01f, 0, 0.01f}, {OFFSET, 11, 0, -0.03f, 0, 0.02f}, {OFFSET, 12, 0, -0.03f, 0, 0.03f},
+    {OFFSET, 13, 0, -0.02f, 0, -0.02f}, {OFFSET, 14, 0, -0.01f, 0, -0.03f}, {OFFSET, 2, 0, 0.01f, 0, 0.01f}, {OFFSET, 3, 0, 0.01f, 0, 0.01f}, {OFFSET, 4, 0, 0.03f, 0, 0.02f}, {OFFSET, 5, 0, 0.03f, 0, 0.03f},
+    {OFFSET, 6, 0, 0.02f, 0, -0.02f}, {OFFSET, 7, 0, 0.01f, 0, -0.03f}, {PLANE, 0, 0, 0, 0, -1, -0.2f}, {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {HANGS, 6}, {HANGS, 10}, {HANGS, 11}, {HANGS, 12}, {HANGS, 13},
+    {PLANE, 0, 0, 0, 0, -1, -0.05f}, {HANGS, 29}, {HANGS, 30}, {HANGS, 31}, {HANGS, 32}, {HANGS, 17}, {HANGS, 18}, {HANGS, 19}, {HANGS, 20}, {ROUND_ABS, 9, 0, 0.22f, 0.5f, 0.5f}, {HANGS, 2}, {HANGS, 9},
+    {ROUND_ABS, 3, 0, 0.21f, 0.5f, 0.5f}, {HANGS, 3}, {HANGS, 10}, {PLANE, 6, 0, 1, 0, 0, 0.06f}, {HANGS, 2}, {PLANE, 1, 0, 0.9806f, 0, 0.1961f, 0.0784f}, {HANGS, 3}, {PLANE, 1, 0, 1, 0, 0, 0.1f},
+    {HANGS, 4}, {PLANE, 1, 0, 0.995f, 0, -0.0995f, 0.1095f}, {HANGS, 5}, {PLANE, 1, 0, 0.9806f, 0, -0.1961f, 0.0883f}, {HANGS, 6}, {HANGS, 7}, {ROUND_ABS, 7, 0, 0.09f, 0, 0}, {HANGS, 7}, {HANGS, 31},
+    {HANGS, 32}, {PLANE, 6, 0, -1, 0, 0, 0.06f}, {HANGS, 9}, {PLANE, 2, 0, -0.9806f, 0, 0.1961f, 0.0784f}, {HANGS, 10}, {PLANE, 2, 0, -1, 0, 0, 0.1f}, {HANGS, 11},
+    {PLANE, 2, 0, -0.995f, 0, -0.0995f, 0.1095f}, {HANGS, 12}, {PLANE, 2, 0, -0.9806f, 0, -0.1961f, 0.0883f}, {HANGS, 13}, {HANGS, 14}, {ROUND_ABS, 8, 0, 0.09f, 0, 0}, {HANGS, 14}, {HANGS, 19}, {HANGS, 20},
+    {ROUND_ABS, 3, 0, 0.21f, 0.5f, 0.5f}, {HANGS, 28}, {HANGS, 29}, {HANGS, 16}, {HANGS, 17}, {PLANE, 3, 0, 0.669f, 0, -0.7433f, 0.1204f}, {HANGS, 28}, {HANGS, 30},
+    {PLANE, 3, 0, 0.669f, 0, -0.7433f, 0.1472f}, {HANGS, 29}, {PLANE, 1, 0, 0.669f, 0, -0.7433f, 0.0803f}, {HANGS, 30}, {HANGS, 31}, {PLANE, 3, 0, -0.669f, 0, -0.7433f, 0.1204f}, {HANGS, 16}, {HANGS, 18},
+    {PLANE, 3, 0, -0.669f, 0, -0.7433f, 0.1472f}, {HANGS, 17}, {PLANE, 2, 0, -0.669f, 0, -0.7433f, 0.0803f}, {HANGS, 18}, {HANGS, 19}, {PLANE, 3, 0, 0, 0, -1, 0.13f}, {HANGS, 22}, {HANGS, 23},
+    {PLANE, 0, 0, 0, 0, -1, 0.09f}, {HANGS, 24}, {HANGS, 25}, {HANGS, 26}, {PLANE, 4, 0, 0, 0, -1, 0.06f}, {HANGS, 24}, {HANGS, 25}, {HANGS, 26}, {PLANE, 5, 0, 0, 0, -1, 0.06f}, {HANGS, 24}, {HANGS, 25},
+    {HANGS, 26}, {BETWEEN, 6, 31, 0.22f, 0.12f}, {BETWEEN, 31, 24, 0.2f, 0.12f}, {BETWEEN, 13, 20, 0.22f, 0.12f}, {BETWEEN, 19, 24, 0.2f, 0.12f}, {BETWEEN, 7, 32, 0.24f, 0.18f},
+    {BETWEEN, 32, 26, 0.18f, 0.18f}, {BETWEEN, 14, 20, 0.24f, 0.18f}, {BETWEEN, 20, 25, 0.18f, 0.18f}, {0}};
+static const Step drahmin_1[] = {
+    {FLOOR, 5, 0, 0.03f}, {FLOOR, 6, 0, 0.03f}, {FLOOR, 7, 0, 0.03f}, {FLOOR, 8, 0, 0.03f}, {FLOOR, 9, 0, 0.03f}, {FLOOR, 1, 0, 0.03f}, {FLOOR, 2, 0, 0.03f}, {FLOOR, 3, 0, 0.03f}, {FLOOR, 4, 0, 0.03f},
+    {FLOOR, 10, 0, 0.03f}, {FLOOR, 11, 0, 0.03f}, {FLOOR, 12, 0, 0.03f}, {FLOOR, 13, 0, 0.03f}, {FLOOR, 14, 0, 0.03f}, {0}};
+static const Step drahmin_2[] = {
+    {DEPTH, 1, 0, 0.05f}, {DEPTH, 2, 0, -0.08f}, {FLOOR, 6, 0, 0.05f}, {OFFSET, 6, 0, -0.01f, 0, 0.01f}, {FLOOR, 1, 0, 0.05f}, {OFFSET, 1, 0, 0.01f, 0, 0.01f}, {FLOOR, 2, 0, 0.05f},
+    {OFFSET, 2, 0, 0.01f, 0, 0.01f}, {FLOOR, 3, 0, 0.05f}, {OFFSET, 3, 0, 0.01f, 0, 0.01f}, {FLOOR, 4, 0, 0.05f}, {OFFSET, 4, 0, 0.01f, 0, 0.01f}, {FLOOR, 5, 0, 0.05f}, {OFFSET, 5, 0, 0.01f, 0, 0.01f},
+    {FLOOR, 7, 0, 0.05f}, {OFFSET, 7, 0, -0.01f, 0, 0.01f}, {FLOOR, 8, 0, 0.05f}, {OFFSET, 8, 0, -0.01f, 0, 0.01f}, {FLOOR, 9, 0, 0.05f}, {OFFSET, 9, 0, -0.01f, 0, 0.01f}, {FLOOR, 10, 0, 0.05f},
+    {OFFSET, 10, 0, -0.01f, 0, 0.01f}, {FLOOR, 11, 0, 0.05f}, {FLOOR, 12, 0, 0.05f}, {OFFSET, 12, 0, 0.01f, 0, 0.01f}, {FLOOR, 13, 0, 0.05f}, {OFFSET, 13, 0, 0.01f, 0, 0.01f}, {FLOOR, 14, 0, 0.05f},
+    {OFFSET, 14, 0, 0.01f, 0, 0.01f}, {FLOOR, 15, 0, 0.05f}, {OFFSET, 15, 0, 0.01f, 0, 0.01f}, {FLOOR, 16, 0, 0.05f}, {OFFSET, 16, 0, 0.01f, 0, 0.01f}, {PLANE, 9, 0, 0, 0, 1, -0.02f}, {HANGS, 14},
+    {HANGS, 15}, {HANGS, 16}, {ROUND, 6, 0, 0.23f, 1, 1}, {HANGS, 12}, {HANGS, 13}, {HANGS, 14}, {ROUND, 3, 0, 0.21f, 1, 1}, {HANGS, 15}, {HANGS, 16}, {ROUND, 4, 0, 0.12f, 0, 0}, {HANGS, 6}, {HANGS, 7},
+    {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {ROUND, 5, 0, 0.12f, 0, 0}, {HANGS, 1}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {PLANE, 1, 0, -0.8944f, 0, 0.4472f, 0.0805f}, {HANGS, 7}, {HANGS, 8},
+    {HANGS, 9}, {HANGS, 10}, {PLANE, 1, 0, -0.9806f, 0, 0.1961f, 0.1667f}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {PLANE, 2, 0, 0.8944f, 0, 0.4472f, 0.0805f}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4},
+    {HANGS, 5}, {PLANE, 2, 0, 0.9806f, 0, 0.1961f, 0.1667f}, {HANGS, 7}, {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {PLANE, 0, 0, 0, -0.1483f, 0.9889f, 0.1088f}, {HANGS, 1}, {HANGS, 2}, {HANGS, 3}, {HANGS, 6},
+    {HANGS, 7}, {HANGS, 8}, {0}};
 
 /* ---- which there are ---- */
 
-enum { RAIDEN = 23, SCORPION = 0, SUBZERO = 3, LIMEI = 9, KENSHI = 12, BORAICHO = 10, JAX = 33, SHANG = 40, MONSTER = DEADLY_OUTFITS };
+enum { RAIDEN = 23, SCORPION = 0, SUBZERO = 3, LIMEI = 9, KENSHI = 12, BORAICHO = 10, JAX = 33, QUAN_CHI = 35, KUNG_LAO, CAGE, SONYA, NITARA, SHANG, FROST, KITANA, DRAHMIN, KANO = 45, CYRAX, REPTILE, MAVADO, HSU_HAO, MONSTER = DEADLY_OUTFITS };
 /* face: which of the ten bones of the face it has */
 /* The Monster is Deception's own, from freak.ssf and the start of freak.mko: a fighter by himself there, who fights just as Scorpion does. */
 static const Step monster[] = {
@@ -166,14 +291,21 @@ static const struct { int fighter, face; const Step* steps; const char* picture;
     {RAIDEN, 0x3FF, raiden_1, "RAIDEN_1"}, {RAIDEN, 0x3FF, raiden_2, "RAIDEN_2"}, {SCORPION, 0x3E1, scorpion, "SCORPION_1"}, {SCORPION, 0xC1, scorpion, "SCORPION_2"},
     {SUBZERO, 0x3FF, subzero, "SUBZERO_1"}, {SUBZERO, 0x3E0, subzero, "SUBZERO_2"}, {LIMEI, 0xFF, limei_1, "LIMEI_1"}, {LIMEI, 0xFF, limei_2, "LIMEI_2"},
     {KENSHI, 0x7F, kenshi_1, "KENSHI_1"}, {KENSHI, 0x3FF, kenshi_2, "KENSHI_2"}, {BORAICHO, 0xFF, boraicho_1, "BORAICHO_1"}, {BORAICHO, 0xFF, boraicho_2, "BORAICHO_2"},
-    {JAX, 0x3FF, jax_1, "JAX_1"}, {JAX, 0x3FF, jax_2, "JAX_2"}, {SHANG, 0xFF, shang_1, "SHANG_1"}, {SHANG, 0xFF, shang_2, "SHANG_2"}, {SCORPION, 0, monster, "MONSTER"}};
+    {JAX, 0x3FF, jax_1, "JAX_1"}, {JAX, 0x3FF, jax_2, "JAX_2"}, {SHANG, 0xFF, shang_1, "SHANG_1"}, {SHANG, 0xFF, shang_2, "SHANG_2"},
+    {SONYA, 0x3FF, sonya_1, "SONYA_1"}, {SONYA, 0x3FF, sonya_2, "SONYA_2"}, {KITANA, 0x3FF, kitana_1, "KITANA_1"}, {KITANA, 0x3FF, kitana_2, "KITANA_2"}, {CAGE, 0x3FF, cage_1, "CAGE_1"},
+    {CAGE, 0x3FF, plain, "CAGE_2"}, {QUAN_CHI, 0x3FF, quanchi_1, "QUANCHI_1"}, {QUAN_CHI, 0x3FF, plain, "QUANCHI_2"}, {KANO, 0x7F, kano_1, "KANO_1"}, {KANO, 0x7F, kano_2, "KANO_2"},
+    {CYRAX, 0x0, cyrax_1, "CYRAX_1"}, {CYRAX, 0xFF, cyrax_2, "CYRAX_2"}, {HSU_HAO, 0xFF, plain, "HSUHAO_1"}, {HSU_HAO, 0xFF, plain, "HSUHAO_2"}, {FROST, 0xE1, frost_1, "FROST_1"},
+    {FROST, 0xFF, frost_2, "FROST_2"}, {REPTILE, 0x3FF, reptile_1, "REPTILE_1"}, {REPTILE, 0x3FF, reptile_2, "REPTILE_2"}, {NITARA, 0x3FF, nitara_1, "NITARA_1"}, {NITARA, 0xFF, nitara_2, "NITARA_2"},
+    {KUNG_LAO, 0x3FF, kunglao_1, "KUNGLAO_1"}, {KUNG_LAO, 0x3FF, kunglao_2, "KUNGLAO_2"}, {MAVADO, 0xFF, mavado_1, "MAVADO_1"}, {MAVADO, 0xFF, plain, "MAVADO_2"}, {DRAHMIN, 0x0, drahmin_1, "DRAHMIN_1"},
+    {DRAHMIN, 0x0, drahmin_2, "DRAHMIN_2"},
+    {SCORPION, 0, monster, "MONSTER"}};
 
 static int there(int monster) {      /* the files; Deadly Alliance's are made from its disc, which not everyone has */
     static int found[2];                /* 1: yes, 2: no */
     if (found[monster] == 0) found[monster] = disc_file(monster ? "freak.ssf" : "outfits.ssf") ? 1 : 2;
     return found[monster] == 1;
 }
-static int deadly_fighter(int fighter) { return fighter == JAX || fighter == SHANG; }
+static int deadly_fighter(int fighter) { return fighter >= JAX; }
 static int number(int fighter, int look) {      /* in the list above, or -1 */
     if (look == LOOK_MONSTER) return fighter == SCORPION && there(1) ? MONSTER : -1;
     if (look == LOOK_FIRST && deadly_fighter(fighter)) look = LOOK_DEADLY_1;     /* whoever is only in that game has no others */
@@ -246,7 +378,12 @@ FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
     static int tags[MONSTER + 1][60];
     static const struct { const char *face, *other; } faces[MONSTER + 1] = {{"rd_bruise", "rd_bruise"}, {"rd_bruise", "rd_bruise"}, {"sc_face", "sc_face"}, {"alt_face", "alt_face"}, {"SZ_HEAD", "SZ_HEAD"},
         {"altSZ_face", "altSZ_face"}, {"lm_face", "APLM_face"}, {"lmface_256", "APALTLM_face"}, {"HI-FACE", "HI-FACE"}, {"blindALT_face", "blindALT_face"}, {"BRC_head", "APBRC_head"}, {"AltBRC_head", "APAltBRC_head"},
-        {"jx_face", "jx_face"}, {"jx_face", "jx_face"}, {"ShangTsungTexture3", "ShangTsungTexture3AP"}, {"AltSTface", "APAltSTface"}, {"altsc_head", "altsc_head"}};
+        {"jx_face", "jx_face"}, {"jx_face", "jx_face"}, {"ShangTsungTexture3", "ShangTsungTexture3AP"}, {"AltSTface", "APAltSTface"},
+        {"sb_face", "sb_face"}, {"sb_face", "sb_face"}, {"hi-face", "hi-face"}, {"hi-face", "hi-face"}, {"jc_face", "jc_face"}, {"jc_face", "jc_face"}, {"QHead", "QHead"}, {"QHEAD", "QHEAD"},
+        {"kano_face", "kano_face"}, {"alt_kano_face", "alt_kano_face"}, {"cyrax_head", "ap_cyrax_head"}, {"alt_cyrax_face", "alt_cyrax_face"}, {"HH_head2", "APHH_head2"}, {"AltHH_head2", "APAltHH_head2"},
+        {"FR_face", "APFR_face"}, {"AltFR_face", "APAltFR_face"}, {"face", "ap_face"}, {"face", "ap_face"}, {"vamp_damage", "vamp_damage"}, {"alt_vamp_damage", "alt_vamp_damage"}, {"kl_face", "kl_face"},
+        {"kl_face", "kl_face"}, {"m_face", "m_face"}, {"m_face", "m_face"}, {"Dface", "Dface"}, {"Dface", "Dface"},
+        {"altsc_head", "altsc_head"}};
     int n = d ? number_of(p) : -1, *t;
     if (n < 0) return d;
     t = tags[n];
