@@ -751,6 +751,7 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     enum { STEP_REACH = 4 };
     float away = vp[3][3];
     for (int k = 0; k < 3; k++) away += vp[k][3] * model->world[3][k];
+    float full = per_distance;
     if (away > STEP_REACH) per_distance *= STEP_REACH * STEP_REACH / (away * away);
     /* as on the console, marked pieces go in two rounds: from the lowest number up what faces away, then from the highest down what faces the camera */
     int rounds = marked_turn ? 2 : 1;
@@ -763,7 +764,7 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         if (glows && marked_turn) continue;
         memcpy(s.color, m->color, 16); memcpy(s.ambient, m->ambient, 16); memcpy(s.shine, m->shine, 16);
         memset(s.mirrors, 0, 16); s.mirrors[0] = m->mirror != 0; s.mirrors[1] = m->iced; s.mirrors[2] = m->boost;
-        s.mirrors[3] = m->nearer * per_distance;
+        s.mirrors[3] = m->metres ? (1 / fmaxf(away - m->metres, 0.1f) - 1 / away) * full : m->nearer * per_distance;
         for (int k = 0; k < 3; k++) s.shine[k] = glows ? 0 : m->iced ? 0.4f : s.shine[k] * lights->shine_color[k];
         if (model->limbs_off) use_limb(c, &frame, model, m->limb);
         if (glows) for (int k = 0; k < 4; k++) s.ambient[k] = 1;

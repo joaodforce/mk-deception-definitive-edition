@@ -137,6 +137,7 @@ class Convert:
                 if hits > 1: self.call('_collision_result_dont_care')         # so that the next blow counts too
                 self.call('_set_attackers_attack_region', a[1])
             self.call(f, *a)
+            if name == 'shang_forward_zap' and f == '_blend_to_ani': self.call('_set_ani_speed', real(0.65))      # as after a step to the side there, which is slower than here
         self.s.code += bytes(4); return len(self.s.functions)
     def table(self, name, types, rows):
         """A table whose columns are those of another; its cells are after a word with its number."""
@@ -176,8 +177,8 @@ class Fighter:
     def clips(self, part):
         if self.two: return [clip(x, False) for _, x in members(self.two[part][1])[1]]
         return [clip(x, True) for _, x in cube_members(self.parts[part][1])]
-    def style(self, part, row, new, base, poses, keep, sign_here=False, weapon=None, impale=0):
-        """One style: its script and its animations, both in the shape of one that Deception has, and the sign with its name if that differs."""
+    def style(self, part, row, new, base, poses, keep, weapon=None, impale=0):
+        """One style: its script and its animations, both in the shape of one that Deception has, and the sign with its name in that game's lettering."""
         old = Old(self.parts[part][1]); s = Script(self.files.part(*base)); u = self.program.u; 
         there = self.clips({5: 11, 7: 12, 9: 13}[part]); slots = Slots(); slots.prepare([i for i, x in enumerate(there) if x])
         d = s.defs[s.unused - 1]; label = s.string(s.names, d[0]).decode(); word = u32(s.cells, 4 * d[2], 110)   # what the style is, and its lists for the computer
@@ -198,7 +199,7 @@ class Fighter:
         word[60:110] = attacks; word[32:60] = [0] * 28
         for i, moves in enumerate(self.lists(old, r[32], attacks)):
             if moves: word[33 + 2 * i] = c.table('%s_%s' % (label[:-5], LISTS[i]), moves_kind, moves + [[STAY] + [0] * 15])
-        word[6] = s.add_string(s.text, new.encode() + b'_anims.sec'); sign = None
+        word[6] = s.add_string(s.text, new.encode() + b'_anims.sec')
         if weapon:                                  # what it looks like in the hand is the fighter's own, the rest as in the program
             w = u(self.program.at['weapon_tbl'] + 88 * weapon, 22); kind = s.defs[keep - 1]; assert s.types[kind[1] + 3] == 28; at = 4 * kind[2]
             put(s.cells, at, *(s.add_string(s.text, n) if n else 0 for n in (b'WEAPON',))); put(s.cells, at + 48, s.add_string(s.text, b'WEAPON_TR')); put(s.cells, at + 68, s.add_string(s.text, b'WEAPON_RF'))
@@ -206,17 +207,16 @@ class Fighter:
             put(s.cells, 4 * s.defs[0][2], *u(w[9], 18))
             s.types += b'\0\0\0\16' + bytes([0] + [2] * 13)          # how the victim hangs on it
             put(s.cells, at + 108, c.table('impale', len(s.types) - 18, [u(self.program.at['impale_tbl'] + 112 * impale, 14)]))
-        if sign_here:
-            sign = Section(self.files.part(base[0], next(n for _, n, _, _ in self.files.parts(base[0]) if n.encode() == s.string(s.text, word[5]))))
-            name = b'TGA_STYLE_' + new[3:].upper().encode(); sign.items[0][1:] = name, picture(self.members(part - 1)[0][1])
-            word[3], word[4], word[5] = s.add_string(s.text, name), r[1], s.add_string(s.text, b'style_' + new.encode() + b'.sec')
+        sign = Section(self.files.part(base[0], next(n for _, n, _, _ in self.files.parts(base[0]) if n.encode() == s.string(s.text, word[5]))))
+        name = b'TGA_STYLE_' + new.upper().encode(); sign.items[0][1:] = name, picture(self.members(part - 1)[0][1])
+        word[3], word[4], word[5] = s.add_string(s.text, name), r[1], s.add_string(s.text, b'style_' + new.encode() + b'.sec')
         s.unused = c.table(label, d[1], [word])
         clips = Section(self.files.part(*poses)); by = {v: k for k, v in slots.to.items()}
         for i, item in enumerate(clips.items):
             x = there[by[i]] if i in by and by[i] < len(there) else b''
             item[0], item[1], item[2] = 5, item[1].split(b'__')[0] + b'__' + (clip_name(x, False).encode() or b'NULL'), x
         out = [(new + '.mko', s.bytes()), (new + '_anims.sec', clips.bytes())]
-        return [(self.files.new_part(n.replace('.sec', '_sec').replace('.mko', '_mko'), n, self.here), x) for n, x in out + ([('style_' + new + '.sec', sign.bytes())] if sign else [])]
+        return [(self.files.new_part(n.replace('.sec', '_sec').replace('.mko', '_mko'), n, self.here), x) for n, x in out + [('style_' + new + '.sec', sign.bytes())]]
     def members(self, part): return members(self.two[part][1])[1]
     def lists(self, old, at, attacks):
         """What the computer can do at each distance: single attacks as Deadly Alliance lists them, and their combinations."""
@@ -262,7 +262,7 @@ class Fighter:
         return out
 def clip_name(x, big): return re.sub(r'\.M?K?A?$', '', x[4:24].split(b'\0')[0].decode('latin1').upper()) if x else ''
 
-OWN = {155: 0, 100: 1, 196: 2, 197: 2, 198: 3, 175: 4, 176: 5}       # those that Deception lacks and src/deadly.c has
+OWN = {155: 0, 100: 1, 196: 2, 197: 2, 198: 3, 175: 4, 176: 5, 44: 6, 45: 7, 76: 8, 77: 9, 109: 10, 10: 11, 12: 12, 32: 13, 33: 14, 52: 15, 149: 17}       # those that Deception lacks or changed and src/deadly.c has
 class Reactions:
     """Deadly Alliance's list of what a hit does, matched with Deception's by the names they have in common."""
     def __init__(self, program, common, files):
@@ -292,15 +292,19 @@ def main():
     jax = Fighter(cube, two, program, files, 'jax', 'mkda_jax', 'c_jax'); here = 'mkda_jax'; own = jax.moves('mkda_jax.mko', ('da_muay_thai', 'da_judo', 'da_tonfa'))
     add = jax.style(5, 4, 'da_muay_thai', (here, 'muaythai.mko'), (here, 'muaythai_anims.sec'), 0) + jax.style(7, 46, 'da_judo', (here, 'judo.mko'), (here, 'judo_anims.sec'), 0)
     add += jax.style(9, 31, 'da_tonfa', (here, 'j_tonfa.mko'), (here, 'tonfa_anims.sec'), 6)
-    files.change(here, {'mkda_jax.mko': lambda d: own}, add)
+    def reversal(d):                                # the word that slides in when one of them turns a blow around
+        s = Section(d)
+        if two: s.items.append([2, b'DA_REVERSAL', picture(members(two('gameart.ssf')[0][1])[1][0x85][1])])
+        return s.bytes()
+    files.change(here, {'mkda_jax.mko': lambda d: own, 'sh_mkda_jax.sec': reversal}, add)
     shang = Fighter(cube, two, program, files, 'shangtsung', 'mkda_shang', 'c_shangtsung'); here = 'mkda_shang'; mine = shang.moves('mkda_shang.mko', ('da_snake', 'da_crane', 'da_straight_sword'))
-    add = shang.style(5, 8, 'da_snake', (here, 'snake.mko'), (here, 'snake_anims.sec'), 0) + shang.style(7, 6, 'da_crane', (here, 'mantis.mko'), (here, 'mantis_anims.sec'), 0, True)
-    add += shang.style(9, 17, 'da_straight_sword', ('kenshi', 'katana.mko'), ('kenshi', 'katana_anims.sec'), 5, True, 16, 4)
+    add = shang.style(5, 8, 'da_snake', (here, 'snake.mko'), (here, 'snake_anims.sec'), 0) + shang.style(7, 6, 'da_crane', (here, 'mantis.mko'), (here, 'mantis_anims.sec'), 0)
+    add += shang.style(9, 17, 'da_straight_sword', ('kenshi', 'katana.mko'), ('kenshi', 'katana_anims.sec'), 5, 16, 4)
     def sword(d):
         s = Section(d); art = shang.members(2); at = next(i for i, x in enumerate(s.items) if x[0] == 2)
         s.items[at:at] = [[4, n, struct.pack('<2i', *which) + chunks(x[8:])] for n, (_, x), which in zip((b'WEAPON', b'WEAPON_TR', b'WEAPON_RF'), art[4:7], ((0, 0), (1, 1), (2, 1)))]      # and which pictures here are theirs
         s.items += [[3, b'WP_STRAIGHTSWORD_000', picture(art[24][1])], [3, b'STRAIGHTSWORD_TRAIL_000', picture(art[25][1])]] + [[2, n, picture(art[i][1])] for n, i in ((b'DA_FIRE', 19), (b'DA_GLOW', 20), (b'DA_SOUL', 22))]
-        return s.bytes()
+        return reversal(s.bytes())
     files.change(here, {'mkda_shang.mko': lambda d: mine, 'sh_mkda_shang.sec': sword}, add); files.save()
     def pictures(d):                                # for the character select: the small one of each, then the large one in two pieces
         s = Section(d); art = [members(x)[1] for kind, x in two('pselart.ssf')[:2]]

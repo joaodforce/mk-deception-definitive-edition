@@ -73,7 +73,7 @@ def shaper(tool):                       # -> costume, below, and how a material 
             key = max(hangs)[1] if hangs else max(pull, key=pull.get), m        # loose cloth stays with what it hangs from
             if key not in made:         # ten for each part, the last of which are its wounds
                 part = key[0]; k = count[part] = count.get(part, -1) + 1; made[key] = len(out); pieces.append(part); x = materials[m]; i = x.index(MATERIAL) + 12
-                before, = struct.unpack_from('<I', x, i + 4); now = (part + 1) * 10 + min(k, {TORSO: 5, PELVIS: 6}.get(part, 7))
+                before, = struct.unpack_from('<I', x, i + 4); before &= 0x7FFFFFFF; now = (part + 1) * 10 + min(k, {TORSO: 5, PELVIS: 6}.get(part, 7))
                 if before: depth.append((len(out), before))
                 out.append(x[:i + 4] + struct.pack('<I', now) + x[i + 8:])
             triangles.append((a, b, c, made[key]))

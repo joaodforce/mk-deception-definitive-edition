@@ -233,6 +233,7 @@ int start_engine(void) {
 int engine_start(void) { return start_engine(); }
 
 /* The highlight, which the game's code can change at any time. */
+#include "outfits.h"
 extern int mode_of_play;        /* 7 is Konquest, whose people have clothes under the same numbers */
 void refresh_material(SceneMaterial* s, RpMaterial* m) {
     MkmaterialPluginData* plug = MK_MATERIAL_PLUGIN(m);
@@ -248,7 +249,8 @@ void refresh_material(SceneMaterial* s, RpMaterial* m) {
     s->shine[3] = plug->field_04 >= 32.5f ? 40.0f : plug->field_04 >= 17.5f ? 25.0f : 10.0f;
     s->iced = saved != 0;
     /* set by the fighter's script. Measured: -0.05 raises the PS2's depth by 65.5 of 65535, and that depth is a quarter of 1 / distance */
-    s->nearer = plug->z_bias * -0.08f;
+    s->nearer = plug->z_bias * -0.08f; s->metres = 0;
+    if (plug->flags & IN_METRES) { s->nearer = 0; s->metres = -plug->z_bias; }
     if (getenv("MKD_BIAS") && plug->z_bias != 0) printf("bias %s %08x %g\n", m->texture ? m->texture->name : "-", plug->flags, plug->z_bias);
     s->mirror = mirror && mirror->raster ? mirror->raster->unk04 : 0;
     if (getenv("MKD_SHINE")) printf("shine %s %08x power %.1f: %.2f %.2f %.2f %.0f iced %d mirror %s tint %02x%02x%02x spec %.2f raster %p %dx%d\n", m->texture ? m->texture->name : "-", plug->flags, plug->field_04, s->shine[0], s->shine[1], s->shine[2], s->shine[3], s->iced, mirror ? mirror->name : "-", tint[0], tint[1], tint[2], m->surface.specular, m->texture ? (void*)m->texture->raster : 0, m->texture && m->texture->raster ? m->texture->raster->unk0C : 0, m->texture && m->texture->raster ? m->texture->raster->unk10 : 0);

@@ -483,7 +483,9 @@ Jax and Shang Tsung, who are not in Deception, come from the same disc. They kee
 
 - **Breaker** is the one thing they gain from Deception. Weapon impalement and the reversal, which Deception dropped, work for them.
 - **The select screen** is wider, so that both have a cell of their own and the button for the stage stays free. The added part is built from the pieces of the screen itself; nothing is stretched.
-- **Yellow names.** They keep the lettering they have in Deadly Alliance.
+- **Yellow style names.** The name of their fighting style in the fight keeps the lettering it has in Deadly Alliance: yellow, or silver for a weapon. If one fighter ever comes in both games' versions, this can tell them apart.
+- **REVERSAL.** The word slides in as it does there.
+- **No hara-kiri without one.** The computer does not try to finish itself with a fighter who has none. That also goes for Deception's own bosses, who fell over instead.
 - **Victory poses, winner's name and shells.** Both have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
 - **No finishing moves yet.** They can be finished, but have no fatality or hara-kiri of their own.
 

@@ -233,7 +233,7 @@ static void drop_gone_entries(void) {
 }
 
 /* One tick, a 60th of a second, in the order of the game's main loop. */
-static void finish_for_tests(void);
+static void trace_for_tests(void); static void finish_for_tests(void);
 static void push_for_tests(void), pick_for_tests(void), hold_for_tests(void), win_for_tests(void);
 int finishing_since;     /* the tick a finishing move began, for tests */
 
@@ -263,6 +263,7 @@ void fight_step(void) {
         if (pad->edge && pad->player == 0) assign_player(i);        /* whoever presses something first is player one, or two */
     }
     particles_tick();
+    if (getenv("MKD_TRACE")) trace_for_tests();
     if (getenv("MKD_FINISH")) finish_for_tests();
     if (getenv("MKD_WIN")) win_for_tests();
     if (getenv("MKD_PUSH")) push_for_tests();
@@ -319,6 +320,22 @@ static void finish_by_buttons(int by, int which) {
     if (at > 90) { told = 1; printf("%s finisher %d %s (%d)\n", global_player_data[p[by]->player_index].name, which + 1, g_game_info.field_200 == which + 1 ? "works" : "FAILED", g_game_info.field_200); }
 }
 
+/* For tests: MKD_TRACE=1 prints each change of what the two fighters do: tick, animation, picture of how many, speed, state. */
+static void trace_for_tests(void) {
+    static struct { void* script; float step; int state; } was[2]; int when = 0; float gap = 0;      /* MKD_GAP=tick,distance puts them so far apart, once */
+    if (getenv("MKD_GAP") && sscanf(getenv("MKD_GAP"), "%d,%f", &when, &gap) == 2 && (int)game_tick_ctr == when) {
+        MkObj *a = g_game_info.plyr0.mirror_a, *b = g_game_info.plyr1.mirror_a; float dx = b->pos.value.x - a->pos.value.x, dz = b->pos.value.z - a->pos.value.z, l = gap / sqrtf(dx * dx + dz * dz);
+        b->pos.value.x = a->pos.value.x + dx * l; b->pos.value.z = a->pos.value.z + dz * l;
+    }
+    for (int i = 0; i < 2; i++) {
+        PlyrPdata* p = i ? g_game_info.plyr1.pdata : g_game_info.plyr0.pdata; if (p == 0 || p->anim_proc == 0) continue;
+        AnimPdata* a = (AnimPdata*)pdata_of_proc(p->anim_proc); if (a == 0) continue;
+        if (a->script == was[i].script && atoi(getenv("MKD_TRACE")) < 2 && a->step == was[i].step && p->state == was[i].state) continue;
+        printf("%d %5u %s %.2f/%g x%.2f %x at %.2f %.2f %.2f\n", i, game_tick_ctr, a->script ? (char*)a->script + 4 : "-", a->frame, a->high_frame, a->step, p->state, p->plyr_info->mirror_a->pos.value.x, p->plyr_info->mirror_a->pos.value.y, p->plyr_info->mirror_a->pos.value.z);
+        was[i].script = a->script; was[i].step = a->step; was[i].state = p->state;
+    }
+}
+
 /* For tests: MKD_FINISH=who,kind[,wait] has fighter who (0 or 1) win quickly and then do finish move kind (1, 2, 4 for Deadly Alliance's, or 3 on oneself; 0 leaves it to the buttons; 11 to 14 press the buttons in the moves list), after so
    many ticks: at 0 the camera may still be on its way round, and the move's own starts from there. */
 static void finish_for_tests(void) {
@@ -338,6 +355,8 @@ static void finish_for_tests(void) {
         b->x += (a->x - b->x) * 0.1f; b->z += (a->z - b->z) * 0.1f;
     }
     if (f_fatality_was_done || !f_fatality_available) return;
+    if (kind == 9) { extern int has_suicide(const PlyrPdata* who); static int told; if (!told++) printf("fighter %d: hara-kiri %d\n", p[!who]->pdata->character_id, has_suicide(p[!who]->pdata));
+        g_game_info.pads[who].buttons = g_game_info.pads[who].edge = 0; return; }       /* the winner only waits */
     if (kind > 10) return;
     if (kind == 0) { static int told; if (told++) return; for (int i = 0; i < 2; i++) { struct FatalityDefinition* d = p[i]->pdata->runtime_data->fatality_definition; printf("distances %d: first %.2f to %.2f, second %.2f to %.2f\n", i, d->primary_min, d->primary_max, d->secondary_min, d->secondary_max); }
         printf("finish now: tick %d, %.2f apart\n", exec_tick_ctr, sqrtf(xz_distance_between_players())); return; }

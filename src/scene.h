@@ -11,6 +11,7 @@ typedef struct SceneMaterial {
     float boost;                    /* makes the light that reaches it stronger, up to full */
     float shine[4]; float shine_limit;     /* what scenery takes of it */                 /* highlight colour; w is the sharpness */
     int hidden, two_sided, blended, order;
+    float metres;               /* or closer by this length, wherever the fighter stands */
     float nearer;               /* wins over what lies this much closer: a step in 1 / distance */
     int limb;                       /* which of a fighter's 15 limbs it belongs to, or -1 */
     int sampling;                   /* the engine's filter and wrap flags */
@@ -204,7 +205,6 @@ unsigned int controls_step(unsigned int held);
 void page_sign(const unsigned char* picture, float x, float y, float size);      /* its middle, in the 640 by 480 of the menus */
 float page_words(const char* text, float x, float y, float size, int side, int shade);    /* side: 0 begins at x, 1 around x, 2 ends at x; gives the width */
 unsigned int pointer_outfit_button(void);       /* changes the outfit on the character select */
-int fighters_shown(void);                       /* the character select is on */
 int pointer_on_fighters(int user);              /* this player's cursor is on the fighters there */
 void pause_options(unsigned int held[2]), pause_options_draw(void);         /* pauseoptions.c */
 int pause_options_up(void);

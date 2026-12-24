@@ -1,5 +1,6 @@
 /* Fighters from Deadly Alliance (tools/deadly_fighters.py). Their attacks are scripts and need nothing here; this is what that game
    did in its own code: which buttons lead to the special moves, and the moves that are more than an animation. */
+#include "platform/display_metrics.h"
 #include "tables.h"
 #include "deadly.h"
 #include "flames.h"
@@ -147,7 +148,7 @@ static void deadly_soul(MkObj* from);
 
 /* ---- what a hit does, where Deception has nothing like it ---- */
 
-enum { STUMBLE = 1, GUT2 = 29, UPPERCUT2 = 87, IMPALED = 97, HYPERBEND = 116 };        /* the animations are still among those that all fighters share */
+enum { STUMBLE = 1, GUT1 = 23, GUT2 = 29, FACE1 = 42, HOLDS_FACE = 44, SPINS_ON_BACK = 52, FALLS_ON_KNEE = 78, UPPERCUT2 = 87, IMPALED = 97, BOUNCES = 113, HYPERBEND = 116 };        /* the animations are still among those that all fighters share */
 
 static float r_impaled_gut(void) {
     face_opponent_now();
@@ -226,12 +227,113 @@ static float r_shot_far(void) {
     ani_to_blend_frame(20);
     return leave(15, 15, 15, 15, 1, 1);
 }
+/* These Deception has too, but there they are over sooner or go higher. */
+static float r_gut_combo(void) {
+    face_opponent_now();
+    got_hit_fx(2, 3, 0, 0, 0, 0, 0);
+    adjust_my_damage_multiplier(0.75f);
+    blend_to_ani(shared_ani[GUT1], 3, 0.2f);
+    set_ani_speed(1.2f); set_ani_weight(0.8f);
+    return leave(10, 10, 10, 10, 1, 0);
+}
+static float r_gut_combo_hard(void) {
+    face_opponent_now();
+    adjust_my_damage_multiplier(0.6f);
+    wall_eligible_on();
+    got_hit_fx(2, 5, 1, 0, 0, 0, 0);
+    blend_to_ani(shared_ani[GUT2], 3, 0.2f);
+    set_ani_speed(1.2f); set_ani_weight(0.8f);
+    return leave(10, 10, 10, 10, 1, 0);
+}
+static float face_combo(float speed) {
+    face_opponent_now();
+    got_hit_fx(0, 0, 0, 0, 0, 0.025f, 0);
+    adjust_my_damage_multiplier(0.75f);
+    force_away(0.1f, 3, 0.9f, 8);
+    got_hit_fx(0, 0, 0, 0, 1, 0, 3);
+    blend_to_ani(shared_ani[FACE1], 3, 0.2f);
+    set_ani_speed(speed); ani_to_frame_x(17);
+    if (speed == 0.9f) set_ani_speed(1);
+    blend_to_stance(0.2f);
+    return go(j_exit);
+}
+static float r_face_combo(void) { return face_combo(0.9f); }
+static float r_face_combo_slow(void) { return face_combo(0.7f); }
+static float r_holds_face(void) {
+    face_opponent_now();
+    adjust_my_damage_multiplier(0.6f);
+    wall_eligible_off();
+    init_ground_move();
+    got_hit_fx(1, 12, 1, 9, 0, 0.04f, 0);
+    blend_to_ani(shared_ani[HOLDS_FACE], 3, 0.1f);
+    set_ani_speed(0.8f);
+    ani_to_frame_x(20);
+    ani_to_blend_frame(10);
+    return leave(10, 10, 10, 0, 1, 0);
+}
+static float r_spins_on_back(void) {
+    face_opponent_now();
+    got_hit_fx(0, 2, 1, 3, 0, 0.05f, 0);
+    blend_to_ani(shared_ani[SPINS_ON_BACK], 3, 0.1f);
+    set_ani_speed(0.8f); ani_to_frame_x(26);
+    got_hit_fx(4, 8, 1, 0, 0, 0, 0);
+    back_rollup_check();
+    ani_to_end();
+    return go(j_getup_back_6);
+}
+static float r_head_stomp(void) {                   /* the fall is in the style of whoever does it, not with their own animations as in Deception */
+    disable_both_repel_flags();
+    got_hit_fx(0, 2, 1, 1, 0, 0, 0);
+    blend_to_ani(his_pdata->fighter_definition->alternate_animations[0], 3, 0.5f);
+    ani_to_frame_x(9);
+    got_hit_fx(4, 0, 0, 0, 0, 0.065f, 3);
+    face_opponent_now();
+    ani_to_frame_x(24);
+    front_rollup_check();
+    ani_to_end();
+    return go(j_getup_front_12);
+}
+static float r_falls_on_knee(void) {
+    face_opponent_now();
+    init_ground_move();
+    got_hit_fx(3, 1, 0, 0, 0, 0, 0);
+    blend_to_ani(shared_ani[FALLS_ON_KNEE], 3, 0.2f);
+    force_away(0.1f, 3, 0.9f, 8);
+    ani_to_blend_frame(10);
+    return to_stance(10);
+}
+static float r_bounces(void) {
+    face_opponent_now();
+    stop_me();
+    init_air_move();
+    adjust_my_damage_multiplier(0.6f);
+    if (plyr_pdata->reaction_hit_count >= 2) return go(r_enough_air_already);
+    got_hit_fx(2, 5, 0, 1, 0, 0.05f, 0);
+    blend_to_ani(shared_ani[BOUNCES], 3, 0.2f);
+    set_ani_speed(1.2f); ani_to_frame_x(5);
+    init_ground_move();
+    got_hit_fx(4, 0, 1, 0, 0, 0, 1);
+    ani_to_frame_x(7);
+    init_air_move();
+    set_my_state(0x605);
+    set_ani_speed(0.6f); ani_to_frame_x(34);
+    check_for_combo_message();
+    set_my_state(0x600);
+    got_hit_fx(4, 8, 1, 0, 0, 0, 0);
+    ani_to_frame_x(51);
+    got_hit_fx(4, 0, 5, 0, 0, 0, 1);
+    init_ground_move();
+    ani_to_end();
+    return go(j_getup_back_6);
+}
 
 /* In the order that tools/deadly_fighters.py numbers them, after the game's own. */
-enum { FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 221 };
-static ReactionXferAddress reactions[OWN_REACTIONS + 6] = {
+enum { FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 331 };
+static ReactionXferAddress reactions[OWN_REACTIONS + 18] = {
     [OWN_REACTIONS] = {{1, r_impaled_gut}, 0, 0, 1}, {{1, r_chin3a}, 5, 2, 0x12}, {{1, r_fireball}, 0, 0, 1}, {{1, r_soul_steal}, 0, 0, 0x12},
-    {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12}
+    {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12},
+    {{1, r_holds_face}, 3, 2, 0x101}, {{1, r_holds_face}, 3, 1, 0x301}, {{1, r_falls_on_knee}, 3, 2, 2}, {{1, r_falls_on_knee}, 3, 1, 2}, {{1, r_bounces}, 4, 1, 0x212},
+    {{1, r_gut_combo}, 0, 1, 0x201}, {{1, r_gut_combo_hard}, 0, 1, 0x201}, {{1, r_face_combo}, 0, 1, 0x201}, {{1, r_face_combo_slow}, 0, 1, 0x201}, {{1, r_spins_on_back}, 5, 2, 0x342}, {{1, r_fireball}, 100, 0, 1}, {{1, r_head_stomp}, 0, 0, 1}
 };
 const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
     if (reactions[0].dispatch.call_type == 0) memcpy(reactions, own, OWN_REACTIONS * sizeof *own);
@@ -317,7 +419,7 @@ static void tra_meets(Tra* t, MkObj* mine) {
     if (MK_HDR_LIVE(t->his_obj, t->his_life) == 0 || (t->state != FLIES && t->state != PASSED)) return;
     if (t->state == FLIES && t->me->state != 0x4206) { t->me->duck_reaction_active = 1; t->me->saved_position.x = t->at.x; t->me->saved_position.z = t->at.z; }
     int way = simple_3d_projectile_collision(&mine->pos.value, &t->his_obj->pos.value, &t->at, 0, t->radius, 225, 0), his = t->him->state;
-    if (way == 4 && t->state == FLIES) {            /* past him */
+    if (way == 1 && t->state == FLIES) {            /* past him */
         t->state = PASSED; tra_done(t);
         if (t->me->secondary_state == 0x101) { t->me->state = 0x4206; trial_state_collision_check(0, t->him->plyr_num); }
         t->me->secondary_state = 0;
@@ -458,7 +560,6 @@ static void soul_steal(void) {
             if (plyr_pdata->collision_result != 2) { adjust_player_life(plyr_pdata->plyr_num, 0.09f); plyr_pdata->collision_result = 1; }
         }
         if (i == 12) { set_my_state(0x4206); set_my_secondary_state(0); }
-        if (i > 10 && plyr_pdata->collision_result == 0) break;
         ani_1_frame(); rest(1);
     }
 }
@@ -479,20 +580,20 @@ static void gun_to(const char* place) {
 static void gun_start(void) { WeaponDefinition* d = gun_place("mkda_jax_gun_back_desc"); if (d) load_aux_weapon(d); }
 
 enum { ROUNDS = 10, SHELLS = 24, RESTS = 1000 };
-typedef struct Fire { MkHdr hdr; PlyrPdata* me; MkObj *gun, *obj; unsigned int gun_life, obj_life; int ticks, round_number; Cloud flash, round, shell; Flame a[1], b[ROUNDS], c[SHELLS]; } Fire;
+typedef struct Fire { MkHdr hdr; PlyrPdata* me; MkObj *gun, *obj; unsigned int gun_life, obj_life; int ticks, round_number, flipped; Cloud flash, round, shell; Flame a[1], b[ROUNDS], c[SHELLS]; } Fire;
 static float p_gun_fires(void) {
     Fire* f = (Fire*)pdata_of_proc(aproc);
     if (MK_HDR_LIVE(f->gun, f->gun_life) == 0 || MK_HDR_LIVE(f->obj, f->obj_life) == 0) return -1;
     int firing = f->me->secondary_state == 0x101;
     f->ticks++; f->flash.count = 0;
-    Vec offset = {-1, am_i_on_the_left2(f->obj, f->me->his_obj) ? 0.2f : -0.2f, 0.2f}, at, way; float turn = f->obj->ang.y;
+    Vec offset = {-1, f->flipped ? -0.2f : 0.2f, 0.2f}, at, way; float turn = f->obj->ang.y;
     get_bone_offset_world_pos(f->gun, 0, &offset, &at); uv_from_angle_y(&way, turn);
     if (firing && f->ticks > 15) {
         Flame* k = flame(&f->flash, at, 1, 100); k->age = f->ticks % 4; k->angle = 0;
-        if (f->ticks % 2 == 0) { k = flame(&f->round, at, 0.085f, 15); k->at.y += offset.y > 0 ? -0.1f : 0.1f; scale_v3(&k->speed, &way, 0.8f + frand(1)); }
+        if (f->ticks % 2 == 0) { k = flame(&f->round, at, 0.085f, 15); k->angle = 0; k->at.y += offset.y > 0 ? -0.1f : 0.1f; scale_v3(&k->speed, &way, 0.8f + frand(1)); }
         if (f->ticks % 4 == 0) {
             float a = 3.14159f - turn + sfrand(0.25f);          /* out of the gun's side */
-            k = flame(&f->shell, f->gun->pos.value, 0.1f, 60); k->age = 1;
+            k = flame(&f->shell, f->gun->pos.value, 0.1f, 60); k->age = 1; k->angle = 0;
             k->speed = (Vec){gxMathCos(a) * (0.04f + frand(0.02f)), 0, gxMathSin(a) * (0.025f + frand(0.02f))};
         }
     }
@@ -514,7 +615,13 @@ static void gun_fires(void) {
     Fire* f = 0; MkProc* p = _create_mkproc_generic_tinystack(0xA037, 0x1F, p_gun_fires, sizeof *f, &f);
     if (p == 0 || f == 0) return;
     f->me = plyr_pdata; f->gun = gun(); f->gun_life = f->gun->hdr.instance; f->obj = plyr_obj; f->obj_life = plyr_obj->hdr.instance; f->ticks = 0; f->round_number = g_game_info.pselect.round_number;
+    f->flipped = plyr_obj->flags.bit0A_6;
     flames_start(&f->hdr, &f->flash, f->a, 1, get_shared_art_section_for_plyr_pdata(plyr_pdata), "MUZZLEFLASH", 64, 32, 4, 1, -2000);
+    if (f->flash.pfx && !am_i_on_the_left2(plyr_obj, his_obj)) {      /* the picture has the fire leaving to the right: turned around for the other side */
+        PfxVm* vm = &f->flash.pfx->vm;
+        for (int i = 0; i < 4; i++) vm->texture_anim.frames[i].u += vm->texture_anim.u_step;
+        vm->texture_anim.u_step = -vm->texture_anim.u_step;
+    }
     flames_start(&f->hdr, &f->round, f->b, ROUNDS, get_shared_art_section_for_plyr_pdata(plyr_pdata), "TRACER", 0, 0, 1, 1, -2000);
     flames_start(&f->hdr, &f->shell, f->c, SHELLS, get_shared_art_section_for_plyr_pdata(plyr_pdata), "BULLETSHELL", 0, 0, 1, 1, -2000);
 }
@@ -660,4 +767,21 @@ float deadly_victory(void) {
     set_my_state(POSED);
     for (;;) rest(60);
 }
-void deadly_caught(void) { if (deadly_style(plyr_pdata)) deadly_says(2); }
+/* The word REVERSAL slides in from the edge on the side of whoever turned the blow around, waits and leaves the same way. */
+typedef struct Word { MkHdr hdr; ScreenObj* text; unsigned int life; int tick, right; } Word;
+static float p_reversal(void) {
+    Word* w = (Word*)pdata_of_proc(aproc); ScreenObj* s = MK_LIVE(w->text, w->life); int t = w->tick++, by;
+    if (s == 0) return -1;
+    if (t < 3) by = 30; else if (t < 11) by = 30 - 4 * (t - 3); else if (t < 41) by = 0; else if (t < 49) by = -4 * (t - 41); else if (t < 52) by = -30;
+    else { vdestroy_screen_obj(s); return -1; }
+    s->x += w->right ? -by : by;
+    return 1;
+}
+static void show_reversal(void) {
+    Word* w = 0; RwTexture* t = load_named_tga_from_slot(get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_REVERSAL");
+    if (t == 0 || _create_mkproc_generic_tinystack(0x2048, 0x1B, p_reversal, sizeof *w, &w) == 0 || w == 0) return;
+    w->tick = 0; w->right = plyr_pdata->plyr_num != 0;
+    w->text = load_2d_pfxobj_with_texture(0x2063, t, 0, 0);
+    if (w->text) { w->life = w->text->instance; w->text->x = w->right ? screen_width : -174; w->text->y = 300; }
+}
+void deadly_caught(void) { if (deadly_style(plyr_pdata)) { show_reversal(); deadly_says(2); } }
