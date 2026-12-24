@@ -373,7 +373,7 @@ index bec1c03f..992af572 100644
  float p_move_pbars_off_screen(void);
  int adjust_p2_life(float amount);
 diff --git a/include/game/settings.h b/include/game/settings.h
-index c2fcc30e..986d2a5e 100644
+index c2fcc30e..d4dae5c0 100644
 --- a/include/game/settings.h
 +++ b/include/game/settings.h
 @@ -20,8 +20,8 @@ typedef struct GameSettings {
@@ -391,7 +391,7 @@ index c2fcc30e..986d2a5e 100644
      int contrast;
  } GameSettings;
  
-+enum { EXTRA_SKIP_LOADING = 1, EXTRA_PLAIN_TOWER = 2, EXTRA_DEEP_BLACKS = 4, EXTRA_PUZZLE_BEHIND = 32, EXTRA_NO_SHELF = 64, EXTRA_HDR = 128, EXTRA_NO_WAYPOINTS = 256, EXTRA_HDR_SETUP = 127 << 9 /* src/hdrsetup.c */, EXTRA_CRT = 63 << 16, EXTRA_CRT_OFF = 1 << 16 /* from before it had steps */, EXTRA_CRT_STEP = 1 << 18 /* times the step + 1 */, EXTRA_RANDOM_TOWER = 1 << 22, EXTRA_SIGHT_ORIGINAL = 1 << 23 /* src/sight.c: Deadly Alliance's own display */, EXTRA_FILTER = 8 | 16, EXTRA_FILTER_ON = 8, EXTRA_FILTER_OFF = 8 | 16 };      /* no choice of filter yet: as is best for the device */
++enum { EXTRA_SKIP_LOADING = 1, EXTRA_PLAIN_TOWER = 2, EXTRA_DEEP_BLACKS = 4, EXTRA_PUZZLE_BEHIND = 32, EXTRA_NO_SHELF = 64, EXTRA_HDR = 128, EXTRA_NO_WAYPOINTS = 256, EXTRA_HDR_SETUP = 127 << 9 /* src/hdrsetup.c */, EXTRA_CRT = 63 << 16, EXTRA_CRT_OFF = 1 << 16 /* from before it had steps */, EXTRA_CRT_STEP = 1 << 18 /* times the step + 1 */, EXTRA_RANDOM_TOWER = 1 << 22, EXTRA_FILTER = 8 | 16, EXTRA_FILTER_ON = 8, EXTRA_FILTER_OFF = 8 | 16 };      /* no choice of filter yet: as is best for the device */
 +
  extern GameSettings game_settings;
  

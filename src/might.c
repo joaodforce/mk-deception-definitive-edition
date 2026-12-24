@@ -198,11 +198,11 @@ static float p_sign(void) {         /* a button puts it away */
 }
 static float p_time(void) {
     m.seconds = 10; m.hurry = say(SND_HURRY);
-    hud_clock(m.seconds, TOP_Y);
+    hud_clock(m.seconds);
     while (m.seconds > 0) {
         rest(60);
         if (m.side[0].in * !m.side[0].result + m.side[1].in * !m.side[1].result == 0) break;
-        hud_clock(--m.seconds, TOP_Y);
+        hud_clock(--m.seconds);
     }
     m.time_up = 1;
     return -1;

@@ -1,4 +1,3 @@
-/* The places are those of a fight (game/src/game/pwrbar.c), so that everything sits where one knows it from there. */
 #include "runtime/outlive.h"
 #include "game/controller.h"
 #include "game/controller_types.h"
@@ -17,48 +16,16 @@
 #include <stdio.h>
 #include <string.h>
 
-extern int BAR_BACK_X, screen_width;
-enum { GAMEART = 0x10005, RING = 0x20016, KOIN = 0x2002D, TITLES = 17 };
+extern int screen_width;
 
-void hud_load(void) { load_font(TITLES); load_font(7); load_font(5); load_font(4); load_font(1); }
+void hud_load(void) { load_font(7); load_font(5); load_font(4); load_font(1); }
 
-void hud_player(int i, const PlyrInfo* plyr) {
-    const char* name = global_player_data[plyr->player_index].name;
-    if (i) string_right_xy(HUD, 5, name, screen_width - (BAR_BACK_X + 0x23), 0x1A3, 0x26);
-    else string_left_xy(HUD, 5, name, BAR_BACK_X + 0x23, 0x1A3, 0x26);
-}
-void hud_ring(void) { load_2d_pfxobj_xy(GAMEART, HUD, RING, 0, screen_width / 2 - 64, 0x165, 0x27); }
-void hud_prize(const char* name, int points, int people) {
-    char text[12];
-    sprintf(text, "%d", points);
-    if (people == 1) {
-        int right = screen_width - (BAR_BACK_X + 0x23);
-        string_right_xy(HUD_PRIZE, 5, name, right, 0x1A3, 0x26);
-        load_2d_pfxobj_xy(GAMEART, HUD_PRIZE, KOIN + 5, 0, right - 32, 0x1A3 - 36, 0x26);
-        string_right_xy(HUD_PRIZE, 1, text, right - 36, 0x1A3 - 30, 0x26);
-    } else {
-        int half = get_string_width_by_font_num(1, text) / 2;
-        string_center_xy(HUD_PRIZE, 5, name, screen_width / 2, 0x158, 0x26);
-        string_center_xy(HUD_PRIZE, 1, text, screen_width / 2, 0x13A, 0x26);
-        load_2d_pfxobj_xy(GAMEART, HUD_PRIZE, KOIN + 5, 0, screen_width / 2 - half - 36, 0x13A - 6, 0x26);
-        load_2d_pfxobj_xy(GAMEART, HUD_PRIZE, KOIN + 2, 0, screen_width / 2 + half + 4, 0x13A - 6, 0x26);
-    }
-}
-void hud_clock(int seconds, int y) {
+void hud_clock(int seconds) {
     char text[8];
     del_string_obj_by_id(HUD_CLOCK);
     if (seconds < 0) return;
     sprintf(text, "%02d", seconds);
-    string_center_xy(HUD_CLOCK, 4, text, screen_width / 2, y, 0x20);
-}
-void hud_words(int line, const char* text, int x, int y, int color, float size) {
-    static const unsigned char colors[4][3] = {{255, 255, 255}, {90, 255, 70}, {255, 60, 40}, {255, 190, 60}};
-    StringObj* s = string_center_xy(HUD_WORDS + line, TITLES, text, x, y, 0x1C);
-    if (s == 0) return;
-    for (PfxFontInstance* p = &s->pfx.instance0; p; p = p->next) memcpy(p->rgba, colors[color], 3);
-    float m[16] = {size, 0, 0, 0, 0, size, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    pfxfont_set_transform(&s->pfx, m);
-    s->render_x -= (size - 1) * s->text_w / 2; s->render_y += (size - 1) * s->text_h / 2;
+    string_center_xy(HUD_CLOCK, 4, text, screen_width / 2, (int)(0.88f * 480), 0x20);
 }
 void hud_fade(int oid, int from, int to, int ticks) {
     for (int i = 0; i <= ticks; i++) { pfx_2d_obj_set_alpha_by_id(oid, from + (to - from) * i / ticks); _mkproc_sleep_ticks = 1; aproc->vtbl->sleep(); }

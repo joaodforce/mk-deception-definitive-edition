@@ -1,17 +1,11 @@
-/* What Test Your Might and Test Your Sight show over the picture, as far as it is Deception's own: ring, letters, koins, the clock and the pictures of the buttons. */
+/* What Test Your Might and Test Your Sight share: the clock, the pictures of the buttons, and what is pressed. */
 #ifndef MKD_MINIHUD_H
 #define MKD_MINIHUD_H
 #include "game/game_info.h"
 #include "runtime/fonts.h"
-enum { HUD = 0x7200, HUD_PRIZE, HUD_CLOCK, HUD_WORDS = 0x7210 };      /* HUD_WORDS + 0 to 7: one id for each line of large letters */
-enum { HUD_JARS = 0x7220 };
-enum { HUD_SILVER, HUD_GREEN, HUD_RED, HUD_GOLD };
+enum { HUD_CLOCK = 0x7202, HUD_JARS = 0x7220 };
 void hud_load(void);
-void hud_player(int i, const PlyrInfo* plyr);        /* the name on that side */
-void hud_ring(void);
-void hud_prize(const char* name, int points, int people);   /* what is won: beside the ring, or under it between two players */
-void hud_clock(int seconds, int y);     /* below 0: away */
-void hud_words(int line, const char* text, int x, int y, int color, float size);
+void hud_clock(int seconds);        /* below 0: away */
 void hud_fade(int oid, int from, int to, int ticks);        /* waits */
 /* The button a player presses for something in play, as text whose letter is drawn as that button (src/sprites.c). */
 void hud_button(int oid, int player, unsigned int bit, int x, int y);

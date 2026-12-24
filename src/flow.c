@@ -155,7 +155,7 @@ void filter_turn(void) {
 }
 
 /* How this player's picture looks changes nothing in the game. */
-enum { OWN_LOOK = EXTRA_DEEP_BLACKS | EXTRA_CRT | EXTRA_FILTER | EXTRA_HDR | EXTRA_HDR_SETUP | EXTRA_NO_SHELF | EXTRA_SIGHT_ORIGINAL };
+enum { OWN_LOOK = EXTRA_DEEP_BLACKS | EXTRA_CRT | EXTRA_FILTER | EXTRA_HDR | EXTRA_HDR_SETUP | EXTRA_NO_SHELF };
 void look_save(int rules) {
     int extras;
     if (!save_read(offsetof(GameSettings, extras), &extras, sizeof extras)) return;
