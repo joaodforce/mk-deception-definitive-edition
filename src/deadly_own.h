@@ -66,7 +66,7 @@ unsigned int heard(int id, int setting, float volume);      /* one of data/sound
 #define HIT (0.75f / 0.8f)                          /* a hit takes 0.75 of its number there and 0.8 here */
 
 /* What a hit does, by the number that tools/deadly_fighters.py gives it: SCRIPTED + n for the nth of its SCRIPTS. */
-enum { SCRIPTED = OWN_REACTIONS + 20, FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 331 };
+enum { SCRIPTED = OWN_REACTIONS + 20, FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 331, PROJECTILE_HIT = 221, KISSED = 210 };
 
 /* ---- something that flies at the opponent, as Deadly Alliance's tra_projectile ---- */
 enum { TRA = 0x501D, SPARKS = 200, WAITS = 1, FLIES, PASSED, SPENT, HAND_R = 0x19, HAND_L = 0x18 };
@@ -76,7 +76,7 @@ struct Tra {
     PlyrPdata* me; MkObj* obj; AnimPdata* anim; AnimScript* script; unsigned int obj_life, his_life, anim_life;
     int state, twin, bone, reaction, duckable, burst, ticks, style;
     float size, radius, life, far, turn, turning, harm; Vec at, base, speed, side, there, offset;
-    void (*moves)(Tra*), (*bursts)(Tra*);           /* those of the later fighters: what it does each tick, and when it touches him */
+    void (*starts)(Tra*), (*moves)(Tra*), (*bursts)(Tra*), (*ends)(Tra*);        /* those of the later fighters: when a script lets go of it, what it does each tick, when it touches him, and when it is over */
     MkObj* thing; unsigned int thing_life; float fall; int left, blocked;
     Cloud fire, ball; Flame flames[SPARKS + 20], glow[1];
 };
@@ -86,5 +86,10 @@ void tra_each_waiting(void (*what)(Tra*));
 void tra_stops(Tra* t);
 void tra_done(Tra* t);
 void tra_away(void);                                /* those that still wait are gone: before a new one */
+typedef struct Puffs { const char* picture; int frames; float ticks, size, fades, rises, lasts; } Puffs;
+void smoke_on(MkObj* obj, int bone, Puffs how);     /* behind a hand or a foot, for so many ticks */
+void cloud_fades(Cloud* c, float by, float least);
+enum { STARTS = 100, HIS_GUN };
+int deadly_moves(int n);                            /* src/deadly_moves.c: whether that call is one of theirs */
 WeaponDefinition* gun_place(const char* name);      /* where something is held, by the name that the fighter's script has for it */
 #endif

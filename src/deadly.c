@@ -406,13 +406,16 @@ static void tra_meets(Tra* t, MkObj* mine) {
     }
     if (way != 0 || (t->duckable && (his == 0x101 || his == 0x302 || his == 0x900)) || his == 0x1222 || t->him->state_flags.projectile_invulnerable) return;
     t->state = SPENT; tra_done(t);
-    (t->bursts ? t->bursts : tra_bursts)(t);
+    if (!t->bursts) tra_bursts(t);
     if (t->reaction == 0) return;
     trial_state_collision_check(1, t->him->plyr_num);
     reaction_xfer_him(t->reaction, t->harm * HIT, 0);
+    t->blocked = t->me->collision_result == 2;
+    if (t->bursts) t->bursts(t);
     if (t->me->collision_result == 2 && t->me->secondary_state == 0x101) t->me->state = 0x4206;
 }
 static void tra_goes(Tra* t) {
+    if (t->moves) { if (t->starts) t->starts(t); return; }
     t->state = FLIES; t->base = t->at; t->turn = 0; t->life = 120;
     if (t->twin) {                                  /* the two go around and come together where he was */
         Vec way; uv_v3_to_v3(&way, &t->at, &t->there);
@@ -430,9 +433,9 @@ static float p_tra(void) {
     t->ticks++;
     if (t->state == WAITS) {                        /* in his hand, and gone if something stops him */
         AnimPdata* anim = MK_HDR_LIVE(t->anim, t->anim_life);
-        if (anim == 0 || (t->ticks > 2 && anim->script != t->script)) return -1;
+        if (anim == 0 || (t->ticks > 2 && anim->script != t->script)) { if (t->ends) t->ends(t); return -1; }
         get_bone_offset_world_pos(mine, t->bone, &t->offset, &t->at);
-    } else if ((t->life -= game_speed) < 0) { tra_done(t); return -1; }
+    } else if ((t->life -= game_speed) < 0) { tra_done(t); if (t->ends) t->ends(t); return -1; }
     else if (t->moves) ;
     else if (!t->burst) {
         v3_x_v_add_v3(&t->base, &t->speed, game_speed); t->at = t->base;
@@ -713,8 +716,9 @@ static void jax_says(int n) {
 /* The computer's list of special moves has the gun too. As in Deadly Alliance, he does not take it while he holds his tonfas. */
 static void computer_gun(void) { if (plyr_pdata->player_slot != 2) go(x_gun); }
 /* What the scripts call by a number: up to 52 in the places that Deception left empty, then what tools/deadly_fighters.py numbers itself. */
-enum { STARTS = 100, HIS_GUN, NOISES = 1000 };
+enum { NOISES = 1000 };
 void deadly_call(int n) {
+    if (deadly_moves(n)) return;
     static const struct { int number; void (*what)(void); } calls[] = {
         {14, fireballs_close}, {15, fireballs_go}, {31, forward_zap}, {32, fireballs_far}, {47, soul_steal}, {HIS_GUN, computer_gun}, {PUNCH_TRAIL, punch_trail}};
     for (int i = 0; i < (int)(sizeof calls / sizeof *calls); i++) if (calls[i].number == n) { calls[i].what(); return; }

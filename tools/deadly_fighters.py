@@ -399,7 +399,7 @@ def make(fighter, common_pictures, styles):
         s = Section(d); there = f.members(2); s.items = [i for i in s.items if i[0] not in (3, 4)]; at = next(i for i, x in enumerate(s.items) if x[0] == 2)
         s.items[at:at] = [[4, b'DA_%d' % n, x[:8] + chunks(x[8:])] for n, (kind, x) in enumerate(there) if kind == 4]
         s.items += [[kind, b'DA_%d' % n, picture(x)] for n, (kind, x) in enumerate(there) if kind == 3 or kind == 2 and common_pictures[x] < 4]
-        s.items.append([2, b'DA_REVERSAL', picture(members(f.gameart[0][1])[1][0x85][1])]); return s.bytes()
+        s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C))]; return s.bytes()
     def poses(d):
         s = Section(d); there = f.clips(10)
         for i, item in enumerate(s.items[:33]): x = there[i] if i < len(there) else b''; item[0], item[1], item[2] = 5, item[1].split(b'__')[0] + b'__' + (clip_name(x, False).encode() or b'NULL'), x
