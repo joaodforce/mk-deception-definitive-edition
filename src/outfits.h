@@ -6,13 +6,13 @@ extern "C" {
 #endif
 struct PlyrInfo; struct FighterRuntimeData; struct RpClump;
 enum { LOOK_FIRST, LOOK_SECOND, LOOK_DEADLY_1, LOOK_DEADLY_2, LOOK_MONSTER, LOOKS };
-enum { OUTFIT_NUMBERS = 0x7D00 };                        /* the sections of data/outfits.ssf are numbered from here */
+enum { OUTFIT_NUMBERS = 0x7D00, DEADLY_OUTFITS = 16 };                        /* the sections of data/outfits.ssf are numbered from here */
 int outfit_look(const struct PlyrInfo* p);
 void outfit_put_on(struct PlyrInfo* p, int look);
 int outfit_open(int fighter, int look);                 /* whether it is there and not locked */
 const char* outfit_name(int fighter, int look);
 struct FighterRuntimeData* outfit_data(struct FighterRuntimeData* data, const struct PlyrInfo* p);
-int outfit_section(int slot);                           /* what goes in this slot over the fighter's own file: of data/outfits.ssf, from 24 on of data/freak.ssf, or -1 */
+int outfit_section(int slot);                           /* what goes in this slot over the fighter's own file: of data/outfits.ssf, from 2 * DEADLY_OUTFITS on of data/freak.ssf, or -1 */
 void outfit_wounds(struct RpClump* clump, struct RpClump* own);
 int outfit_other_cloth(void);
 void outfit_dress(void);

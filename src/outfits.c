@@ -1,4 +1,4 @@
-/* Deadly Alliance's outfits for the six fighters who are in both games, and Scorpion's Monster skin, which is on Deception's own disc.
+/* Deadly Alliance's outfits for the six fighters who are in both games and for Jax and Shang Tsung, and Scorpion's Monster skin, which is on Deception's own disc.
    tools/deadly_outfits.py brings the outfits into data/outfits.ssf. One is loaded over the fighter's first outfit, so whatever it lacks, such as the weapons, is still his own;
    how its loose cloth hangs, and the lightning, fire and mist about three of them, are done here as Deadly Alliance does them. */
 #include "game/plyr.h"
@@ -121,10 +121,34 @@ static const Step boraicho_2[] = {
     {DEPTH, 1, 0, {-0.09f}}, {DEPTH, 3, 0, {-0.15f}}, {OFFSET, 5, 0, {-0.02f, 0, 0.03f}}, {OFFSET, 6, 0, {-0.02f, 0, 0.03f}}, {OFFSET, 2, 0, {0.02f, 0, 0.03f}}, {OFFSET, 3, 0, {0.02f, 0, 0}},
     {OFFSET, 9, 0, {0, 0, -0.03f}}, {OFFSET, 10, 0, {0, 0, -0.03f}}, {OFFSET, 11, 0, {0, 0, -0.03f}}, {ROUND_ABS, 16, 0, {0.15f, 0.2f, 0.2f}}, {HANGS, 9}, {HANGS, 10}, {HANGS, 11},
     {ROUND_ABS, 9, 0, {0.22f, -0.1f, -0.1f}}, {HANGS, 10}, {HANGS, 11}, {ROUND_ABS, 3, 0, {0.27f, 0.3f, 0.3f}}, {HANGS, 5}, {HANGS, 6}, {ROUND, 5, 0, {0.27f, 1, -0.22f}}, {HANGS, 5}, {HANGS, 6}, {0}};
+static const Step shang_1[] = {
+    {DEPTH, 1, 0, {-0.01f}}, {DEPTH, 2, 0, {-0.12f}}, {DEPTH, 3, 0, {0.01f}}, {DEPTH, 4, 0, {-0.1f}}, {DEPTH, 5, 0, {-0.02f}}, {DEPTH, 6, 0, {0.02f}}, {DEPTH, 7, 0, {-0.08f}}, {POINT, 33, 0, {0, -0.02f, 0}},
+    {OFFSET, 33, 0, {0.08f, 0.05f, -0.15f}}, {OFFSET, 34, 0, {0.1f, 0.12f, -0.14f}}, {POINT, 35, 0, {0.02f, -0.01f, 0.04f}}, {OFFSET, 35, 0, {-0.1f, 0, -0.03f}}, {POINT, 30, 0, {0, 0.03f, 0.03f}},
+    {OFFSET, 30, 0, {0.08f, 0, -0.1f}}, {OFFSET, 31, 0, {0.04f, 0, 0.1f}}, {OFFSET, 27, 0, {0, 0, -0.04f}}, {OFFSET, 28, 0, {0, 0, -0.04f}}, {POINT, 23, 0, {0, 0.03f, 0.03f}}, {OFFSET, 23, 0, {-0.08f, 0, -0.1f}},
+    {OFFSET, 24, 0, {-0.04f, 0, -0.1f}}, {POINT, 19, 0, {0, -0.03f, 0}}, {OFFSET, 19, 0, {-0.08f, 0.05f, -0.15f}}, {OFFSET, 20, 0, {-0.1f, 0.12f, -0.14f}}, {POINT, 21, 0, {-0.02f, -0.01f, 0.04f}},
+    {OFFSET, 21, 0, {0.1f, 0, -0.03f}}, {POINT, 14, 0, {0, 0, -0.03f}}, {OFFSET, 14, 0, {0, 0, 0.03f}}, {POINT, 15, 0, {-0.07f, 0, -0.02f}}, {POINT, 15, 0, {0.07f, 0, -0.02f}}, {OFFSET, 15, 0, {0, 0, 0.03f}},
+    {OFFSET, 9, 0, {0, 0, 0.04f}}, {POINT, 10, 0, {0.02f, 0.03f, 0}}, {OFFSET, 10, 0, {-0.02f, 0, 0.01f}}, {POINT, 11, 0, {0.02f, 0.06f, 0}}, {OFFSET, 11, 0, {-0.02f, 0, 0.01f}}, {POINT, 12, 0, {0.02f, 0.06f, 0}},
+    {OFFSET, 12, 0, {-0.02f, 0, 0.01f}}, {OFFSET, 3, 0, {0, 0, 0.04f}}, {POINT, 4, 0, {-0.02f, 0.03f, 0}}, {OFFSET, 4, 0, {0.02f, 0, 0.01f}}, {POINT, 5, 0, {-0.02f, 0.06f, 0}}, {OFFSET, 5, 0, {0.02f, 0, 0.01f}},
+    {POINT, 6, 0, {-0.02f, 0.06f, 0}}, {OFFSET, 6, 0, {0.02f, 0, 0.01f}}, {ROUND, 9, 0, {0.25f, 0.1f, 0.4f}}, {HANGS, 4}, {HANGS, 5}, {HANGS, 10}, {HANGS, 11}, {ROUND, 1, 0, {0.18f, 0, 0}}, {HANGS, 9}, {HANGS, 3},
+    {HANGS, 10}, {HANGS, 4}, {ROUND, 2, 0, {0.18f, 0, 0}}, {HANGS, 9}, {HANGS, 3}, {HANGS, 10}, {HANGS, 4}, {ROUND, 4, 0, {0.13f, 0.05f, 0.1f}}, {HANGS, 14}, {HANGS, 15}, {HANGS, 10}, {HANGS, 4}, {HANGS, 11},
+    {HANGS, 5}, {HANGS, 12}, {HANGS, 6}, {HANGS, 33}, {HANGS, 34}, {ROUND, 5, 0, {0.13f, 0.05f, 0.1f}}, {HANGS, 14}, {HANGS, 15}, {HANGS, 10}, {HANGS, 4}, {HANGS, 11}, {HANGS, 5}, {HANGS, 12}, {HANGS, 6},
+    {HANGS, 19}, {HANGS, 20}, {ROUND, 7, 0, {0.08f, 0, 0}}, {HANGS, 35}, {ROUND, 8, 0, {0.08f, 0, 0}}, {HANGS, 21}, {0}};
+static const Step shang_2[] = {
+    {FLOOR, 2, 0, {0.06f}}, {POINT, 2, 0, {0.05f, 0, -0.01f}}, {POINT, 2, 0, {-0.05f, 0, -0.01f}}, {OFFSET, 2, 0, {0, 0, -0.02f}}, {FLOOR, 3, 0, {0.06f}}, {POINT, 3, 0, {0.05f, 0, -0.01f}},
+    {POINT, 3, 0, {-0.05f, 0, -0.01f}}, {OFFSET, 3, 0, {0, 0, -0.02f}}, {FLOOR, 4, 0, {0.06f}}, {POINT, 4, 0, {0.05f, 0, -0.01f}}, {POINT, 4, 0, {-0.05f, 0, -0.01f}}, {OFFSET, 4, 0, {0, 0, -0.02f}},
+    {FLOOR, 5, 0, {0.06f}}, {POINT, 5, 0, {0.05f, 0, -0.01f}}, {POINT, 5, 0, {-0.05f, 0, -0.01f}}, {OFFSET, 5, 0, {0, 0, -0.02f}}, {FLOOR, 6, 0, {0.06f}}, {POINT, 6, 0, {0.05f, 0, -0.01f}},
+    {POINT, 6, 0, {-0.05f, 0, -0.01f}}, {OFFSET, 6, 0, {0, 0, -0.02f}}, {FLOOR, 7, 0, {0.06f}}, {POINT, 7, 0, {0.05f, 0, -0.01f}}, {POINT, 7, 0, {-0.05f, 0, -0.01f}}, {OFFSET, 7, 0, {0, 0, -0.02f}},
+    {FLOOR, 8, 0, {0.06f}}, {POINT, 8, 0, {0.05f, 0, -0.01f}}, {POINT, 8, 0, {-0.05f, 0, -0.01f}}, {OFFSET, 8, 0, {0, 0, -0.02f}}, {FLOOR, 9, 0, {0.06f}}, {POINT, 9, 0, {0.05f, 0, -0.01f}},
+    {POINT, 9, 0, {-0.05f, 0, -0.01f}}, {OFFSET, 9, 0, {0, 0, -0.02f}}, {ROUND, 9, 0, {0.14f, 0, 0.45f}}, {HANGS, 2}, {HANGS, 3}, {HANGS, 4}, {HANGS, 5}, {HANGS, 6}, {HANGS, 7}, {HANGS, 8}, {HANGS, 9}, {0}};
+static const Step jax_1[] = {{0}};
+static const Step jax_2[] = {
+    {TOWARDS, 7, 8}, {TOWARDS, 11, 12}, {TOWARDS, 12, 13}, {TOWARDS, 13, 14}, {TOWARDS, 14, 10}, {TOWARDS, 8, 9}, {TOWARDS, 9, 10}, {TOWARDS, 10, 14}, {BETWEEN, 10, 14, {0.062f, 1}},
+    {PLANE, 9, 0, {0, 0.7433f, -0.669f, 0.1739f}}, {HANGS, 2}, {HANGS, 3}, {HANGS, 5}, {HANGS, 6}, {PLANE, 9, 0, {0, 0, 1, 0.18f}}, {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {HANGS, 12}, {HANGS, 13}, {HANGS, 14},
+    {PLANE, 9, 0, {0, 1, 0, -0.13f}}, {HANGS, 10}, {HANGS, 14}, {0}};
 
 /* ---- which there are ---- */
 
-enum { RAIDEN = 23, SCORPION = 0, SUBZERO = 3, LIMEI = 9, KENSHI = 12, BORAICHO = 10, MONSTER = 28, PICTURES = OUTFIT_NUMBERS + 24 };
+enum { RAIDEN = 23, SCORPION = 0, SUBZERO = 3, LIMEI = 9, KENSHI = 12, BORAICHO = 10, JAX = 33, SHANG = 40, MONSTER = DEADLY_OUTFITS };
 /* face: which of the ten bones of the face it has */
 /* The Monster is Deception's own, from freak.ssf and the start of freak.mko: a fighter by himself there, who fights just as Scorpion does. */
 static const Step monster[] = {
@@ -133,20 +157,23 @@ static const Step monster[] = {
     {ROUND, 4, 0, {0.1f, 0, 0}}, {HANGS, 3}, {ROUND, 5, 0, {0.1f, 0, 0}}, {HANGS, 3}, {0}};
 static ClothInitEntry monster_cloth[3] = {{1, 0.7f, 0.03f, 0.3f, 0, 0.3f}, {2, 0.56f, 0.045f, 0.6f, 0.01f, 0.3f}, {3, 0.56f, 0.045f, 0.6f, 0.02f, 0.3f}};
 
-static const struct { int fighter, face; const Step* steps; const char* picture; } deadly[13] = {
+static const struct { int fighter, face; const Step* steps; const char* picture; } deadly[MONSTER + 1] = {
     {RAIDEN, 0x3FF, raiden_1, "RAIDEN_1"}, {RAIDEN, 0x3FF, raiden_2, "RAIDEN_2"}, {SCORPION, 0x3E1, scorpion, "SCORPION_1"}, {SCORPION, 0xC1, scorpion, "SCORPION_2"},
     {SUBZERO, 0x3FF, subzero, "SUBZERO_1"}, {SUBZERO, 0x3E0, subzero, "SUBZERO_2"}, {LIMEI, 0xFF, limei_1, "LIMEI_1"}, {LIMEI, 0xFF, limei_2, "LIMEI_2"},
-    {KENSHI, 0x7F, kenshi_1, "KENSHI_1"}, {KENSHI, 0x3FF, kenshi_2, "KENSHI_2"}, {BORAICHO, 0xFF, boraicho_1, "BORAICHO_1"}, {BORAICHO, 0xFF, boraicho_2, "BORAICHO_2"}, {SCORPION, 0, monster, "MONSTER"}};
+    {KENSHI, 0x7F, kenshi_1, "KENSHI_1"}, {KENSHI, 0x3FF, kenshi_2, "KENSHI_2"}, {BORAICHO, 0xFF, boraicho_1, "BORAICHO_1"}, {BORAICHO, 0xFF, boraicho_2, "BORAICHO_2"},
+    {JAX, 0x3FF, jax_1, "JAX_1"}, {JAX, 0x3FF, jax_2, "JAX_2"}, {SHANG, 0xFF, shang_1, "SHANG_1"}, {SHANG, 0xFF, shang_2, "SHANG_2"}, {SCORPION, 0, monster, "MONSTER"}};
 
 static int there(int monster) {      /* the files; Deadly Alliance's are made from its disc, which not everyone has */
     static int found[2];                /* 1: yes, 2: no */
     if (found[monster] == 0) found[monster] = disc_file(monster ? "freak.ssf" : "outfits.ssf") ? 1 : 2;
     return found[monster] == 1;
 }
+static int deadly_fighter(int fighter) { return fighter == JAX || fighter == SHANG; }
 static int number(int fighter, int look) {      /* in the list above, or -1 */
-    if (look == LOOK_MONSTER) return fighter == SCORPION && there(1) ? 12 : -1;
+    if (look == LOOK_MONSTER) return fighter == SCORPION && there(1) ? MONSTER : -1;
+    if (look == LOOK_FIRST && deadly_fighter(fighter)) look = LOOK_DEADLY_1;     /* whoever is only in that game has no others */
     if (look != LOOK_DEADLY_1 && look != LOOK_DEADLY_2 || !there(0)) return -1;
-    for (int i = 0; i < 12; i += 2) if (deadly[i].fighter == fighter) return i + look - LOOK_DEADLY_1;
+    for (int i = 0; i < MONSTER; i += 2) if (deadly[i].fighter == fighter) return i + look - LOOK_DEADLY_1;
     return -1;
 }
 static int number_of(const PlyrInfo* p) { return number(p->player_index, outfit_look(p)); }
@@ -159,10 +186,12 @@ void outfit_put_on(PlyrInfo* p, int look) {
 }
 int outfit_open(int fighter, int look) {
     extern int is_char_locked(int character, int alternate);
+    if (deadly_fighter(fighter)) return look == LOOK_FIRST || look == LOOK_DEADLY_2 && number(fighter, look) >= 0;
     if (look <= LOOK_SECOND) return !is_char_locked(fighter, look);
     return number(fighter, look) >= 0;
 }
 const char* outfit_name(int fighter, int look) {
+    if (deadly_fighter(fighter)) return look == LOOK_FIRST ? "OUTFIT 1" : "OUTFIT 2";
     if (look <= LOOK_SECOND && number(fighter, LOOK_DEADLY_1) < 0 && number(fighter, LOOK_MONSTER) < 0) return look ? "OUTFIT 2" : "OUTFIT 1";
     static const char* names[] = {"DECEPTION 1", "DECEPTION 2", "DEADLY ALLIANCE 1", "DEADLY ALLIANCE 2", "MONSTER"};
     return names[look];
@@ -179,9 +208,10 @@ int outfit_section(int slot) {
 
 /* What the game knows about the fighter, with what is different in the outfit. */
 FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
-    static int tags[13][60];
-    static const struct { const char *face, *other; } faces[13] = {{"rd_bruise", "rd_bruise"}, {"rd_bruise", "rd_bruise"}, {"sc_face", "sc_face"}, {"alt_face", "alt_face"}, {"SZ_HEAD", "SZ_HEAD"},
-        {"altSZ_face", "altSZ_face"}, {"lm_face", "APLM_face"}, {"lmface_256", "APALTLM_face"}, {"HI-FACE", "HI-FACE"}, {"blindALT_face", "blindALT_face"}, {"BRC_head", "APBRC_head"}, {"AltBRC_head", "APAltBRC_head"}, {"altsc_head", "altsc_head"}};
+    static int tags[MONSTER + 1][60];
+    static const struct { const char *face, *other; } faces[MONSTER + 1] = {{"rd_bruise", "rd_bruise"}, {"rd_bruise", "rd_bruise"}, {"sc_face", "sc_face"}, {"alt_face", "alt_face"}, {"SZ_HEAD", "SZ_HEAD"},
+        {"altSZ_face", "altSZ_face"}, {"lm_face", "APLM_face"}, {"lmface_256", "APALTLM_face"}, {"HI-FACE", "HI-FACE"}, {"blindALT_face", "blindALT_face"}, {"BRC_head", "APBRC_head"}, {"AltBRC_head", "APAltBRC_head"},
+        {"jx_face", "jx_face"}, {"jx_face", "jx_face"}, {"ShangTsungTexture3", "ShangTsungTexture3AP"}, {"AltSTface", "APAltSTface"}, {"altsc_head", "altsc_head"}};
     int n = d ? number_of(p) : -1, *t;
     if (n < 0) return d;
     t = tags[n];
@@ -291,7 +321,7 @@ static void start_lightning(int slot), start_fire(int side, int slot), start_mis
 void outfit_faces(PlyrPdata* p) {
     int slot = p->plyr_info->plyr_num == 0 ? 0x3000A : 0x4000A, n = outfit_section(slot), size = 0;
     char name[16];
-    if (n < 0 || n >= 24) return;
+    if (n < 0 || n >= 2 * MONSTER) return;
     for (int i = 0; i < 6; i++) {
         snprintf(name, sizeof name, "FACE_ANI_%d", i);
         AnimScript* a = load_named_binary_block(slot, name, &size);
@@ -308,15 +338,15 @@ void outfit_dress(void) {
     if (!outfit_other_cloth()) return;
     dressing = 1;
     ClothInitEntry* table;
-    if (n == 12) mks_cloth_bones_init_by_tbl(monster_cloth, 3);
-    else if ((table = load_named_binary_block(slot, "CLOTH", &size))) mks_cloth_bones_init_by_tbl(table, size / 40);
+    if (n == MONSTER) mks_cloth_bones_init_by_tbl(monster_cloth, 3);
+    else if ((table = load_named_binary_block(slot, "CLOTH", &size)) && size >= 40) mks_cloth_bones_init_by_tbl(table, size / 40);
     const int* depth = load_named_binary_block(slot, "DEPTH", &size);
     for (const Step* s = deadly[n].steps; s->what; s++) {
         const float* v = s->v;
         if (s->what == FLOOR || s->what == POINT || s->what == OFFSET || s->what == TOWARDS || s->what == BETWEEN || s->what == HANGS) mks_cb1_eq_cloth_bone(s->a);
         if (s->what == TOWARDS || s->what == BETWEEN) mks_cb2_eq_cloth_bone(s->b);
         switch (s->what) {
-        case DEPTH: if (n == 12) mks_mat_id_set_zbias(s->a, v[0]); else for (int i = 0; depth && i < size / 8; i++) if (depth[2 * i + 1] == s->a) near(depth[2 * i], v[0]); break;
+        case DEPTH: if (n == MONSTER) mks_mat_id_set_zbias(s->a, v[0]); else for (int i = 0; depth && i < size / 8; i++) if (depth[2 * i + 1] == s->a) near(depth[2 * i], v[0]); break;
         case FLOOR: mks_cb1_set_ground_y(v[0]); break;
         case POINT: mks_cb1_add_coll_pt(v[0], v[1], v[2]); break;
         case OFFSET: mks_cb1_set_coll_offset(v[0], v[1], v[2]); break;
@@ -579,11 +609,11 @@ static unsigned char* monster_picture(int* w, int* h) {
 }
 RwTexture* outfit_picture(int fighter, int look) {
     enum { SLOT = 0x170075 };
-    static OUTLIVES unsigned char* pixels[13];
-    static OUTLIVES int w[13], h[13];
+    static OUTLIVES unsigned char* pixels[MONSTER + 1];
+    static OUTLIVES int w[MONSTER + 1], h[MONSTER + 1];
     int n = number(fighter, look);
     if (n < 0) return 0;
-    if (pixels[n] == 0 && n == 12) pixels[n] = monster_picture(&w[n], &h[n]);
+    if (pixels[n] == 0 && n == MONSTER) pixels[n] = monster_picture(&w[n], &h[n]);
     else if (pixels[n] == 0) {
         char top[40];
         snprintf(top, sizeof top, "%s_TOP", deadly[n].picture);

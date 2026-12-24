@@ -6,8 +6,7 @@ the old game while playing. Both fighters get files of their own, so whoever sha
 import bisect, os, re, struct, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from deadly_alliance import Iso, members, animation, picture, chunks, stop, sounds
-import deadly_alliance
-from deadly_outfits import shaper
+
 from mko import Files, Script, Section, FUNCTION, NAMES, put, u32
 
 # ---- the GameCube disc ----
@@ -299,19 +298,10 @@ def main():
     add += shang.style(9, 17, 'da_straight_sword', ('kenshi', 'katana.mko'), ('kenshi', 'katana_anims.sec'), 5, True, 16, 4)
     def sword(d):
         s = Section(d); art = shang.members(2); at = next(i for i, x in enumerate(s.items) if x[0] == 2)
-        s.items[at:at] = [[4, n, x[:8] + chunks(x[8:])] for n, (_, x) in zip((b'WEAPON', b'WEAPON_TR', b'WEAPON_RF'), art[4:7])]
+        s.items[at:at] = [[4, n, struct.pack('<2i', *which) + chunks(x[8:])] for n, (_, x), which in zip((b'WEAPON', b'WEAPON_TR', b'WEAPON_RF'), art[4:7], ((0, 0), (1, 1), (2, 1)))]      # and which pictures here are theirs
         s.items += [[3, b'WP_STRAIGHTSWORD_000', picture(art[24][1])], [3, b'STRAIGHTSWORD_TRAIL_000', picture(art[25][1])]] + [[2, n, picture(art[i][1])] for n, i in ((b'DA_FIRE', 19), (b'DA_GLOW', 20), (b'DA_SOUL', 22))]
         return s.bytes()
     files.change(here, {'mkda_shang.mko': lambda d: mine, 'sh_mkda_shang.sec': sword}, add); files.save()
-    if two:                                         # their bodies as Deception has them are of one piece; the same ones, cut where a finishing move takes something off
-        costume, _ = shaper(deadly_alliance)
-        for here, name in (('mkda_jax', 'jax'), ('mkda_shang', 'alt_shangtsung')):
-            def limbs(colors):
-                def change(d):
-                    s = Section(d); old = s.find(b'COSTUME'); new, depth = costume(next(x for kind, x in members(two(name + '.ssf')[colors][1])[1] if kind == 4))
-                    old[2] = old[2][:8] + new[8:]; return s.bytes()
-                return change
-            files.change(here, {here + '.sec': limbs(0), here + '_ap.sec': limbs(1)}); files.save()
     def pictures(d):                                # for the character select: the small one of each, then the large one in two pieces
         s = Section(d); art = [members(x)[1] for kind, x in two('pselart.ssf')[:2]]
         for name, small, page, large in ((b'JAX', 9, 1, 12), (b'SHANG_TSUNG', 15, 1, 2)):

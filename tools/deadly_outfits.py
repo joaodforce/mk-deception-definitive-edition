@@ -1,4 +1,4 @@
-"""The outfits of six fighters who are in Deadly Alliance too, for tools/deadly_alliance.py: each brought into the shape Deception's own have.
+"""The outfits of six fighters who are in Deadly Alliance too, and of Jax and Shang Tsung, for tools/deadly_alliance.py: each brought into the shape Deception's own have.
 A fighter there and here has the same bones under the same numbers; only those of loose cloth differ, and src/outfits.c sets them up."""
 import math, struct
 # file; its name on the character select, and the pictures in PSELART.SSF (section, first of a pair); in the program, the table of its loose cloth and its rows; the picture that takes the bruises, for both colours
@@ -8,7 +8,9 @@ OUTFITS = [
     ('subzero', 'SUBZERO_1', (0, 47), 0x366070, 10, 'SZ_HEAD', 'SZ_HEAD'), ('alt_subzero', 'SUBZERO_2', (18, 0), 0x366070, 10, 'altSZ_face', 'altSZ_face'),
     ('limei', 'LIMEI_1', (0, 67), 0x362C20, 27, 'lm_face', 'APLM_face'), ('alt_limei', 'LIMEI_2', (9, 0), 0x363060, 30, 'lmface_256', 'APALTLM_face'),
     ('blind', 'KENSHI_1', (0, 49), 0x361C00, 11, 'HI-FACE', 'HI-FACE'), ('alt_blind', 'KENSHI_2', (2, 0), 0x361DC0, 30, 'blindALT_face', 'blindALT_face'),
-    ('drunkenfighter', 'BORAICHO_1', (1, 8), 0x364C60, 35, 'BRC_head', 'APBRC_head'), ('alt_drunkenfighter', 'BORAICHO_2', (10, 0), 0x3651E0, 11, 'AltBRC_head', 'APAltBRC_head')]
+    ('drunkenfighter', 'BORAICHO_1', (1, 8), 0x364C60, 35, 'BRC_head', 'APBRC_head'), ('alt_drunkenfighter', 'BORAICHO_2', (10, 0), 0x3651E0, 11, 'AltBRC_head', 'APAltBRC_head'),
+    ('jax', 'JAX_1', (1, 12), 0x366750, 0, 'jx_face', 'jx_face'), ('alt_jax', 'JAX_2', (5, 0), 0x366750, 14, 'jx_face', 'jx_face'),
+    ('shangtsung', 'SHANG_1', (1, 2), 0x3637E0, 35, 'ShangTsungTexture3', 'ShangTsungTexture3AP'), ('alt_shangtsung', 'SHANG_2', (15, 0), 0x363D60, 9, 'AltSTface', 'APAltSTface')]
 NUMBERS = 0x7D00                    # of the sections: no other has them
 MATERIAL = struct.pack('<I', 0x895303)
 # where each of the fifteen parts that can come off begins, as in limb_root_bids (mk_obj.c)
