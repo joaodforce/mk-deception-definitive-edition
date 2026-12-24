@@ -634,7 +634,7 @@ void outfits_draw(void) {
         int fighter = native_outfit_shown(i), mine = choosing(user) == i && pointer_on_fighters(user);
         if (!several(fighter) || mode_of_play == 4 && !mine) continue;        /* in practice, the other side shows the fighting styles */
         const char* says = outfit_name(fighter, outfit_look(p));
-        const unsigned char* sign = mine ? input_sign(p->pad_index, pointer_outfit_button(), 0) : 0;
+        const unsigned char* sign = mine ? input_sign(g_game_info.players[user - 1].pad_index, pointer_outfit_button(), 0) : 0;      /* of whoever chooses, for the opponent too */
         if (i == 0) {
             float wide = line_words(says, NAME_END[0], 2, mine ? 235 : 160);
             page_sign(sign, NAME_END[0] - wide - 13, LINE, 20);
