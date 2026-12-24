@@ -19,6 +19,8 @@ struct PlyrInfo* outfit_on_tower(int place);            /* who stands there on t
 int outfit_section(int slot);                           /* what goes in this slot over the fighter's own file: of data/outfits.ssf, from 2 * DEADLY_OUTFITS on of data/freak.ssf, or -1 */
 void outfit_wounds(struct RpClump* clump, struct RpClump* own);
 int outfit_other_cloth(void);
+int outfit_dark_raiden(int player);
+int outfit_lightning_slot(int whose);
 struct MkObj; int outfit_from_deadly(const struct MkObj* body);      /* whether this is a player in clothes from Deadly Alliance */
 void outfit_dress(void);
 void outfit_faces(struct PlyrPdata* p);
