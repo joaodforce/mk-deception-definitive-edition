@@ -360,7 +360,7 @@ static void finish_for_tests(void) {
     if (kind == 9) { extern int has_suicide(const PlyrPdata* who); static int told; if (!told++) printf("fighter %d: hara-kiri %d\n", p[!who]->pdata->character_id, has_suicide(p[!who]->pdata));
         g_game_info.pads[who].buttons = g_game_info.pads[who].edge = 0; return; }       /* the winner only waits */
     if (kind > 10) return;
-    if (kind == 0) { static int told; if (told++) return; for (int i = 0; i < 2; i++) { struct FatalityDefinition* d = p[i]->pdata->runtime_data->fatality_definition; printf("distances %d: first %.2f to %.2f, second %.2f to %.2f\n", i, d->primary_min, d->primary_max, d->secondary_min, d->secondary_max); }
+    if (kind == 0) { static int told; if (told++) return; for (int i = 0; i < 2; i++) { struct FatalityDefinition* d = p[i]->pdata->runtime_data->fatality_definition; if (d) printf("distances %d: first %.2f to %.2f, second %.2f to %.2f\n", i, d->primary_min, d->primary_max, d->secondary_min, d->secondary_max); }
         printf("finish now: tick %d, %.2f apart\n", exec_tick_ctr, sqrtf(xz_distance_between_players())); return; }
     int by = kind == 3 ? !who : who;
     if (p[!who]->pdata->state != 0x4203) return;
