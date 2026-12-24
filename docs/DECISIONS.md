@@ -252,6 +252,12 @@ Each stroke lights up the whole place. The arena's script turns its lamps up (`b
 
 There are at most two at a time, as in the original; a third puts out the oldest. Colour, reach and place come from the fighter's script. On scenery the light weakens with distance from each vertex. On a fighter it has one strength for the whole body, and the arena's own lamps are dimmed by up to half while it lasts. That rule is in the GameCube source, and pictures of an ice ball arriving on the PS2 version fit it. The ice ball itself is lit by nothing: only its painted colours count.
 
+What fighters throw is often painted on its corners as well as lit: Sindel's scream, Raiden's bolt. Three things follow from that, checked against the PS2.
+
+- The paint counts together with the lamps, as on an arena's parts. Without it the sparks in the scream are nearly black.
+- Such a model fades before its strength is stopped at full, so it stays strong for longer. An arena's shadows and windows, with the same numbers, are stopped first.
+- One model can stand for several pieces, such as those sparks or the rocks that fall in the Lost Warriors' arena. It is drawn at each of their places.
+
 ## Dark scenes without coloured bands
 
 When an arena goes dark for a finishing move, only the first few brightness steps of an 8-bit picture are left. Red, green and blue round to whole steps at different places, so a brown wall broke up into red, green and purple patches. The picture is now drawn with 10 bits per colour, and the last step to 8 bits varies the rounding from dot to dot. No dot moves by more than a few steps out of 255.

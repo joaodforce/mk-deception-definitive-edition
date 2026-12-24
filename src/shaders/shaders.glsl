@@ -165,6 +165,7 @@ void main() {
     spot = vec2(dot(n, f.half_right.xyz), dot(n, f.half_up.xyz));
     vec3 lit = glow(p.xyz, n) + max(0.0, -dot(n, f.lamp_dir.xyz)) * f.lamp_color.rgb + max(0.0, -dot(n, f.lamp2_dir.xyz)) * f.lamp2_color.rgb;
     color = vec4(min(baked.rgb * f.ambient.a + f.ambient.rgb + lit, vec3(1)), min(baked.a * f.ambient.a, 1.0)) * f.color;
+    if (f.fog_range.z > 0) color.a = min(baked.a * f.ambient.a * f.color.a, 1.0);      // what fighters throw: faded first and stopped at full after that, so it stays strong for longer
     // distance fog; fighters, blood and pools do not get it, as on the PS2
     clear = f.fog.w > 0 ? (f.fog_range.y - gl_Position.w) * f.fog_range.x : 1.0;
 }
