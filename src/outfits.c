@@ -727,6 +727,8 @@ void outfits_draw(void) {
 }
 /* Versus against the computer, and what player one does not use: how somebody joins with it (p_second_joins in pselect.c). */
 void joining_draw(void) {
+    extern void joins_say(int with_keys, int with_pad);     /* src/screens.cpp */
+    if (!native_single && flow_second() == SECOND_MAY && !input_second()) joins_say(input_joins() & JOIN_KEYS, input_joins() & JOIN_PAD);
     if (!native_single || flow_second() != SECOND_MAY || input_second() || !pointer_on_fighters(1) && !pointer_on_fighters(2)) return;
     static const char* const says[] = {0, "PLAYER 2: PRESS START", "PLAYER 2: PRESS ENTER", "PLAYER 2: PRESS START OR ENTER"};
     const char* line = says[input_joins()];
