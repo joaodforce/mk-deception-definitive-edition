@@ -243,8 +243,8 @@ class Fighter:
         return out
     def own(self, which): return self.first + which
     def moves(self, base, styles):
-        """The fighter's own script: the special moves come after what Deception has there."""
-        old = Old(self.parts[3][1]); s = Script(self.files.part(self.here, base)); c = Convert(s, self.reactions, self.shared, lambda n: n, True); self.first = c.first + 1
+        """The fighter's own script: the special moves come after what Deception has there. A throw among them uses the style's animations, so its numbers move too."""
+        old = Old(self.parts[3][1]); s = Script(self.files.part(self.here, base)); c = Convert(s, self.reactions, self.shared, lambda n: Slots().to.get(n, n), True); self.first = c.first + 1
         for name, calls in old.functions: c.add(name, [] if name.endswith('_cam') else calls, lambda at: old.starts[at] + self.first)
         if base == 'mkda_jax.mko':                  # his gun is on his back from the start
             s.functions[0][1] = len(s.code) // 4; s.functions[1][1] = len(s.code) // 4; c.call('_ejb_call', 45); s.code += bytes(4)
