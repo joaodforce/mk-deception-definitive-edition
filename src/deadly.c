@@ -353,7 +353,7 @@ static float p_cloud(void) {
     for (int i = 0; i < c->count; i++) {
         Flame* f = &c->flame[i];
         *(Vec*)(at + i * step) = f->at;
-        PfxColor* k = PFX_FIELD_AT(colour, i * step); k->r = k->g = k->b = 255; k->a = (unsigned char)f->alpha;
+        PfxColor* k = PFX_FIELD_AT(colour, i * step); k->r = f->r; k->g = f->g; k->b = f->b; k->a = (unsigned char)f->alpha;
         *(float*)PFX_FIELD_AT(size, i * step) = f->size; *(float*)PFX_FIELD_AT(angle, i * step) = f->angle; *(float*)PFX_FIELD_AT(age, i * age_step) = f->age;
     }
     vm->particles.cursor = c->count;
@@ -373,7 +373,7 @@ void flames_start(MkHdr* owner, Cloud* c, Flame* flame, int most, int slot, cons
 Flame* flame(Cloud* c, Vec at, float size, float life) {
     static Flame none;
     Flame* f = c->flame && c->count < c->most ? &c->flame[c->count++] : &none;
-    *f = (Flame){at, {0, 0, 0}, size, 0, 255, 1, sfrand(3.14159f), 0, life};
+    *f = (Flame){at, {0, 0, 0}, size, 0, 255, 1, sfrand(3.14159f), 0, life, 255, 255, 255};
     return f;
 }
 void cloud_tick(Cloud* c) {

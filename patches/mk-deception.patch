@@ -7997,7 +7997,7 @@ index 678b5d20..984f9881 100644
 +}
 +#endif
 diff --git a/src/game/ncs.c b/src/game/ncs.c
-index 60f7c4e1..99cc2f8a 100644
+index 60f7c4e1..4769081a 100644
 --- a/src/game/ncs.c
 +++ b/src/game/ncs.c
 @@ -1,3 +1,9 @@
@@ -8156,7 +8156,44 @@ index 60f7c4e1..99cc2f8a 100644
      }
      plyr_aux_weapon_grab(pdata_sc_spear->owner, sc_spear_obj);
      pdata_sc_spear->owner->duck_reaction_active = 0;
-@@ -2989,16 +3005,16 @@ MkProc* fire_sc_spear(
+@@ -2783,6 +2799,12 @@ static float p_sc_spear2_victory(void) {
+     return 1.0f;
+ }
+ 
++#ifdef MKD_NATIVE
++extern int deadly_spear;                /* src/deadly_fatal.c: this one is Deadly Alliance's */
++extern MkObj* deadly_spear_through;
++extern void deadly_spear_hits(void);
++#endif
++
+ static float p_sc_spear2(void) {
+     Vec spear_rotation = {0.0f, 3.1415927f, 0.0f};
+     MkObj* target;
+@@ -2840,6 +2862,23 @@ static float p_sc_spear2(void) {
+         }
+         sc_spear_obj->flags.gravity_enabled = 0;
+         pdata_sc_spear->owner->duck_reaction_active = 0;
++#ifdef MKD_NATIVE
++        if (deadly_spear != 0) {        /* Deadly Alliance's fatality: across through the head, twice as long, and the rope goes slack after a while */
++            spear_rotation.y = pdata_sc_spear->owner->plyr_info->mirror_a->flags.bit0A_6 != 0 ? -1.5708f : 1.5708f;
++            YXZ_angles_to_quat(&spear_rotation, &sc_spear_obj->bones[0]->rotation);
++            pdata_sc_spear->bonematcher = start_bone_matcher(
++                pdata_sc_spear->owner->his_obj, pdata_sc_spear->hit_bone, sc_spear_obj, 0, 10.0f);
++            if (pdata_sc_spear->bonematcher != 0) {
++                pdata_sc_spear->bonematcher->child_offset.y = -0.1f;
++                pdata_sc_spear->bonematcher->child_offset.z = 0.2f;
++                pdata_sc_spear->bonematcher->flags.copy_bone_matrix = 1;
++            }
++            deadly_spear_through = sc_spear_obj;
++            deadly_spear_hits();
++            aproc->vtbl->jump_sleep(p_sc_spear3, 120.0f);
++            return 120.0f;
++        }
++#endif
+         if (pdata_sc_spear->flag_bits.no_hit_reaction) {
+             YXZ_angles_to_quat(
+                 &spear_rotation, &sc_spear_obj->bones[0]->rotation);
+@@ -2989,16 +3028,16 @@ MkProc* fire_sc_spear(
          if (weapon->field_60 == 0) {
              weapon->field_60 = 1;
              if (player->character_id == 0) {
@@ -8177,7 +8214,7 @@ index 60f7c4e1..99cc2f8a 100644
              }
              plyr_aux_weapon_grab(player, weapon);
          }
-@@ -3058,16 +3074,16 @@ MkProc* fire_spear_at_camera(PlyrPdata* player, unsigned int ticks) {
+@@ -3058,16 +3097,16 @@ MkProc* fire_spear_at_camera(PlyrPdata* player, unsigned int ticks) {
              if (weapon->field_60 == 0) {
                  weapon->field_60 = 1;
                  if (player->character_id == 0) {
@@ -11416,7 +11453,7 @@ index a3c5b48b..ecfc92c0 100644
                          render_screen_obj(obj);
                          end_2d_render();
 diff --git a/src/runtime/mk_anim.c b/src/runtime/mk_anim.c
-index 4c300202..331c553b 100644
+index 4c300202..04ceb8ba 100644
 --- a/src/runtime/mk_anim.c
 +++ b/src/runtime/mk_anim.c
 @@ -595,6 +595,22 @@ struct MorphState* obj_start_morph(
@@ -11442,7 +11479,20 @@ index 4c300202..331c553b 100644
  void start_morph_proc(void) {
      MkProcInitFlags flags;
  
-@@ -1109,11 +1125,20 @@ static inline void unpack_quat64_frame(
+@@ -822,6 +838,12 @@ static float p_bone_matcher(void) {
+             child_matrix->up.y = 0.0001f;
+             child_matrix->at.z = 0.0001f;
+         }
++#ifdef MKD_NATIVE
++        {
++            extern MkObj* deadly_spear_through;
++            if (child_obj == deadly_spear_through) scale_v3((Vec*)&child_matrix->right, (Vec*)&child_matrix->right, 2.0f);
++        }
++#endif
+         RwFrameUpdateObjects(child_obj->frame);
+     }
+ 
+@@ -1109,11 +1131,20 @@ static inline void unpack_quat64_frame(
  
      out->x = scale * (float)(short)frame->packed_xy.x;
      word = frame->packed_yzw;
@@ -11463,7 +11513,7 @@ index 4c300202..331c553b 100644
  }
  
  static inline void anim_run_tag_frames(
-@@ -3111,7 +3136,7 @@ static void process_obj_bones(MkObj* obj, int* tags) {
+@@ -3111,7 +3142,7 @@ static void process_obj_bones(MkObj* obj, int* tags) {
              int tag;
  
              bone->bone_index = i;

@@ -177,28 +177,68 @@ static void places(float apart) {
 
 /* ---- Raiden: his hands go into the chest and all that he has follows ---- */
 
-enum { ARCS = 60 };
-typedef struct Crackle { MkHdr hdr; MkObj* obj; unsigned int life; int on_floor; Cloud cloud; Flame flames[ARCS]; } Crackle;
-static int crackles;                    /* bit 0: around the victim, 1: on the floor */
-static float p_crackle(void) {
-    Crackle* c = (Crackle*)pdata_of_proc(aproc); Vec at;
-    if (MK_HDR_LIVE(c->obj, c->life) == 0) return -1;
-    int on = crackles >> c->on_floor & 1;
-    if (on && (c->on_floor || randu0(5) == 1)) for (int i = 0; i < (c->on_floor ? 2 : 4); i++) {
-        if (c->on_floor) { at = c->obj->pos.value; at.y = g_game_info.ground_height + 0.05f; at.x += sfrand(0.5f); at.z += sfrand(0.5f); }
-        else { at = c->obj->pos.value; at.x += sfrand(0.3f); at.y += 0.05f + frand(0.02f); at.z += sfrand(0.3f); }
-        Flame* f = flame(&c->cloud, at, c->on_floor ? 0.1f : 0.2f, c->on_floor ? 32 : 16);
-        f->speed = (Vec){sfrand(0.02f), c->on_floor ? 0.01f + frand(0.03f) : -frand(0.002f), sfrand(0.02f)};
+enum { SPARK, ARC, SMOKE, BURNT, CHUNKS, BURSTS, MOST = 200 };
+static const struct { const char* picture; int wide, one, high, frames; float ticks, depth; int loops; } looks[] = {      /* as Deadly Alliance has them */
+    {"DA_SPARK", 64, 16, 16, 16, 8, -1000, 0}, {"DA_ARC", 64, 16, 16, 16, 1, -1000, 1}, {"DA_SMOKE", 64, 16, 16, 16, 4, -1000, 0},
+    {"DA_BURNT", 64, 16, 16, 16, 4, -1010, 1}, {"DA_CHUNKS", 128, 32, 32, 16, 2, -1020, 1}, {"DA_BURST", 128, 42, 64, 6, 5, -1030, 0}};
+typedef struct Effect { MkHdr hdr; MkObj* obj; unsigned int life; int kind; Vec at; Cloud cloud; Flame flames[MOST]; unsigned char bounces[MOST]; float lies[MOST]; } Effect;
+static int effects;                     /* which of them go on, by bits */
+static Vec near_to(Vec at, float x, float y, float z) { return (Vec){at.x + sfrand(x), at.y + sfrand(y), at.z + sfrand(z)}; }
+static void effect_more(Effect* e, int n) {
+    while (n-- > 0 && e->cloud.count < e->cloud.most) {
+        int i = e->cloud.count; Flame* f = 0; Vec at = e->at;
+        e->bounces[i] = 0; e->lies[i] = 0;
+        switch (e->kind) {
+        case SPARK: f = flame(&e->cloud, near_to(at, 0.6f, 0.2f, 0.6f), 0.2f, 1e6f); f->speed = (Vec){sfrand(0.02f), 0.02f + frand(0.04f), sfrand(0.02f)}; f->r = f->g = 200; break;
+        case ARC: at.y += 0.05f + frand(0.02f); f = flame(&e->cloud, near_to(at, 0.3f, 0, 0.3f), 0.2f, 30); f->speed = (Vec){sfrand(0.02f), -frand(0.002f), sfrand(0.02f)}; break;
+        case SMOKE: f = flame(&e->cloud, near_to(at, 0.6f, 0.2f, 0.6f), 0.75f, 60); f->speed = (Vec){sfrand(0.04f), 0.01f + frand(0.04f), sfrand(0.04f)}; break;
+        case BURNT: case CHUNKS:
+            f = flame(&e->cloud, near_to(at, 0.2f, 0.05f, 0.2f), 0.1f * (1 + frand(2)), 1e6f); f->speed = (Vec){sfrand(0.1f), 0.04f + frand(0.03f), sfrand(0.1f)}; f->age = randu0(20); f->r = f->g = f->b = 200; break;
+        default: f = flame(&e->cloud, near_to(at, 0.3f, 0.1f, 0.3f), 0.25f, 60); f->speed = (Vec){sfrand(0.05f), frand(0.05f), sfrand(0.05f)}; f->r = f->g = f->b = 200;
+        }
+        f->angle = 0;
     }
-    if (c->on_floor) for (int i = 0; i < c->cloud.count; i++) { Flame* f = &c->cloud.flame[i]; f->speed.y -= 0.002f * game_speed; if (f->at.y < g_game_info.ground_height && f->speed.y < 0) f->speed.y *= -0.3f; }
-    cloud_tick(&c->cloud);
-    return on || c->cloud.count ? 1 : -1;
 }
-static void crackle(MkObj* obj, int on_floor) {
-    Crackle* c = 0;
-    if (_create_mkproc_generic_tinystack(0xA03B, 0x1F, p_crackle, sizeof *c, &c) == 0 || c == 0) return;
-    c->obj = obj; c->life = obj->hdr.instance; c->on_floor = on_floor; crackles |= 1 << on_floor;
-    flames_start(&c->hdr, &c->cloud, c->flames, ARCS, FATALITY_SLOT, on_floor ? "DA_SPARK" : "DA_ARC", 64, 16, on_floor ? 4 : 16, on_floor ? 8 : 1, on_floor ? -2000 : -1000);
+static float p_effect(void) {
+    Effect* e = (Effect*)pdata_of_proc(aproc);
+    if (MK_HDR_LIVE(e->obj, e->life) == 0) return -1;
+    int on = effects >> e->kind & 1, pieces = e->kind == BURNT || e->kind == CHUNKS, stays = pieces ? e->kind == BURNT ? 3 : 5 : 3;
+    float drag = powf(0.98f, game_speed), floor = g_game_info.ground_height;
+    for (int i = 0; i < e->cloud.count; i++) {
+        Flame* f = &e->cloud.flame[i]; int lies = 0;
+        if (pieces || e->kind == SPARK) {
+            if (f->at.y < floor + (pieces ? 0.5f * f->size : 0.1f) && f->speed.y < 0) { e->bounces[i]++; f->speed.y *= -0.3f; }
+            lies = e->bounces[i] >= stays;
+            if (lies) { f->speed = (Vec){0, 0, 0}; if (!pieces) { e->lies[i] += game_speed; f->alpha = 255 * (1 - e->lies[i] / 91); } }
+            else { if (pieces) { f->speed.x *= drag; f->speed.z *= drag; } f->speed.y -= (pieces ? 0.003f : 0.002f) * game_speed; }
+        } else if (e->kind == BURSTS) { f->speed.y -= 0.002f * game_speed; f->size = 0.25f * (1 + 2 * f->age / 61); f->alpha = 255 * (1 - f->age / 61); }
+        else if (e->kind == SMOKE) {
+            float left = 1 - f->age / 13; f->r = f->g = left * 150 < 100 ? 100 : (unsigned char)(left * 150); f->b = left * 255 < 100 ? 100 : (unsigned char)(left * 255);
+            f->alpha = 200 * (1 - f->age / 61);
+        }
+        v3_x_v_add_v3(&f->at, &f->speed, game_speed);
+        if (!lies || !pieces) f->age += game_speed;
+        if (f->age >= f->life || e->lies[i] >= 90) { int last = --e->cloud.count; e->cloud.flame[i] = e->cloud.flame[last]; e->bounces[i] = e->bounces[last]; e->lies[i--] = e->lies[last]; }
+    }
+    if (on) {
+        if (e->kind == ARC) get_bone_world_pos(e->obj, CHEST, &e->at); else e->at = e->obj->pos.value;
+        effect_more(e, e->kind == SMOKE ? 2 : e->kind == ARC ? randu0(5) == 1 : 1);
+    }
+    return on || e->cloud.count ? 1 : -1;
+}
+static void effect(MkObj* obj, int kind) {
+    Effect* e = 0;
+    if (_create_mkproc_generic_tinystack(0xA03B, 0x1F, p_effect, sizeof *e, &e) == 0 || e == 0) return;
+    e->obj = obj; e->life = obj->hdr.instance; e->kind = kind;
+    flames_start(&e->hdr, &e->cloud, e->flames, kind == SPARK ? 200 : 100, FATALITY_SLOT, looks[kind].picture, looks[kind].wide, looks[kind].one, looks[kind].frames, looks[kind].ticks, looks[kind].depth);
+    MkPfx* fx = e->cloud.pfx;
+    if (fx) {
+        PfxTextureAnim* a = &fx->vm.texture_anim; float high = (float)looks[kind].high / looks[kind].wide; int across = looks[kind].wide / looks[kind].one;
+        a->mode = looks[kind].loops; a->v_step = high;
+        for (int i = 0; i < looks[kind].frames; i++) a->frames[i].v = i / across * high;
+    }
+    if (kind < BURNT) effects |= 1 << kind;
+    else { get_bone_world_pos(obj, 3, &e->at); effect_more(e, kind == BURSTS ? 50 : 100); }
 }
 typedef struct Burn { MkHdr hdr; MkObj* obj; unsigned int life; int ticks; } Burn;
 static float p_burn(void) {                 /* he turns black */
@@ -217,19 +257,19 @@ static void raiden(void) {
     unsigned int held_life = held ? held->hdr.instance : 0;
     if (held) held->child_weight = 0.8f;
     ani_to_frame_x(26);
-    spray(SPRAY | LARGE | RAIN, plyr_obj, hand, his_pdata); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
+    spray(SPRAY | LARGE | RAIN, his_obj, CHEST, his_pdata); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
     obj_set_bone_collapse_flag(plyr_obj, hand); noise(DEEP); random_voice_him(5);
     ani_to_frame_x(62);
-    spray(SPRAY | LARGE | RAIN, plyr_obj, other, his_pdata); noise(DEEP);
+    spray(SPRAY | LARGE | RAIN, his_obj, CHEST, his_pdata); noise(DEEP);
     obj_set_bone_collapse_flag(plyr_obj, other); random_voice_him(5);
     ani_to_frame_x(120);
     his_obj->flags.launched = 0; if (held) held->child_weight = 0.2f;
     ani_to_frame_x(130);
     plyr_bleed_large_ext(plyr_pdata, HAND_R, plyr_pdata); plyr_bleed_large_ext(plyr_pdata, HAND_L, plyr_pdata);
     ani_to_frame_x(160);
-    crackles = 0; crackle(plyr_obj, 1); crackle(his_obj, 0); noise(ZAP); noise(CRACKLE);
+    effects = 0; effect(his_obj, SPARK); effect(his_obj, ARC); noise(ZAP); noise(CRACKLE);
     ani_to_frame_x(180);
-    pfx_spawn_at_bid("generic_smoke_react_torso", his_obj, CHEST);
+    effect(his_obj, SMOKE);
     noise(SCREAM + (his_pdata->character_id == 33 ? 0 : am_i_female(his_pdata) ? 1 : 2));
     ani_to_frame_x(200);
     noise(CRACKLE);
@@ -242,14 +282,12 @@ static void raiden(void) {
     noise(FRY);
     obj_clear_bone_collapse_flag(plyr_obj, hand); obj_clear_bone_collapse_flag(plyr_obj, other);
     if (held && held->hdr.instance == held_life) held->hdr.typed_vtbl->destroy(&held->hdr);
-    crackles &= ~1;
+    effects &= ~(1 << ARC);
     Vec at; get_bone_world_pos(his_obj, 3, &at);
-    meat(his_obj, 3); spray(RAIN | BURST_FAST, his_obj, 3, his_pdata); spray(BURST, his_obj, CHEST, his_pdata);
-    for (int i = 0; i < 10; i++) piece(i < 2 ? MEAT_LARGE : i < 5 ? MEAT_MEDIUM : MEAT_SMALL, his_obj, i & 1 ? 3 : CHEST, 0.05f);
-    piece(RIBS, his_obj, CHEST, 0.04f); piece(HEART, his_obj, CHEST, 0.05f); piece(DRUMSTICK, his_obj, 4, 0.05f); piece(DRUMSTICK, his_obj, 5, 0.05f);
+    effect(his_obj, BURNT); effect(his_obj, CHUNKS); effect(his_obj, BURSTS); spray(RAIN | BURST_FAST, his_obj, 3, his_pdata);
     hide_player(his_pdata, 1); pool(at);
     f_fatality_finished = 1;
-    ani_to_frame_x(330); crackles = 0;
+    ani_to_frame_x(330); effects = 0;
     ani_to_end();
     rest(60);
 }
@@ -293,19 +331,23 @@ static float sc_falls(void) {
     ani_to_end();
     return react_ends();
 }
+int deadly_spear; MkObj* deadly_spear_through;
+void deadly_spear_hits(void) { he_does(sc_hit); }
 static void scorpion(void) {
     Vec hand, head, way;
+    his_obj->ang.y = plyr_obj->ang.y; his_obj->flags.bit0A_6 ^= 1;      /* the victim's animations are made for one who has his back to him, and is pulled around */
     plyr_anim_pdata->step = 0.75f;
     ani_to_frame_x(105);
     noise(SKULL); plyr_anim_pdata->step = 1;
     get_bone_world_pos(plyr_obj, get_bid_with_flip(plyr_obj, HAND_R), &hand); get_bone_world_pos(his_obj, HEAD, &head);
     v3_sub_v3(&way, &head, &hand); scale_v3(&way, &way, 0.14f);
+    deadly_spear = 1; deadly_spear_through = 0;
     MkProc* spear = fire_sc_spear(plyr_pdata, &way, HEAD, 1, 0, 0); unsigned int spear_life = spear ? spear->instance : 0;
-    rest(7); he_does(sc_hit);
     ani_to_frame_x(330); he_does(sc_tugged); random_voice_him(3); noise(TUG);
     ani_to_frame_x(430); he_does(sc_tugged); random_voice_him(3); noise(TUG2);
     ani_to_frame_x(548);
     if (spear && spear->instance == spear_life) xfer_proc(spear, p_sc_spear_retract);
+    deadly_spear = 0; deadly_spear_through = 0;
     ani_to_frame_x(550);
     f_fatality_finished = 1; shake_camera(3, 0.04f);
     get_bone_world_pos(his_obj, HEAD, &head);
@@ -582,7 +624,7 @@ static void boraicho(void) {
 void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, void (*between)(void)) {
     static void (*const each[])(void) = {[RAIDEN] = raiden, [SCORPION] = scorpion, [SUBZERO] = subzero, [LIMEI] = limei, [KENSHI] = kenshi, [BORAICHO] = boraicho};
     int n = fatality_of(plyr_pdata->character_id);
-    victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0; crackles = 0; beam_on = 0; hangs_in = 0;
+    victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0; effects = 0; beam_on = 0; hangs_in = 0;
     memset(streams, 0, sizeof streams);
     xfer_player_proc(victim, player_sleep_forever); xfer_proc(victim_anim_proc, p_animate);
     transition_to_anim_script(plyr_anim_pdata, clip[0], 3, 0.1f); xfer_proc(plyr_anim_proc, p_animate);
