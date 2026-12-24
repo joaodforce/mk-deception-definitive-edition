@@ -100,6 +100,12 @@ static Section* add(int handle, MkFileInfo* info) {
     if (f == 0) { fprintf(stderr, "section %s is not in %s\n", info->name, get_current_ssf_file()->info->name); return 0; }
     s = calloc(1, sizeof *s);
     s->info = info;
+    static MkFileEntry tried;       /* an experiment: MKD_TRY=cyrax puts data/try_cyrax_<section> in a section's place */
+    if (getenv("MKD_TRY")) {
+        char name[96]; FILE* there;
+        snprintf(name, sizeof name, "data/try_%s_%s", getenv("MKD_TRY"), info->name);
+        if ((there = fopen(name, "rb"))) { fclose(there); f = disc_file(name + 5); tried.offset = 0; tried.size = (int)f->size; e = &tried; fprintf(stderr, "instead: %s\n", name); }
+    }
     s->data = game_alloc(e->size);
     if (!disc_read(f, s->data, e->offset, e->size)) { game_free(s->data); free(s); return 0; }
     s->members = (Member*)(s->data + 28);

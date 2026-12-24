@@ -120,7 +120,7 @@ int fight_person(void) { return g_game_info.plyr0.player_state == 2 ? 0 : g_game
 
 const char* fighter_name(int number) { return global_player_data[number].name; }
 
-enum { CHARACTERS = 32 };
+enum { CHARACTERS = 0x2C };       /* all of global_player_data, with the eleven of Deadly Alliance that Deception left unfinished */
 static int character(const char* name) {
     if (*name == '#') return atoi(name + 1);       /* young Shujinko, 26, has the old one's name */
     for (int i = 0; i < CHARACTERS; i++) if (global_player_data[i].name && !strcasecmp(global_player_data[i].name, name)) return i;
