@@ -1,54 +1,8 @@
 /* Fighters from Deadly Alliance (tools/deadly_fighters.py). Their attacks are scripts and need nothing here; this is what that game
    did in its own code: which buttons lead to the special moves, and the moves that are more than an animation. */
-#include "platform/display_metrics.h"
-#include "tables.h"
-#include "deadly.h"
-#include "flames.h"
-#include "game/game_info.h"
-#include "game/moves.h"
-#include "game/anim_tables.h"
-#include "game/ai.h"
-#include "game/collision.h"
-#include "game/constrain.h"
-#include "game/ejb.h"
-#include "game/konquest_missions.h"
-#include "game/settings.h"
-#include "game/fx.h"
-#include "game/ground_fx.h"
-#include "game/plyr.h"
-#include "game/plyr_globals.h"
-#include "game/pwrbar.h"
-#include "game/reactions.h"
-#include "game/weapon.h"
-#include "libmkparticle/texture_anim.h"
-#include "platform/main.h"
-#include "game/weapon_types.h"
-#include "math/gxMath.h"
-#include "math/mk_math.h"
-#include "libmkparticle/fields.h"
-#include "libmkparticle/particle_render.h"
-#include "runtime/anim_api_ext.h"
-#include "runtime/anim_pdata.h"
-#include "runtime/cam.h"
-#include "runtime/plyr_anim_pdata.h"
-#include "runtime/asset.h"
-#include "runtime/mk_cmdscript.h"
-#include "runtime/mk_obj.h"
-#include "runtime/mk_obj_bone.h"
-#include "runtime/bone_matcher.h"
-#include "runtime/mk_particle.h"
-#include "runtime/mk_pdata.h"
-#include "runtime/mk_proc.h"
-#include "runtime/section.h"
-#include "runtime/sound.h"
-#include "platform/io.h"
-#include <stddef.h>
-#include <stdint.h>
-#include <string.h>
-#include <math.h>
-#include "runtime/plyr_pdata.h"
+#include "deadly_own.h"
 
-enum { JAX = 33, SHANG_TSUNG = 40, NONE = 0xFFFFFFFF, TOWARDS = 0x80000001, AWAY, UP, DOWN, OWN_SCRIPT = 0x03000000 };
+enum { NONE = 0xFFFFFFFF, TOWARDS = 0x80000001, AWAY, UP, DOWN, OWN_SCRIPT = 0x03000000 };
 
 /* Their styles have the numbers from 0x100, so Deception's fighters never come here. */
 int deadly_style(const PlyrPdata* pdata) {
@@ -62,15 +16,6 @@ int deadly_disarmed(const PlyrPdata* pdata) {
     return deadly_style(pdata) && him && MK_HDR_LIVE(him->impaled_item_a.obj, him->impaled_item_a.instance) != 0;
 }
 
-/* The game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
-   scripts' functions follow those that Deception has for the same fighter. */
-static unsigned int jax_1[] = {0, OWN_SCRIPT | 30, 7, DOWN, TOWARDS, NONE}, jax_3[] = {0, OWN_SCRIPT | 30, 6, TOWARDS, TOWARDS, DOWN, NONE},
-    shang_1[] = {0, OWN_SCRIPT | 25, 9, AWAY, TOWARDS, 0, OWN_SCRIPT | 25, 8, TOWARDS, AWAY, 0, OWN_SCRIPT | 25, 6, DOWN, AWAY, NONE},
-    shang_3[] = {0x1220, OWN_SCRIPT | 25, 4, DOWN, AWAY, NONE};
-
-static float x_gun(void);
-static unsigned int jax_4[] = {0, 0x01000000 | 27, 0, AWAY, TOWARDS, NONE};       /* the one that is not a script */
-
 static void scan_fatality(int button) {     /* the third fatality of those who are in both games */
     static unsigned int list[10];
     int way[12]; float to;
@@ -80,33 +25,37 @@ static void scan_fatality(int button) {     /* the third fatality of those who a
     list[7] = NONE;
     scan_switch_sequences(list);
 }
+/* That game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
+   scripts' functions follow those that Deception has for the same fighter: OF is how many. */
+static float x_gun(void);
+#define OWN(state, pause, function) state, OWN_SCRIPT | pause, function
+#define CODE(state, pause, function) state, 0x01000000 | pause, (unsigned int)(uintptr_t)function
 void deadly_scan(int button) {
     scan_fatality(button);
     if (!deadly_style(plyr_pdata)) return;
-    unsigned int* list = 0;
-    if (plyr_pdata->character_id == JAX) list = button == 1 ? jax_1 : button == 3 ? jax_3 : button == 4 ? jax_4 : 0;
-    jax_4[2] = (unsigned int)(uintptr_t)x_gun;
-    if (plyr_pdata->character_id == SHANG_TSUNG) list = button == 1 ? shang_1 : button == 3 ? shang_3 : 0;
-    if (list) scan_switch_sequences(list);
+    unsigned int list[16] = {NONE};
+#define SCAN(who, which, ...) if (plyr_pdata->character_id == who && button == which) memcpy(list, ((unsigned int[]){__VA_ARGS__, NONE}), sizeof (unsigned int[]){__VA_ARGS__, NONE})
+    enum { OF_KUNG_LAO = 6, OF = 3 };
+    SCAN(JAX, 1, OWN(0, 30, 7), DOWN, TOWARDS); SCAN(JAX, 3, OWN(0, 30, 6), TOWARDS, TOWARDS, DOWN); SCAN(JAX, 4, CODE(0, 27, x_gun), AWAY, TOWARDS);
+    SCAN(SHANG_TSUNG, 1, OWN(0, 25, 9), AWAY, TOWARDS, OWN(0, 25, 8), TOWARDS, AWAY, OWN(0, 25, 6), DOWN, AWAY); SCAN(SHANG_TSUNG, 3, OWN(0x1220, 25, 4), DOWN, AWAY);
+    SCAN(KUNG_LAO, 1, OWN(0x1209, 30, OF_KUNG_LAO), AWAY, TOWARDS); SCAN(KUNG_LAO, 4, OWN(0, 25, OF_KUNG_LAO + 1), DOWN, AWAY);
+    SCAN(CAGE, 1, OWN(0x120A, 30, OF), DOWN, AWAY); SCAN(CAGE, 4, OWN(0, 30, OF + 2), AWAY, TOWARDS);
+    SCAN(SONYA, 1, OWN(0x1207, 30, OF + 2), DOWN, AWAY); SCAN(SONYA, 3, OWN(0x3201, 20, OF), TOWARDS, TOWARDS);
+    if (list[0] != NONE) scan_switch_sequences(list);
 }
 
 extern float r_enough_air_already(void);
-extern float frand(float max), sfrand(float max);
-extern int simple_3d_projectile_collision(Vec*, Vec*, Vec*, int, float, float, float);
-static void rest(float ticks) { _mkproc_sleep_ticks = ticks; aproc->vtbl->sleep(); }
-static float go(MkProcEntryFn next) { aproc->vtbl->jump_sleep(next, 0); return 0; }
-static float to_stance(float ticks) { plyr_pdata->summon_position_x = ticks; return go(j_blend_to_stance_in_x); }
 static float leave(int ticks, int attacks, int input, int block, int a, int b) {
     plyr_pdata->script_exit_value_int = ticks; plyr_pdata->script_exit_args[0] = attacks; plyr_pdata->input_unlock_tick = input;
     plyr_pdata->blocking_disable_tick_1 = block; plyr_pdata->script_exit_args[1] = a; plyr_pdata->script_exit_arg_2 = b;
     return go(j_exit_6);
 }
 
-/* ---- sounds: the bank that tools/deadly_fighters.py makes has all that the two shout, then what belongs to their moves ---- */
+/* ---- sounds: the bank that tools/deadly_fighters.py makes has all that they shout, then what belongs to their moves ---- */
 extern unsigned int mslBankPlayVolPanPitch(void* bank, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags);
 extern void mslBankLoadAsync(void* system, unsigned int flags, char* file, void* response), sound_of_setting(int which, float share);
-enum { VOICES = 117, JAX_SOUNDS = 2 * VOICES, SHANG_SOUNDS = JAX_SOUNDS + 33, NAMES = SHANG_SOUNDS + 18 };
-static unsigned int heard(int id, int setting, float volume) {
+enum { VOICES = 117, OF_FIGHTS = 10 * VOICES };       /* what ten voices shout, then every sound by its number in Deadly Alliance */
+unsigned int heard(int id, int setting, float volume) {
     static void* bank; static int asked;
     if (!asked) {
         static struct { void (*callback)(void*); int status; void* result; } response;
@@ -116,14 +65,10 @@ static unsigned int heard(int id, int setting, float volume) {
     sound_of_setting(setting, volume);
     return mslBankPlayVolPanPitch(bank, id, -1, 1, volume * game_settings.volume[setting], 0, 1, 1);
 }
-static void noise(int old) {                        /* a sound by its number in Deadly Alliance */
-    static const unsigned char jax[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 16, 17, 18, 20, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}, shang[] = {0, 1, 2, 10, 11, 12, 13, 14, 15, 16, 17};
-    if (old >= 99 && old < 124) heard(JAX_SOUNDS + jax[old - 99], 3, 1);
-    else if (old >= 309 && old < 320) heard(SHANG_SOUNDS + shang[old - 309], 3, 1);
-}
+void noise(int old) { heard(OF_FIGHTS + old, 3, 1); }
 typedef struct Later { MkHdr hdr; int sound; } Later;
 static float p_noise_later(void) { noise(((Later*)pdata_of_proc(aproc))->sound); return -1; }
-static void noise_later(int old, int ticks) {
+void noise_later(int old, int ticks) {
     Later* l = 0; MkProc* p = ticks ? _create_mkproc_generic_tinystack(0xA03A, 0x27, p_noise_later, sizeof *l, &l) : 0;
     if (p && l) { l->sound = old; p->sleep_ticks = ticks; } else noise(old);
 }
@@ -134,8 +79,14 @@ static const unsigned char shouts[][8] = {
     {36, 37, 65, 66, 75, 255}, {38, 39, 70, 71, 80, 255}, {40, 41, 85, 86, 255}, {43, 44, 90, 91, 255}, {46, 48, 95, 96, 97, 255}, {49, 50, 100, 101, 255},
     {51, 52, 105, 106, 255}, {53, 56, 110, 111, 255}, {67, 70, 100, 101, 255}, {71, 72, 115, 255},
 };
+/* Many of them share a voice, each has a name, and the announcer says who wins: numbers of sounds there. */
+static const struct { unsigned char fighter, voice, name, wins; } heard_as[] = {
+    {JAX, 0, 77, 53}, {SHANG_TSUNG, 1, 82, 58}, {KUNG_LAO, 2, 95, 71}, {CAGE, 3, 88, 64}, {SONYA, 5, 76, 52}, {KITANA, 5, 89, 65}, {FROST, 5, 94, 70}, {NITARA, 4, 84, 60}, {QUAN_CHI, 1, 81, 57},
+    {DRAHMIN, 7, 86, 62}, {KANO, 1, 87, 63}, {MAVADO, 8, 83, 59}, {REPTILE, 9, 91, 67}, {CYRAX, 6, 90, 66}, {HSU_HAO, 2, 93, 69}};
+enum { HEARD_AS = sizeof heard_as / sizeof *heard_as, REVERSAL = 455 };
+static int voice_of(int fighter) { for (int i = 0; i < HEARD_AS; i++) if (heard_as[i].fighter == fighter) return heard_as[i].voice * VOICES; return -1; }
 int deadly_voice(const PlyrPdata* who, int asked, unsigned int* handle) {
-    int first = who->character_id == JAX ? 0 : who->character_id == SHANG_TSUNG ? VOICES : -1;
+    int first = voice_of(who->character_id);
     if (first < 0) return 0;
     *handle = 0;
     for (int i = 0; i < (int)(sizeof shouts / sizeof *shouts); i++) if (asked >= shouts[i][0] && asked <= shouts[i][1]) {
@@ -149,7 +100,7 @@ static void deadly_soul(MkObj* from);
 
 /* ---- what a hit does, where Deception has nothing like it ---- */
 
-enum { STUMBLE = 1, GUT1 = 23, GUT2 = 29, FACE1 = 42, HOLDS_FACE = 44, SPINS_ON_BACK = 52, FALLS_ON_KNEE = 78, UPPERCUT2 = 87, IMPALED = 97, BOUNCES = 113, HYPERBEND = 116 };        /* the animations are still among those that all fighters share */
+enum { STUMBLE = 1, GUT1 = 23, GUT2 = 29, FACE1 = 42, HOLDS_FACE = 44, SPINS_ON_BACK = 52, FALLS_ON_KNEE = 78, UPPERCUT2 = 87, HEADSLAM = 94, IMPALED = 97, TOP_OF_HEAD = 98, BOUNCES = 113, HYPERBEND = 116 };        /* the animations are still among those that all fighters share */
 
 static float r_impaled_gut(void) {
     face_opponent_now();
@@ -328,13 +279,51 @@ static float r_bounces(void) {
     return go(j_getup_back_6);
 }
 
-/* In the order that tools/deadly_fighters.py numbers them, after the game's own. */
-enum { FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 331 };
-static ReactionXferAddress reactions[OWN_REACTIONS + 18] = {
+static float r_chin3b(void) {
+    face_opponent_now();
+    adjust_my_damage_multiplier(0.6f);
+    if (plyr_pdata->reaction_hit_count >= 2) return go(r_enough_air_already);
+    face_opponent_now();
+    got_hit_fx(0, 2, 1, 3, 0, 0.05f, 0);
+    plyr_obj->flags.launched = 0;
+    face_bleed_me(3);
+    myvel_his_angle_y(0, 0.025f, 0.025f);
+    launch_n_land_ani(shared_ani[UPPERCUT2], 0, 0, 25, 0, 0.14f, -0.006f, 0.2f);
+    random_hit(5);
+    if (large_ground_fx) large_ground_fx();
+    got_hit_fx(4, 9, 1, 0, 0, 0, 0);
+    back_rollup_check();
+    plyr_anim_pdata->step = 1;
+    ani_to_end();
+    return go(j_getup_back_6);
+}
+static float r_head_on_seat(void) {                 /* a blow on the head that sits him down */
+    face_opponent_now();
+    add_facial_damage(0.05f);
+    plyr_obj->flags.launched = 0;
+    got_hit_fx(2, 5, 1, 0, 0, 0.05f, 0);
+    random_hit(3);
+    blend_to_ani(shared_ani[HEADSLAM], 3, 0.5f);
+    set_ani_speed(1.5f); ani_to_frame_x(9);
+    set_ani_speed(2.5f); ani_to_blend_frame(4);
+    myvel_his_angle_y(0, 0.03f, 0.03f);
+    launch_n_land_ani(shared_ani[TOP_OF_HEAD], 10, 2, 30, 0, 0.13f, -0.01f, 0.25f);
+    got_hit_fx(4, 8, 1, 0, 0, 0, 0);
+    ani_to_end();
+    return go(j_getup_sit_6);
+}
+
+/* In the order that tools/deadly_fighters.py numbers them, after the game's own; the last twenty are scripts that it puts at the end of those of all fighters. */
+#define SCRIPT(n) {4, (ReactionEntry)(147 + n)}
+static ReactionXferAddress reactions[OWN_REACTIONS + 40] = {
     [OWN_REACTIONS] = {{1, r_impaled_gut}, 0, 0, 1}, {{1, r_chin3a}, 5, 2, 0x12}, {{1, r_fireball}, 0, 0, 1}, {{1, r_soul_steal}, 0, 0, 0x12},
     {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12},
     {{1, r_holds_face}, 3, 2, 0x101}, {{1, r_holds_face}, 3, 1, 0x301}, {{1, r_falls_on_knee}, 3, 2, 2}, {{1, r_falls_on_knee}, 3, 1, 2}, {{1, r_bounces}, 4, 1, 0x212},
-    {{1, r_gut_combo}, 0, 1, 0x201}, {{1, r_gut_combo_hard}, 0, 1, 0x201}, {{1, r_face_combo}, 0, 1, 0x201}, {{1, r_face_combo_slow}, 0, 1, 0x201}, {{1, r_spins_on_back}, 5, 2, 0x342}, {{1, r_fireball}, 100, 0, 1}, {{1, r_head_stomp}, 0, 0, 1}
+    {{1, r_gut_combo}, 0, 1, 0x201}, {{1, r_gut_combo_hard}, 0, 1, 0x201}, {{1, r_face_combo}, 0, 1, 0x201}, {{1, r_face_combo_slow}, 0, 1, 0x201}, {{1, r_spins_on_back}, 5, 2, 0x342}, {{1, r_fireball}, 100, 0, 1}, {{1, r_head_stomp}, 0, 0, 1},
+    {{1, r_chin3b}, 5, 2, 0x12}, {{1, r_head_on_seat}, 5, 0, 2},
+    {SCRIPT(0), 0, 1, 0x201}, {SCRIPT(1), 0, 1, 0x201}, {SCRIPT(2), 0, 1, 0x201}, {SCRIPT(3), 0, 1, 0x201}, {SCRIPT(4), 0, 1, 0x201}, {SCRIPT(5), 3, 2, 2}, {SCRIPT(6), 0, 0, 1}, {SCRIPT(7), 3, 1, 0x201},
+    {SCRIPT(8), 5, 1, 0x3D2}, {SCRIPT(9), 5, 0, 0x3D2}, {SCRIPT(10), 0, 1, 0x201}, {SCRIPT(11), 3, 1, 0x201}, {SCRIPT(12), 3, 1, 0x12}, {SCRIPT(13), 0, 0, 1}, {SCRIPT(14), 0, 2, 1},
+    {SCRIPT(15), 0, 0, 0x12}, {SCRIPT(16), 0, 0, 0x12}, {SCRIPT(17), 0, 0, 0x12}, {SCRIPT(18), 0, 0, 0x12}, {SCRIPT(19), 0, 0, 0x12}
 };
 const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
     if (reactions[0].dispatch.call_type == 0) memcpy(reactions, own, OWN_REACTIONS * sizeof *own);
@@ -389,17 +378,7 @@ Vec around(Vec at, float by) { return (Vec){at.x + sfrand(by), at.y + sfrand(by)
 
 /* ---- Shang Tsung's fireballs ---- */
 
-enum { TRA = 0x501D, SPARKS = 200, WAITS = 1, FLIES, PASSED, SPENT, HAND_R = 0x19, HAND_L = 0x18 };
-static const float HIT = 0.1f * 0.75f / 0.8f;       /* a hit takes 0.75 of its number there and 0.8 here */
-typedef struct Tra {
-    MkHdr hdr; MkProc* his_proc; unsigned int his_proc_life; PlyrPdata* him; MkObj* his_obj;       /* as reaction_xfer_him wants it */
-    PlyrPdata* me; MkObj* obj; AnimPdata* anim; AnimScript* script; unsigned int obj_life, his_life, anim_life;
-    int state, twin, bone, reaction, duckable, burst, ticks;
-    float size, radius, life, far, turn, turning; Vec at, base, speed, side, there;
-    Cloud fire, ball; Flame flames[SPARKS + 20], glow[1];
-} Tra;
-
-static void tra_done(Tra* t) { t->me->duck_reaction_active = 0; }
+void tra_done(Tra* t) { t->me->duck_reaction_active = 0; }
 static void tra_bursts(Tra* t) {
     if (t->burst) return;
     t->burst = 1; t->ball.count = 0; t->life = 30;
@@ -427,10 +406,10 @@ static void tra_meets(Tra* t, MkObj* mine) {
     }
     if (way != 0 || (t->duckable && (his == 0x101 || his == 0x302 || his == 0x900)) || his == 0x1222 || t->him->state_flags.projectile_invulnerable) return;
     t->state = SPENT; tra_done(t);
-    tra_bursts(t);
+    (t->bursts ? t->bursts : tra_bursts)(t);
     if (t->reaction == 0) return;
     trial_state_collision_check(1, t->him->plyr_num);
-    reaction_xfer_him(t->reaction, HIT, 0);
+    reaction_xfer_him(t->reaction, t->harm * HIT, 0);
     if (t->me->collision_result == 2 && t->me->secondary_state == 0x101) t->me->state = 0x4206;
 }
 static void tra_goes(Tra* t) {
@@ -452,16 +431,17 @@ static float p_tra(void) {
     if (t->state == WAITS) {                        /* in his hand, and gone if something stops him */
         AnimPdata* anim = MK_HDR_LIVE(t->anim, t->anim_life);
         if (anim == 0 || (t->ticks > 2 && anim->script != t->script)) return -1;
-        Vec offset = {t->bone == HAND_R ? -0.2f : 0.2f, -0.2f, 0};
-        get_bone_offset_world_pos(mine, t->bone, &offset, &t->at);
+        get_bone_offset_world_pos(mine, t->bone, &t->offset, &t->at);
     } else if ((t->life -= game_speed) < 0) { tra_done(t); return -1; }
+    else if (t->moves) ;
     else if (!t->burst) {
         v3_x_v_add_v3(&t->base, &t->speed, game_speed); t->at = t->base;
         if (t->twin) { t->turn += t->turning * game_speed; v3_x_v_add_v3(&t->at, &t->side, gxMathSin(t->turn)); }
         if (t->ball.count) t->ball.flame->at = t->at;
         if (t->twin && t->turn >= 3.14159f) { t->radius = 2; tra_bursts(t); }
     }
-    if (!t->burst && t->twin) {
+    if (t->moves) t->moves(t);
+    else if (!t->burst && t->twin) {
         t->size += 0.055f * (0.6f - t->size) * game_speed;             /* it grows in his hand */
         flame(&t->fire, t->at, t->size > 0.5f ? 0.5f : t->size, 16);
     } else if (!t->burst) {
@@ -477,7 +457,7 @@ static float p_tra(void) {
     tra_meets(t, mine);
     return 1;
 }
-static Tra* tra_new(int bone, int reaction, float radius) {
+Tra* tra_new(int bone, int reaction, float radius) {
     Tra* t = 0;
     MkProc* p = _create_mkproc_generic_tinystack(TRA, 0x1F, p_tra, sizeof *t, &t);
     if (p == 0 || t == 0) return 0;
@@ -486,31 +466,39 @@ static Tra* tra_new(int bone, int reaction, float radius) {
     t->him = plyr_pdata->his_plyr_pdata; t->his_obj = plyr_pdata->his_obj; t->his_life = t->his_obj->hdr.instance;
     t->me = plyr_pdata; t->obj = plyr_obj; t->obj_life = plyr_obj->hdr.instance; t->anim = plyr_anim_pdata; t->anim_life = plyr_anim_pdata->hdr.instance;
     t->bone = bone; t->reaction = reaction; t->radius = radius; t->state = WAITS; t->size = 0.1f; t->there = t->his_obj->pos.value;
-    flames_start(&t->hdr, &t->fire, t->flames, SPARKS + 20, get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_FIRE", 64, 16, 16, 1, -2000);
-    flames_start(&t->hdr, &t->ball, t->glow, 1, get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_GLOW", 32, 32, 1, 1, -2000);
+    t->harm = 0.1f; t->offset = (Vec){bone == HAND_R ? -0.2f : 0.2f, -0.2f, 0};
     return t;
 }
-static void each_waiting(void (*what)(Tra*)) {
+void tra_flames(Tra* t, const char* fire, int wide, int one, int frames, float ticks, const char* ball) {
+    flames_start(&t->hdr, &t->fire, t->flames, SPARKS + 20, art_slot(), fire, wide, one, frames, ticks, -2000);
+    if (ball) flames_start(&t->hdr, &t->ball, t->glow, 1, art_slot(), ball, 0, 0, 1, 1, -2000);
+}
+static Tra* fireball(int bone, int reaction, float radius) {
+    Tra* t = tra_new(bone, reaction, radius);
+    if (t) tra_flames(t, "DA_FIRE", 64, 16, 16, 1, "DA_GLOW");
+    return t;
+}
+void tra_each_waiting(void (*what)(Tra*)) {
     for (MkPtr *p = active_proc_list, *next; p; p = next) {
         next = p->next;
         MkProc* proc = p->instance == p->hdr->instance ? (MkProc*)p->hdr : 0;
         if (proc && proc->pid == TRA) { Tra* t = (Tra*)pdata_of_proc(proc); if (t && t->me == plyr_pdata && t->state == WAITS) what(t); }
     }
 }
-static void tra_stops(Tra* t) { t->state = SPENT; t->life = 0; }
+void tra_stops(Tra* t) { t->state = SPENT; t->life = 0; }
+void tra_away(void) { tra_each_waiting(tra_stops); plyr_pdata->duck_reaction_active = 0; }
 static void two_fireballs(float far, int reaction) {
-    each_waiting(tra_stops);
-    plyr_pdata->duck_reaction_active = 0;
+    tra_away();
     for (int i = 0; i < 2; i++) {
-        Tra* t = tra_new(i ? HAND_L : HAND_R, i ? 0 : reaction, 0.4f);
+        Tra* t = fireball(i ? HAND_L : HAND_R, i ? 0 : reaction, 0.4f);
         if (t) { t->twin = 1; t->far = far; t->script = plyr_pdata->animation_data[0]; }
     }
 }
 static void fireballs_close(void) { two_fireballs(3, FIREBALL); }
 static void fireballs_far(void) { two_fireballs(5, FIREBALL); }
-static void fireballs_go(void) { each_waiting(tra_goes); }
+static void fireballs_go(void) { tra_each_waiting(tra_goes); }
 static void forward_zap(void) {
-    Tra* t = tra_new(HAND_L, ZAP, 0.2f);
+    Tra* t = fireball(HAND_L, ZAP, 0.2f);
     if (t == 0) return;
     Vec right, left, way = {plyr_obj->field_24->at.x, 0, plyr_obj->field_24->at.z};
     get_bone_world_pos(plyr_obj, HAND_R, &right); get_bone_world_pos(plyr_obj, HAND_L, &left);
@@ -551,13 +539,12 @@ static void deadly_soul(MkObj* from) {
     flames_start(&s->hdr, &s->cloud, s->flames, SOULS, get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_SOUL", 128, 128, 1, 1, -1000);
     plyr_pdata = mine;
 }
-static PlyrInfo* him(void) { return plyr_pdata == g_game_info.plyr0.pdata ? &g_game_info.plyr1 : &g_game_info.plyr0; }
 static void soul_steal(void) {
     plyr_pdata->collision_result = 0;
     for (int i = 0; i < 40; i++) {
         if (i < 10 && plyr_pdata->collision_result == 0 && collide_cylinder_vs_plyr(him(), &plyr_obj->pos.value, &plyr_obj->ang, 0.25f, 3.3f)) {
             noise(0x13C); noise(0x13D); noise(0x13E);
-            reaction_xfer_him(SOUL_STEAL, HIT, 4);
+            reaction_xfer_him(SOUL_STEAL, 0.1f * HIT, 4);
             if (plyr_pdata->collision_result != 2) { adjust_player_life(plyr_pdata->plyr_num, 0.09f); plyr_pdata->collision_result = 1; }
         }
         if (i == 12) { set_my_state(0x4206); set_my_secondary_state(0); }
@@ -567,8 +554,7 @@ static void soul_steal(void) {
 
 /* ---- Jax's gun ---- */
 
-extern void load_aux_weapon(WeaponDefinition* definition);
-static WeaponDefinition* gun_place(const char* name) {       /* where it is, by the name that his script has for it */
+WeaponDefinition* gun_place(const char* name) {
     ScriptSlot* s = plyr_pdata->cmo;
     for (unsigned int i = 1; i <= s->max_table; i++) if (!strcmp(get_name_of_table(s, i), name)) return get_data_table(s, i);
     return 0;
@@ -648,7 +634,7 @@ static float x_gun(void) {
             int close = collide_cylinder_vs_plyr(him(), &plyr_obj->pos.value, &plyr_obj->ang, 0.1f, 2);
             if (close || collide_cylinder_vs_plyr(him(), &plyr_obj->pos.value, &plyr_obj->ang, 0.1f, 4.5f)) {
                 trial_state_collision_check(1, him()->pdata->plyr_num);
-                reaction_xfer_him(close ? SHOT_CLOSE : SHOT_FAR, (close ? 1.3f : 0.8f) * HIT, 0);
+                reaction_xfer_him(close ? SHOT_CLOSE : SHOT_FAR, (close ? 0.13f : 0.08f) * HIT, 0);
                 if (plyr_pdata->collision_result == 0) plyr_pdata->collision_result = 1;
             }
         }
@@ -667,7 +653,7 @@ static float x_gun(void) {
 
 /* ---- his punch into the ground: a trail behind the fist, and two rings that run over the floor ---- */
 
-enum { FIST = 0x1A, TRAIL = 32, PUNCH_TRAIL = 2005, PUNCH_RING };
+enum { FIST = 0x1A, TRAIL = 32, PUNCH_TRAIL = 3005, PUNCH_RING };
 typedef struct Trail { MkHdr hdr; MkObj* obj; unsigned int life; int ticks; Vec was; Cloud cloud; Flame flames[TRAIL]; } Trail;
 static float p_trail(void) {
     Trail* t = (Trail*)pdata_of_proc(aproc); Vec at;
@@ -726,17 +712,22 @@ static void jax_says(int n) {
 
 /* The computer's list of special moves has the gun too. As in Deadly Alliance, he does not take it while he holds his tonfas. */
 static void computer_gun(void) { if (plyr_pdata->player_slot != 2) go(x_gun); }
-/* What the scripts call by a number, in the places that Deception left empty. */
+/* What the scripts call by a number: up to 52 in the places that Deception left empty, then what tools/deadly_fighters.py numbers itself. */
+enum { STARTS = 100, HIS_GUN, NOISES = 1000 };
 void deadly_call(int n) {
-    if (n == 14) fireballs_close(); else if (n == 15) fireballs_go(); else if (n == 31) forward_zap(); else if (n == 32) fireballs_far();
-    else if (n >= 38 && n <= 42) jax_says(n); else if (n == 45) gun_start(); else if (n == 46) computer_gun(); else if (n == 47) soul_steal(); 
-    else if (n == PUNCH_TRAIL) punch_trail(); else if (n == PUNCH_RING) punch_ring(plyr_obj, 1); else if (n >= 1000) noise(n - 1000);
+    static const struct { int number; void (*what)(void); } calls[] = {
+        {14, fireballs_close}, {15, fireballs_go}, {31, forward_zap}, {32, fireballs_far}, {47, soul_steal}, {HIS_GUN, computer_gun}, {PUNCH_TRAIL, punch_trail}};
+    for (int i = 0; i < (int)(sizeof calls / sizeof *calls); i++) if (calls[i].number == n) { calls[i].what(); return; }
+    if (n >= 38 && n <= 42) jax_says(n);
+    else if (n == PUNCH_RING) punch_ring(plyr_obj, 1);
+    else if (n >= NOISES && n < NOISES + 1410) noise(n - NOISES);
+    else if (n == STARTS) { if (plyr_pdata->character_id == JAX) gun_start(); }
 }
 
-void deadly_says(int which) { heard(NAMES + which, which == 2 ? 3 : 4, 1); }
+void deadly_says(int which) { heard(OF_FIGHTS + which, which == REVERSAL ? 3 : 4, 1); }
 int deadly_wins(const PlyrPdata* who) {
     if (!deadly_style(who)) return 0;
-    deadly_says(who->character_id == JAX ? 3 : 4);
+    for (int i = 0; i < HEARD_AS; i++) if (heard_as[i].fighter == who->character_id) deadly_says(heard_as[i].wins);
     return 1;
 }
 
@@ -745,23 +736,30 @@ int deadly_wins(const PlyrPdata* who) {
 extern float p_animate(void);
 extern void* get_animation(int animation_id);
 enum { POSE = 30, POSE_LOOP = 31, FLIPPED = 8, POSED = 0x4253 };        /* a style's animations; the last is the state of who has posed */
-static struct { int style; VictoryCameraConfig camera; float speed; short steps[5]; } poses[] = {
-    {8, {2.5f, 1.75f, 1.25f, -0.1f, 0.25f, 45, 2}, 0.5f, {26, 54, 68, 113}}, {6, {1.5f, 1.26f, 1.2f, -0.4f, 0.45f, 50, 1.7f}, 1}, {4, {0.95f, 0.9f, 1.65f, -0.1f, 0.55f, 60, 1.5f}, 1},
-    {31, {0.92f, 1.14f, 1.65f, -0.1f, 0.6f, 30, 1}, 1}, {17, {0.8f, 1.1f, 1.1f, -0.2f, 0.45f, 60, 2}, 1}, {46, {0.8f, 1.1f, 1.1f, -0.2f, 0.45f, 60, 2}, 1}};
+static struct { VictoryCameraConfig camera; float speed; short steps[5]; } poses[] = {
+    {{0.87f, 1.34f, 1.55f, -0.1f, 0.6f, 90, 1.5f}, 1}, {{0.8f, 1.1f, 1.1f, -0.2f, 0.45f, 60, 2}, 1}, {{0.92f, 1.14f, 1.65f, -0.1f, 0.6f, 30, 1}, 1}, {{1.1f, 1.5f, 1.3f, -0.1f, 0.1f, 60, 1.4f}, 1},
+    {{0.95f, 0.9f, 1.65f, -0.1f, 0.55f, 60, 1.5f}, 1}, {{0.82f, 1.5f, 0.5f, -0.1f, -0.1f, 30, 1}, 1, {34, 82}}, {{0.7f, 1.5f, 1.7f, -0.1f, 0.75f, 45, 1.8f}, 1}, {{1.5f, 1.26f, 1.2f, -0.4f, 0.45f, 50, 1.7f}, 1},
+    {{1.75f, 1.65f, 1.5f, -0.25f, 0.4f, 45, 2}, 0.5f, {36, 67}}, {{2, 1.61f, 1.55f, -0.1f, 0.65f, 30, 1.3f}, 0.5f, {30, 85}}, {{2.6f, 1.7f, 1.8f, -0.2f, 0.45f, 30, 1.8f}, 0.5f, {64, 80, 97}},
+    {{0.7f, 1.6f, 1, -0.1f, 0.2f, 45, 2}, 0.5f}, {{2.5f, 1.75f, 1.25f, -0.1f, 0.25f, 45, 2}, 0.5f, {26, 54, 68, 113}}};
+enum { ESCRIMA_POSE = 7, KICKS_CAMERA = 4, LOUDER = 10 };
+/* by a style's number: which of them is its own */
+static const unsigned char pose_of[64] = {[33] = 11, [15] = 6, [20] = 8, [0] = 9, [10] = 2, [44] = 6, [9] = 4, [3] = 9, [21] = 3, [30] = 8, [26] = 7, [54] = 6, [48] = 8, [63] = 12, [22] = 3, [34] = 5, [29] = 10, [52] = 5,
+    [7] = 10, [24] = 9, [50] = 4, [53] = 9, [28] = 4, [38] = 10, [27] = 2, [35] = 12, [1] = 12, [14] = 8, [56] = 11, [39] = 9, [59] = 4, [55] = 1, [62] = 4, [60] = 2, [4] = 4, [46] = 1, [31] = 2, [8] = 12, [6] = 7, [17] = 1};
 float deadly_victory(void) {
-    int style = plyr_pdata->fighter_definition->fighter_id - 0x100, n = 0, flip = get_victory_flip_flags();
-    while (n < 5 && poses[n].style != style) n++;
+    int style = plyr_pdata->fighter_definition->fighter_id - 0x100, n = pose_of[style & 63], flip = get_victory_flip_flags(), who = plyr_pdata->character_id;
     blend_to_ani(get_animation(POSE), flip | 3, 0.1f);
     set_ani_speed(1);
     ani_to_frame_x(10);
     do_victory_camera(&poses[n].camera);
-    for (int i = 0; poses[n].steps[i]; i++) { ani_to_frame_x(poses[n].steps[i]); random_hit(7); }
-    if (style == 4) {                               /* Jax kicks at the one who looks on */
+    for (int i = 0; i < 5 && poses[n].steps[i]; i++) { ani_to_frame_x(poses[n].steps[i]); random_hit(n == LOUDER ? 8 : 7); }
+    if (n == KICKS_CAMERA) {                        /* he kicks at the one who looks on */
+        int says = who == JAX ? 1 : who == SONYA || who == DRAHMIN || who == HSU_HAO ? 2 : who == KANO ? 4 : -1, voice = voice_of(who);
         ani_to_frame_x(120); random_hit(8); random_voice(1);
         ani_to_frame_x(146); rest(2); kick_the_camera(); snd_req(3476);
-        ani_to_frame_x(230); heard(1, 4, 0.9f);
+        ani_to_frame_x(who == JAX ? 230 : 236);
+        if (says >= 0 && voice >= 0) heard(voice + says, 4, 0.9f);
     }
-    if (style == 6) { ani_to_frame_x(210); random_voice(17); }
+    if (n == ESCRIMA_POSE) { ani_to_frame_x(210); random_voice(17); }
     ani_to_blend_frame(10);
     blend_to_ani(get_animation(POSE_LOOP), flip, 0.1f);
     set_ani_speed(poses[n].speed);
@@ -787,4 +785,4 @@ static void show_reversal(void) {
     w->text = load_2d_pfxobj_with_texture(0x2063, t, 0, 0);
     if (w->text) { w->life = w->text->instance; w->text->x = w->right ? screen_width : -174; w->text->y = 300; }
 }
-void deadly_caught(void) { if (deadly_style(plyr_pdata)) { show_reversal(); deadly_says(2); } }
+void deadly_caught(void) { if (deadly_style(plyr_pdata)) { show_reversal(); deadly_says(REVERSAL); } }

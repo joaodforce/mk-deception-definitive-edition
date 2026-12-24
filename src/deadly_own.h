@@ -1,0 +1,90 @@
+/* What the fighters from Deadly Alliance share: src/deadly.c, and their moves that are more than a script, in files of their own. */
+#ifndef MKD_DEADLY_OWN_H
+#define MKD_DEADLY_OWN_H
+#include "platform/display_metrics.h"
+#include "tables.h"
+#include "deadly.h"
+#include "flames.h"
+#include "game/game_info.h"
+#include "game/moves.h"
+#include "game/anim_tables.h"
+#include "game/ai.h"
+#include "game/collision.h"
+#include "game/constrain.h"
+#include "game/ejb.h"
+#include "game/konquest_missions.h"
+#include "game/settings.h"
+#include "game/fx.h"
+#include "game/ground_fx.h"
+#include "game/plyr.h"
+#include "game/plyr_globals.h"
+#include "game/pwrbar.h"
+#include "game/reactions.h"
+#include "game/weapon.h"
+#include "libmkparticle/texture_anim.h"
+#include "platform/main.h"
+#include "game/weapon_types.h"
+#include "math/gxMath.h"
+#include "math/mk_math.h"
+#include "libmkparticle/fields.h"
+#include "libmkparticle/particle_render.h"
+#include "runtime/anim_api_ext.h"
+#include "runtime/anim_pdata.h"
+#include "runtime/cam.h"
+#include "runtime/plyr_anim_pdata.h"
+#include "runtime/asset.h"
+#include "runtime/mk_cmdscript.h"
+#include "runtime/mk_obj.h"
+#include "runtime/mk_obj_bone.h"
+#include "runtime/bone_matcher.h"
+#include "runtime/mk_particle.h"
+#include "runtime/mk_pdata.h"
+#include "runtime/mk_proc.h"
+#include "runtime/section.h"
+#include "runtime/sound.h"
+#include "platform/io.h"
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#include <math.h>
+#include "runtime/plyr_pdata.h"
+
+enum { JAX = 33, QUAN_CHI = 35, KUNG_LAO, CAGE, SONYA, NITARA, SHANG_TSUNG, FROST, KITANA, DRAHMIN, KANO = 45, CYRAX, REPTILE, MAVADO, HSU_HAO };
+
+extern float frand(float max), sfrand(float max);
+extern int simple_3d_projectile_collision(Vec*, Vec*, Vec*, int, float, float, float);
+extern void load_aux_weapon(WeaponDefinition* definition);
+static inline void rest(float ticks) { _mkproc_sleep_ticks = ticks; aproc->vtbl->sleep(); }
+static inline float go(MkProcEntryFn next) { aproc->vtbl->jump_sleep(next, 0); return 0; }
+static inline float to_stance(float ticks) { plyr_pdata->summon_position_x = ticks; return go(j_blend_to_stance_in_x); }
+static inline PlyrInfo* him(void) { return plyr_pdata == g_game_info.plyr0.pdata ? &g_game_info.plyr1 : &g_game_info.plyr0; }
+static inline int art_slot(void) { return get_shared_art_section_for_plyr_pdata(plyr_pdata); }
+
+void noise(int old);                                /* a sound by its number in Deadly Alliance */
+void noise_later(int old, int ticks);
+unsigned int heard(int id, int setting, float volume);      /* one of data/sound/da_fighters.bank */
+#define HIT (0.75f / 0.8f)                          /* a hit takes 0.75 of its number there and 0.8 here */
+
+/* What a hit does, by the number that tools/deadly_fighters.py gives it: SCRIPTED + n for the nth of its SCRIPTS. */
+enum { SCRIPTED = OWN_REACTIONS + 20, FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 331 };
+
+/* ---- something that flies at the opponent, as Deadly Alliance's tra_projectile ---- */
+enum { TRA = 0x501D, SPARKS = 200, WAITS = 1, FLIES, PASSED, SPENT, HAND_R = 0x19, HAND_L = 0x18 };
+typedef struct Tra Tra;
+struct Tra {
+    MkHdr hdr; MkProc* his_proc; unsigned int his_proc_life; PlyrPdata* him; MkObj* his_obj;       /* as reaction_xfer_him wants it */
+    PlyrPdata* me; MkObj* obj; AnimPdata* anim; AnimScript* script; unsigned int obj_life, his_life, anim_life;
+    int state, twin, bone, reaction, duckable, burst, ticks, style;
+    float size, radius, life, far, turn, turning, harm; Vec at, base, speed, side, there, offset;
+    void (*moves)(Tra*), (*bursts)(Tra*);           /* those of the later fighters: what it does each tick, and when it touches him */
+    MkObj* thing; unsigned int thing_life; float fall; int left, blocked;
+    Cloud fire, ball; Flame flames[SPARKS + 20], glow[1];
+};
+Tra* tra_new(int bone, int reaction, float radius);        /* from this hand, in state WAITS; with its flames still to be started by flames_start */
+void tra_flames(Tra* t, const char* fire, int wide, int one, int frames, float ticks, const char* ball);
+void tra_each_waiting(void (*what)(Tra*));
+void tra_stops(Tra* t);
+void tra_done(Tra* t);
+void tra_away(void);                                /* those that still wait are gone: before a new one */
+WeaponDefinition* gun_place(const char* name);      /* where something is held, by the name that the fighter's script has for it */
+#endif

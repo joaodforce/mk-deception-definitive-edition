@@ -17,7 +17,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-const signed char deadly_fighters[2] = {33, 40};
 extern const MkFileEntry mkda_shang_file_table[];
 int deadly_here(void) {
     const MkFileEntry* e = mkda_shang_file_table + 1;
@@ -39,10 +38,25 @@ static void paste(unsigned char* to, const RwTexture* t, int top) {
     }
 }
 /* The small one of each is only 52 pixels wide and square, so the place shows the head of the large picture, over what is behind the small one:
-   from this corner on and so wide. Those in the last row are taken from a little further away, so that no hair, hat or chin is cut. */
-static const struct { const char* name; short left, top, wide; } heads[] = {{"JAX", 73, 4, SMALL}, {"SHANG_TSUNG", 67, 32, SMALL},      /* and those who are not in the game yet: */
-    {"SONYA", 88, 10, SMALL}, {"KITANA", 88, 8, SMALL}, {"CAGE", 46, 11, SMALL}, {"QUAN_CHI", 56, 10, SMALL}, {"KANO", 78, 12, 144}, {"CYRAX", 77, 12, 150}, {"HSU_HAO", 45, 14, 150}, {"FROST", 73, 29, 150},
-    {"REPTILE", 26, 12, 144}, {"NITARA", 41, 27, 144}, {"KUNG_LAO", 70, 14, 160}, {"MAVADO", 62, 0, 144}, {"DRAHMIN", 72, 6, 144}};
+   from this corner on and so wide. Those in the last row are taken from a little further away, so that no hair, hat or chin is cut.
+   In the order of game/src/game/pselect.c, from its place 27 on: the fighter, and column and row on a board of eleven by four. */
+static const struct { const char* name; short left, top, wide; signed char fighter, column, row, ready; } heads[DEADLY_FIGHTERS] = {
+    {"JAX", 73, 4, SMALL, 33, 0, 1, 1}, {"SHANG_TSUNG", 67, 32, SMALL, 40, 10, 1, 1}, {"SONYA", 88, 10, SMALL, 38, 0, 0, 1}, {"KITANA", 88, 8, SMALL, 42, 10, 0}, {"CAGE", 46, 11, SMALL, 37, 0, 2, 1},
+    {"QUAN_CHI", 56, 10, SMALL, 35, 10, 2}, {"KANO", 78, 12, 144, 45, 0, 3}, {"CYRAX", 77, 12, 150, 46, 1, 3}, {"HSU_HAO", 45, 14, 150, 49, 2, 3}, {"FROST", 73, 29, 150, 41, 3, 3}, {"REPTILE", 26, 12, 144, 47, 4, 3},
+    {"NITARA", 41, 27, 144, 39, 6, 3}, {"KUNG_LAO", 70, 14, 160, 36, 7, 3, 1}, {"MAVADO", 62, 0, 144, 48, 8, 3}, {"DRAHMIN", 72, 6, 144, 43, 9, 3}};
+int deadly_ready(int which) { return heads[which].ready ? heads[which].fighter : -1; }
+void deadly_place(int place, int* column, int* row) {
+    if (place < DECEPTIONS) { *column = 1 + place % 9; *row = place / 9; } else { *column = heads[place - DECEPTIONS].column; *row = heads[place - DECEPTIONS].row; }
+}
+/* the next place to the left, right, up or down, around the edge if there is none; the last row has two empty ones */
+int deadly_step(int place, int way) {
+    int column, row, c, r;
+    deadly_place(place, &column, &row);
+    for (;;) {
+        if (way < 2) column = (column + (way ? 1 : 10)) % 11; else row = (row + (way == 3 ? 1 : 3)) % 4;
+        for (int i = 0; i < DECEPTIONS + DEADLY_FIGHTERS; i++) { deadly_place(i, &c, &r); if (c == column && r == row) return i; }
+    }
+}
 static const unsigned char* pixel(const RwTexture* t, int x, int y) { return (const unsigned char*)t->raster->unk04 + (y * t->raster->unk0C + x) * 4; }
 /* the large picture between its pixels, already multiplied by how solid it is */
 static void large(const RwTexture* top, const RwTexture* body, float x, float y, float out[4]) {
@@ -106,11 +120,12 @@ static unsigned char* head(int slot, int who) {
     return to;
 }
 RwTexture* deadly_picture(int slot, const char* name) {
-    static OUTLIVES unsigned char* made[4];
-    int n = 0, large, who;
-    for (; n < 4; n++) if (!strncmp(name, n < 2 ? "HEAD_" : "BODY_", 5) && !strcmp(name + 5, heads[n & 1].name)) break;
-    if (n == 4) return 0;
-    large = n >= 2; who = n & 1;
+    static OUTLIVES unsigned char* made[2 * DEADLY_FIGHTERS];
+    int large = !strncmp(name, "BODY_", 5), who = 0, n;
+    if (!large && strncmp(name, "HEAD_", 5)) return 0;
+    while (who < DEADLY_FIGHTERS && strcmp(name + 5, heads[who].name)) who++;
+    if (who == DEADLY_FIGHTERS) return 0;
+    n = 2 * who + large;
     if (made[n] == 0 && !large) made[n] = head(slot, who);
     if (made[n] == 0 && large) {
         RwTexture* own = load_named_tga_from_slot(slot, name);
@@ -122,8 +137,8 @@ RwTexture* deadly_picture(int slot, const char* name) {
 }
 /* Who is not in the game yet stands on the board all the same, dark and without colour, as Deception shows who is still locked. */
 RwTexture* deadly_to_come(int slot, int which) {
-    static OUTLIVES unsigned char* made[DEADLY_TO_COME];
-    if (made[which] == 0 && (made[which] = head(slot, 2 + which)) != 0)
+    static OUTLIVES unsigned char* made[DEADLY_FIGHTERS];
+    if (made[which] == 0 && (made[which] = head(slot, which)) != 0)
         for (unsigned char *p = made[which], *end = p + SMALL * SMALL * 4; p < end; p += 4) p[0] = p[1] = p[2] = (unsigned char)((p[0] * 3 + p[1] * 6 + p[2]) / 38);
     return made[which] ? texture(made[which], SMALL) : 0;
 }

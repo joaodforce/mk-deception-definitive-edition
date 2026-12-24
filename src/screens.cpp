@@ -494,15 +494,12 @@ protected:
 /* The fighters from Deadly Alliance on the character select: a board of eleven by four, a column more at each side of Deception's grid and a
    row below it. Its places are three quarters of their size, so it is no higher than before. The frame is put together from pieces of the
    game's own: its ends in their size, the middle of the roof a little narrower, and for each place the bars around one and its bare stone.
-   Jax is number 27 in the game's table (pselect.c) and Shang Tsung 28; the faces after them are of those who cannot be chosen yet, so they
-   have no place for a cursor. The copies come from the places beside those two. */
+   src/deadlypage.c has who stands where. The copies come from the first place of the second row. */
 static const float SIZE = 0.75f, HEAD_X = 30, HEAD_Y = 40, BOARD_X = 54.25f, BOARD_Y = 39.5f;        /* of the places, and the first face there and here */
 class WideGrid : LineCopy {
-    enum { CELLS = 27, ADDED = 2, ACROSS = 66, DOWN_BY = 50, COLUMNS = 11, ROWS = 4, LEFT = 0x3F0, RIGHT = 0x3F1, GO = 0x1F40, IF = 0x2AF9, FOCUS = 0x3F6 };
-    static const int beside[ADDED];
-    static const signed char others[DEADLY_TO_COME][2];
-    static float column(int n) { return n < CELLS ? 1 + n % 9 : n == CELLS ? 0 : n == CELLS + 1 ? COLUMNS - 1 : others[n - CELLS - ADDED][0]; }
-    static float row(int n) { return n < CELLS ? n / 9 : n < CELLS + ADDED ? 1 : others[n - CELLS - ADDED][1]; }
+    enum { CELLS = 27, ADDED = DEADLY_FIGHTERS, LIKE = 9, ACROSS = 66, DOWN_BY = 50, COLUMNS = 11, ROWS = 4, LEFT = 0x3F0, RIGHT = 0x3F1, GO = 0x1F40, IF = 0x2AF9, FOCUS = 0x3F6 };
+    static float column(int n) { int c, r; deadly_place(n, &c, &r); return c; }
+    static float row(int n) { int c, r; deadly_place(n, &c, &r); return r; }
     static bool is_frame(const SEBaseElement_t* e) { return e->typeTag == kScreenTagPOLY && ((const SEPoly_t*)e)->textureString && !strcmp(((const SEPoly_t*)e)->textureString, "ps_frameBkgd_Clarge"); }
     static SEObject_t* inside(SEObject_t* o) { return holds(o) && o->children && o->children->count ? (SEObject_t*)o->children->entries[0] : 0; }
     static SEObject_t* grid(SEObject_t* o, int deep = 0) {          /* the object with the frame and the places */
@@ -538,22 +535,22 @@ class WideGrid : LineCopy {
         o->transform->translation.x = BOARD_X + (column(n) * ACROSS + x) * SIZE;
         o->transform->translation.y = BOARD_Y + (row(n) * DOWN_BY + y) * SIZE;
     }
-    /* "if the number is 26, that place" is the last of a long row of such questions: two more follow */
-    void also(SEObject_t* whole, unsigned int id, SEObject_t* const added[2]) {
+    /* "if the number is 26, that place" is the last of a long row of such questions: more follow */
+    void also(SEObject_t* whole, unsigned int id, SEObject_t* const added[ADDED]) {
         for (int i = 0; whole->events && i < whole->events->count; i++) {
             SEEvent_t* old = (SEEvent_t*)whole->events->events[i];
             if (old == 0 || old->id != id || old->actionCount < 4) continue;
             unsigned int n = old->actionCount, last = n - 2, above = 0;
             for (unsigned int k = 0; k < n; k++) if (old->actions[k].numOfSubActions == 1 && old->actions[k].startOfSubAction == last) above = k;
             if (old->actions[last].actionType != IF || old->actions[n - 1].actionType != FOCUS || above == 0) continue;
-            SEEvent_t* e = (SEEvent_t*)game_alloc(sizeof *e + (n + 6) * sizeof(SEAction_t));
+            SEEvent_t* e = (SEEvent_t*)game_alloc(sizeof *e + (n + 2 * ADDED + 2) * sizeof(SEAction_t));
             memcpy((void*)e, (void*)old, sizeof *old + (n - 1) * sizeof(SEAction_t));
-            e->actionCount = n + 6; e->actions[above].startOfSubAction = n; e->actions[above].numOfSubActions = 3;
-            for (int k = 0; k < 3; k++) {
-                SEAction_t *ask = &e->actions[n + k], *then = &e->actions[n + 3 + k];
+            const int MORE = ADDED + 1; e->actionCount = n + 2 * MORE; e->actions[above].startOfSubAction = n; e->actions[above].numOfSubActions = MORE;
+            for (int k = 0; k < MORE; k++) {
+                SEAction_t *ask = &e->actions[n + k], *then = &e->actions[n + MORE + k];
                 *ask = old->actions[last]; *then = old->actions[n - 1];
-                ask->startOfSubAction = n + 3 + k; ask->attrs = settings(ask->attrs); then->attrs = settings(then->attrs);
-                then->startOfSubAction = n + 6;
+                ask->startOfSubAction = n + MORE + k; ask->attrs = settings(ask->attrs); then->attrs = settings(then->attrs);
+                then->startOfSubAction = n + 2 * MORE;
                 if (k) { ask->attrs->attributes[2]->value = CELLS - 1 + k; then->attrs->attributes[1]->value = (size_t)added[k - 1]; }
             }
             whole->events->events[i] = (ScreenEvent*)e;
@@ -581,12 +578,11 @@ public:
         if (first < 1 || list->attributes[0]->value != CELLS || list->attributes[first]->type != 5) return;
 
         /* the faces */
-        enum { MORE = ADDED + DEADLY_TO_COME };
-        SEAttributes_t* more = (SEAttributes_t*)game_alloc(sizeof *more + (list->count + MORE) * sizeof(void*));
+        SEAttributes_t* more = (SEAttributes_t*)game_alloc(sizeof *more + (list->count + ADDED) * sizeof(void*));
         memcpy((void*)more, (void*)list, sizeof *more + (list->count - 1) * sizeof(void*));
-        more->attributes[0] = again(list->attributes[0], sizeof(SEBaseAttribute_T)); more->attributes[0]->value = CELLS + MORE;
-        for (int k = 0; k < MORE; k++) {
-            int from = beside[k < ADDED ? k : 0], shown = -1;
+        more->attributes[0] = again(list->attributes[0], sizeof(SEBaseAttribute_T)); more->attributes[0]->value = CELLS + ADDED;
+        for (int k = 0; k < ADDED; k++) {
+            int from = LIKE, shown = -1;
             SEObject_t* like = (SEObject_t*)heads->children->entries[from];
             for (int i = 0; i < CELLS; i++) {       /* the list has the pictures or what holds them */
                 void* e = (void*)list->attributes[first + i]->value; SEObject_t* o = (SEObject_t*)heads->children->entries[i];
@@ -600,26 +596,27 @@ public:
         }
         whole->classInfo = again(whole->classInfo, sizeof *whole->classInfo); whole->classInfo->params = more;
         count = 0;
-        for (int k = 0; k < ADDED; k++) for (int user = 0; user < 2; user++) added[user][k] = (SEObject_t*)copy(cells[user]->children->entries[beside[k]]);
+        for (int k = 0; k < ADDED; k++) for (int user = 0; user < 2; user++) added[user][k] = (SEObject_t*)copy(cells[user]->children->entries[LIKE]);
         wire();
         for (int user = 0; user < 2; user++) {
             for (int k = 0; k < ADDED; k++) {
-                go(added[user][k], UP, CELLS + k); go(added[user][k], DOWN, CELLS + k);
-                go(added[user][k], LEFT, k ? beside[1] : CELLS); go(added[user][k], RIGHT, k ? CELLS + 1 : beside[0]);
-                for (int row = 0; row < 3; row++) go((SEObject_t*)cells[user]->children->entries[row * 9 + (k ? 8 : 0)], k ? RIGHT : LEFT, CELLS + k);
-                join((SEObject_t*)cells[user]->children->entries[beside[k]], added[user][k]);
+                join((SEObject_t*)cells[user]->children->entries[LIKE], added[user][k]);
                 cells[user]->children = with(cells[user]->children, (SEBaseElement_t*)added[user][k]);
+            }
+            for (int n = 0; n < CELLS + ADDED; n++) {
+                static const unsigned int ways[4] = {LEFT, RIGHT, UP, DOWN};
+                for (int w = 0; w < 4; w++) go((SEObject_t*)cells[user]->children->entries[n], ways[w], deadly_step(n, w));
             }
             also(whole, user ? 8169 : 8168, added[user]);
         }
-        for (int k = 0; k < MORE; k++) join((SEObject_t*)heads->children->entries[beside[k < ADDED ? k : 0]], (SEObject_t*)heads->children->entries[CELLS + k]);
+        for (int k = 0; k < ADDED; k++) join((SEObject_t*)heads->children->entries[LIKE], (SEObject_t*)heads->children->entries[CELLS + k]);
         keep_scenes();
 
         /* where all of it stands */
         board->transform = again(board->transform, sizeof(SETransform));
         board->transform->translation.x = BOARD_X; board->transform->translation.y = BOARD_Y;
         board->transform->scale.x = board->transform->scale.y = SIZE;
-        for (int n = 0; n < CELLS + MORE; n++) {
+        for (int n = 0; n < CELLS + ADDED; n++) {
             SETransform* t = ((SEObject_t*)heads->children->entries[n])->transform;
             t->translation.x = column(n) * ACROSS; t->translation.y = row(n) * DOWN_BY;
         }
@@ -661,10 +658,6 @@ public:
         g->children = all;
     }
 };
-const int WideGrid::beside[ADDED] = {9, 17};
-/* column and row of each in the order of src/deadlypage.c; two places of the last row are empty */
-const signed char WideGrid::others[DEADLY_TO_COME][2] = {{0, 0}, {10, 0}, {0, 2}, {10, 2}, {0, 3}, {1, 3}, {2, 3}, {3, 3}, {4, 3}, {6, 3}, {7, 3}, {8, 3}, {9, 3}};
-
 enum { CRT_LOOK = 0x3725, CRT_STEPS = 0x37DE };
 static const struct { unsigned int number; const char *name, *text; } video_options[] = {{CRT_LOOK, "CRT_LOOK", "CRT LOOK"}, {0x3717, "TEXTURE_FILTER", "TEXTURE FILTER"}, {0x3724, "HDR", "HDR"}};
 enum { VIDEO_OPTIONS = sizeof video_options / sizeof *video_options };
