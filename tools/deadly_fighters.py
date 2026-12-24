@@ -396,10 +396,10 @@ def make(fighter, common_pictures, styles):
     for part, name, (_, row) in zip((5, 7, 9), names, styles):
         add += f.style(part, row, name, ('mkda_jax', 'muaythai.mko'), ('mkda_jax', 'muaythai_anims.sec'), 0, weapons=weapons if part == 9 else ())
     def art(d):                                     # the weapons and pictures are Deadly Alliance's: DA_ and the number that its program knows them by
-        s = Section(d); there = f.members(2); s.items = [i for i in s.items if i[0] not in (3, 4)]; at = next(i for i, x in enumerate(s.items) if x[0] == 2)
+        s = Section(d); there = f.members(1 if f.who == 'subzerette' else 2); s.items = [i for i in s.items if i[0] not in (3, 4)]; at = next(i for i, x in enumerate(s.items) if x[0] == 2)
         s.items[at:at] = [[4, b'DA_%d' % n, x[:8] + chunks(x[8:])] for n, (kind, x) in enumerate(there) if kind == 4]
         s.items += [[kind, b'DA_%d' % n, picture(x)] for n, (kind, x) in enumerate(there) if kind == 3 or kind == 2 and common_pictures[x] < 4]
-        s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C))]
+        s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C), *[(b'DA_MIST', 0x83)] * (f.who == 'subzerette'))]
         if f.face: lil = s.find(b'LILHEAD'); lil[2] = small_face(lil[2], *f.face)
         return s.bytes()
     def poses(d):

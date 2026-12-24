@@ -13,6 +13,7 @@ int deadly_style(const PlyrPdata* pdata) {
 /* As in the original: once it is in the opponent, the fighter goes without for the rest of the round. */
 int deadly_disarmed(const PlyrPdata* pdata) {
     const PlyrPdata* him = pdata->his_plyr_pdata;
+    if (pdata->character_id == KITANA && MK_HDR_LIVE(pdata->thrown_fan[0].obj, pdata->thrown_fan[0].instance)) return deadly_style(pdata);      /* her fans are thrown */
     return deadly_style(pdata) && him && MK_HDR_LIVE(him->impaled_item_a.obj, him->impaled_item_a.instance) != 0;
 }
 
@@ -27,6 +28,7 @@ static void scan_fatality(int button) {     /* the third fatality of those who a
 /* That game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
    scripts' functions follow those that Deception has for the same fighter: OF is how many. */
 static float x_gun(void);
+float frost_slide(void);
 #define OWN(state, pause, function) state, OWN_SCRIPT | pause, function
 #define CODE(state, pause, function) state, 0x01000000 | pause, (unsigned int)(uintptr_t)function
 void deadly_scan(int button) {
@@ -40,6 +42,10 @@ void deadly_scan(int button) {
     SCAN(KUNG_LAO, 1, OWN(0x1209, 30, OF_KUNG_LAO), AWAY, TOWARDS); SCAN(KUNG_LAO, 4, OWN(0, 25, OF_KUNG_LAO + 1), DOWN, AWAY);
     SCAN(CAGE, 1, OWN(0x120A, 30, OF), DOWN, AWAY); SCAN(CAGE, 4, OWN(0, 30, OF + 2), AWAY, TOWARDS);
     SCAN(SONYA, 1, OWN(0x1207, 30, OF + 2), DOWN, AWAY); SCAN(SONYA, 3, OWN(0x3201, 20, OF), TOWARDS, TOWARDS);
+    if (plyr_pdata->player_slot == 2 && !deadly_disarmed(plyr_pdata)) { SCAN(KITANA, 1, OWN(0x120D, 30, OF + 1), AWAY, TOWARDS); }
+    SCAN(FROST, 3, OWN(0, 25, OF), DOWN, AWAY); SCAN(FROST, 4, CODE(0x1212, 25, frost_slide), DOWN, TOWARDS);
+    SCAN(NITARA, 2, OWN(0, 25, OF + 1), TOWARDS, AWAY); SCAN(NITARA, 4, OWN(0, 30, OF + 2), AWAY, DOWN);
+    SCAN(QUAN_CHI, 1, OWN(0x1208, 25, OF + 1), DOWN, AWAY); SCAN(QUAN_CHI, 4, OWN(0, 25, OF + 3), AWAY, DOWN);
     if (list[0] != NONE) scan_switch_sequences(list);
 }
 
@@ -119,6 +125,34 @@ static float r_impaled_gut(void) {
     blend_to_ani(shared_ani[IMPALED], 3, 0.2f);
     ani_to_blend_frame(10);
     return leave(10, 10, 10, 0, 0, 0);
+}
+static float r_impaled_face(void) {
+    face_opponent_now();
+    wall_eligible_off();
+    init_ground_move();
+    if (disable_impale_check()) {
+        got_hit_fx(0, 1, 0, 1, 0, 0.04f, 0);
+        force_away(0.1f, 3, 0.9f, 8);
+        blend_to_ani_frame(shared_ani[0], 3, 0.33f, 6);
+        ani_to_blend_frame(10);
+        return leave(10, 10, 10, 0, 0, 0);
+    }
+    set_my_state(0x608);
+    noise(264); random_hit(13); random_voice(4);
+    ejb_call(33);
+    blend_to_ani(shared_ani[HOLDS_FACE], 3, 0.1f);
+    set_ani_speed(0.5f); ani_to_frame_x(2);
+    special_move_cam_setup(1.17f, 3, 1, -2, 0, 1, 40, 0);
+    ani_to_blend_frame(10);
+    return leave(10, 10, 10, 0, 0, 0);
+}
+static float r_skull(void) {
+    noise(141);
+    got_hit_fx(0, 2, 0, 0, 0, 0, 2);
+    blend_to_ani(his_pdata->animation_data[PLYR_ANI_REACTION], 3, 0.1f);
+    set_ani_speed(0.75f);
+    ani_to_blend_frame(10);
+    return leave(20, 20, 20, 0, 0, 0);
 }
 static float r_chin3a(void) {
     face_opponent_now();
@@ -314,7 +348,7 @@ static float r_head_on_seat(void) {                 /* a blow on the head that s
 
 /* In the order that tools/deadly_fighters.py numbers them, after the game's own; the last twenty are scripts that it puts at the end of those of all fighters. */
 #define SCRIPT(n) {4, (ReactionEntry)(147 + n)}
-static ReactionXferAddress reactions[OWN_REACTIONS + 40] = {
+static ReactionXferAddress reactions[OWN_REACTIONS + 42] = {
     [OWN_REACTIONS] = {{1, r_impaled_gut}, 0, 0, 1}, {{1, r_chin3a}, 5, 2, 0x12}, {{1, r_fireball}, 0, 0, 1}, {{1, r_soul_steal}, 0, 0, 0x12},
     {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12},
     {{1, r_holds_face}, 3, 2, 0x101}, {{1, r_holds_face}, 3, 1, 0x301}, {{1, r_falls_on_knee}, 3, 2, 2}, {{1, r_falls_on_knee}, 3, 1, 2}, {{1, r_bounces}, 4, 1, 0x212},
@@ -322,7 +356,8 @@ static ReactionXferAddress reactions[OWN_REACTIONS + 40] = {
     {{1, r_chin3b}, 5, 2, 0x12}, {{1, r_head_on_seat}, 5, 0, 2},
     {SCRIPT(0), 0, 1, 0x201}, {SCRIPT(1), 0, 1, 0x201}, {SCRIPT(2), 0, 1, 0x201}, {SCRIPT(3), 0, 1, 0x201}, {SCRIPT(4), 0, 1, 0x201}, {SCRIPT(5), 3, 2, 2}, {SCRIPT(6), 0, 0, 1}, {SCRIPT(7), 3, 1, 0x201},
     {SCRIPT(8), 5, 1, 0x3D2}, {SCRIPT(9), 5, 0, 0x3D2}, {SCRIPT(10), 0, 1, 0x201}, {SCRIPT(11), 3, 1, 0x201}, {SCRIPT(12), 3, 1, 0x12}, {SCRIPT(13), 0, 0, 1}, {SCRIPT(14), 0, 2, 1},
-    {SCRIPT(15), 0, 0, 0x12}, {SCRIPT(16), 0, 0, 0x12}, {SCRIPT(17), 0, 0, 0x12}, {SCRIPT(18), 0, 0, 0x12}, {SCRIPT(19), 0, 0, 0x12}
+    {SCRIPT(15), 0, 0, 0x12}, {SCRIPT(16), 0, 0, 0x12}, {SCRIPT(17), 0, 0, 0x12}, {SCRIPT(18), 0, 0, 0x12}, {SCRIPT(19), 0, 0, 0x12},
+    {{1, r_skull}, 0, 0, 1}, {{1, r_impaled_face}, 0, 0, 1}
 };
 const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
     if (reactions[0].dispatch.call_type == 0) memcpy(reactions, own, OWN_REACTIONS * sizeof *own);
@@ -484,7 +519,7 @@ void tra_each_waiting(void (*what)(Tra*)) {
     for (MkPtr *p = active_proc_list, *next; p; p = next) {
         next = p->next;
         MkProc* proc = p->instance == p->hdr->instance ? (MkProc*)p->hdr : 0;
-        if (proc && proc->pid == TRA) { Tra* t = (Tra*)pdata_of_proc(proc); if (t && t->me == plyr_pdata && t->state == WAITS) what(t); }
+        if (proc && proc->pid == TRA && proc->entry == p_tra) { Tra* t = (Tra*)pdata_of_proc(proc); if (t && t->me == plyr_pdata && t->state == WAITS) what(t); }
     }
 }
 void tra_stops(Tra* t) { t->state = SPENT; t->life = 0; }

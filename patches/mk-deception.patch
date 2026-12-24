@@ -1059,6 +1059,20 @@ index 73f8432c..29857926 100644
  } PlyrInfoFlags14;
  
  typedef struct PlyrInfo {
+diff --git a/include/runtime/plyr_pdata.h b/include/runtime/plyr_pdata.h
+index ffad6728..b493e608 100644
+--- a/include/runtime/plyr_pdata.h
++++ b/include/runtime/plyr_pdata.h
+@@ -299,6 +299,9 @@ typedef struct PlyrPdata {
+ #ifdef VERSION_GQNE5D
+     int taunts_performed;
+ #endif
++#ifdef MKD_NATIVE
++    MkObjRef thrown_fan[2];     /* Kitana's from Deadly Alliance, until the round is over */
++#endif
+ } PlyrPdata;
+ 
+ RETAIL_LAYOUT_CHECK(PlyrPdataSizeCheck, sizeof(PlyrPdata) == PLYR_PDATA_SIZE);
 diff --git a/include/runtime/sound.h b/include/runtime/sound.h
 index 6959a5e6..2c9dacbf 100644
 --- a/include/runtime/sound.h
@@ -10213,7 +10227,7 @@ index 973c45d4..0c842a53 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
 diff --git a/src/game/reactions.c b/src/game/reactions.c
-index 8375705a..99898970 100644
+index 8375705a..49363b7e 100644
 --- a/src/game/reactions.c
 +++ b/src/game/reactions.c
 @@ -66,6 +66,10 @@ static float p_image_fader(void);
@@ -10328,7 +10342,17 @@ index 8375705a..99898970 100644
      _mkproc_sleep_ticks = 10.0f;
      aproc->vtbl->sleep();
      aproc->vtbl->jump_sleep(j_getup_sit_12, 0.0f);
-@@ -2443,7 +2453,7 @@ static float r_throw(void) {
+@@ -2388,6 +2398,9 @@ static float r_subzero_iceball(void) {
+     stop_me();
+     init_ground_move();
+     his_character = his_pdata->character_id;
++#ifdef MKD_NATIVE   /* Frost, as she was in Deadly Alliance */
++    if (his_character == 41) his_character = 3;
++#endif
+     if (his_character == 3) {
+         blend_to_ani(his_pdata->animation_data[PLYR_ANI_REACTION], 3, 0.2f);
+     } else {
+@@ -2443,7 +2456,7 @@ static float r_throw(void) {
      blend_to_ani(shared_ani[SHARED_ANI_THROW_FALL], 3, 0.2f);
      plyr_anim_pdata->step = 1.0f;
      ani_to_frame_x(39.0f);
@@ -10725,10 +10749,28 @@ index 2a642cdf..852412bd 100644
      if (msi == 0) {
          return 0;
 diff --git a/src/game/weapon.c b/src/game/weapon.c
-index 67eb1132..b054db74 100644
+index 67eb1132..a6f5576e 100644
 --- a/src/game/weapon.c
 +++ b/src/game/weapon.c
-@@ -230,9 +230,15 @@ void unimpale_victim(PlyrPdata* victim) {
+@@ -217,6 +217,17 @@ void mks_start_goro_xtra_weapons(void) {
+ }
+ 
+ void reload_fan(PlyrPdata* player) {
++#ifdef MKD_NATIVE   /* Kitana's from Deadly Alliance, back in her hands after she threw them */
++    for (int i = 0; i < 2; i++) {
++        MkObj* fan = MK_HDR_LIVE(player->thrown_fan[i].obj, player->thrown_fan[i].instance);
++        PlyrWeaponMirrorSlot* slot = &player->weapon_styles[2]->mirror_slots.weapon[i];
++        player->thrown_fan[i].obj = 0;
++        if (fan == 0) continue;
++        fan->flags.hidden = 1; fan->flags.airborne = 0;
++        plyr_obj_item_grab(player, &slot->primary, &slot->secondary, fan, fan->weapon_definition->attachment_bone, &fan->weapon_definition->attachment_position,
++                           &fan->weapon_definition->attachment_child_offset, &fan->weapon_definition->attachment_rotation, 1);
++    }
++#endif
+ }
+ 
+ void unimpale_victim(PlyrPdata* victim) {
+@@ -230,9 +241,15 @@ void unimpale_victim(PlyrPdata* victim) {
          &victim->impaled_item_a_secondary);
      if (item != 0) {
          item->flags.hidden = 1;
@@ -10744,7 +10786,7 @@ index 67eb1132..b054db74 100644
          if (slots != 0) {
              attach = item->weapon_definition;
              plyr_obj_item_grab(
-@@ -248,9 +254,15 @@ void unimpale_victim(PlyrPdata* victim) {
+@@ -248,9 +265,15 @@ void unimpale_victim(PlyrPdata* victim) {
          &victim->impaled_item_b_secondary);
      if (item != 0) {
          item->flags.hidden = 1;
@@ -10760,7 +10802,28 @@ index 67eb1132..b054db74 100644
          if (slots != 0) {
              attach = item->weapon_definition;
              if (attach != 0) {
-@@ -314,6 +326,11 @@ void player_impale(MkObj* weapon, MkObj* second_weapon) {
+@@ -295,6 +318,20 @@ static void impale_victim(PlyrPdata* victim, MkObj* weapon,
+     }
+ }
+ 
++#ifdef MKD_NATIVE
++void native_impale(PlyrPdata* victim, int second, MkObj* weapon, WeaponImpaleData* to) {
++    MkObjRef* slot = second ? &victim->impaled_item_b : &victim->impaled_item_a;
++    BoneMatcherLatch* matcher = second ? &victim->impaled_item_b_secondary : &victim->impaled_item_a_secondary;
++    MkObj* him = MK_HDR_LIVE(victim->tracked_obj.obj, victim->tracked_obj.instance);
++    if (him == 0) return;
++    mkobj_zero_bone_rots(weapon);
++    if (plyr_obj_item_grab(victim, slot, matcher, weapon, to->bone_index, &to->position, &to->child_offset, &to->rotation, 0) == 0) return;
++    BoneMatcherState* held = MK_HDR_LIVE(matcher->matcher, matcher->instance);
++    if (held) held->blend_ticks = 5.0f;
++    start_gusher(heart_beat, victim, him, to->bone_index, &to->position, &to->gusher_direction);
++}
++#endif
++
+ void player_impale(MkObj* weapon, MkObj* second_weapon) {
+     WeaponDefinition* definition;
+     WeaponImpaleData* impale;
+@@ -314,6 +351,11 @@ void player_impale(MkObj* weapon, MkObj* second_weapon) {
      }
  
      plyr_weapon_trail_hide(plyr_pdata->mirror_slots);
