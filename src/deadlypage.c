@@ -60,27 +60,30 @@ static void fit(unsigned char* to, const RwTexture* t) {          /* what is ins
         to[(y * SMALL + x) * 4 + 3] = 255;
     }
 }
+extern void* picture_room(size_t size);
 RwTexture* deadly_picture(int slot, const char* name) {
     static const char* const names[] = {"HEAD_JAX", "HEAD_SHANG_TSUNG", "BODY_JAX", "BODY_SHANG_TSUNG"};
-    static OUTLIVES RwTexture* made[4];
+    static OUTLIVES unsigned char* made[4];
     int n = 0, side;
     while (n < 4 && strcmp(name, names[n])) n++;
-    if (n == 4 || made[n]) return n == 4 ? 0 : made[n];
-    RwTexture* own = load_named_tga_from_slot(slot, name);
-    if (own == 0) return 0;
+    if (n == 4) return 0;
     side = n < 2 ? SMALL : SIDE;
-    unsigned char* pixels = calloc(side * side, 4);
-    if (n < 2) fit(pixels, own);
-    else {
-        char top[32];
-        snprintf(top, sizeof top, "%s_TOP", name);
-        paste(pixels, load_named_tga_from_slot(slot, top), DOWN); paste(pixels, own, DOWN + 128);
+    if (made[n] == 0) {
+        RwTexture* own = load_named_tga_from_slot(slot, name);
+        if (own == 0) return 0;
+        made[n] = picture_room(side * side * 4);
+        if (n < 2) fit(made[n], own);
+        else {
+            char top[32];
+            snprintf(top, sizeof top, "%s_TOP", name);
+            paste(made[n], load_named_tga_from_slot(slot, top), DOWN); paste(made[n], own, DOWN + 128);
+        }
     }
     RwRaster* r = RwRasterCreate(side, side, 32, 0x504 | 0x80);
-    r->unk04 = pixels; r->unk18 = side * 4; r->unk28 = r->unk2C = side;
-    made[n] = RwTextureCreate(r);
-    made[n]->filter_flags = 0x1102;
-    return made[n];
+    r->unk04 = made[n]; r->unk18 = side * 4; r->unk28 = r->unk2C = side;
+    RwTexture* t = RwTextureCreate(r);
+    t->filter_flags = 0x1102;
+    return t;
 }
 
 /* The line under the fighters: the button, and what the other page has. */
