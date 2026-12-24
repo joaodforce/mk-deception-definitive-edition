@@ -124,6 +124,7 @@ class Convert:
             elif f == '_snd_req':
                 if a[0] not in SOUND: continue
                 a = [SOUND[a[0]]]
+            elif f == '_player_impale': f, a = '_ejb_call', [25]           # with the weapon in the fighter's hand; where it goes in is in the weapon's data
             elif f == '_ejb_call' and 38 <= a[0] <= 42: continue      # what Jax says in his ending
             elif f == '_exit_4': f = '_exit_6'; a = [a[0], a[1], a[1], a[1], a[2], a[3]]
             elif f in ('_nick_function', '_jmt_call'): continue
@@ -173,7 +174,7 @@ class Fighter:
     def clips(self, part):
         if self.two: return [clip(x, False) for _, x in members(self.two[part][1])[1]]
         return [clip(x, True) for _, x in cube_members(self.parts[part][1])]
-    def style(self, part, row, new, base, poses, keep, sign_here=False, weapon=None):
+    def style(self, part, row, new, base, poses, keep, sign_here=False, weapon=None, impale=0):
         """One style: its script and its animations, both in the shape of one that Deception has, and the sign with its name if that differs."""
         old = Old(self.parts[part][1]); s = Script(self.files.part(*base)); u = self.program.u; 
         there = self.clips({5: 11, 7: 12, 9: 13}[part]); slots = Slots(); slots.prepare([i for i, x in enumerate(there) if x])
@@ -201,6 +202,8 @@ class Fighter:
             put(s.cells, at, *(s.add_string(s.text, n) if n else 0 for n in (b'WEAPON',))); put(s.cells, at + 48, s.add_string(s.text, b'WEAPON_TR')); put(s.cells, at + 68, s.add_string(s.text, b'WEAPON_RF'))
             put(s.cells, at + 8, w[2], *u(w[3], 3), *u(w[4], 3), *u(w[5], 3)); put(s.cells, at + 76, *w[13:17])
             put(s.cells, 4 * s.defs[0][2], *u(w[9], 18))
+            s.types += b'\0\0\0\16' + bytes([0] + [2] * 13)          # how the victim hangs on it
+            put(s.cells, at + 108, c.table('impale', len(s.types) - 18, [u(self.program.at['impale_tbl'] + 112 * impale, 14)]))
         if sign_here:
             sign = Section(self.files.part(base[0], next(n for _, n, _, _ in self.files.parts(base[0]) if n.encode() == s.string(s.text, word[5]))))
             name = b'TGA_STYLE_' + new[3:].upper().encode(); sign.items[0][1:] = name, picture(self.members(part - 1)[0][1])
@@ -240,11 +243,14 @@ class Fighter:
         """The fighter's own script: the special moves come after what Deception has there."""
         old = Old(self.parts[3][1]); s = Script(self.files.part(self.here, base)); c = Convert(s, self.reactions, self.shared, lambda n: n, True); self.first = c.first + 1
         for name, calls in old.functions: c.add(name, [] if name.endswith('_cam') else calls, lambda at: old.starts[at] + self.first)
+        if base == 'mkda_jax.mko':                  # his gun is on his back from the start
+            s.functions[0][1] = len(s.code) // 4; s.functions[1][1] = len(s.code) // 4; c.call('_ejb_call', 45); s.code += bytes(4)
         t = next(t for t in s.defs if s.string(s.names, t[0]) == base[:-4].encode() + b'_styles')
         for i, n in enumerate(styles): put(s.cells, 4 * (t[2] + i), s.add_string(s.text, n.encode() + b'.mko'))
         return s.bytes()
 def clip_name(x, big): return re.sub(r'\.M?K?A?$', '', x[4:24].split(b'\0')[0].decode('latin1').upper()) if x else ''
 
+OWN = {155: 0, 100: 1, 196: 2, 197: 2, 198: 3, 175: 4, 176: 5}       # those that Deception lacks and src/deadly.c has
 class Reactions:
     """Deadly Alliance's list of what a hit does, matched with Deception's by the names they have in common."""
     def __init__(self, program, common, files):
@@ -257,6 +263,7 @@ class Reactions:
             kind, f, *rest = program.u(at + 20 * i, 5); name = common.functions[f][0] if kind == 3 else program.name(f) if kind == 1 else None; self.names[i] = name
             same = [j for j, (n, _) in enumerate(here) if n == name]
             if same: self.new[i] = min(same, key=lambda j: (sum(a != b for a, b in zip(here[j][1], rest)), abs(j - i)))
+        for i, n in OWN.items(): self.new[i] = len(here) + n
     def __call__(self, n):
         if n not in self.new: self.lost.add(self.names[n]); return 34
         return self.new[n]
@@ -276,11 +283,11 @@ def main():
     files.change(here, {'mkda_jax.mko': lambda d: own}, add)
     shang = Fighter(cube, two, program, files, 'shangtsung', 'mkda_shang', 'c_shangtsung'); here = 'mkda_shang'; mine = shang.moves('mkda_shang.mko', ('da_snake', 'da_crane', 'da_straight_sword'))
     add = shang.style(5, 8, 'da_snake', (here, 'snake.mko'), (here, 'snake_anims.sec'), 0) + shang.style(7, 6, 'da_crane', (here, 'mantis.mko'), (here, 'mantis_anims.sec'), 0, True)
-    add += shang.style(9, 17, 'da_straight_sword', ('kenshi', 'katana.mko'), ('kenshi', 'katana_anims.sec'), 5, True, 16)
+    add += shang.style(9, 17, 'da_straight_sword', ('kenshi', 'katana.mko'), ('kenshi', 'katana_anims.sec'), 5, True, 16, 4)
     def sword(d):
         s = Section(d); art = shang.members(2); at = next(i for i, x in enumerate(s.items) if x[0] == 2)
         s.items[at:at] = [[4, n, x[:8] + chunks(x[8:])] for n, (_, x) in zip((b'WEAPON', b'WEAPON_TR', b'WEAPON_RF'), art[4:7])]
-        s.items += [[3, b'WP_STRAIGHTSWORD_000', picture(art[24][1])], [3, b'STRAIGHTSWORD_TRAIL_000', picture(art[25][1])]]
+        s.items += [[3, b'WP_STRAIGHTSWORD_000', picture(art[24][1])], [3, b'STRAIGHTSWORD_TRAIL_000', picture(art[25][1])]] + [[2, n, picture(art[i][1])] for n, i in ((b'DA_FIRE', 19), (b'DA_GLOW', 20), (b'DA_SOUL', 22))]
         return s.bytes()
     files.change(here, {'mkda_shang.mko': lambda d: mine, 'sh_mkda_shang.sec': sword}, add); files.save()
     print('reactions not found:', jax.reactions.lost | shang.reactions.lost)
