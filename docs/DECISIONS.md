@@ -521,7 +521,7 @@ One button on the character select, square or X, changes the outfit of the fight
 
 ### Deadly Alliance's fighters
 
-Jax and Shang Tsung, who are not in Deception, come from the same disc. They keep the whole feel they have there: their three styles, combos, distances, damage and special moves are read from Deadly Alliance's own scripts and animations (`tools/deadly_fighters.py`), and what its code does for them is in `src/deadly.c`.
+Jax, Shang Tsung, Kung Lao, Johnny Cage and Sonya, whom Deception does not let you choose, come from the same disc. The rest of that game's cast follows in groups. They keep the whole feel they have there: their three styles, combos, distances, damage and special moves are read from Deadly Alliance's own scripts and animations (`tools/deadly_fighters.py`), and what its code does for them is in `src/deadly.c`.
 
 - **Breaker** is the one thing they gain from Deception. Weapon impalement and the reversal, which Deception dropped, work for them.
 - **The select screen** has a board of eleven by four, so that all of Deadly Alliance's cast fits around Deception's, whose fighters stay in their rows. It does not scroll, because two players choose at the same time. The places are three quarters of their size, so the board is as high as before. It is put together from pieces of the game's own frame (`WideGrid` in `src/screens.cpp`).
@@ -531,18 +531,28 @@ Jax and Shang Tsung, who are not in Deception, come from the same disc. They kee
 - **Yellow style names.** The name of their fighting style in the fight keeps the lettering it has in Deadly Alliance: yellow, or silver for a weapon. If one fighter ever comes in both games' versions, this can tell them apart.
 - **REVERSAL.** The word slides in as it does there.
 - **No hara-kiri without one.** The computer does not try to finish itself with a fighter who has none. That also goes for Deception's own bosses, who fell over instead.
-- **Victory poses, winner's name and shells.** Both have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
+- **Started and left in Deception.** Its disc has unfinished versions of some of them, with styles changed or missing. Nothing of those is used, except the small face under the life bar of Jax, Shang Tsung, Kung Lao, Cage and Quan Chi. For the others, setup cuts that face from their large picture in Deadly Alliance (`small_face` in `tools/deadly_fighters.py`).
+- **Victory poses, winner's name and shells.** All have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
 - **Their own fatality.** Each has the one from Deadly Alliance, with its buttons, animations, camera and sounds. It runs like the third fatality below and is their only one. Shang Tsung's beam and souls and the pieces on the floor are drawn by `src/deadly_fatal.c` with that game's pictures. The large pools of blood are several of Deception's side by side, which makes them a little brighter than there. The time after Shang Tsung's is longer, because the souls keep coming.
 - **No hara-kiri**, as in that game. The computer does not try one with them.
 
 #### Another fighter from Deadly Alliance, step by step
 
 1. In `tools/deadly_fighters.py`, make a `Fighter` with the three styles (the row in `fstyle_table`, and a style of Deception's to take the shape from) and the special moves (`moves`).
-2. What the program did for that fighter goes to `src/deadly.c`: the buttons of the special moves, projectiles, and what they do to the other.
+2. What the program did for that fighter goes to `src/deadly_moves.c`, with the buttons of the special moves in `deadly_scan` of `src/deadly.c`. The fatality goes to `src/deadly_fatal_cast.h`.
 3. **The computer's special moves.** Give the fighter's number in Deadly Alliance's program in `NUMBERS`; `specials` then writes the lists. A move that is in the program and not in a script needs a number in `BY_CALL` and a call for it in `deadly_call`. Check it with a few computer fights at different difficulties: every special move and the throw should come up, about as often as with Deception's own fighters.
 4. Names, voices, victory pose, fatality, both outfits with their cloth, and wounds.
-5. On the board, take the fighter out of `heads` after the second and out of `others`, and give the place a cursor and a row in the game's table (`pselect.c`).
+5. On the board, set the last value of the fighter's row in `heads` (`src/deadlypage.c`) to 1.
 6. Rewind check (`MKD_AGREE=1`, with and without `MKD_BACK=7`) against several fighters, and a higher `VERSION` in `src/online.c`.
+
+#### What is still missing, by fighter
+
+For polishing one by one later.
+
+- **All of them:** the wounds that Deadly Alliance shows on faces and bodies during a fight, apart from the blood that Deception adds. What a fighter carries on the body, such as Kung Lao's hat, is hidden while a finishing move is done to them, as Deception does with everybody's.
+- **Kung Lao:** nothing else known.
+- **Johnny Cage:** the brain he tears out always looks human. In Deadly Alliance it has its own colours for Reptile and Cyrax.
+- **Sonya:** the pool of blood at the end of her fatality is larger than there.
 
 ### A third fatality
 
