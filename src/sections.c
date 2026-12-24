@@ -10,6 +10,7 @@
 #include "runtime/wide.h"
 #include "assets.h"
 #include "files.h"
+#include "outfits.h"
 #include "rw/rwstream.h"
 #include "rw/batextur.h"
 #include <stdio.h>
@@ -64,6 +65,7 @@ typedef struct Section {
     int count;
     RwTexture** textures;       /* one a member, made when first asked for */
     struct Section* next;
+    int outfit;                 /* which, if it is one */
 } Section;
 typedef struct Slot { int handle; Section* first; int count, taken; } Slot;
 static Slot slots[64];
@@ -89,31 +91,54 @@ int is_section_loading_or_loaded(int handle, MkFileInfo* info) {
     return 0;
 }
 
-static Section* add(int handle, MkFileInfo* info) {
-    const MkFileEntry* e;
-    Slot* slot = get_slot(handle);
-    Section *s, **at = &slot->first;
-    File* f;
-    if (info == 0 || info->name == 0 || get_current_ssf_file() == 0) return 0;      /* no name: only on the other disc */
-    for (e = get_current_ssf_file() + 1; e->info && strcmp(e->info->name, info->name); e++) {}
-    f = e->info ? disc_file(get_current_ssf_file()->info->name) : 0;
-    if (f == 0) { fprintf(stderr, "section %s is not in %s\n", info->name, get_current_ssf_file()->info->name); return 0; }
-    s = calloc(1, sizeof *s);
+static Section* put(Slot* slot, MkFileInfo* info, File* f, unsigned int offset, unsigned int size) {
+    Section *s = calloc(1, sizeof *s), **at = &slot->first;
     s->info = info;
-    static MkFileEntry tried;       /* an experiment: MKD_TRY=cyrax puts data/try_cyrax_<section> in a section's place */
-    if (getenv("MKD_TRY")) {
-        char name[96]; FILE* there;
-        snprintf(name, sizeof name, "data/try_%s_%s", getenv("MKD_TRY"), info->name);
-        if ((there = fopen(name, "rb"))) { fclose(there); f = disc_file(name + 5); tried.offset = 0; tried.size = (int)f->size; e = &tried; fprintf(stderr, "instead: %s\n", name); }
-    }
-    s->data = game_alloc(e->size);
-    if (!disc_read(f, s->data, e->offset, e->size)) { game_free(s->data); free(s); return 0; }
+    s->data = game_alloc(size);
+    if (!disc_read(f, s->data, offset, size)) { game_free(s->data); free(s); return 0; }
     s->members = (Member*)(s->data + 28);
     s->count = ((unsigned int*)s->data)[4];
     s->textures = calloc(s->count, sizeof *s->textures);
     while (*at) at = &(*at)->next;
     *at = s; slot->count++;
     return s;
+}
+static Section* add(int handle, MkFileInfo* info) {
+    const MkFileEntry* e;
+    Slot* slot = get_slot(handle);
+    File* f;
+    if (info == 0 || info->name == 0 || get_current_ssf_file() == 0) return 0;      /* no name: only on the other disc */
+    for (e = get_current_ssf_file() + 1; e->info && strcmp(e->info->name, info->name); e++) {}
+    f = e->info ? disc_file(get_current_ssf_file()->info->name) : 0;
+    if (f == 0) { fprintf(stderr, "section %s is not in %s\n", info->name, get_current_ssf_file()->info->name); return 0; }
+    return put(slot, info, f, e->offset, e->size);
+}
+
+/* An outfit of Deadly Alliance's goes over the fighter's own files. */
+static MkFileInfo over[2] = {{"outfits.ssf", 0, MK_FILE_TYPE_SECTION}, {"freak.ssf", 0, MK_FILE_TYPE_SECTION}};
+static int is_outfit(const Section* s) { return s->info == &over[0] || s->info == &over[1]; }
+static int outfit_on(Slot* slot) { return slot->first && slot->count > 1 && is_outfit(nth(slot->handle, slot->count)); }
+static void put_outfit_on(int handle) {
+    Slot* slot = get_slot(handle);
+    int n = outfit_section(handle);
+    unsigned int head[4];
+    MkFileInfo* info = &over[n >= 24];
+    File* f = n < 0 || slot->first == 0 ? 0 : disc_file(info->name);
+    if (f && disc_read(f, head, 28 + 16 * (n % 24), 16)) { Section* s = put(slot, info, f, head[1], head[2]); if (s) s->outfit = n; }
+}
+/* the pictures of the character select, which come after the outfits themselves */
+void outfit_load_pictures(int handle) {
+    Slot* slot = get_slot(handle);
+    unsigned int head[4];
+    File* f = slot->first ? 0 : disc_file(over[0].name);
+    if (f && disc_read(f, head, 28 + 16 * 24, 16)) put(slot, &over[0], f, head[1], head[2]);
+}
+static int outfit_right(int handle) {
+    int n = outfit_section(handle);
+    Slot* slot = get_slot(handle);
+    if (!outfit_on(slot)) return n < 0;
+    Section* s = nth(handle, slot->count);
+    return s->outfit == n;
 }
 
 int add_art_section_async(int handle, MkFileInfo* info) {
@@ -123,9 +148,10 @@ int add_art_section_async(int handle, MkFileInfo* info) {
 void add_art_section(int handle, MkFileInfo* info) { add_art_section_async(handle, info); }
 int load_art_section_async(int handle, MkFileInfo* info) {
     Slot* s = get_slot(handle);
-    if (s->first && s->first->info == info && s->first->next == 0) return 1;
+    if (s->first && s->first->info == info && s->count == 1 + outfit_on(s) && outfit_right(handle)) return 1;
     unload_section_slot(handle);
     add(handle, info);
+    put_outfit_on(handle);
     return 1;
 }
 void load_art_section(int handle, MkFileInfo* info) { load_art_section_async(handle, info); }
@@ -217,7 +243,7 @@ unsigned int get_artid_of_named_item_in_slot(int handle, const char* name, int u
 }
 /* An id's upper half is the file's number on the disc; without such a file here, its place in the slot, or else the last. */
 static Section* by_id(int handle, unsigned int id) {
-    int n = get_slot(handle)->count, file = id >> 16;
+    int n = get_slot(handle)->count - outfit_on(get_slot(handle)), file = id >> 16;
     for (Section* k = get_slot(handle)->first; k; k = k->next) if (section_number(k) == file && (int)(id & 0xFFFF) < k->count) return k;
     Section* s = nth(handle, file < 1 || file > n ? n : file);
     return s && (int)(id & 0xFFFF) < s->count ? s : 0;
@@ -309,12 +335,50 @@ MkObj* load_named_model_from_slot(int handle, const char* name, int type, int se
     Section* s; int i = look(handle, name, &s);
     if (i >= 0 && (type == 0x1001 || type == 0x1002)) {     /* the fighters themselves are drawn by stage.c */
         RpClump* clump = load_model_from(s->data, s->members, s->count, i);
+        if (clump && is_outfit(s)) {
+            Section* own = nth(handle, 1);
+            for (int k = 0; k < own->count; k++) if (!strcmp(member_name(own->data, own->members, own->count, k), name)) {
+                RpClump* first = load_model_from(own->data, own->members, own->count, k);
+                if (first) { outfit_wounds(clump, first); RpClumpDestroy(first); }
+                break;
+            }
+        }
         MkObj* object = clump ? get_mkobj(type, clump) : 0;
         if (object) MK_CLUMP_PLUGIN(clump)->owner = object;
         return object;
     }
     if (i >= 0) return add_scene_object(load_model_from(s->data, s->members, s->count, i), type);
     return load_arena_model(name, type);    /* the arena's file is read by arena.c */
+}
+/* One thing out of a model that holds many, and all that hangs on it, with the pictures it needs. */
+RpClump* load_part_from_slot(int handle, const char* name, unsigned int id, const char* const* pictures) {
+    extern const char* const* wanted_pictures;
+    Section* s; int i = look(handle, name, &s);
+    RwFrame* top = 0;
+    if (i < 0) return 0;
+    wanted_pictures = pictures;
+    RpClump* clump = load_model_from(s->data, s->members, s->count, i);
+    wanted_pictures = 0;
+    if (clump == 0) return 0;
+    for (RwLLLink *l = clump->atomicList.next, *next; l != &clump->atomicList; l = next) {
+        RpAtomic* a = (RpAtomic*)((char*)l - offsetof(RpAtomic, inClumpLink));
+        next = l->next;
+        if ((MK_ATOMIC_PLUGIN(a)->flags & 0xFFF) == id && top == 0) top = a->object.parent;
+    }
+    for (RwLLLink *l = clump->atomicList.next, *next; l != &clump->atomicList; l = next) {
+        RpAtomic* a = (RpAtomic*)((char*)l - offsetof(RpAtomic, inClumpLink));
+        RwFrame* f = a->object.parent;
+        next = l->next;
+        while (f && f != top) f = f->object.parent;
+        if (f && top) {
+            if (getenv("MKD_WAYPOINTS")) { RwSphere* b = &a->geometry->morphTarget->sphere; printf("part around %.2f %.2f %.2f, %.2f wide\n", b->center.x, b->center.y, b->center.z, b->radius); }
+            if (getenv("MKD_WAYPOINTS")) for (int k = 0; k < a->geometry->matList.numMaterials; k++) printf("part %x vertices %d picture %s\n", MK_ATOMIC_PLUGIN(a)->flags, a->geometry->numVertices, a->geometry->matList.materials[k]->texture ? a->geometry->matList.materials[k]->texture->name : "-");
+            continue;
+        }
+        l->prev->next = l->next; l->next->prev = l->prev;
+        RpAtomicDestroy(a);
+    }
+    return clump;
 }
 MkObj* load_named_model_for_bgnd(const char* name, int type, int see_through) { return load_arena_model(name, type); }
 /* Weapons and the like: lit as the fighters are. */

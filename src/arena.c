@@ -2,6 +2,7 @@
    table, its lights, and the script that sets the scene. */
 #include "runtime/light.h"
 #include "assets.h"
+#include "outfits.h"
 #ifndef _WIN32
 #include <dlfcn.h>
 #endif
@@ -300,7 +301,6 @@ MkObj* add_scene_object(RpClump* clump, int type) {
     object = get_mkobj(type, clump);
     MK_CLUMP_PLUGIN(clump)->owner = object;
     RpClumpForAllAtomics(clump, add_atomic, 0);
-    if (type == 0xC022) for (int i = first; i < count; i++) list[i].bias_reach = 4;     /* the tower's fighters are far away: the hair at the back of a head would show through the face */
     RpClumpForAllAtomics(clump, start_moving, object);
     owners = realloc(owners, count * sizeof *owners);
     lives = realloc(lives, count * sizeof *lives);
@@ -952,7 +952,19 @@ void arena_update(const float eye[4][4]) {
         if (m->bones && !m->hidden && RpSkinGeometryGetSkin(atomic->geometry)) {
             RpHAnimHierarchy* skeleton = 0;
             find_skeleton(owners[i]->clumps[0]->object.parent, &skeleton);
-            if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
+            MkObj* wearer = owners[i]->oid == 0x500D ? outfit_lightning_on(owners[i]) : 0;      /* Raiden's lightning lies on him, bone on bone */
+            if (wearer) {
+                RpHAnimHierarchy* his = 0;
+                find_skeleton(wearer->clumps[0]->object.parent, &his);
+                memset(m->bones, 0, m->bone_count * sizeof *m->bones);
+                for (int b = 0; his && b < m->bone_count; b++) for (int k = 0; k < his->numNodes; k++) if (((his->pNodeInfo[k].nodeID ^ skeleton->pNodeInfo[b].nodeID) & 0x7FFF) == 0) {
+                    RwMatrix bone;
+                    RwMatrixMultiply(&bone, &RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices[b], &his->pMatrixArray[k]);
+                    to_columns(m->bones[b], &bone);
+                    break;
+                }
+                to_columns(m->world, RwFrameGetLTM(wearer->clumps[0]->object.parent));
+            } else            if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
                 memset(m->bones, 0, m->bone_count * sizeof *m->bones);
                 for (int b = 0; b < m->bone_count; b++) for (int k = 0; k < 4; k++) m->bones[b][k][k] = 1;
             } else for (int b = 0; b < m->bone_count; b++) {
