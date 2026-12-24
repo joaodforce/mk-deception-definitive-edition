@@ -595,9 +595,11 @@ public:
             a->value = (size_t)copied((void*)a->value);
         }
         whole->classInfo = again(whole->classInfo, sizeof *whole->classInfo); whole->classInfo->params = more;
-        count = 0;
-        for (int k = 0; k < ADDED; k++) for (int user = 0; user < 2; user++) added[user][k] = (SEObject_t*)copy(cells[user]->children->entries[LIKE]);
-        wire();
+        for (int k = 0; k < ADDED; k++) for (int user = 0; user < 2; user++) {      /* one by one, as all are copies of the same: each with movements of its own */
+            count = scenes = 0; added[user][k] = (SEObject_t*)copy(cells[user]->children->entries[LIKE]);
+            wire(); keep_scenes(); first_scene = screen->animScenes->count;
+        }
+        count = scenes = 0;
         for (int user = 0; user < 2; user++) {
             for (int k = 0; k < ADDED; k++) {
                 join((SEObject_t*)cells[user]->children->entries[LIKE], added[user][k]);
@@ -610,7 +612,6 @@ public:
             also(whole, user ? 8169 : 8168, added[user]);
         }
         for (int k = 0; k < ADDED; k++) join((SEObject_t*)heads->children->entries[LIKE], (SEObject_t*)heads->children->entries[CELLS + k]);
-        keep_scenes();
 
         /* where all of it stands */
         board->transform = again(board->transform, sizeof(SETransform));

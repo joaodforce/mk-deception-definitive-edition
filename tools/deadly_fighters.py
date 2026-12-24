@@ -399,12 +399,52 @@ def make(fighter, common_pictures, styles):
         s = Section(d); there = f.members(2); s.items = [i for i in s.items if i[0] not in (3, 4)]; at = next(i for i, x in enumerate(s.items) if x[0] == 2)
         s.items[at:at] = [[4, b'DA_%d' % n, x[:8] + chunks(x[8:])] for n, (kind, x) in enumerate(there) if kind == 4]
         s.items += [[kind, b'DA_%d' % n, picture(x)] for n, (kind, x) in enumerate(there) if kind == 3 or kind == 2 and common_pictures[x] < 4]
-        s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C))]; return s.bytes()
+        s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C))]
+        if f.face: lil = s.find(b'LILHEAD'); lil[2] = small_face(lil[2], *f.face)
+        return s.bytes()
     def poses(d):
         s = Section(d); there = f.clips(10)
         for i, item in enumerate(s.items[:33]): x = there[i] if i < len(there) else b''; item[0], item[1], item[2] = 5, item[1].split(b'__')[0] + b'__' + (clip_name(x, False).encode() or b'NULL'), x
         return s.bytes()
     files.change(here, {here + '.mko': lambda d: own, f.sh: art, f.anims: poses}, add); files.save()
+
+LARGE = {'SONYA': (1, 10), 'KITANA': (0, 53), 'FROST': (1, 0), 'REPTILE': (1, 14), 'NITARA': (1, 16), 'KANO': (0, 59), 'CYRAX': (0, 63), 'HSU_HAO': (0, 65), 'MAVADO': (0, 55), 'DRAHMIN': (0, 51)}
+EYES = {'SONYA': (147, 63), 'KITANA': (165, 56), 'FROST': (163, 93), 'NITARA': (122, 95), 'DRAHMIN': (148, 58), 'KANO': (143, 68), 'CYRAX': (150, 82), 'REPTILE': (98, 54), 'MAVADO': (134, 60), 'HSU_HAO': (118, 84)}
+class Pixels:
+    """A picture of the PS2 with 256 colours, to be read and changed; src/ps2texture.c has how they lie."""
+    def __init__(self, x):
+        tag = bytes((3, 0, 0, 0, 0, 0, 0, 16, 14)) + bytes(7); at = []; i = x.find(tag); self.x = bytearray(x); self.w, self.h = struct.unpack_from('<2I', x, 1)
+        while i >= 0: at.append(i + 80); i = x.find(tag, i + 80)
+        self.image, self.palette = at[0], at[-1]
+    def at(self, x, y): return self.image + (y & ~15) * self.w + (x & ~15) * 2 + ((((y & ~3) >> 1) + (y & 1)) & 7) * self.w * 2 + ((x + (((y + 2) >> 2) & 1) * 4) & 7) * 4 + (y >> 1 & 1) + (x >> 2 & 2)
+    def colour(self, i): return self.palette + 4 * (i & ~0x18 | (i & 8) << 1 | (i & 16) >> 1)
+    def __getitem__(self, xy): i = self.colour(self.x[self.at(*xy)]); return self.x[i:i + 4]
+def small_face(like, top, body, middle):
+    """The strip with the eyes that stands under the life bar, 17 lines high, from the large picture of the character select."""
+    WIDE, SMALLER = 46, 1.45; to = Pixels(like); parts = Pixels(top), Pixels(body); out = {}
+    def part(at): i = int(at); return [(i, 1 - at + i), (i + 1, at - i)]
+    for y in range(17):
+        for x in range(WIDE):
+            s = [0.0] * 4
+            for dy in (0.25, 0.75):
+                for dx in (0.25, 0.75):
+                    for u, a in part(middle[0] + (x + dx - WIDE / 2) * SMALLER):
+                        for v, b in part(middle[1] + (y + dy - 8) * SMALLER):
+                            c = parts[v >= parts[0].h][u, v - parts[0].h if v >= parts[0].h else v]; k = a * b * c[3] / 4
+                            for i in range(3): s[i] += c[i] * k
+                            s[3] += k
+            if s[3] >= 8: out[10 + x, 7 + y] = tuple(min(255, round(c / s[3])) for c in s[:3]) + (min(128, round(s[3])),)
+    boxes = [sorted(out.values())]              # as many groups of like colours as there is room for
+    while len(boxes) < 255:
+        spread = lambda b: max((max(c[i] for c in b) - min(c[i] for c in b), i) for i in range(4))
+        n = max(range(len(boxes)), key=lambda n: spread(boxes[n])[0]); size, i = spread(boxes[n])
+        if size == 0: break
+        b = sorted(boxes.pop(n), key=lambda c: c[i]); half = next((k for k in range(len(b) // 2, len(b)) if b[k][i] > b[0][i]), 0); half = next(k for k in range(half + 1) if b[k][i] == b[half][i]); boxes += [b[:half], b[half:]]
+    which = {c: n + 1 for n, b in enumerate(boxes) for c in b}; to.x[to.palette:to.palette + 1024] = bytes(1024)
+    for n, b in enumerate(boxes): i = to.colour(n + 1); to.x[i:i + 4] = bytes(round(sum(c[k] for c in b) / len(b)) for k in range(4))
+    for y in range(to.h):
+        for x in range(to.w): to.x[to.at(x, y)] = which.get(out.get((x, y)), 0)
+    return bytes(to.x)
 
 def main():
     cube = Cube(sys.argv[1]); files = Files(sys.argv[3], sys.argv[4]); two = None; program = Program(cube.file('mk5gc_release.elf'))
@@ -443,7 +483,7 @@ def main():
     if two:
         count = collections.Counter(x for who, *_ in CAST for kind, x in members(two(who + '.ssf')[2][1])[1] if kind == 2)
         for who, row, here, *styles in CAST[2:]:
-            f = Fighter(cube, two, program, files, who, row, here); f.gameart = two('gameart.ssf'); make(f, count, styles); lost |= f.reactions.lost
+            f = Fighter(cube, two, program, files, who, row, here); f.gameart = two('gameart.ssf'); name = here[5:].upper().replace('HSUHAO', 'HSU_HAO'); f.face = name in EYES and (*(members(two('pselart.ssf')[LARGE[name][0]][1])[1][LARGE[name][1] + i][1] for i in (0, 1)), EYES[name]); make(f, count, styles); lost |= f.reactions.lost
         open(sys.argv[4] + '/sound/da_fighters.bank', 'wb').write(sounds(iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')), cues(program)))
     print('reactions not found:', lost)
 # The PS2's numbers of the banks of sounds: what the fighters shout, and by the GameCube's number the announcer, the sounds of fights and the fighters' own
