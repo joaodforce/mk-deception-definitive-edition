@@ -684,9 +684,10 @@ void yellow_names_draw(void) {
     enum { LETTERS = 5 };
     static const float LINE_AT = 278, SIZE = 1.45f;
     if (!fighters_shown()) return;
+    int turn = choosing(menu_player + 1), styles = mode_of_play != 4 ? -1 : turn < 0 ? menu_player : !turn;      /* in practice, that side shows the fighting styles */
     for (int i = 0; i < 2; i++) {
         int fighter = native_outfit_shown(i);
-        if (!deadly_fighter(fighter) || mode_of_play == 4 && choosing(menu_player + 1) != i) continue;
+        if (!deadly_fighter(fighter) || i == styles) continue;
         PfxFontSlot* font = &font_table[LETTERS].slot;
         if (font->face == 0) return;
         PfxFontString s;
