@@ -309,7 +309,7 @@ def main():
         return s.bytes()
     if two: files.change('pselect', {'pselect_art.sec': pictures}); files.save()
     if two:                                         # what they shout, then the sounds of their moves, numbered as src/deadly.c does
-        b = iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')); wanted = [(bank, i) for bank, n in ((72, 117), (71, 117), (25, 33), (40, 18)) for i in range(n)] + [(1, 52), (1, 57), (66, 193)]        # their names, and the sound of a reversal
+        b = iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')); wanted = [(bank, i) for bank, n in ((72, 117), (71, 117), (25, 33), (40, 18)) for i in range(n)] + [(1, 52), (1, 57), (66, 193), (1, 82), (1, 87)]        # their names, the sound of a reversal, and that they win
         open(sys.argv[4] + '/sound/da_fighters.bank', 'wb').write(sounds(b, wanted))
     print('reactions not found:', jax.reactions.lost | shang.reactions.lost)
 if __name__ == '__main__': main()

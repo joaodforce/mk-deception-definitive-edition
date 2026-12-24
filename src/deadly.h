@@ -11,6 +11,8 @@ int deadly_voice(const struct PlyrPdata* who, int asked, unsigned int* handle); 
 int deadly_here(void);                                  /* whether tools/deadly_fighters.py has made them */
 extern const signed char deadly_fighters[2];
 void deadly_says(int which);                            /* 0 and 1: the announcer has their names; 2: a hit is caught */
+int deadly_wins(const struct PlyrPdata* who);            /* the announcer says who won; 0: he is not one of them */
+float deadly_victory(void);                             /* the winner's pose */
 void deadly_caught(void);                               /* the running fighter has caught a hit */
 /* the character select's second page */
 enum { DEADLY_NAME = 0x20000 };                         /* in place of a sound's number there: deadly_says */

@@ -27,6 +27,7 @@
 #include "libmkparticle/particle_render.h"
 #include "runtime/anim_api_ext.h"
 #include "runtime/anim_pdata.h"
+#include "runtime/cam.h"
 #include "runtime/plyr_anim_pdata.h"
 #include "runtime/asset.h"
 #include "runtime/mk_cmdscript.h"
@@ -542,4 +543,40 @@ void deadly_call(int n) {
 }
 
 void deadly_says(int which) { heard(NAMES + which, which == 2 ? 3 : 4, 1); }
+int deadly_wins(const PlyrPdata* who) {
+    if (!deadly_style(who)) return 0;
+    deadly_says(who->character_id == JAX ? 3 : 4);
+    return 1;
+}
+
+/* ---- the pose of the winner: each style has its own, with a camera, the sounds of feet and hands at some of its pictures, and how fast it goes on ---- */
+
+extern float p_animate(void);
+extern void* get_animation(int animation_id);
+enum { POSE = 30, POSE_LOOP = 31, FLIPPED = 8, POSED = 0x4253 };        /* a style's animations; the last is the state of who has posed */
+static struct { int style; VictoryCameraConfig camera; float speed; short steps[5]; } poses[] = {
+    {8, {2.5f, 1.75f, 1.25f, -0.1f, 0.25f, 45, 2}, 0.5f, {26, 54, 68, 113}}, {6, {1.5f, 1.26f, 1.2f, -0.4f, 0.45f, 50, 1.7f}, 1}, {4, {0.95f, 0.9f, 1.65f, -0.1f, 0.55f, 60, 1.5f}, 1},
+    {31, {0.92f, 1.14f, 1.65f, -0.1f, 0.6f, 30, 1}, 1}, {17, {0.8f, 1.1f, 1.1f, -0.2f, 0.45f, 60, 2}, 1}, {46, {0.8f, 1.1f, 1.1f, -0.2f, 0.45f, 60, 2}, 1}};
+float deadly_victory(void) {
+    int style = plyr_pdata->fighter_definition->fighter_id - 0x100, n = 0, flip = get_victory_flip_flags();
+    while (n < 5 && poses[n].style != style) n++;
+    blend_to_ani(get_animation(POSE), flip | 3, 0.1f);
+    set_ani_speed(1);
+    ani_to_frame_x(10);
+    do_victory_camera(&poses[n].camera);
+    for (int i = 0; poses[n].steps[i]; i++) { ani_to_frame_x(poses[n].steps[i]); random_hit(7); }
+    if (style == 4) {                               /* Jax kicks at the one who looks on */
+        ani_to_frame_x(120); random_hit(8); random_voice(1);
+        ani_to_frame_x(146); rest(2); kick_the_camera(); snd_req(3476);
+        ani_to_frame_x(230); heard(1, 4, 0.9f);
+    }
+    if (style == 6) { ani_to_frame_x(210); random_voice(17); }
+    ani_to_blend_frame(10);
+    blend_to_ani(get_animation(POSE_LOOP), flip, 0.1f);
+    set_ani_speed(poses[n].speed);
+    xfer_proc(plyr_anim_proc, p_animate);
+    rest(20);
+    set_my_state(POSED);
+    for (;;) rest(60);
+}
 void deadly_caught(void) { if (deadly_style(plyr_pdata)) deadly_says(2); }
