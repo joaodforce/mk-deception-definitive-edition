@@ -161,9 +161,12 @@ def clip(x, big):                                   # an animation, from either 
     return animation(x)
 def turned(x): sys.exit('the GameCube disc alone is not enough yet')
 
+THROW = 23                          # its place among the attacks of a style
 LISTS = ('quick', 'med_range', 'long_range', 'low_attack', 'threed_attack', 'reversal_attack', 'escape_attack', 'taunt_attack', 'charge_attack', 'knock_down_attack', 'pop_up_attack', 'throw_attack', 'anti_air_attack')
 STAY = 0xFFFFFFFF
 
+NUMBERS = {'jax': 1, 'shangtsung': 2}      # of the fighters in Deadly Alliance's program
+BY_CALL = {'jax_fire_gun': 46}
 class Fighter:
     def __init__(self, cube, two, program, files, name, here, bank):
         self.program, self.files, self.here, self.bank, self.cube, self.who = program, files, here, bank, cube, name
@@ -229,7 +232,7 @@ class Fighter:
         singles[1] = sorted({*singles[1], *singles[2]}); singles[2] = []
         out = []
         for i, one in enumerate(singles):
-            rows = [[m] for m in one if m < 20 or i == 7]
+            rows = [[m] for m in one if m < 20 or i == 7 or i == 11 and m == THROW]
             if i in (0, 1):
                 for m in one:
                     if m >= 20 or attacks[2 * m]: continue
@@ -238,7 +241,7 @@ class Fighter:
                             if b < 0 or len(path) > 5 or g in seen: continue
                             seen.add(g); rows.append(path + [b]); grow(path + [b], g); seen.discard(g)
                     seen = {attacks[2 * m + 1] - 1}; grow([m], attacks[2 * m + 1] - 1)
-            out.append([(r + [STAY] + [0] * 15)[:16] for r in rows[:40]] if i in (0, 1, 3, 9, 10, 12) else [])
+            out.append([(r + [STAY] + [0] * 15)[:16] for r in rows[:40]] if i in (0, 1, 3, 9, 10, 11, 12) else [])
         return out
     def own(self, which): return self.first + which
     def moves(self, base, styles):
@@ -249,9 +252,28 @@ class Fighter:
             s.functions[0][1] = len(s.code) // 4; s.functions[1][1] = len(s.code) // 4; c.call('_ejb_call', 45); s.code += bytes(4)
         t = next(t for t in s.defs if s.string(s.names, t[0]) == base[:-4].encode() + b'_styles')
         for i, n in enumerate(styles): put(s.cells, 4 * (t[2] + i), s.add_string(s.text, n.encode() + b'.mko'))
+        self.specials(s, c, base[:-4])
         listed = next(t for t in s.defs if s.string(s.names, t[0]).endswith(b'_movelist')); rows = self.listed(); s.cells += struct.pack('<I', s.defs.index(listed) + 1); listed[2:] = [len(s.cells) // 4, len(rows)]
         for style, name, buttons in rows: s.cells += struct.pack('<6I', style, s.add_string(s.text, name), 0, *(s.add_string(s.text, buttons) for _ in 'ab'), 0)
         return s.bytes()
+    def specials(self, s, c, name):
+        """Which special moves the computer has at each distance. Deadly Alliance keeps one list for each fighter and says with bits where a move
+        is good: 1 and 2 close by, 4 further away, 8 far away, 128 against someone in the air. Deception has a list for each of those."""
+        u = self.program.u; code = u(self.program.at['drone_ai_get_random_special_move'], 5)
+        count, rows = u((((code[2] & 0xFFFF) << 16) + (code[4] & 0xFFFF) + 8 * NUMBERS[self.who]) & 0xFFFFFFFF, 2); lists = {0: [], 1: [], 2: [], 12: []}
+        for i in range(u(count)):
+            kind, which, locked, good = u(rows + 16 * i, 4)
+            if kind == 2: which = self.own(which)
+            elif self.program.name(which) in BY_CALL:       # it is in the program there and in src/deadly.c here
+                call = BY_CALL[self.program.name(which)]; s.functions.append([s.add_string(s.names, self.program.name(which).encode()), len(s.code) // 4, 0]); c.call('_ejb_call', call); s.code += bytes(8); which = len(s.functions)
+            else: stop('a special move for the computer that is not known: %s' % self.program.name(which))
+            row = ([] if locked == STAY else [0x40000000 | locked]) + [0x04000000 | which, STAY]
+            for at, bits in ((0, 3), (1, 4), (2, 8), (12, 128)):
+                if good & bits: lists[at].append((row + [0] * 16)[:16])
+        s.types += b'\0\0\0\20' + bytes(16)
+        kind = len(s.types) - 20; mine = next(t for t in s.defs if s.string(s.names, t[0]).endswith(b'_player_data'))
+        for at, moves in lists.items():
+            if moves: put(s.cells, 4 * (mine[2] + 48 + 2 * at), c.table('%s_%s' % (name, LISTS[at]), kind, moves + [[STAY] + [0] * 15]))
     def listed(self):
         """The moves list of the pause menu: style (3: special moves), name and buttons, as Deadly Alliance has it."""
         x = next(x for _, x in cube_members(self.cube.file('artgc/movelist_data.ssf')) if x[24:].startswith(self.who.encode() + b'_movelist\0'))
@@ -308,7 +330,8 @@ def main():
     files.change(here, {'mkda_shang.mko': lambda d: mine, 'sh_mkda_shang.sec': sword}, add); files.save()
     def pictures(d):                                # for the character select: the small one of each, then the large one in two pieces
         s = Section(d); art = [members(x)[1] for kind, x in two('pselart.ssf')[:2]]
-        for name, small, page, large in ((b'JAX', 9, 1, 12), (b'SHANG_TSUNG', 15, 1, 2)):
+        for name, small, page, large in ((b'JAX', 9, 1, 12), (b'SHANG_TSUNG', 15, 1, 2), (b'SONYA', 17, 1, 10), (b'KITANA', 27, 0, 53), (b'CAGE', 23, 0, 61), (b'QUAN_CHI', 13, 0, 57), (b'KANO', 25, 0, 59), (b'CYRAX', 21, 0, 63),
+                                         (b'HSU_HAO', 39, 0, 65), (b'FROST', 33, 1, 0), (b'REPTILE', 43, 1, 14), (b'NITARA', 5, 1, 16), (b'KUNG_LAO', 29, 1, 6), (b'MAVADO', 37, 0, 55), (b'DRAHMIN', 35, 0, 51)):
             s.items += [[2, n + name + m, picture(x[1])] for n, m, x in ((b'HEAD_', b'', art[0][small]), (b'BODY_', b'_TOP', art[page][large]), (b'BODY_', b'', art[page][large + 1]))]
         return s.bytes()
     if two: files.change('pselect', {'pselect_art.sec': pictures}); files.save()

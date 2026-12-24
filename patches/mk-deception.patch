@@ -9061,7 +9061,7 @@ index aa136118..fd0a422d 100644
          if (flight_sound != 0) {
              proj_pdata->flight_sound = flight_sound;
 diff --git a/src/game/pselect.c b/src/game/pselect.c
-index 5afc6cb1..b17c0088 100644
+index 5afc6cb1..ef329eed 100644
 --- a/src/game/pselect.c
 +++ b/src/game/pselect.c
 @@ -1,3 +1,7 @@
@@ -9140,7 +9140,7 @@ index 5afc6cb1..b17c0088 100644
  };
  
 +#ifdef MKD_NATIVE
-+/* 27 and 28 are Deadly Alliance's fighters, in a column of their own at each side: WideGrid in src/screens.cpp */
++/* 27 and 28 are the fighters from Deadly Alliance. src/screens.cpp has where each stands on the board, and faces of more: they cannot be chosen yet. */
 +#define WITH_DEADLY 29
 +int native_cells(void) {
 +    return pselect_mode == 0 && deadly_here() ? WITH_DEADLY : 27;
@@ -9289,7 +9289,7 @@ index 5afc6cb1..b17c0088 100644
      }
  }
  
-@@ -1298,17 +1367,34 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
+@@ -1298,17 +1367,37 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
          n = 0xC;
          tbl = pselect_pz_char_tbl;
      } else {
@@ -9301,6 +9301,12 @@ index 5afc6cb1..b17c0088 100644
          tbl = pselect_char_tbl;
      }
  
++#ifdef MKD_NATIVE
++    for (i = 0; n == WITH_DEADLY && i < DEADLY_TO_COME; i++) {
++        PSELECT_HEAD_COLORS(out)[n + i] = deadly_to_come(PSELECT_SEC_SLOT, i);
++        PSELECT_HEAD_SET_ALPHA(out, n + i, 0);
++    }
++#endif
      for (i = 0; i < n; i++) {
          if (is_char_locked(get_char_from_tbl(i), 0)) {
 +#ifdef MKD_NATIVE
@@ -9314,9 +9320,6 @@ index 5afc6cb1..b17c0088 100644
              PSELECT_HEAD_SET_ALPHA(out, i, load_named_alpha_texture_from_slot(PSELECT_SEC_SLOT, tbl[i].head_name));
 +#ifdef MKD_NATIVE
 +            RwTexture* theirs = deadly_picture(PSELECT_SEC_SLOT, tbl[i].head_name);
-+            if (theirs == 0) {
-+                theirs = sharp_face(PSELECT_SEC_SLOT, tbl[i].head_name);
-+            }
 +            if (theirs != 0) {
 +                PSELECT_HEAD_COLORS(out)[i] = theirs;
 +            }
@@ -9324,7 +9327,7 @@ index 5afc6cb1..b17c0088 100644
          } else {
              PSELECT_HEAD_COLORS(out)[i] = 0;
              PSELECT_HEAD_SET_ALPHA(out, i, 0);
-@@ -1361,6 +1447,11 @@ char* pselect_get_arena_name(void) {
+@@ -1361,6 +1450,11 @@ char* pselect_get_arena_name(void) {
          bgnd_id = pz_pselect_bgnd_table[background_selbox_pos].bgnd_id;
          break;
      }
@@ -9336,7 +9339,7 @@ index 5afc6cb1..b17c0088 100644
      if (bgnd_id != 0x23) {
          return get_string_by_id(
              (unsigned int)global_background_data[bgnd_id].field8 | 0x10000u);
-@@ -1462,6 +1553,49 @@ static void stop_alternate_load(int player) {
+@@ -1462,6 +1556,49 @@ static void stop_alternate_load(int player) {
      }
  }
  
@@ -9386,7 +9389,7 @@ index 5afc6cb1..b17c0088 100644
  void pselect_player_canceled(int player) {
      int other_player;
      int start;
-@@ -1473,9 +1607,17 @@ void pselect_player_canceled(int player) {
+@@ -1473,9 +1610,17 @@ void pselect_player_canceled(int player) {
  
      g_game_info.players[player].player_state = 1;
      name_sound_state -= 1;
@@ -9404,7 +9407,7 @@ index 5afc6cb1..b17c0088 100644
  
      refresh_active_screen();
      if (mode_of_play == 4) {
-@@ -1497,7 +1639,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
+@@ -1497,7 +1642,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
  
      if (g_game_info.plyr0.player_index != g_game_info.plyr1.player_index ||
          g_game_info.plyr0.flags_14_bits.alternate_costume !=
@@ -9417,7 +9420,7 @@ index 5afc6cb1..b17c0088 100644
          plyr->flags_14_bits.alternate_palette = 0;
          return;
      }
-@@ -1569,6 +1715,9 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1569,6 +1718,9 @@ void pselect_player_selected(PlyrInfo* plyr) {
                      other = &g_game_info.players[1];
                  }
                  set_player_state(other, 1);
@@ -9427,7 +9430,7 @@ index 5afc6cb1..b17c0088 100644
              } else {
                  set_player_state(plyr, 3);
              }
-@@ -1590,7 +1739,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1590,7 +1742,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
      char_id = get_char_from_tbl(*sel_pos);
      plyr->player_index = char_id;
      flags = &plyr->flags_14_bits;
@@ -9441,7 +9444,7 @@ index 5afc6cb1..b17c0088 100644
  
      if (mode_of_play == 4) {
          pad = g_game_info.players[menu_player].pad_index;
-@@ -1601,13 +1756,22 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1601,13 +1759,22 @@ void pselect_player_selected(PlyrInfo* plyr) {
      if (pselect_mode == 0 && check_switch(pad, 0xB) != 0) {
          locked = is_char_locked(plyr->player_index, 1);
          if (locked == 0) {
@@ -9464,7 +9467,7 @@ index 5afc6cb1..b17c0088 100644
      resolve_alternate_palettes(plyr);
  
      if (mode_of_play != 9) {
-@@ -1688,6 +1852,11 @@ static float p_play_name_sound(void) {
+@@ -1688,6 +1855,11 @@ static float p_play_name_sound(void) {
      }
  
      name_sound_active = 1;
@@ -9476,7 +9479,7 @@ index 5afc6cb1..b17c0088 100644
      snd_req_delay(pdata->sound_id, 0x14);
      vtbl = aproc->vtbl;
      jump_sleep = vtbl->jump_sleep;
-@@ -1705,8 +1874,16 @@ int pselect_get_body_texture_index(int player) {
+@@ -1705,8 +1877,16 @@ int pselect_get_body_texture_index(int player) {
      int pos;
  
      if (pselect_mode == 0) {
@@ -9493,7 +9496,7 @@ index 5afc6cb1..b17c0088 100644
          }
      }
      pos = p2_selbox_pos;
-@@ -1726,6 +1903,44 @@ int pselect_get_selbox_pos(int player) {
+@@ -1726,6 +1906,44 @@ int pselect_get_selbox_pos(int player) {
      return 0;
  }
  
@@ -9538,7 +9541,7 @@ index 5afc6cb1..b17c0088 100644
  void pselect_update_selbox_pos(int player, int new_pos) {
      int* pos_p;
      int n_cells;
-@@ -1748,6 +1963,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+@@ -1748,6 +1966,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
          return;
      }
  
@@ -9550,7 +9553,7 @@ index 5afc6cb1..b17c0088 100644
      switch (mode_of_play) {
      case 6:
          cols = 6;
-@@ -1813,12 +2033,22 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+@@ -1813,12 +2036,22 @@ void pselect_update_selbox_pos(int player, int new_pos) {
      }
  
      *pos_p = new_pos;
@@ -9573,7 +9576,7 @@ index 5afc6cb1..b17c0088 100644
  }
  
  static void check_reset_player_selection(int player, int start_pos) {
-@@ -2192,6 +2422,33 @@ float p_pz_pselect(void) {
+@@ -2192,6 +2425,33 @@ float p_pz_pselect(void) {
      return sleep_ticks_one;
  }
  
@@ -9607,7 +9610,7 @@ index 5afc6cb1..b17c0088 100644
  float p_pselect(void) {
      GameInfo* gi;
      PlyrInfo* plyr1;
-@@ -2200,6 +2457,11 @@ float p_pselect(void) {
+@@ -2200,6 +2460,11 @@ float p_pselect(void) {
      int n_selecting;
  
      turn_controllers_off();
@@ -9619,7 +9622,7 @@ index 5afc6cb1..b17c0088 100644
      pselect_mode = 0;
      pselect_init();
      push_game_state(4);
-@@ -2223,6 +2485,11 @@ float p_pselect(void) {
+@@ -2223,6 +2488,11 @@ float p_pselect(void) {
          ck_for_controller_removed();
      }
  
@@ -9631,7 +9634,7 @@ index 5afc6cb1..b17c0088 100644
      gi = &g_game_info;
      plyr1 = &gi->plyr1;
      plyr0 = &gi->plyr0;
-@@ -2267,6 +2534,14 @@ float p_pselect(void) {
+@@ -2267,6 +2537,14 @@ float p_pselect(void) {
                      break;
                  case 4:
                      unassign_player(menu_player == 0 ? plyr1 : plyr0);
@@ -9646,7 +9649,7 @@ index 5afc6cb1..b17c0088 100644
                      pad2->connected = 1;
                      assign_player(2);
                      pad2->connected = 0;
-@@ -2303,6 +2578,12 @@ static void init_startup_selboxes(void) {
+@@ -2303,6 +2581,12 @@ static void init_startup_selboxes(void) {
          p1_selbox_start_pos = 0;
          p2_selbox_start_pos = 5;
      }
@@ -9659,7 +9662,7 @@ index 5afc6cb1..b17c0088 100644
  
      switch (mop) {
      case 6:
-@@ -2385,4 +2666,11 @@ static void pselect_init(void) {
+@@ -2385,4 +2669,11 @@ static void pselect_init(void) {
      g_game_info.bgnd_id = 0x23;
      init_wagering();
      init_current_ladder_char();
@@ -11433,7 +11436,7 @@ index 02d924a7..3a5d9365 100644
  
  ScreenNode::~ScreenNode() {}
 diff --git a/src/mwScreenEngine/ScreenObject.cpp b/src/mwScreenEngine/ScreenObject.cpp
-index 283bb386..dea9e77c 100644
+index 283bb386..7211947d 100644
 --- a/src/mwScreenEngine/ScreenObject.cpp
 +++ b/src/mwScreenEngine/ScreenObject.cpp
 @@ -9,6 +9,10 @@
@@ -11447,20 +11450,19 @@ index 283bb386..dea9e77c 100644
  struct ScreenRotationAxis {
      Screen3DVector vector;
      float w;
-@@ -63,6 +67,12 @@ void ScreenObject::Dispose() {
+@@ -63,6 +67,11 @@ void ScreenObject::Dispose() {
      }
  }
  
 +#ifdef MKD_NATIVE
 +extern "C" void native_box_open(float before[5]);
 +extern "C" void native_box_close(ScreenNode* node, const float before[5]);
-+extern "C" void native_fit(void* object);
 +extern "C" int native_place;    /* what a wide screen does with what is drawn now: see src/screens.cpp */
 +#endif
  void ScreenObject::Render(ScreenRenderInfo* info) {
      SEObject_t* ext;
      SETransform* xform;
-@@ -97,7 +107,23 @@ void ScreenObject::Render(ScreenRenderInfo* info) {
+@@ -97,7 +106,20 @@ void ScreenObject::Render(ScreenRenderInfo* info) {
      i = 0;
      while (i < count) {
          child = list->entries[i]->liveObject;
@@ -11470,9 +11472,6 @@ index 283bb386..dea9e77c 100644
 +            float box[5];
 +            unsigned int tag = list->entries[i]->typeTag;
 +            native_place = (before & 3) | (tag == kScreenTagOBJ || tag == kScreenTagGROP || tag == kScreenTagPOLY ? list->entries[i]->pad04 : 0);
-+            if (native_place & 1024) {
-+                native_fit(child);
-+            }
 +            native_box_open(box);
 +            child->Render(info);
 +            native_box_close(child, box);
@@ -11484,7 +11483,7 @@ index 283bb386..dea9e77c 100644
          i += 1;
      }
      m_flags = 0;
-@@ -235,6 +261,9 @@ void ScreenObject::SetFocus(ScreenMgr* mgr, ScreenObject* obj, int index, int fi
+@@ -235,6 +257,9 @@ void ScreenObject::SetFocus(ScreenMgr* mgr, ScreenObject* obj, int index, int fi
          prev->FireEvent(mgr, SE_EVT_FOCUS_LOSE, index, 0);
      }
      m_focus[index] = obj;

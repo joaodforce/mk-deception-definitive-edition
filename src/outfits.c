@@ -146,8 +146,8 @@ static const Step shang_2[] = {
 static const Step jax_1[] = {{0}};
 static const Step jax_2[] = {
     {TOWARDS, 7, 8}, {TOWARDS, 11, 12}, {TOWARDS, 12, 13}, {TOWARDS, 13, 14}, {TOWARDS, 14, 10}, {TOWARDS, 8, 9}, {TOWARDS, 9, 10}, {TOWARDS, 10, 14}, {BETWEEN, 10, 14, {0.062f, 1}},
-    {PLANE, 9, 0, {0, 0.7433f, -0.669f, 0.1739f}}, {HANGS, 2}, {HANGS, 3}, {HANGS, 5}, {HANGS, 6}, {PLANE, 9, 0, {0, 0, 1, 0.18f}}, {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {HANGS, 12}, {HANGS, 13}, {HANGS, 14},
-    {PLANE, 9, 0, {0, 1, 0, -0.13f}}, {HANGS, 10}, {HANGS, 14}, {0}};
+    {PLANE, 9, 0, {0, 0.7433f, -0.669f, 0.1739f}}, {HANGS, 2}, {HANGS, 3}, {HANGS, 5}, {HANGS, 6}, {PLANE, 9, 0, {0, 0, 1, 0.18f}}, {HANGS, 8}, {HANGS, 9}, {HANGS, 12}, {HANGS, 13},
+    {PLANE, 9, 0, {0, 0, 1, 0.21f}}, {HANGS, 10}, {HANGS, 14}, {PLANE, 9, 0, {0, 1, 0, -0.13f}}, {HANGS, 10}, {HANGS, 14}, {0}};
 
 /* ---- which there are ---- */
 

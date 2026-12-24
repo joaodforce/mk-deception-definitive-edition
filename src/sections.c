@@ -134,14 +134,6 @@ void outfit_load_pictures(int handle) {
     File* f = slot->first ? 0 : disc_file(over[0].name);
     if (f && disc_read(f, head, 28 + 16 * 2 * DEADLY_OUTFITS, 16)) put(slot, &over[0], f, head[1], head[2]);
 }
-/* one part of Chess Kombat's file, while another file is the game's current one */
-int chess_section(int handle, const char* name) {
-    extern const MkFileEntry mk_chess_file_table[];
-    const MkFileEntry* e = mk_chess_file_table + 1;
-    File* f = disc_file(mk_chess_file_table->info->name);
-    while (e->info && (e->info->name == 0 || strcmp(e->info->name, name))) e++;
-    return f && e->info && put(get_slot(handle), e->info, f, e->offset, e->size) != 0;
-}
 /* One fighter's part of data/fatalities.ssf, in a slot of its own: the animations into `clips` and the camera's words. How many of those there are, or 0. */
 int fatality_load(int which, AnimScript** clips, int most, const unsigned int** camera) {
     static MkFileInfo info = {"fatalities.ssf", 0, MK_FILE_TYPE_SECTION};
