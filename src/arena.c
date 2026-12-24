@@ -955,7 +955,7 @@ void arena_update(const float eye[4][4]) {
         }
         m->order = s ? s->priority : plug->flags & 0x80000000 ? 0x12 : 0x10;
         m->fades = 0;
-        if (owners[i]->oid == 0xA00A && owners[i]->bone_count > 20) {       /* a fighter as a chess piece is solid, except while he fades */
+        if (owners[i]->oid == 0xA00A && owners[i]->bone_count > 20 || owners[i]->oid == WORN_ON_BOARD) {       /* a fighter as a chess piece is solid, except while he fades */
             for (int k = 0; k < atomic->geometry->matList.numMaterials; k++) m->fades |= atomic->geometry->matList.materials[k]->color.alpha < 255;
             m->order = m->fades ? 0x12 : 0x10;
         }

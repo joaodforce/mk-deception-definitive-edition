@@ -5,7 +5,8 @@
 #include "runtime/mk_obj.h"
 struct PlyrInfo; struct AnimPdata; struct FighterRuntimeData;
 #define IS_FULL_MODEL(object) ((object)->oid == 0xC022 || (object)->oid == 0xA00A)      /* on the tower, on the chess board: no player's fighter */
-enum { FULL_MODEL_SLOT = 0x7E0000, FULL_MODEL_SCRIPT = 20, ONAGA_ANIMATIONS = 9, CHESS_PLACES = 10, FULL_MODEL_PLACES = 20, GORO_ANIMATIONS = 20 /* after the last place */, HAND_RELAXED_OPEN = 7, HAND_FIST = 16 };
+enum { WORN_ON_BOARD = 0xA0FB };       /* the oid of what a chess piece has on him */
+enum { FULL_MODEL_SLOT = 0x7E0000, FULL_MODEL_SCRIPT = 20, ONAGA_ANIMATIONS = 9, CHESS_PLACES = 10, FULL_MODEL_PLACES = 20, GORO_ANIMATIONS = 20 /* after the last place */, WORN_SLOT = 0x7E0050, HAND_RELAXED_OPEN = 7, HAND_FIST = 16 };
 extern unsigned char full_model_bones[32];              /* which bone of a fighter follows each bone of a small model */
 extern struct GroundCollisionEntry full_model_ground_colls[4];
 struct FighterRuntimeData* full_model_load(int place, int character, struct PlyrInfo* wearer);

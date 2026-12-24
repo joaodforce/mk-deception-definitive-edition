@@ -19,6 +19,8 @@
 #include "runtime/mk_fileinfo.h"
 #include "runtime/mk_mem.h"
 #include "runtime/mk_obj.h"
+#include "runtime/mk_pdata.h"
+#include "runtime/utils.h"
 #include "runtime/mk_proc.h"
 #include "runtime/section.h"
 #include "runtime/cstring.h"
@@ -34,6 +36,7 @@ struct GroundCollisionEntry full_model_ground_colls[4] = {
     {16, {0.0f, 0.0f, 0.0f}, 0.3f},
     {-1, {0.0f, 0.0f, 0.0f}, 0.0f},
 };
+extern const char* deadly_worn(const PlyrInfo* who, MkObj* body);
 enum { GORO = 0x1E };
 static AnimScript* goro_animations[96];
 /* What the game knows about the fighter who stands at this place; his files stay in the slots of that place. 0: he is not there */
@@ -52,6 +55,7 @@ FighterRuntimeData* full_model_load(int place, int character, PlyrInfo* wearer) 
         data->primary_script_24 = data->alternate_script_48;
     }
     load_art_section_by_name(FULL_MODEL_SLOT + place, data->primary_art_section);
+    if (deadly_worn(wearer, 0) && data->shared_art_section) load_art_section_by_name(WORN_SLOT + place, data->shared_art_section);
     if (character == GORO) {
         add_anim_section_async(FULL_MODEL_SLOT + GORO_ANIMATIONS, find_section_by_name(second ? data->alternate_animation_section : data->animation_section), goro_animations, 0, 1);
     }
@@ -84,15 +88,45 @@ static void hang_from_parent(MkBone* bone) {
 
 extern AnimPdata* plyr_anim_pdata;
 extern WeaponDefinition* gun_place(const char* name);
-extern const char* deadly_worn(const PlyrPdata* me);
+
+/* A chess piece is hidden and fades, and so does what is on it. */
+typedef struct Worn { MkHdr hdr; MkObj *body, *thing; unsigned int body_life, thing_life; int alpha; } Worn;
+static RpAtomic* weakest(RpAtomic* atomic, void* least) {
+    RpMaterialList* l = &atomic->geometry->matList;
+    for (int i = 0; i < l->numMaterials; i++) if (l->materials[i]->color.alpha < *(int*)least) *(int*)least = l->materials[i]->color.alpha;
+    return atomic;
+}
+static float p_worn(void) {
+    Worn* w = (Worn*)apdata;
+    MkObj *body = MK_HDR_LIVE(w->body, w->body_life), *thing = MK_HDR_LIVE(w->thing, w->thing_life);
+    int alpha = 255;
+    if (body == 0 || thing == 0) return -1;
+    thing->flags.hidden = body->flags.hidden;
+    RpClumpForAllAtomics(body->clumps[0], (RpAtomicCallBack)weakest, &alpha);
+    if (alpha != w->alpha) {
+        RwRGBA colour = {255, 255, 255, alpha};
+        obj_set_color_for_all_materials(thing, &colour);
+        w->alpha = alpha;
+    }
+    return 1;
+}
 
 /* What a fighter from Deadly Alliance has on him besides his clothes: Kung Lao's hat, the gun on Jax's back. */
 static void wears(int place, const char* what) {
     WeaponDefinition* where = what ? gun_place(what) : 0;
-    MkObj* thing = where ? load_weapon_from_slot(native_weapon(where), FULL_MODEL_SLOT + place) : 0;
+    MkObj* thing;
+    if (where == 0) return;
+    thing = load_weapon_from_slot(native_weapon(where), WORN_SLOT + place);
     if (thing == 0) return;
     plyr_aux_weapon_grab(plyr_pdata, thing);
     thing->flags.hidden = 0;
+    if (plyr_obj->oid == 0xA00A) {
+        Worn* w = 0;
+        thing->oid = WORN_ON_BOARD;
+        if (_create_mkproc_generic_tinystack(0x5002, 31, p_worn, sizeof *w, &w) == 0) return;
+        w->body = plyr_obj; w->body_life = plyr_obj->hdr.instance;
+        w->thing = thing; w->thing_life = thing->hdr.instance; w->alpha = 255;
+    }
 }
 
 /* Hair and clothes move, as the fighter's own script says. */
@@ -168,7 +202,7 @@ void full_model_dress(int place, MkObj* object, AnimPdata* animation, FighterRun
         cmdscript_execute(script);
     }
     outfit_dress();
-    if (deadly) wears(place, deadly_worn(wearer));
+    if (deadly) wears(place, deadly_worn(info, object));
     info->pdata = 0;
     active_cmdscript = previous_script;
     plyr_pdata = previous_player;
