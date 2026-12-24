@@ -4,7 +4,9 @@ import struct
 # and pictures of effects, some of them shared by all
 FATALITIES = [('rayden', 1, 1, (), ((23, 'DA_ARC'), (20, 'DA_SPARK'), (24, 'DA_BURNT'), (14, 'DA_BURST'), ('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x7B, 'DA_SMOKE'))), ('scorpion', 1, 5, ((3, 'DA_SKULL'),), ()), ('subzero', 1, 2, ((6, 'DA_SPINE'),), ()), ('limei', 2, 2, (), ()),
               ('blind', 5, 13, ((5, 'DA_EYE'), (6, 'DA_MIND')), ((18, 'DA_AURA'),)), ('drunkenfighter', 3, 1, (), ()), ('shangtsung', 1, 1, ((2, 'DA_BEAM'),), ((21, 'DA_SOUL'), (22, 'DA_SOUL_TAIL'), ('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x70, 'DA_SKINS'))),
-              ('jax', 1, 0, (), (('gameart', 0x70, 'DA_SKINS'),))]
+              ('jax', 1, 0, (), (('gameart', 0x70, 'DA_SKINS'),)),
+              # of these every animation from 33 to 42, and their own pictures and models are with their moves
+              *((name, 10, 0, (), (('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x70, 'DA_SKINS'))) for name in ('kunglao', 'cage', 'sonya'))]
 NUMBERS = 0x7E00
 # their sounds, as (bank, number) in MSLASSET.MS2 and in the order of src/deadly_fatal.c: Raiden's, Sub-Zero's, Scorpion's, Li Mei's, Kenshi's, Bo' Rai Cho's, Shang Tsung's, Jax's
 SOUNDS = [(66, 55), (37, 14), (37, 0), *((37, i) for i in range(15, 20)), (37, 13), *((42, i) for i in range(30, 37)), (39, 0), (39, 30), (39, 31), *((39, i) for i in range(34, 38)),
@@ -25,11 +27,11 @@ def convert(tool, load):                # -> three parts for each: animations, m
         parts = load(file + '.ssf'); clips = tool.members(parts[10][1])[1]; art = tool.members(parts[2][1])[1]
         chosen = [clips[33 + i][1] for i in range(mine)] + [clips[38 + i][1] for i in range(his)]
         if file == 'limei': chosen.append(tool.members(load('misc_anims_list.ssf')[2][1])[1][110][1])       # skids on his back: one that all shared
-        assert all(chosen), file
+        assert all(chosen[:1]) and (mine == 10 or all(chosen)), file
         textures = [x for kind, x in art if kind == 3]; items = []; pictures = []
         for which, name in models:
             first, last = struct.unpack_from('<2i', art[which][1]); items.append((4, name, struct.pack('<2i', len(pictures), len(pictures) + last - first) + tool.chunks(art[which][1][8:])))
             pictures += textures[first:last + 1]
-        out += [(3, tool.section(NUMBERS + 2 * n, [(5, 'DA_FATAL_%d' % i, tool.animation(x)) for i, x in enumerate(chosen)], 16)),
+        out += [(3, tool.section(NUMBERS + 2 * n, [(5, 'DA_FATAL_%d' % i, x and tool.animation(x)) for i, x in enumerate(chosen)], 16)),
                 (1, tool.section(NUMBERS + 2 * n + 1, items + [(3, 'TEXTURE_%d' % i, tool.picture(x)) for i, x in enumerate(pictures)] + [(3, e[-1], tool.picture((shared if len(e) == 3 else art)[e[-2]][1])) for e in effects], 256)), (1, camera(parts[3][1]))]
     return out

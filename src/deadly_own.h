@@ -90,6 +90,7 @@ typedef struct Puffs { const char* picture; int frames; float ticks, size, fades
 void smoke_on(MkObj* obj, int bone, Puffs how);     /* behind a hand or a foot, for so many ticks */
 void cloud_fades(Cloud* c, float by, float least);
 enum { STARTS = 100, HIS_GUN };
+const char* hat_place(const PlyrPdata* me); void hat_to(PlyrPdata* me, MkObj* hat, const char* place), hair(MkObj* obj, int covered);     /* Kung Lao's hat */
 int deadly_moves(int n);                            /* src/deadly_moves.c: whether that call is one of theirs */
 WeaponDefinition* gun_place(const char* name);      /* where something is held, by the name that the fighter's script has for it */
 #endif

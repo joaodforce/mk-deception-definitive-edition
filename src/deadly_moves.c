@@ -53,13 +53,13 @@ static void flies(Tra* t) { v3_x_v_add_v3(&t->at, &t->speed, game_speed); }
 /* ---- Kung Lao's hat ---- */
 
 enum { HAT_AWAY = 100, BRIM = 20 };
-static const char* hat_place(const PlyrPdata* me) { return outfit_look(me->plyr_info) == LOOK_DEADLY_2 ? "hat_head_desc" : "hat_chest_desc"; }     /* in his first outfit it hangs on his back */
+const char* hat_place(const PlyrPdata* me) { return outfit_look(me->plyr_info) == LOOK_DEADLY_2 ? "hat_head_desc" : "hat_chest_desc"; }     /* in his first outfit it hangs on his back */
 static MkObj* hat_of(Tra* t) { return MK_HDR_LIVE(t->thing, t->thing_life); }
 /* The hair under it moves by itself when the hat is gone. */
-static void hair(MkObj* obj, int covered) {
+void hair(MkObj* obj, int covered) {
     for (unsigned int i = 0; i < obj->cloth_bone_count; i++) if ((obj->cloth_bones[i].bone->tag & 0xFFF) == 0x1F) obj->cloth_bones[i].bone->flags.collision_disabled = covered;
 }
-static void hat_to(PlyrPdata* me, MkObj* hat, const char* place) {
+void hat_to(PlyrPdata* me, MkObj* hat, const char* place) {
     PlyrPdata* was = plyr_pdata; plyr_pdata = me;
     WeaponDefinition* d = gun_place(place);
     if (d) {
