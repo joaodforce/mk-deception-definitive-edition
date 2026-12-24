@@ -419,6 +419,7 @@ static void game_view(float vp[4][4], SceneLights* lights, float shape) {
             window[1] = half / away;
         }
     }
+    extern int tour_see(float[4][4], float*); tour_see(eye, &window[1]);
     window[0] = window[1] * shape;
     look_through(eye, window, vp, lights);
     memcpy(viewed, vp, sizeof viewed);

@@ -1,6 +1,7 @@
 /* Loads an arena the way the game does (load_background): the scenery, its data
    table, its lights, and the script that sets the scene. */
 #include "fullmodel.h"
+#include "standins.h"
 #include "runtime/light.h"
 #include "assets.h"
 #include "outfits.h"
@@ -929,7 +930,7 @@ void arena_update(const float eye[4][4]) {
         MksobjPluginData* plug = MK_ATOMIC_PLUGIN(atomic);
         MkSobj* s = plug->sobj;
         pose_mesh(atomic);
-        m->hidden = m->put_away || (atomic->object.flags & 4) == 0 || owners[i]->flags.hidden || owners[i]->oid == 0x900D || owners[i]->oid == 0x5013;     /* one only carries the moving camera, the other is a weapon's reflection in a wet floor, which is not done yet: nothing moves it */
+        m->hidden = m->put_away || (atomic->object.flags & 4) == 0 || owners[i]->flags.hidden || native_replaced(owners[i]) || owners[i]->oid == 0x900D || owners[i]->oid == 0x5013;     /* one only carries the moving camera, the other is a weapon's reflection in a wet floor, which is not done yet: nothing moves it */
         m->flat_shadow = owners[i]->oid == 0x7F00;
         m->sky = owners[i] == g_game_info.sky ? sky_in_haze ? 3 : 1 + in_konquest : 0;
         if (hide_from >= 0 && i >= hide_from && i < hide_to) m->hidden = 1;
@@ -1076,7 +1077,7 @@ void arena_update(const float eye[4][4]) {
     if (!in_konquest) show_glows();
     if (in_konquest) {
         MkObj* hero = konquest_hero();
-        for (int i = 0; i < count; i++) list[i].casts_shadow = hero && owners[i] == hero && list[i].bones;
+        for (int i = 0; i < count; i++) list[i].casts_shadow = hero && owners[i] == (native_standin(hero) ? native_standin(hero) : hero) && list[i].bones;
         if (hero) scene_lights->shadow_floor = hero->ground_colls_y;
     }
     if (table && table->flags70 & 1) scene_lights->shadow_floor = level->ground;
