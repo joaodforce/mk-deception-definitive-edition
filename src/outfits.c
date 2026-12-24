@@ -29,6 +29,7 @@
 #include "scene.h"
 #include "runtime/outlive.h"
 #include "game/pselect.h"
+#include "game/menu.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -634,6 +635,7 @@ static float line_words(const char* says, float x, int side, int shade) {
     return page_words(says, x, LINE, 0.66f, side, shade);
 }
 void outfits_draw(void) {
+    if (native_single && input_second()) return;      /* somebody joins, and the screen goes dark */
     for (int i = 0; i < 2; i++) {
         const PlyrInfo* p = &g_game_info.players[i];
         int user = mode_of_play == 4 && choosing(menu_player + 1) == i ? menu_player + 1 : i + 1;
@@ -650,6 +652,14 @@ void outfits_draw(void) {
             line_words(says, NAME_END[1] + (sign ? 22 : 0), 0, mine ? 235 : 160);
         }
     }
+}
+/* Versus against the computer, with another gamepad lying ready: how its player joins (p_second_joins in pselect.c). */
+void joining_draw(void) {
+    if (!native_single || flow_second() != SECOND_MAY || !input_another() || input_second() || !pointer_on_fighters(1) && !pointer_on_fighters(2)) return;
+    const float x = 320, y = 466;
+    float at = x + (screen_width - 640) / 2;
+    page_words("PLAYER 2: PRESS START", at + 1.2f, y + 1.2f, 0.66f, 1, 0);
+    page_words("PLAYER 2: PRESS START", at, y, 0.66f, 1, 200);
 }
 int outfits_under(float x, float y) {
     int i = choosing(pointer_pad() + 1);

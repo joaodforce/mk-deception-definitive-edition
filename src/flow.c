@@ -203,6 +203,7 @@ void flow_online(int mode, const OnlineRules* r, unsigned int seed, const unsign
     for (int i = 0; i <= 10; i++) { mark_as_unlocked(&p1_profile, 4, i); mark_as_unlocked(&p2_profile, 4, i); }      /* Shujinko's moves */
     give_keys(p1_temp_switch_map, keys[0]); give_keys(p2_temp_switch_map, keys[1]); p1_use_temp_switch_map = p2_use_temp_switch_map = 1;
     mode_of_play = mode == ONLINE_PUZZLE ? 6 : mode == ONLINE_CHESS ? 9 : 1;
+    native_single = 0;
     for (int i = 0; i < 2; i++) { bind_player_to_port(&g_game_info.players[i], i); g_game_info.players[i].player_state = 1; }
     g_game_info.assigned_player_count = 2;
     one_player_ladder_init();
@@ -336,6 +337,8 @@ extern int ok_to_join_in(void), pause_player;
 int flow_second(void) {
     const PlyrInfo* two = &g_game_info.players[1];
     if (together || might_running() || g_game_info.feature_flags.powerbars_locked) return SECOND_NONE;
+    if (native_single && running == p_pselect) return next ? SECOND_NONE : SECOND_MAY;       /* there both sides are player one's until somebody joins */
+    if (mode_of_play == 4) return SECOND_NONE;
     if (two->player_state == 1 || two->player_state == 2) return g_game_info.pads[1].player ? SECOND_HERE : SECOND_WAITS;
     if (two->player_state == 0 && flow_place() == PLACE_FIGHT && !fight_paused() && ok_to_join_in()) return SECOND_MAY;
     return g_game_info.pads[1].player && flow_place() == PLACE_FIGHT ? SECOND_HERE : SECOND_NONE;
