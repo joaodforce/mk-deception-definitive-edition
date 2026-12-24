@@ -1,5 +1,6 @@
 /* Disc files and their sections: the game's interface (mk_hwfile, section.c, asset.c) over the PS2 files in data/.
    Everything is read at once, so nothing here waits. */
+#include "fullmodel.h"
 #include "runtime/plyr_pdata.h"
 #include "runtime/section.h"
 #include "runtime/asset.h"
@@ -421,7 +422,7 @@ MkObj* load_named_model_for_bgnd(const char* name, int type, int see_through) { 
 MkObj* load_named_model_for_player(const char* name, PLYR_NUM player, int type, int flags) {
     extern int fighters_light;
     extern MkObj* plyr_obj;
-    if (plyr_obj && plyr_obj->oid == 0xC022) return 0;      /* the fighters on the arcade tower carry nothing */
+    if (plyr_obj && IS_FULL_MODEL(plyr_obj)) return 0;      /* they carry nothing */
     int slot = player == 0 ? 0x3000A : 0x4000A;
     for (int k = 0; k < 2; k++) {
         Section* s; int i = look(slot + k, name, &s);

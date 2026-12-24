@@ -147,8 +147,9 @@ void main() {
     if (s.mirrors.z != 0 && (facing > 0) != (s.mirrors.z > 0)) discard;
     vec4 t = texture(base, uv);
     vec3 bright = highlight(spot);
-    if (t.a * s.color.a <= 0.0) discard;
-    result = vec4(t.rgb * lighting + min(s.shine.rgb * bright, vec3(1)) * t.a, t.a * s.color.a);
+    float through = s.glare.y < 0.0 ? s.color.a : t.a * s.color.a;       // a solid fighter who fades: the picture's alpha only says where he shines
+    if (through <= 0.0) discard;
+    result = vec4(t.rgb * lighting + min(s.shine.rgb * bright, vec3(1)) * t.a, through);
 #ifdef clear_glow_fragment
     result = light_added(result, result.a, 1.0);
 #endif

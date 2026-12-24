@@ -1,5 +1,6 @@
 /* Loads an arena the way the game does (load_background): the scenery, its data
    table, its lights, and the script that sets the scene. */
+#include "fullmodel.h"
 #include "runtime/light.h"
 #include "assets.h"
 #include "outfits.h"
@@ -953,6 +954,11 @@ void arena_update(const float eye[4][4]) {
             m->opening[3] = eye[3][2] > opening[2];
         }
         m->order = s ? s->priority : plug->flags & 0x80000000 ? 0x12 : 0x10;
+        m->fades = 0;
+        if (owners[i]->oid == 0xA00A && owners[i]->bone_count > 20) {       /* a fighter as a chess piece is solid, except while he fades */
+            for (int k = 0; k < atomic->geometry->matList.numMaterials; k++) m->fades |= atomic->geometry->matList.materials[k]->color.alpha < 255;
+            m->order = m->fades ? 0x12 : 0x10;
+        }
         m->depth_bias = s ? s->z_offset : 0;
         m->no_depth_write = s ? s->flags.bit09_7 : 0;
         m->no_depth_test = s ? s->flags.bit09_6 : 0;
@@ -1056,7 +1062,7 @@ void arena_update(const float eye[4][4]) {
                 m->materials[k].color[2] = material->color.blue / 255.0f * fminf(material->surface.diffuse, 1);
             }
             if (!m->scenery) refresh_material(&m->materials[k], material);
-            if ((owners[i]->oid == 0xC022 || owners[i]->oid == 0x500D || in_konquest) && RpSkinGeometryGetSkin(atomic->geometry)) m->materials[k].hidden = mk_get_specular_material_plugin(material)->flags.bits.hidden != 0;     /* Noob and Smoke share one model; Konquest's people wear parts of one that has every piece of clothing */
+            if ((IS_FULL_MODEL(owners[i]) || owners[i]->oid == 0x500D || in_konquest) && RpSkinGeometryGetSkin(atomic->geometry)) m->materials[k].hidden = mk_get_specular_material_plugin(material)->flags.bits.hidden != 0;     /* Noob and Smoke share one model; Konquest's people wear parts of one that has every piece of clothing */
             if (owners[i]->light_flags & 0x2000) memset(m->materials[k].shine, 0, 12);      /* the ice clones have no highlight */
             if (effects == 5 || effects == 6) RpMatFXMaterialGetUVTransformMatrices(material, &first, &second);
             m->materials[k].slide[0] = first ? first->pos.x : 0; m->materials[k].slide[1] = first ? first->pos.y : 0;

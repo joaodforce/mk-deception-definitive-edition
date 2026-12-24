@@ -25,6 +25,7 @@
 #include "assets.h"
 #include "files.h"
 #include "outfits.h"
+#include "fullmodel.h"
 #include "savefile.h"
 void SDL_free(void* what);
 #include "input.h"
@@ -183,7 +184,7 @@ static int number(int fighter, int look) {      /* in the list above, or -1 */
 static int number_of(const PlyrInfo* p) { return number(p->player_index, outfit_look(p)); }
 /* In his own two outfits of this game Raiden is dark: his lightning is red. */
 int outfit_dark_raiden(int player) { const PlyrInfo* p = &g_game_info.players[player]; return p->player_index == RAIDEN && outfit_look(p) <= LOOK_SECOND; }
-enum { TOWER_SLOT = 0x7E0000, ON_TOWER = 9 };        /* as in ladder.c */
+enum { TOWER_SLOT = FULL_MODEL_SLOT, ON_TOWER = FULL_MODEL_PLACES };
 static PlyrInfo on_tower[ON_TOWER];
 PlyrInfo* outfit_on_tower(int place) { return &on_tower[place]; }
 static int tower_place(const PlyrInfo* p) { return p >= on_tower && p < on_tower + ON_TOWER ? (int)(p - on_tower) : -1; }
