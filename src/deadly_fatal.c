@@ -37,6 +37,7 @@
 #include "runtime/sound.h"
 #include "flames.h"
 #include "files.h"
+#include "outfits.h"
 #include <math.h>
 #include <string.h>
 
@@ -72,12 +73,13 @@ extern void mslBankLoadAsync(void* system, unsigned int flags, char* file, void*
 
 enum { HAND_R = 0x19, HAND_L = 0x18, HEAD = 0x10, CHEST = 9, NECK = 0xD, CLIPS = 18 };
 static AnimScript* clip[CLIPS];         /* first those of who does it, then the victim's */
-static const unsigned int* camera; static int camera_length, reacting;
+static const unsigned int* camera; static int camera_length, reacting, dark;       /* dark: it is the dark Raiden, whose lightning is red */
 static MkProc *victim, *victim_anim_proc; static AnimPdata* victim_anim; static PlyrInfo* victim_info;
 
 int deadly_fatality_load(void) {
     int n = fatality_of(plyr_pdata->character_id);
     memset(clip, 0, sizeof clip);
+    dark = outfit_dark_raiden(plyr_pdata->plyr_num);
     return n >= 0 && (camera_length = fatality_load(n, clip, CLIPS, &camera)) > 0;
 }
 
@@ -229,6 +231,7 @@ static float p_effect(void) {
         } else if (e->kind == BURSTS) { f->speed.y -= 0.002f * game_speed; f->size = 0.25f * (1 + 2 * f->age / 61); f->alpha = 255 * (1 - f->age / 61); }
         else if (e->kind == SMOKE) {
             float left = 1 - f->age / 13; f->r = f->g = left * 150 < 100 ? 100 : (unsigned char)(left * 150); f->b = left * 255 < 100 ? 100 : (unsigned char)(left * 255);
+            if (dark) { unsigned char blue = f->b; f->b = f->r; f->r = blue; }
             f->alpha = 200 * (1 - f->age / 61);
         }
         v3_x_v_add_v3(&f->at, &f->speed, game_speed);
