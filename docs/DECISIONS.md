@@ -342,7 +342,7 @@ These are the game's own code. The menu engine reads the disc's screen files, so
 - **Versus starts against the computer**, and a second player who presses Start on character select takes over the other side. The original's Versus always waits for two.
   - Until then, player one picks both fighters and the arena on the original's practice select screen (`native_single`). After the match comes that screen again.
   - Joining begins the original's screen for two, with player one's box where it was. From then on it is the original's Versus until somebody goes back to the main menu.
-  - If another gamepad is connected, a line under the fighters says that player two can press Start. On the keyboard it is Space, because Enter chooses for player one in every menu.
+  - Player one is whoever opened Versus. A line under the fighters says how the other device joins: Start on a gamepad, Enter (or Space) on the keyboard, as during a fight in the tower. Other buttons on that device still choose for player one, so that one person can change devices; only Start and Enter join. The same holds on the select screens of the tower, Chess Kombat and Puzzle Kombat, where the original's "Press Start button" stands on the second player's side.
   - Nobody can join once the match has begun. That stays the arcade tower's own, where it works as in the original: "Player 2 has entered the tournament".
   - Matches against the computer give no koins. It plays as in the middle of the tower (`get_ladder_position`), and the Kombat difficulty option counts as always.
 - **The first screen, with GameSpy's name on it, can be skipped** with the buttons that skip the films after it. The original shows it for five seconds.

@@ -84,6 +84,7 @@ static Device device[DEVICES] = {[KEYBOARD] = {1, 0, LOOK_KEYS}};
 static bool key_down[SDL_SCANCODE_COUNT], key_tapped[SDL_SCANCODE_COUNT];
 static unsigned int key_means[SDL_SCANCODE_COUNT];
 static int current[2] = {-1, -1};           /* what each player used last */
+static int first = -1;                       /* on Versus' character select: the device player one came with, whatever else is pressed there */
 static Uint64 current_at[2], steps;         /* counted in steps of the game, 60 a second */
 static int listening = -1, heard = HEARD_NOTHING, lost;
 
@@ -280,15 +281,20 @@ void input_step(int together) {
     }
     Device* k = &device[KEYBOARD];
     k->pressed = k->started = 0;
-    for (int i = 1; i < SDL_SCANCODE_COUNT; i++) if (key_tapped[i]) { k->pressed = 1; if (menu ? i == SDL_SCANCODE_SPACE : is_enter(i)) k->started = 1; }     /* in a menu Enter chooses, and that is still player one's */
+    for (int i = 1; i < SDL_SCANCODE_COUNT; i++) if (key_tapped[i]) { k->pressed = 1; if (is_enter(i) || (menu && i == SDL_SCANCODE_SPACE)) k->started = 1; }
 
     int taken = hears(), theirs = 0;
     if (second == SECOND_NONE) for (int i = 0; i < DEVICES; i++) device[i].player = 0;
     if (second == SECOND_NONE) current[1] = -1;
     for (int i = 0; i < DEVICES; i++) theirs += device[i].here && device[i].player == 1;
-    if (!taken && !theirs && second != SECOND_NONE && current[0] >= 0) for (int i = 0; i <= KEYBOARD; i++) {
-        if (!device[i].here || i == current[0] || !(second == SECOND_MAY ? device[i].started : device[i].pressed)) continue;
-        device[i].player = 1; current[1] = i; current_at[1] = steps;
+    /* In a menu any device chooses for player one, and the last one used is current. But who joins there may well try some buttons
+       first, and that must not make theirs player one's: then Start would do nothing, and Enter would choose. */
+    if (second != SECOND_MAY || !menu || theirs) first = -1;
+    else if (first < 0 || !device[first].here) first = current[0];
+    int one = first >= 0 ? first : current[0], joined = -1;
+    if (!taken && !theirs && second != SECOND_NONE && one >= 0) for (int i = 0; i <= KEYBOARD; i++) {
+        if (!device[i].here || i == one || !(second == SECOND_MAY ? device[i].started : device[i].pressed)) continue;
+        device[i].player = 1; current[1] = i; current_at[1] = steps; current[0] = one; joined = i;
         break;
     }
 
@@ -304,7 +310,7 @@ void input_step(int together) {
     if (k->pressed && !taken) used(KEYBOARD);
     for (int i = 1; i < SDL_SCANCODE_COUNT; i++) {
         if (!key_down[i] && !key_tapped[i]) { key_means[i] = 0; continue; }
-        if (key_tapped[i]) key_means[i] = taken ? 0 : key_meaning(i, menu);
+        if (key_tapped[i]) key_means[i] = taken ? 0 : joined == KEYBOARD && is_enter(i) ? PAD_START : key_meaning(i, menu);      /* the Enter that joins chooses nothing yet */
         now[k->player] |= key_means[i];
         key_tapped[i] = false;
     }
@@ -326,8 +332,16 @@ void input_step(int together) {
 }
 unsigned int input_buttons(int player) { return now[player]; }
 int input_second(void) { for (int i = 0; i < DEVICES; i++) if (device[i].here && device[i].player == 1) return 1; return 0; }
-/* Another gamepad lies ready: the one whose Start button lets somebody join. */
-int input_another(void) { for (int i = 0; i < MOST_PADS; i++) if (device[i].here && i != current[0]) return 1; return 0; }
+/* What somebody could join with on Versus' character select: JOIN_ values. A computer always has a keyboard; a phone or a TV may. */
+int input_joins(void) {
+    int one = first >= 0 ? first : current[0], with = 0;
+    if (one < 0) return 0;
+    for (int i = 0; i < MOST_PADS; i++) if (device[i].here && i != one) with |= JOIN_PAD;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    if (!SDL_HasKeyboard()) return with;
+#endif
+    return one == KEYBOARD ? with : with | JOIN_KEYS;
+}
 
 /* Whether a control outside the game's own buttons is free for something else, such as the texture filter. */
 int input_free_key(int scancode) { prepare(); for (int i = 0; i < KEY_DOES; i++) if (chosen.bound[SET_KEYS][i] == scancode) return 0; return listening < 0; }

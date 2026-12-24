@@ -717,13 +717,16 @@ void outfits_draw(void) {
         }
     }
 }
-/* Versus against the computer, with another gamepad lying ready: how its player joins (p_second_joins in pselect.c). */
+/* Versus against the computer, and what player one does not use: how somebody joins with it (p_second_joins in pselect.c). */
 void joining_draw(void) {
-    if (!native_single || flow_second() != SECOND_MAY || !input_another() || input_second() || !pointer_on_fighters(1) && !pointer_on_fighters(2)) return;
+    if (!native_single || flow_second() != SECOND_MAY || input_second() || !pointer_on_fighters(1) && !pointer_on_fighters(2)) return;
+    static const char* const says[] = {0, "PLAYER 2: PRESS START", "PLAYER 2: PRESS ENTER", "PLAYER 2: PRESS START OR ENTER"};
+    const char* line = says[input_joins()];
+    if (line == 0) return;
     const float x = 320, y = 466;
     float at = x + (screen_width - 640) / 2;
-    page_words("PLAYER 2: PRESS START", at + 1.2f, y + 1.2f, 0.66f, 1, 0);
-    page_words("PLAYER 2: PRESS START", at, y, 0.66f, 1, 200);
+    page_words(line, at + 1.2f, y + 1.2f, 0.66f, 1, 0);
+    page_words(line, at, y, 0.66f, 1, 200);
 }
 int outfits_under(float x, float y) {
     int i = choosing(pointer_pad() + 1);

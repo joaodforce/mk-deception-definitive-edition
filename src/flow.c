@@ -340,6 +340,7 @@ int flow_second(void) {
     if (native_single && running == p_pselect) return next ? SECOND_NONE : SECOND_MAY;       /* there both sides are player one's until somebody joins */
     if (mode_of_play == 4) return SECOND_NONE;
     if (two->player_state == 1 || two->player_state == 2) return g_game_info.pads[1].player ? SECOND_HERE : SECOND_WAITS;
+    if (two->player_state == 0 && (running == p_pselect || running == p_bg_pselect || running == p_pz_pselect)) return next ? SECOND_NONE : SECOND_MAY;      /* "Press Start button" stands there on the second player's side */
     if (two->player_state == 0 && flow_place() == PLACE_FIGHT && !fight_paused() && ok_to_join_in()) return SECOND_MAY;
     return g_game_info.pads[1].player && flow_place() == PLACE_FIGHT ? SECOND_HERE : SECOND_NONE;
 }
