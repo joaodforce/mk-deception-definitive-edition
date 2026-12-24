@@ -9883,10 +9883,16 @@ index 2a642cdf..852412bd 100644
      if (msi == 0) {
          return 0;
 diff --git a/src/game/weapon.c b/src/game/weapon.c
-index 67eb1132..65837648 100644
+index 67eb1132..b054db74 100644
 --- a/src/game/weapon.c
 +++ b/src/game/weapon.c
-@@ -233,6 +233,9 @@ void unimpale_victim(PlyrPdata* victim) {
+@@ -230,9 +230,15 @@ void unimpale_victim(PlyrPdata* victim) {
+         &victim->impaled_item_a_secondary);
+     if (item != 0) {
+         item->flags.hidden = 1;
++#ifdef MKD_NATIVE   /* the original leaves it, as if the weapon were still in there */
++        victim->impaled_item_a.obj = 0; victim->impaled_item_a.instance = 0;
++#endif
          mkobj_zero_bone_rots(item);
          attacker = victim->his_plyr_pdata;
          slots = attacker->mirror_slots;
@@ -9896,7 +9902,13 @@ index 67eb1132..65837648 100644
          if (slots != 0) {
              attach = item->weapon_definition;
              plyr_obj_item_grab(
-@@ -251,6 +254,9 @@ void unimpale_victim(PlyrPdata* victim) {
+@@ -248,9 +254,15 @@ void unimpale_victim(PlyrPdata* victim) {
+         &victim->impaled_item_b_secondary);
+     if (item != 0) {
+         item->flags.hidden = 1;
++#ifdef MKD_NATIVE   /* the original leaves it, as if the weapon were still in there */
++        victim->impaled_item_b.obj = 0; victim->impaled_item_b.instance = 0;
++#endif
          mkobj_zero_bone_rots(item);
          attacker = victim->his_plyr_pdata;
          slots = attacker->mirror_slots;
@@ -9906,7 +9918,7 @@ index 67eb1132..65837648 100644
          if (slots != 0) {
              attach = item->weapon_definition;
              if (attach != 0) {
-@@ -314,6 +320,11 @@ void player_impale(MkObj* weapon, MkObj* second_weapon) {
+@@ -314,6 +326,11 @@ void player_impale(MkObj* weapon, MkObj* second_weapon) {
      }
  
      plyr_weapon_trail_hide(plyr_pdata->mirror_slots);
@@ -11351,7 +11363,7 @@ index 65b3a807..7c91bc75 100644
 +}
 +#endif
 diff --git a/src/runtime/mk_obj.c b/src/runtime/mk_obj.c
-index f0a5710e..5871313c 100644
+index f0a5710e..b2eb5861 100644
 --- a/src/runtime/mk_obj.c
 +++ b/src/runtime/mk_obj.c
 @@ -433,12 +433,31 @@ void obj_get_ang_vel(MkObj* obj, Vec* out) {
@@ -11431,7 +11443,36 @@ index f0a5710e..5871313c 100644
      if (get_player_number(obj) == 0) {
          if (g_game_info.plyr0.pdata->sidekick_active != 0) {
              return 0x400;
-@@ -3597,9 +3627,9 @@ MkObj* obj_sever_limb(
+@@ -3421,6 +3451,18 @@ static void _move_bones_from_obj_to_limbobj(
+ 
+ 
+ 
++#ifdef MKD_NATIVE
++/* Deadly Alliance's models, and Deception's own unfinished ones, are of one piece: only their first bone names a limb. */
++static int in_one_piece(const MkObj* obj) {
++    unsigned int i;
++    for (i = 0; i < obj->bone_count; i++) {
++        const MkBone* bone = obj->bones[i];
++        if (bone != 0 && bone->parent_matrix != 0 && bone->limb_id >= 0 && bone->limb_id != 13 && bone->limb_id != 15) return 0;
++    }
++    return 1;
++}
++#endif
++
+ MkObj* obj_sever_limb(
+     MkObj* obj, int limb, Vec* limb_velocities, int include_children) {
+     MkObj* source;
+@@ -3452,6 +3494,9 @@ MkObj* obj_sever_limb(
+     unsigned int i;
+ 
+     source = obj;
++#ifdef MKD_NATIVE
++    if (in_one_piece(source)) return 0;
++#endif
+     player = 0;
+     if (source->oid == 0x1001) {
+         player = &g_game_info.plyr0;
+@@ -3597,9 +3642,9 @@ MkObj* obj_sever_limb(
                      "ARMCHAIN", player->plyr_num,
                      severed_type, 0);
                  if (chain != 0) {
@@ -11443,7 +11484,7 @@ index f0a5710e..5871313c 100644
                      };
                      ClothInitEntry chain_cloth[6] = {
                          {0x0C, 0.25f, 0.5f, 0.7f, 0.0f, 0.0f, 0.0f, 0.0f,
-@@ -3724,7 +3754,7 @@ static void xfer_bone_tree_from_obj_to_limb_obj(int bone_index, MkBone *parent,
+@@ -3724,7 +3769,7 @@ static void xfer_bone_tree_from_obj_to_limb_obj(int bone_index, MkBone *parent,
  
  static inline void scan_tree_to_xfer_bone_tree_from_obj_to_limb_obj(
      MkObj* source_arg, MkObj* limb_arg, int limb_id) {
@@ -11452,7 +11493,7 @@ index f0a5710e..5871313c 100644
      unsigned int count;
      MkBone* bone;
      unsigned int read_index;
-@@ -3950,12 +3980,21 @@ MkPtr* insert_particle_mkobj(MkObj* obj) {
+@@ -3950,12 +3995,21 @@ MkPtr* insert_particle_mkobj(MkObj* obj) {
      return mk_insert(&obj->hdr, &particle_mkobj_list);
  }
  
