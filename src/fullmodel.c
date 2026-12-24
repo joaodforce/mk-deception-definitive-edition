@@ -20,6 +20,7 @@
 #include "runtime/mk_mem.h"
 #include "runtime/mk_obj.h"
 #include "runtime/mk_pdata.h"
+#define random game_random      /* the system has one too */
 #include "runtime/utils.h"
 #include "runtime/mk_proc.h"
 #include "runtime/section.h"

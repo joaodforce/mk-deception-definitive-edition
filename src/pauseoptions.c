@@ -16,21 +16,22 @@
 #include <string.h>
 
 extern void menu_sound(int sound), sound_setting(int which, float volume), sound_through_pause(int on);
-extern int pause_player;
+extern int pause_player, mode_of_play;
 
 enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
-enum { LIST = -1, KOMBAT, AUDIO, VIDEO };
-enum { BLACKS = 11, CRT, FILTER, HDR, ROWS, ROW = 22, TOP = 121, WIDE = 330 };
+enum { LIST = -1, KOMBAT, KONQUEST, AUDIO, VIDEO };       /* also their places in rows[] */
+enum { BLACKS = 12, CRT, FILTER, HDR, WAYPOINTS, TREASURE, GATE_ROW, ROWS, ROW = 22, TOP = 121, WIDE = 330 };
 static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
-    {"KOMBAT", LIST, TOPIC, KOMBAT}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
+    {"KOMBAT", LIST, TOPIC, KOMBAT}, {"KONQUEST", LIST, TOPIC, KONQUEST}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
     {"BLOOD LEVEL", KOMBAT, BLOOD}, {"DARK FATALITIES", KOMBAT, RULE},
     {"GAME MUSIC", AUDIO, VOLUME, 0}, {"ENVIRONMENT", AUDIO, VOLUME, 1}, {"ANNOUNCER", AUDIO, VOLUME, 2}, {"EFFECTS", AUDIO, VOLUME, 3}, {"SPEECH", AUDIO, VOLUME, 4},
-    [BLACKS] = {"DEEP BLACKS", VIDEO, SWITCH}, [CRT] = {"CRT LOOK", VIDEO, STEPS}, [FILTER] = {"TEXTURE FILTER", VIDEO, SWITCH}, [HDR] = {"HDR", VIDEO, SWITCH}};
+    [BLACKS] = {"DEEP BLACKS", VIDEO, SWITCH}, [CRT] = {"CRT LOOK", VIDEO, STEPS}, [FILTER] = {"TEXTURE FILTER", VIDEO, SWITCH}, [HDR] = {"HDR", VIDEO, SWITCH},
+    [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH}};
 static int open, topic, row, closing, changed, repeat;
 static unsigned int before;
 
 /* Without blood there are no fatalities: that is for the menu before the fight. */
-static int offered(int r) { return rows[r].kind == RULE || rows[r].kind == PAGE ? !online_on() : rows[r].kind == BLOOD ? !online_on() && game_settings.blood_level > 0 : 1; }
+static int offered(int r) { return rows[r].in == KONQUEST ? mode_of_play == 7 : rows[r].kind == RULE || rows[r].kind == PAGE ? !online_on() : rows[r].kind == BLOOD ? !online_on() && game_settings.blood_level > 0 : 1; }
 static int there(int r) {
     if (rows[r].in != topic || rows[r].kind != TOPIC) return rows[r].in == topic && offered(r);
     for (int i = 0; i < ROWS; i++) if (rows[i].in == rows[r].id && offered(i)) return 1;
@@ -51,6 +52,9 @@ static int value(int r) {
     case FILTER: return get_texture_filter();
     case HDR: return (game_settings.extras & EXTRA_HDR) != 0;
     case BLACKS: return (game_settings.extras & EXTRA_DEEP_BLACKS) != 0;
+    case WAYPOINTS: return !(game_settings.extras & EXTRA_NO_WAYPOINTS);
+    case TREASURE: return !(game_settings.extras & EXTRA_NO_TREASURE);
+    case GATE_ROW: return !(game_settings.extras & EXTRA_NO_GATE);
     default: return !game_settings.lit_finishers;
     }
 }
@@ -69,6 +73,11 @@ static void set(int r, int v) {
         game_settings.extras = v ? game_settings.extras | EXTRA_HDR : game_settings.extras & ~EXTRA_HDR;
         break;
     case BLACKS: game_settings.extras = v ? game_settings.extras | EXTRA_DEEP_BLACKS : game_settings.extras & ~EXTRA_DEEP_BLACKS; break;
+    case WAYPOINTS: case TREASURE: case GATE_ROW: {
+        int off = r == WAYPOINTS ? EXTRA_NO_WAYPOINTS : r == TREASURE ? EXTRA_NO_TREASURE : EXTRA_NO_GATE;
+        game_settings.extras = v ? game_settings.extras & ~off : game_settings.extras | off;
+        break;
+    }
     default: game_settings.lit_finishers = !v; break;
     }
 }
