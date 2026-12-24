@@ -43,6 +43,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
 #include "runtime/plyr_pdata.h"
 
 enum { JAX = 33, SHANG_TSUNG = 40, NONE = 0xFFFFFFFF, TOWARDS = 0x80000001, AWAY, UP, DOWN, OWN_SCRIPT = 0x03000000 };
@@ -107,6 +108,12 @@ static void noise(int old) {                        /* a sound by its number in 
     static const unsigned char jax[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 16, 17, 18, 20, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}, shang[] = {0, 1, 2, 10, 11, 12, 13, 14, 15, 16, 17};
     if (old >= 99 && old < 124) heard(JAX_SOUNDS + jax[old - 99], 3, 1);
     else if (old >= 309 && old < 320) heard(SHANG_SOUNDS + shang[old - 309], 3, 1);
+}
+typedef struct Later { MkHdr hdr; int sound; } Later;
+static float p_noise_later(void) { noise(((Later*)pdata_of_proc(aproc))->sound); return -1; }
+static void noise_later(int old, int ticks) {
+    Later* l = 0; MkProc* p = ticks ? _create_mkproc_generic_tinystack(0xA03A, 0x27, p_noise_later, sizeof *l, &l) : 0;
+    if (p && l) { l->sound = old; p->sleep_ticks = ticks; } else noise(old);
 }
 /* Deception asks for a shout by its number, one of 92 that stand in groups: the first and last of each, then what Deadly Alliance has for it. */
 static const unsigned char shouts[][8] = {
@@ -464,8 +471,8 @@ static void gun_to(const char* place) {
 }
 static void gun_start(void) { WeaponDefinition* d = gun_place("mkda_jax_gun_back_desc"); if (d) load_aux_weapon(d); }
 
-enum { ROUNDS = 10, SHELLS = 24 };
-typedef struct Fire { MkHdr hdr; PlyrPdata* me; MkObj *gun, *obj; unsigned int gun_life, obj_life; int ticks; Cloud flash, round, shell; Flame a[1], b[ROUNDS], c[SHELLS]; } Fire;
+enum { ROUNDS = 10, SHELLS = 24, RESTS = 1000 };
+typedef struct Fire { MkHdr hdr; PlyrPdata* me; MkObj *gun, *obj; unsigned int gun_life, obj_life; int ticks, round_number; Cloud flash, round, shell; Flame a[1], b[ROUNDS], c[SHELLS]; } Fire;
 static float p_gun_fires(void) {
     Fire* f = (Fire*)pdata_of_proc(aproc);
     if (MK_HDR_LIVE(f->gun, f->gun_life) == 0 || MK_HDR_LIVE(f->obj, f->obj_life) == 0) return -1;
@@ -477,22 +484,29 @@ static float p_gun_fires(void) {
         Flame* k = flame(&f->flash, at, 1, 100); k->age = f->ticks % 4; k->angle = 0;
         if (f->ticks % 2 == 0) { k = flame(&f->round, at, 0.085f, 15); k->at.y += offset.y > 0 ? -0.1f : 0.1f; scale_v3(&k->speed, &way, 0.8f + frand(1)); }
         if (f->ticks % 4 == 0) {
-            float a = turn + 3.14159f + sfrand(0.25f), fast = 0.04f + frand(0.02f);
-            k = flame(&f->shell, at, 0.1f, 60); v3_x_v_add_v3(&k->at, &way, -0.8f);
-            uv_from_angle_y(&k->speed, a); scale_v3(&k->speed, &k->speed, fast); k->speed.y = 0.025f + frand(0.02f);
+            float a = 3.14159f - turn + sfrand(0.25f);          /* out of the gun's side */
+            k = flame(&f->shell, f->gun->pos.value, 0.1f, 60); k->age = 1;
+            k->speed = (Vec){gxMathCos(a) * (0.04f + frand(0.02f)), 0, gxMathSin(a) * (0.025f + frand(0.02f))};
         }
     }
+    /* The shells jump lower each time, and stay where they come to rest until the round ends. */
     for (int i = 0; i < f->shell.count; i++) {
-        Flame* k = &f->shell.flame[i]; k->speed.y -= 0.005f * game_speed;
-        if (k->at.y < g_game_info.ground_height + 0.02f && k->speed.y < 0) { k->at.y = g_game_info.ground_height + 0.02f; k->speed.y *= -0.4f; k->speed.x *= 0.6f; k->speed.z *= 0.6f; }
+        Flame* k = &f->shell.flame[i]; float floor = g_game_info.ground_height + 0.02f;
+        if (k->life == RESTS) continue;
+        if (k->at.y > floor || k->speed.y > 0) k->speed.y -= 0.005f * game_speed;
+        else {
+            k->age += game_speed; k->speed.y = fabsf(k->speed.y * powf(0.7f, k->age));
+            if (k->speed.y < 0.001f) { k->life = RESTS; k->at.y = floor; k->speed = (Vec){0, 0, 0}; continue; }
+        }
+        v3_x_v_add_v3(&k->at, &k->speed, game_speed);
     }
-    cloud_tick(&f->round); cloud_tick(&f->shell);
-    return firing || f->round.count || f->shell.count ? 1 : -1;
+    cloud_tick(&f->round);
+    return firing || f->round.count || (f->shell.count && f->round_number == g_game_info.pselect.round_number) ? 1 : -1;
 }
 static void gun_fires(void) {
     Fire* f = 0; MkProc* p = _create_mkproc_generic_tinystack(0xA037, 0x1F, p_gun_fires, sizeof *f, &f);
     if (p == 0 || f == 0) return;
-    f->me = plyr_pdata; f->gun = gun(); f->gun_life = f->gun->hdr.instance; f->obj = plyr_obj; f->obj_life = plyr_obj->hdr.instance; f->ticks = 0;
+    f->me = plyr_pdata; f->gun = gun(); f->gun_life = f->gun->hdr.instance; f->obj = plyr_obj; f->obj_life = plyr_obj->hdr.instance; f->ticks = 0; f->round_number = g_game_info.pselect.round_number;
     cloud_start(&f->hdr, &f->flash, f->a, 1, "MUZZLEFLASH", 64, 32, 4, 1, -2000);
     cloud_start(&f->hdr, &f->round, f->b, ROUNDS, "TRACER", 0, 0, 1, 1, -2000);
     cloud_start(&f->hdr, &f->shell, f->c, SHELLS, "BULLETSHELL", 0, 0, 1, 1, -2000);
@@ -536,10 +550,70 @@ static float x_gun(void) {
     return to_stance(15);
 }
 
+/* ---- his punch into the ground: a trail behind the fist, and two rings that run over the floor ---- */
+
+enum { FIST = 0x1A, TRAIL = 32, PUNCH_TRAIL = 2005, PUNCH_RING };
+typedef struct Trail { MkHdr hdr; MkObj* obj; unsigned int life; int ticks; Vec was; Cloud cloud; Flame flames[TRAIL]; } Trail;
+static float p_trail(void) {
+    Trail* t = (Trail*)pdata_of_proc(aproc); Vec at;
+    if (MK_HDR_LIVE(t->obj, t->life) == 0) return -1;
+    get_bone_world_pos(t->obj, FIST, &at);
+    if (t->ticks < 35) for (int i = 0; i < 3; i++) { Vec by; interp_v3(&by, &at, &t->was, i / 3.0f); flame(&t->cloud, by, 0.8f, 10)->alpha = 100; }
+    for (int i = 0; i < t->cloud.count; i++) { Flame* f = &t->cloud.flame[i]; if (f->age >= 8) f->size = 0.6f; if (f->age >= 9) f->alpha = 70; }
+    t->was = at; t->ticks++;
+    cloud_tick(&t->cloud);
+    return t->ticks < 35 || t->cloud.count ? 1 : -1;
+}
+static void punch_trail(void) {
+    Trail* t = 0; MkProc* p = _create_mkproc_generic_tinystack(0xA038, 0x1F, p_trail, sizeof *t, &t);
+    if (p == 0 || t == 0) return;
+    t->obj = plyr_obj; t->life = plyr_obj->hdr.instance; t->ticks = 0; get_bone_world_pos(plyr_obj, FIST, &t->was);
+    cloud_start(&t->hdr, &t->cloud, t->flames, TRAIL, "DA_JAXBLASTTAIL", 0, 0, 1, 1, -2000);
+}
+typedef struct Ring { MkHdr hdr; MkObj *obj, *model; unsigned int life, model_life; float ticks, most; int fades, again; } Ring;
+static void punch_ring(MkObj* obj, int first);
+static float p_ring(void) {
+    Ring* r = (Ring*)pdata_of_proc(aproc); float size = r->ticks * 0.2f;
+    if (MK_HDR_LIVE(r->model, r->model_life) == 0) return -1;
+    if (size > r->most || MK_HDR_LIVE(r->obj, r->life) == 0) { r->model->hdr.typed_vtbl->destroy(&r->model->hdr); return -1; }
+    if (size >= 2.5f) {
+        if (r->again) { r->again = 0; punch_ring(r->obj, 0); }
+        int left = 255 - r->fades++ * (255 / (int)((r->most - 2.5f) / 0.2f)); RwRGBA colour = {255, 255, 255, left < 0 ? 0 : left};
+        obj_set_color_for_all_materials(r->model, &colour);
+    }
+    r->model->scale.x = r->model->scale.z = size;
+    r->ticks += game_speed;
+    return 1;
+}
+static void punch_ring(MkObj* obj, int first) {
+    Ring* r = 0; MkObj* model = load_named_model_for_player("DA_JAXBLAST", obj->hdr.instance == g_game_info.plyr0.pdata->his_obj->hdr.instance, 0x600B, 0);
+    if (model == 0) return;
+    MkProc* p = _create_mkproc_generic_nostack(0xA039, 0x1C, p_ring, sizeof *r, &r);
+    if (p == 0 || r == 0) { model->hdr.typed_vtbl->destroy(&model->hdr); return; }
+    r->obj = obj; r->life = obj->hdr.instance; r->model = model; r->model_life = model->hdr.instance; r->ticks = 6; r->most = first ? 6 : 4; r->fades = 0; r->again = first;
+    get_bone_world_pos(obj, FIST, &model->pos.value); model->pos.value.y = g_game_info.ground_height + 0.01f;
+    model->flags.scale_active = 1; model->scale = (Vec){1, 1, 1};
+    insert_fgnd_mkobj(model); mk_insert(&model->hdr, &p->pdata_list_b);
+}
+
+/* ---- what Jax says as he fights ---- */
+
+static void jax_says(int n) {
+    if (plyr_pdata->character_id != JAX) return;
+    int chance = randu0(100), line = 0, wait = 0;
+    if (n == 38) { static const unsigned char any[] = {114, 118, 116, 121, 123}; line = any[randu0(5)]; }
+    else if (n == 39) line = chance < 30 ? 119 : 0;
+    else if (n == 40) line = chance < 40 ? 116 : chance < 75 ? 122 : 0;
+    else if (n == 41) { line = chance < 50 ? 117 : chance < 80 ? 116 : 0; wait = 15; }
+    else if (his_pdata->character_id == JAX) { line = chance < 40 ? 120 : chance < 70 ? 123 : 112; wait = 10; }
+    if (line) noise_later(line, wait);
+}
+
 /* What the scripts call by a number, in the places that Deception left empty. */
 void deadly_call(int n) {
     if (n == 14) fireballs_close(); else if (n == 15) fireballs_go(); else if (n == 31) forward_zap(); else if (n == 32) fireballs_far();
-    else if (n == 45) gun_start(); else if (n == 47) soul_steal(); else if (n >= 1000) noise(n - 1000);
+    else if (n >= 38 && n <= 42) jax_says(n); else if (n == 45) gun_start();  else if (n == 47) soul_steal(); 
+    else if (n == PUNCH_TRAIL) punch_trail(); else if (n == PUNCH_RING) punch_ring(plyr_obj, 1); else if (n >= 1000) noise(n - 1000);
 }
 
 void deadly_says(int which) { heard(NAMES + which, which == 2 ? 3 : 4, 1); }

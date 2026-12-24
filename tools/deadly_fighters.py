@@ -127,8 +127,8 @@ class Convert:
                 elif 99 <= a[0] < 124 or 309 <= a[0] < 320: f, a = '_ejb_call', [1000 + a[0]]     # one of their own
                 else: continue
             elif f == '_player_impale': f, a = '_ejb_call', [25]           # with the weapon in the fighter's hand; where it goes in is in the weapon's data
-            elif f == '_ejb_call' and 38 <= a[0] <= 42: continue      # what Jax says in his ending
             elif f == '_exit_4': f = '_exit_6'; a = [a[0], a[1], a[1], a[1], a[2], a[3]]
+            elif f == '_nick_function' and a[0] in (5, 6): f, a = '_ejb_call', [2000 + a[0]]       # the trail and the rings of Jax's punch into the ground
             elif f in ('_nick_function', '_jmt_call'): continue
             elif f == '_attack_to_frame_x': pass
             if f == '_attack_to_frame_x': hits = 0
