@@ -64,7 +64,7 @@ def animation(x):
     return b'MKA\3' + x[4:32] + bytes(16) + x[32:44] + tracks + x[44 + 12 * n:]
 
 # ---- sounds, as in tools/sounds.py ----
-def sounds(b, wanted):
+def sounds(b, wanted, must=0):
     count, = struct.unpack_from('<I', b, 4); T = {}
     for i in range(count): t = struct.unpack_from('<3I', b, 24 + 12 * i); T.setdefault(t[0], t)
     W, S, C, ids, data, number = [], [], [], [], b'', {}
@@ -74,7 +74,9 @@ def sounds(b, wanted):
         assert ver == 6
         many = [struct.unpack_from('<I', d, lists + 8 * i)[0] for i in range(ns)]     # commands of each sound, one sound after the other
         which = struct.unpack_from('<%dH' % ni, d, table)[cue] if cue < ni else 0
-        if which == 0: ids.append(0); continue
+        if which == 0:
+            if must: stop('there is no sound %d in bank %d' % (cue, bank))
+            ids.append(0); continue
         n = many[which - 1]; first = sum(many[:which - 1]); S.append(struct.pack('<2I', len(C), n)); ids.append(len(S))
         for k in range(first, first + n):
             name, kind, flags, repeat, delay, length, target, _, volume, pan, pitch, _ = struct.unpack_from('<ibBh4i2h2i', d, commands + 36 * k)
@@ -258,7 +260,7 @@ def main():
     os.makedirs(R + 'data/sound', exist_ok=True); assets = iso.read(*iso.find('SNDSPS2/MSLASSET.MS2'))
     for name, wanted in (('tymight', [(98, i) for i in range(52)] + [(1, 40), (1, 41), (66, 201)]), ('tysight', [(99, i) for i in range(14)] + [(1, 45), (1, 46), (1, 47), (1, 48), (66, 201)]),
                          ('lightning', [(37, i) for i in range(1, 5)]), ('fatalities', deadly_fatalities.SOUNDS), *((stage['file'][:-4], stage['sounds']) for stage in STAGES)):
-        open(R + f'data/sound/{name}.bank', 'wb').write(sounds(assets, wanted))
+        open(R + f'data/sound/{name}.bank', 'wb').write(sounds(assets, wanted, name == 'fatalities'))
     print('Deadly Alliance: Test Your Might, Test Your Sight, fifteen stages, sixteen outfits and eight fatalities are in')
 
 if __name__ == '__main__': main()

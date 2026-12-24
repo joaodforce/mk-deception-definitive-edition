@@ -25,6 +25,8 @@
 #include "assets.h"
 #include "files.h"
 #include "outfits.h"
+#include "savefile.h"
+void SDL_free(void* what);
 #include "input.h"
 #include "scene.h"
 #include "runtime/outlive.h"
@@ -195,6 +197,29 @@ int outfit_open(int fighter, int look) {
     if (look <= LOOK_SECOND) return !is_char_locked(fighter, look);
     return number(fighter, look) >= 0;
 }
+/* Each player's last outfit of every fighter, kept on this device. Online it is left out: both computers must come to the same. */
+enum { FIGHTERS = 64 };
+static OUTLIVES unsigned char usual[2][FIGHTERS];
+static OUTLIVES int usual_read;
+static int usual_place(int player, int fighter) {
+    if (player < 0 || player > 1 || fighter < 0 || fighter >= FIGHTERS || flow_together()) return 0;
+    if (!usual_read) {
+        size_t n = 0; void* was = save_beside_read("outfits", &n);
+        usual_read = 1;
+        if (was && n == sizeof usual) memcpy(usual, was, n);
+        SDL_free(was);
+    }
+    return 1;
+}
+int outfit_usual(int player, int fighter) {
+    int look = usual_place(player, fighter) ? usual[player][fighter] : LOOK_FIRST;
+    return look < LOOKS && outfit_open(fighter, look) ? look : LOOK_FIRST;
+}
+void outfit_used(int player, int fighter, int look) {
+    if (!usual_place(player, fighter) || usual[player][fighter] == look) return;
+    usual[player][fighter] = (unsigned char)look;
+    save_beside_write("outfits", usual, sizeof usual);
+}
 const char* outfit_name(int fighter, int look) {
     if (deadly_fighter(fighter)) return look == LOOK_FIRST ? "OUTFIT 1" : "OUTFIT 2";
     if (look <= LOOK_SECOND && number(fighter, LOOK_DEADLY_1) < 0 && number(fighter, LOOK_MONSTER) < 0) return look ? "OUTFIT 2" : "OUTFIT 1";
@@ -313,6 +338,12 @@ static int dressing;
 /* Whether the fighter whose turn it is has other cloth than the game's scripts set up. */
 int outfit_other_cloth(void) {
     return !dressing && plyr_obj && plyr_pdata && plyr_pdata->plyr_info && plyr_obj == plyr_pdata->plyr_info->mirror_a && number_of(plyr_pdata->plyr_info) >= 0;
+}
+
+int outfit_from_deadly(const MkObj* body) {
+    const PlyrInfo* p[2] = {&g_game_info.plyr0, &g_game_info.plyr1};
+    for (int i = 0; i < 2; i++) if (body && p[i]->mirror_a == body) return number_of(p[i]) >= 0 && outfit_look(p[i]) != LOOK_MONSTER;
+    return 0;
 }
 
 static void near(int piece, float bias) {

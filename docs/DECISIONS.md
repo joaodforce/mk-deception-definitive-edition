@@ -494,11 +494,17 @@ One button on the character select, square or X, changes the outfit of the fight
 - **From Deadly Alliance** come both outfits of Raiden, Scorpion, Sub-Zero, Li Mei, Kenshi and Bo' Rai Cho. `tools/deadly_outfits.py` brings them into the shape Deception's have and writes `data/outfits.ssf`. The fighter's own file is still loaded, for the weapons, wounds and movements; the outfit goes on top of it, where things are looked for by name first (`src/sections.c`).
 - **Limbs.** In Deception's models each part that can come off is a small skeleton of its own. Deadly Alliance's have one for the whole body, so the tool cuts it up in the same fifteen places, and the cut ends come from the fighter's own outfit.
 - **Loose cloth** hangs as that game's program sets it up. `src/outfits.c` has those steps as tables.
+- **Cloth on a body that comes apart.** Skirts and robes that hang from the hips go with the upper body, or an empty bell of cloth would stay behind. When a part comes off, its cloth keeps the folds it had. Deception's own outfits stiffen into their first shape there, as in the original.
 - **Effects.** The fire on Scorpion's skull, the lightning about Raiden with its crackle, and the mist behind Sub-Zero's arms are that game's.
 - **Faces** move as that game moves them, since each head has bones of its own for it. With Deception's movements the burning skull's jaw hung open.
 - **The same outfit twice:** the second player gets its other colours, as in both games.
+- **Remembered.** Each player's last choice for each fighter is kept in a small file beside the profiles, also after closing the game. It counts once the fighter is chosen. Online it is left out.
 - **The Monster** is in Deception itself: `freak.ssf`, a skin of Scorpion's that can otherwise not be chosen. It is there without the other disc. No disc has a picture of him for the character select, so `tools/stage_pictures.py` takes one with the game.
 - **Not locked.** Deadly Alliance's outfits and the Monster are there from the start. Deception's second ones still come from the Krypt.
+
+### Sharper faces on the character select
+
+The small faces are 62 by 46 pixels. Chess Kombat has larger portraits of everyone, and for eleven fighters they are the same painting: Dairou, Havik, Jade, Kabal, Kira, Kobra, Li Mei, Noob-Smoke, Raiden, Shujinko and Tanya. `src/faces.c` lays those exactly over the small face, which keeps its framing and background. The other fifteen are painted in another pose there, so they keep their original faces.
 
 ### Deadly Alliance's fighters
 
@@ -506,6 +512,7 @@ Jax and Shang Tsung, who are not in Deception, come from the same disc. They kee
 
 - **Breaker** is the one thing they gain from Deception. Weapon impalement and the reversal, which Deception dropped, work for them.
 - **The select screen** is wider, so that both have a cell of their own and the button for the stage stays free. The added part is built from the pieces of the screen itself; nothing is stretched.
+- **Their faces there** are cut from the large pictures that game has of them, because its small ones are only 52 pixels wide.
 - **Yellow style names.** The name of their fighting style in the fight keeps the lettering it has in Deadly Alliance: yellow, or silver for a weapon. If one fighter ever comes in both games' versions, this can tell them apart.
 - **REVERSAL.** The word slides in as it does there.
 - **No hara-kiri without one.** The computer does not try to finish itself with a fighter who has none. That also goes for Deception's own bosses, who fell over instead.

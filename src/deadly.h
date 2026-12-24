@@ -19,6 +19,7 @@ void deadly_caught(void);                               /* the running fighter h
 /* on the character select */
 enum { DEADLY_NAME = 0x20000 };                         /* in place of a sound's number there: deadly_says */
 struct RwTexture; struct RwTexture* deadly_picture(int slot, const char* name);     /* one of theirs as the select screen shows it; 0: not theirs */
+struct RwTexture* sharp_face(int slot, const char* name);          /* a face on the character select from a larger painting; 0: there is none (src/faces.c) */
 /* the fatalities of the fighters who are in both games: src/deadly_fatal.c */
 enum { THIRD_FATALITY = 4, FATALITY_SLOT = 0x7E00 };    /* what g_game_info.field_200 is during one; where src/sections.c has its files */
 struct AnimScript; struct MkProc; struct AnimPdata; struct PlyrInfo;

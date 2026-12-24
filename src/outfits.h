@@ -12,11 +12,14 @@ int outfit_look(const struct PlyrInfo* p);
 void outfit_put_on(struct PlyrInfo* p, int look);
 int outfit_open(int fighter, int look);                 /* whether it is there and not locked */
 const char* outfit_name(int fighter, int look);
+int outfit_usual(int player, int fighter);              /* the look that this player last fought in as this one */
+void outfit_used(int player, int fighter, int look);
 struct FighterRuntimeData* outfit_data(struct FighterRuntimeData* data, const struct PlyrInfo* p);
 struct PlyrInfo* outfit_on_tower(int place);            /* who stands there on the arcade tower, 0 to 8 (ladder.c) */
 int outfit_section(int slot);                           /* what goes in this slot over the fighter's own file: of data/outfits.ssf, from 2 * DEADLY_OUTFITS on of data/freak.ssf, or -1 */
 void outfit_wounds(struct RpClump* clump, struct RpClump* own);
 int outfit_other_cloth(void);
+struct MkObj; int outfit_from_deadly(const struct MkObj* body);      /* whether this is a player in clothes from Deadly Alliance */
 void outfit_dress(void);
 void outfit_faces(struct PlyrPdata* p);
 struct RwTexture; struct RwTexture* outfit_picture(int fighter, int look);       /* for the character select, as large as the disc's own */
@@ -24,7 +27,7 @@ void outfit_load_pictures(int slot);
 void outfits_draw(void);
 int outfits_under(float x, float y);                    /* a click here changes the outfit */
 void outfits_switches(unsigned int pressed, int user);
-struct MkObj; struct MkObj* outfit_lightning_on(const struct MkObj* skin);
+struct MkObj* outfit_lightning_on(const struct MkObj* skin);
 #ifdef __cplusplus
 }
 #endif

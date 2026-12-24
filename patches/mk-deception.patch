@@ -9054,7 +9054,7 @@ index aa136118..fd0a422d 100644
          if (flight_sound != 0) {
              proj_pdata->flight_sound = flight_sound;
 diff --git a/src/game/pselect.c b/src/game/pselect.c
-index 5afc6cb1..bb629819 100644
+index 5afc6cb1..a6490fe2 100644
 --- a/src/game/pselect.c
 +++ b/src/game/pselect.c
 @@ -1,3 +1,7 @@
@@ -9282,7 +9282,7 @@ index 5afc6cb1..bb629819 100644
      }
  }
  
-@@ -1298,17 +1367,31 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
+@@ -1298,17 +1367,34 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
          n = 0xC;
          tbl = pselect_pz_char_tbl;
      } else {
@@ -9307,6 +9307,9 @@ index 5afc6cb1..bb629819 100644
              PSELECT_HEAD_SET_ALPHA(out, i, load_named_alpha_texture_from_slot(PSELECT_SEC_SLOT, tbl[i].head_name));
 +#ifdef MKD_NATIVE
 +            RwTexture* theirs = deadly_picture(PSELECT_SEC_SLOT, tbl[i].head_name);
++            if (theirs == 0) {
++                theirs = sharp_face(PSELECT_SEC_SLOT, tbl[i].head_name);
++            }
 +            if (theirs != 0) {
 +                PSELECT_HEAD_COLORS(out)[i] = theirs;
 +            }
@@ -9314,7 +9317,7 @@ index 5afc6cb1..bb629819 100644
          } else {
              PSELECT_HEAD_COLORS(out)[i] = 0;
              PSELECT_HEAD_SET_ALPHA(out, i, 0);
-@@ -1361,6 +1444,11 @@ char* pselect_get_arena_name(void) {
+@@ -1361,6 +1447,11 @@ char* pselect_get_arena_name(void) {
          bgnd_id = pz_pselect_bgnd_table[background_selbox_pos].bgnd_id;
          break;
      }
@@ -9326,7 +9329,7 @@ index 5afc6cb1..bb629819 100644
      if (bgnd_id != 0x23) {
          return get_string_by_id(
              (unsigned int)global_background_data[bgnd_id].field8 | 0x10000u);
-@@ -1462,6 +1550,41 @@ static void stop_alternate_load(int player) {
+@@ -1462,6 +1553,49 @@ static void stop_alternate_load(int player) {
      }
  }
  
@@ -9345,6 +9348,14 @@ index 5afc6cb1..bb629819 100644
 +        start_loading_alternate_body(player);
 +    } else if (look != LOOK_FIRST) {
 +        *(player == 0 ? &p1_alternate : &p2_alternate) = outfit_picture(char_id, look);
++    }
++}
++/* What this player last chose for the fighter whose place it is. */
++static void native_usual_outfit(int player) {
++    int char_id = native_outfit_shown(player);
++
++    if (char_id >= 0) {
++        native_show_outfit(player, char_id == 0x20 ? LOOK_FIRST : outfit_usual(player, char_id));
 +    }
 +}
 +void native_next_outfit(int player) {
@@ -9368,7 +9379,7 @@ index 5afc6cb1..bb629819 100644
  void pselect_player_canceled(int player) {
      int other_player;
      int start;
-@@ -1473,9 +1596,17 @@ void pselect_player_canceled(int player) {
+@@ -1473,9 +1607,17 @@ void pselect_player_canceled(int player) {
  
      g_game_info.players[player].player_state = 1;
      name_sound_state -= 1;
@@ -9386,7 +9397,7 @@ index 5afc6cb1..bb629819 100644
  
      refresh_active_screen();
      if (mode_of_play == 4) {
-@@ -1497,7 +1628,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
+@@ -1497,7 +1639,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
  
      if (g_game_info.plyr0.player_index != g_game_info.plyr1.player_index ||
          g_game_info.plyr0.flags_14_bits.alternate_costume !=
@@ -9399,7 +9410,17 @@ index 5afc6cb1..bb629819 100644
          plyr->flags_14_bits.alternate_palette = 0;
          return;
      }
-@@ -1590,7 +1725,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1569,6 +1715,9 @@ void pselect_player_selected(PlyrInfo* plyr) {
+                     other = &g_game_info.players[1];
+                 }
+                 set_player_state(other, 1);
++#ifdef MKD_NATIVE
++                native_usual_outfit(other->plyr_num);
++#endif
+             } else {
+                 set_player_state(plyr, 3);
+             }
+@@ -1590,7 +1739,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
      char_id = get_char_from_tbl(*sel_pos);
      plyr->player_index = char_id;
      flags = &plyr->flags_14_bits;
@@ -9413,7 +9434,7 @@ index 5afc6cb1..bb629819 100644
  
      if (mode_of_play == 4) {
          pad = g_game_info.players[menu_player].pad_index;
-@@ -1601,7 +1742,11 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1601,13 +1756,22 @@ void pselect_player_selected(PlyrInfo* plyr) {
      if (pselect_mode == 0 && check_switch(pad, 0xB) != 0) {
          locked = is_char_locked(plyr->player_index, 1);
          if (locked == 0) {
@@ -9425,7 +9446,18 @@ index 5afc6cb1..bb629819 100644
              if (pselect_mode == 0) {
                  start_loading_alternate_body(plyr->plyr_num);
              }
-@@ -1688,6 +1833,11 @@ static float p_play_name_sound(void) {
+         }
+     }
+ 
++#ifdef MKD_NATIVE
++    if (pselect_mode == 0 && pselect_char_tbl[*sel_pos].char_id != 0x20) {
++        outfit_used(plyr->plyr_num, char_id, outfit_look(plyr));
++    }
++#endif
+     resolve_alternate_palettes(plyr);
+ 
+     if (mode_of_play != 9) {
+@@ -1688,6 +1852,11 @@ static float p_play_name_sound(void) {
      }
  
      name_sound_active = 1;
@@ -9437,7 +9469,7 @@ index 5afc6cb1..bb629819 100644
      snd_req_delay(pdata->sound_id, 0x14);
      vtbl = aproc->vtbl;
      jump_sleep = vtbl->jump_sleep;
-@@ -1705,8 +1855,16 @@ int pselect_get_body_texture_index(int player) {
+@@ -1705,8 +1874,16 @@ int pselect_get_body_texture_index(int player) {
      int pos;
  
      if (pselect_mode == 0) {
@@ -9454,7 +9486,7 @@ index 5afc6cb1..bb629819 100644
          }
      }
      pos = p2_selbox_pos;
-@@ -1726,6 +1884,44 @@ int pselect_get_selbox_pos(int player) {
+@@ -1726,6 +1903,44 @@ int pselect_get_selbox_pos(int player) {
      return 0;
  }
  
@@ -9499,7 +9531,7 @@ index 5afc6cb1..bb629819 100644
  void pselect_update_selbox_pos(int player, int new_pos) {
      int* pos_p;
      int n_cells;
-@@ -1748,6 +1944,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+@@ -1748,6 +1963,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
          return;
      }
  
@@ -9511,19 +9543,30 @@ index 5afc6cb1..bb629819 100644
      switch (mode_of_play) {
      case 6:
          cols = 6;
-@@ -1813,6 +2014,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+@@ -1813,12 +2033,22 @@ void pselect_update_selbox_pos(int player, int new_pos) {
      }
  
      *pos_p = new_pos;
 +#ifdef MKD_NATIVE
 +    if (pselect_mode == 0) {
-+        native_show_outfit(player, LOOK_FIRST);
++        native_usual_outfit(player);
 +    }
 +#endif
      if (player == 0) {
          g_game_info.plyr0.player_index = get_char_from_tbl(new_pos);
      } else if (player == 1) {
-@@ -2200,6 +2406,11 @@ float p_pselect(void) {
+         g_game_info.plyr1.player_index = get_char_from_tbl(new_pos);
+     }
+     fire_screen_studio_event(0x1FA4, player);
++#ifdef MKD_NATIVE
++    if (pselect_mode == 0 && outfit_look(&g_game_info.players[player]) != LOOK_FIRST) {
++        refresh_active_screen();    /* another outfit's picture is not one of the screen's own */
++    }
++#endif
+ }
+ 
+ static void check_reset_player_selection(int player, int start_pos) {
+@@ -2200,6 +2430,11 @@ float p_pselect(void) {
      int n_selecting;
  
      turn_controllers_off();
@@ -9535,7 +9578,7 @@ index 5afc6cb1..bb629819 100644
      pselect_mode = 0;
      pselect_init();
      push_game_state(4);
-@@ -2267,6 +2478,14 @@ float p_pselect(void) {
+@@ -2267,6 +2502,14 @@ float p_pselect(void) {
                      break;
                  case 4:
                      unassign_player(menu_player == 0 ? plyr1 : plyr0);
@@ -9550,6 +9593,18 @@ index 5afc6cb1..bb629819 100644
                      pad2->connected = 1;
                      assign_player(2);
                      pad2->connected = 0;
+@@ -2385,4 +2628,11 @@ static void pselect_init(void) {
+     g_game_info.bgnd_id = 0x23;
+     init_wagering();
+     init_current_ladder_char();
++#ifdef MKD_NATIVE
++    for (int i = 0; i < 2; i++) {
++        if (g_game_info.players[i].player_state == 1) {
++            native_usual_outfit(i);
++        }
++    }
++#endif
+ }
 diff --git a/src/game/pwrbar.c b/src/game/pwrbar.c
 index 4e3da413..dacaf543 100644
 --- a/src/game/pwrbar.c
@@ -12136,7 +12191,7 @@ index 65b3a807..7c91bc75 100644
 +}
 +#endif
 diff --git a/src/runtime/mk_obj.c b/src/runtime/mk_obj.c
-index f0a5710e..628c2067 100644
+index f0a5710e..3b95ac2d 100644
 --- a/src/runtime/mk_obj.c
 +++ b/src/runtime/mk_obj.c
 @@ -433,12 +433,31 @@ void obj_get_ang_vel(MkObj* obj, Vec* out) {
@@ -12275,7 +12330,46 @@ index f0a5710e..628c2067 100644
      unsigned int count;
      MkBone* bone;
      unsigned int read_index;
-@@ -3950,12 +3995,21 @@ MkPtr* insert_particle_mkobj(MkObj* obj) {
+@@ -3785,6 +3830,28 @@ static void _move_bones_from_obj_to_limbobj(
+     }
+ }
+ 
++#ifdef MKD_NATIVE
++#include "outfits.h"
++/* Loose cloth on a part that comes off goes back to its resting shape. A gown from Deadly Alliance would turn into a stiff bell, so
++   it keeps the way it hung. */
++static void cloth_stays_as_it_hangs(MkBone* bone, const MkBone* on) {
++    const RwMatrix *of = bone->parent_matrix, *to;
++    RwMatrix turned;
++    Vec away;
++    if (!bone->flags.cloth_candidate || on == 0 || on->parent_matrix == 0) return;
++    to = on->parent_matrix;
++    memset(&turned, 0, sizeof turned);
++#define ALONG(out, v) ((out).x = PSVECDotProduct(&(v), (const Vec*)&to->right), (out).y = PSVECDotProduct(&(v), (const Vec*)&to->up), (out).z = PSVECDotProduct(&(v), (const Vec*)&to->at))
++    ALONG(turned.right, *(const Vec*)&of->right);
++    ALONG(turned.up, *(const Vec*)&of->up);
++    ALONG(turned.at, *(const Vec*)&of->at);
++    PSVECSubtract(&of->pos_row.value, &to->pos_row.value, &away);
++    ALONG(bone->translation.value, away);
++#undef ALONG
++    RtQuatConvertFromMatrix(&bone->rotation, &turned);
++}
++#endif
++
+ static void xfer_bone_tree_from_obj_to_limb_obj(
+     int bone_index, MkBone* parent, MkObj* source_arg, MkObj* limb_arg) {
+     MkObj* source;
+@@ -3816,6 +3883,9 @@ static void xfer_bone_tree_from_obj_to_limb_obj(
+             }
+             memcpy(new_bone, source_bone, sizeof(MkBone));
+             new_bone->bone_index = destination_index;
++#ifdef MKD_NATIVE
++            if (outfit_from_deadly(source)) cloth_stays_as_it_hangs(new_bone, parent);
++#endif
+             new_bone->field_60 = 0.0f;
+             new_bone->field_64 = 0.0f;
+             new_bone->update_tick = exec_tick_ctr - 1;
+@@ -3950,12 +4020,21 @@ MkPtr* insert_particle_mkobj(MkObj* obj) {
      return mk_insert(&obj->hdr, &particle_mkobj_list);
  }
  

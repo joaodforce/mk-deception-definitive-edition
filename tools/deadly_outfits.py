@@ -38,8 +38,9 @@ def shaper(tool):                       # -> costume, below, and how a material 
             ids.append((number, parent))
             if nodes: order = [struct.unpack_from('<i', extra[0], 20 + 12 * k)[0] & 0xFFFF for k in range(nodes)]
         return world, ids, order
-    def costume(x, ready=False):
-        """One shape of all its parts, as each Deception outfit is, and every triangle under the number of the part of the body it goes with, so that it can come off with it."""
+    def costume(x, ready=False, gown=False):
+        """One shape of all its parts, as each Deception outfit is, and every triangle under the number of the part of the body it goes with, so that it can come off with it.
+        The skirt of a gown goes with the upper body, which it is one piece with: on its own it would stay behind as an empty bell."""
         parts = split(split(x[8:] if ready else tool.chunks(x[8:]))[0][1]); shapes = split(parts[2][1])[1:]; atomic = next(x for kind, x in parts if kind == 0x14)
         world, ids, order = skeleton(parts[1][1]); frame = {number: i for i, (number, _) in enumerate(ids) if number is not None}; at = [world[frame[n]][1] for n in order]
         def limb(number):
@@ -65,6 +66,7 @@ def shaper(tool):                       # -> costume, below, and how a material 
                 most = sorted(((w, to[b]) for w, b in zip(much, which) if w > 0.03), reverse=True)[:3]; whole = sum(w for w, _ in most)
                 most = [(w / whole, b) for w, b in most] + [(0.0, 0)] * (4 - len(most)); bones.append(bytes(b for _, b in most)); shares.append(struct.pack('<4f', *(w for w, _ in most)))
         made, out, count, depth, pieces, triangles = {}, [], {}, [], [], []
+        if gown: limbs = [TORSO if l == PELVIS and n & 0x2000 else l for l, n in zip(limbs, order)]
         for a, b, c, m in corners:
             pull = {}
             for v in (a, b, c):
@@ -134,7 +136,7 @@ def convert(tool, load, program):       # -> what goes into outfits.ssf: for eac
         assert all(b'_rest' in x[:24].lower() if i == 0 else x[:4] == b'MKA1' for i, x in enumerate(looks))
         for colors in range(2):
             items = tool.members(parts[colors][1])[1]; models = [x for kind, x in items if kind == 4]; textures = [tool.picture(x) for kind, x in items if kind == 3]
-            body, depth = costume(models[0]); whole = lambda x: x[:8] + tool.chunks(x[8:])
+            body, depth = costume(models[0], gown=file in ('shangtsung', 'rayden')); whole = lambda x: x[:8] + tool.chunks(x[8:])
             def ranged(x):              # a model says between which pictures its own are
                 at = [i for i, picture in enumerate(textures) if name(picture) in x]
                 return struct.pack('<2I', at[0], at[-1]) + x[8:] if at else struct.pack('<2i', 0, -1) + x[8:]

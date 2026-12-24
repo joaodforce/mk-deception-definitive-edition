@@ -9,7 +9,7 @@ NUMBERS = 0x7E00
 # their sounds, as (bank, number) in MSLASSET.MS2 and in the order of src/deadly_fatal.c: Raiden's, Sub-Zero's, Scorpion's, Li Mei's, Kenshi's, Bo' Rai Cho's, Shang Tsung's, Jax's
 SOUNDS = [(66, 55), (37, 14), (37, 0), *((37, i) for i in range(15, 20)), (37, 13), *((42, i) for i in range(30, 37)), (39, 0), (39, 30), (39, 31), *((39, i) for i in range(34, 38)),
           (32, 10), (32, 11), (32, 12), (66, 122), (66, 120), *((29, i) for i in (2, 3, 10, 11, 13, 15, 16, 17)), (66, 101), (23, 0), (23, 10),
-          *((78, i) for i in (10, 11, 12, 13, 14, 15, 17)), (3, 80), (3, 81), (3, 82), (62, 10)]
+          *((40, i) for i in (10, 11, 12, 13, 14, 15, 17)), (66, 80), (66, 81), (66, 82), (25, 10)]
 
 def camera(b):                          # -> four words a time: the number of a function there, and what it is given
     count, code, names, _ = struct.unpack_from('<4I', b); w = struct.unpack('<%dI' % (len(b) // 4), b); at = 16 + 8 * count; first = len(w) - code // 4
