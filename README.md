@@ -160,7 +160,7 @@ The mouse works in the menus too: point at something to select it and click to c
 
 In Puzzle Kombat, down speeds the pieces up, up drops them at once, attacks 3 and 4 turn them, and attack 1 uses the super move when the bar is full.
 
-In Konquest, you walk with the left stick or the movement keys, and turn the camera with the right stick or Q, E, R and F. Unlock the small teleporters you find by interacting with them; the map then takes you from one to another. Quests in the pause menu, or on the map, lists the side quests you were given in each realm.
+In Konquest, you walk with the left stick or the movement keys, and turn the camera with the right stick or Q, E, R and F. Unlock the small teleporters you find by interacting with them; the map then takes you from one to another. Quests in the pause menu, or on the map, lists the side quests you were given in each realm and who asked. Choose one to mark that person on the map. The map also counts the treasure you have found.
 
 | | Keyboard | PlayStation |
 |---|---|---|

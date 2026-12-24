@@ -23,6 +23,7 @@
 #include "native.h"
 #include "waypoints.h"
 #include "quests.h"
+#include "marks.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -49,12 +50,12 @@ extern int get_konquest_game_mode(void), mode_of_play;
 extern RpClump* load_part_from_slot(int handle, const char* name, unsigned int id, const char* const* pictures);
 extern MkObj* add_scene_object(RpClump* clump, int type);
 extern void load_ssf(const struct MkFileEntry* table);
-extern void konquest_waypoint_sound(int which), konquest_waypoint_koins(int color, int amount), konquest_waypoint_map(void);
+extern void konquest_waypoint_sound(int which), konquest_waypoint_koins(int color, int amount), konquest_waypoint_map(void), konquest_waypoint_travel(void);
 extern void obj_set_color_for_all_materials(MkObj* obj, const RwRGBA* color);
 
 static struct { MkObj* object; unsigned int instance; } pad[2], glow, sparks;     /* the pads still asleep, and the others */
 static int map_open;
-static int note_left, near_now = -1, flash, flashing = -1;
+static int note_left, near_now = -1, flash, flashing = -1, chosen = -1;
 
 static unsigned char* byte_of(int i) { struct KonquestProfileSave* p = p1_profile_konquest; return i < 16 ? &p->waypoints_a[i / 8] : &p->waypoints_b[i / 8 - 2]; }
 int waypoint_found(int i) { return p1_profile_konquest && i >= 0 && i < WAYPOINT_ROOM && *byte_of(i) >> (i & 7) & 1; }
@@ -220,7 +221,9 @@ static void note(const char* text, int ticks) {
 /* The one he stands before, or -1 */
 static int before_him(void) {
     MkObj* hero = konquest_hero();
-    if (!waypoints_on() || !hero || !alive(&pad[0]) || get_konquest_game_mode() != 0 || g_game_info.flag_bits.controllers_disabled) return -1;
+    if (!hero || get_konquest_game_mode() != 0 || g_game_info.flag_bits.controllers_disabled) return -1;
+    if (gate_before_him() >= 0) return gate_before_him();
+    if (!waypoints_on() || !alive(&pad[0])) return -1;
     for (int i = 0; i < waypoint_count; i++) {
         const Waypoint* w = &waypoints[i];
         if (w->region == konquest_pdata->region_index && hypotf(w->x - hero->pos.value.x, w->z - hero->pos.value.z) < REACH) return i;
@@ -267,6 +270,7 @@ void waypoints_tick(void) {
         if (dust) put(dust, 1, flying, 0, 0, 0, 0);
     }
     if (map_open) return;
+    gate_tick();
     int now = before_him();
     if (note_left > 0) { if (--note_left == 0) { note(0, 0); near_now = -1; } else return; }
     if (now == near_now) return;
@@ -277,7 +281,7 @@ void waypoints_tick(void) {
 #else
     const char button = '+';
 #endif
-    snprintf(prompt, sizeof prompt, "%c  %s", button, waypoint_found(now) ? "Travel" : "Unlock waypoint");
+    snprintf(prompt, sizeof prompt, "%c  %s", button, now >= GATE ? gate_words(now) : waypoint_found(now) ? "Travel" : "Unlock waypoint");
     note(prompt, 0);
 }
 
@@ -286,6 +290,7 @@ int waypoints_press(void) {
     static char told[96];
     int i = before_him();
     if (i < 0) return 0;
+    if (i >= GATE) { note(0, 0); near_now = -2; chosen = i; konquest_waypoint_travel(); return 1; }
     if (waypoint_found(i)) { note(0, 0); near_now = -2; konquest_waypoint_map(); return 1; }
     *byte_of(i) |= 1 << (i & 7);
     konquest_waypoint_sound(0);
@@ -301,12 +306,14 @@ int waypoints_press(void) {
 
 static OUTLIVES int under_way;      /* one more than the waypoint in the realm that loads now */
 static ScreenObj* pictures[WAYPOINT_ROOM];
-static int chosen = -1, shown_region, may_leave, beat, map_left;
+static int shown_region, show_next, may_leave, beat, map_left;
 
 void waypoint_stand(int i, float at[4]) {
-    const Waypoint* w = &waypoints[i];
-    at[0] = w->x; at[1] = w->y + TOP; at[2] = w->z; at[3] = w->angle;
+    const Waypoint* w = i < GATE ? &waypoints[i] : gate_place(i);
+    at[0] = w->x; at[1] = w->y + (i < GATE ? TOP : 0); at[2] = w->z; at[3] = w->angle;
 }
+int waypoint_region(int i) { return i < GATE ? waypoints[i].region : gate_place(i)->region; }
+void waypoints_show(int region) { show_next = region; }
 void waypoints_set_out(int to) { under_way = to + 1; }
 int waypoints_arriving(void) { return under_way - 1; }
 int waypoints_chosen(void) { return chosen; }
@@ -333,7 +340,8 @@ static int may_go(int region) {
 static int next_region(void) { for (int i = 1; i <= 8; i++) { int r = (shown_region + i - 1) % 8 + 1; if (may_go(r)) return r; } return shown_region; }
 
 /* where the word Quests stands: beside the next realm, if there is one */
-static int quests_at(void) { return waypoints_on() && from_here() && next_region() != shown_region ? 0x100 + 130 : 0x100; }
+static int turns(void) { return next_region() != shown_region && ((waypoints_on() && from_here()) || shown_region != konquest_pdata->region_index); }      /* a marked quest can show any realm */
+static int quests_at(void) { return turns() ? 0x100 + 130 : 0x100; }
 
 static void map_words(void) {
     static char line[80], realm[64];
@@ -343,18 +351,17 @@ static void map_words(void) {
     const char go = '+', turn = '[', quests = '<';
 #endif
     static char list[32];
-    int turns = waypoints_on() && from_here() && next_region() != shown_region;
     del_string_obj_by_id(NOTE_TEXT);
     PfxFontSlot* font = &font_table[6].slot;       /* the GameCube's letters have no picture for this button: as much room as its L has */
     if (font->metrics && font->metrics->glyphs[quests - 0x20].advance == 0) font->metrics->glyphs[quests - 0x20] = font->metrics->glyphs[']' - 0x20];
     snprintf(list, sizeof list, "%c  Quests", quests);
     string_center_xy(NOTE_TEXT, 6, list, map_left + quests_at(), screen_height - 0x28, 0x1E);
-    if (!waypoints_on()) return;
-    if (!from_here()) snprintf(line, sizeof line, "No way to travel from here");
+    if (!waypoints_on()) line[0] = 0;
+    else if (!from_here()) snprintf(line, sizeof line, "No way to travel from here");
     else if (chosen >= 0) snprintf(line, sizeof line, "%c  Travel to %s", go, waypoints[chosen].name);
     else snprintf(line, sizeof line, shown_region == konquest_pdata->region_index ? "Unlock more waypoints to travel" : "No waypoints here yet");
     if (line[0]) string_center_xy(NOTE_TEXT, 6, line, map_left + 0x100, 0x18, 0x1E);
-    if (turns) {
+    if (turns()) {
         static const char* const names[] = {"", "", "Earthrealm", "Netherrealm", "Chaosrealm", "Outworld", "Orderrealm", "Edenia", "the Nexus"};
         snprintf(realm, sizeof realm, "%c  Look at %s", turn, names[next_region()]);
         string_center_xy(NOTE_TEXT, 6, realm, map_left + 0x100 - 80, screen_height - 0x28, 0x1E);
@@ -364,7 +371,7 @@ static void map_words(void) {
 void waypoints_map_open(void) {
     extern int konquest_portal_open(void);
     map_open = 1;
-    chosen = -1; may_leave = konquest_pdata->region_index == 8 || konquest_portal_open();
+    chosen = -1; show_next = 0; may_leave = konquest_pdata->region_index == 8 || konquest_portal_open();
     note(0, 0); near_now = -2;
     memset(pictures, 0, sizeof pictures);
 }
@@ -393,6 +400,8 @@ int waypoints_map_step(int port) {
     int before = chosen, over = -1;
     beat++;
     native_asks(2);
+    marks_map_step();
+    if (show_next) { int to = show_next; show_next = 0; if (to != shown_region) memset(pictures, 0, sizeof pictures); return to; }
     if (quests_up()) return 0;
     if (check_switch_edge(port, 0)) { quests_open(shown_region, 1); return 0; }
     int moved = pointer_at(&x, &y);
@@ -408,7 +417,7 @@ int waypoints_map_step(int port) {
         native_button(o->x - 4, o->y - 4, 40, 40, 6);
         if (x >= o->x - 4 && x < o->x + 36 && y >= o->y - 4 && y < o->y + 36) over = i;
     }
-    if (from_here() && next_region() != shown_region) native_button(map_left + 0x100 - 80 - 115, screen_height - 0x30, 230, 0x28, 2);
+    if (turns()) native_button(map_left + 0x100 - 80 - 115, screen_height - 0x30, 230, 0x28, 2);
     native_button(map_left + quests_at() - 60, screen_height - 0x30, 120, 0x28, 0);
     native_button(0, 0, screen_width, screen_height, 4);
     if (moved && over >= 0) chosen = over;
@@ -423,7 +432,7 @@ int waypoints_map_step(int port) {
     }
     if (chosen != before) { konquest_waypoint_sound(2); map_words(); }
     if (check_switch_edge(port, 6)) return chosen >= 0 ? WAYPOINTS_GO : WAYPOINTS_CLOSE;
-    if (check_switch_edge(port, 2) && from_here() && next_region() != shown_region) { memset(pictures, 0, sizeof pictures); return next_region(); }
+    if (check_switch_edge(port, 2) && turns()) { memset(pictures, 0, sizeof pictures); return next_region(); }
     if (check_switch_edge(port, 3) || check_switch_edge(port, 4) || check_switch_edge(port, 7)) chosen = -1;
     return 0;
 }

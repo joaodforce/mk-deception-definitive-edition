@@ -6,7 +6,7 @@ enum { WAYPOINT_ROOM = 40 };
 typedef struct Waypoint { int region; float x, y, z, angle; const char* name; } Waypoint;
 extern const Waypoint waypoints[];
 extern const int waypoint_count;
-int waypoints_on(void), waypoint_found(int i);
+int waypoints_on(void), waypoint_found(int i), waypoint_region(int i);
 void waypoints_load(void);          /* with the realm */
 void waypoints_collide(int tile, struct MkPtr** list);
 void waypoints_tick(void);          /* each tick that he may walk about */
@@ -18,6 +18,7 @@ void waypoints_map_open(void), waypoints_map_add(int i, struct ScreenObj* pictur
 int waypoints_map_step(int port), waypoints_chosen(void);       /* -1: none */
 const char* waypoints_map_name(int region);
 void waypoint_stand(int i, float at[4]);        /* where he stands before it, and which way he looks */
+void waypoints_show(int region);      /* the map goes there next */
 void waypoints_set_out(int to);     /* for another realm */
 int waypoints_arriving(void);
 #endif
