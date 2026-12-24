@@ -367,6 +367,7 @@ static void finish_for_tests(void) {
     if (since == 0) since = exec_tick_ctr;
     if (exec_tick_ctr - since < wait) return;
     extern int has_suicide(const PlyrPdata* who); if (kind == 3 && !has_suicide(p[by]->pdata)) return;
+    if ((kind == 1 || kind == 2) && p[by]->pdata->runtime_data->fatality_definition == 0) return;      /* those from Deadly Alliance have only kind 4 */
     printf("finish move %d by %d\n", kind, by); finishing_since = exec_tick_ctr;
     f_fatality_was_done = 1;
     xfer_proc(p[by]->idle_proc, kind == 1 ? start_fatality : kind == 2 ? start_2nd_fatality : kind == 4 ? start_3rd_fatality : start_suicide);
