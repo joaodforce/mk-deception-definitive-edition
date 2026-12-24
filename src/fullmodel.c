@@ -213,6 +213,18 @@ void full_model_dress(int place, MkObj* object, AnimPdata* animation, FighterRun
     free_mem(wearer);
 }
 
+/* The next opponent on the tower is already the one of the fight, whose own script would give it to him only there. */
+void full_model_opponent(PlyrInfo* info) {
+    PlyrPdata* player = plyr_pdata;
+    MkObj* object = plyr_obj;
+    const char* what = deadly_worn(info, info->mirror_a);
+    WeaponDefinition* where;
+    plyr_pdata = info->pdata; plyr_obj = info->mirror_a;
+    where = what ? gun_place(what) : 0;
+    if (where && MK_HDR_LIVE(plyr_pdata->aux_weapon_latch.obj, plyr_pdata->aux_weapon_latch.instance) == 0) load_aux_weapon(where);
+    plyr_pdata = player; plyr_obj = object;
+}
+
 void full_model_hands(MkObj* object, int hand) {
     int side;
     for (side = 0; side < 2; side++) {
