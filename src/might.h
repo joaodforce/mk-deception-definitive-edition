@@ -11,6 +11,7 @@ int sight_there(void);
 void sight_begin(void);
 float p_sight_mode(void);
 int sight_on(void);
+unsigned int sight_tap(float x);                    /* by touch */
 extern int sight_level;
 void might_draw(void);
 #endif

@@ -30,7 +30,7 @@ static int buttons(Button* b) {
     float x = right - 134, y = below - 98, gap = 55;
     int n = 0;
     if (skips && !skipping) b[n++] = (Button){SIGN_SKIP, 0, width - SDL_max(safe[2], 16) - SMALL, SDL_max(safe[1], 16) + SMALL, SMALL};
-    if (!shown) return n;
+    if (!shown || layout == TOUCH_SIGHT) return n;      /* there the jars themselves are tapped */
     if (layout == TOUCH_KONQUEST) {      /* the map and meditating are behind the compass and the calendar, see on_display */
         b[n++] = (Button){SIGN_INTERACT, PAD_3, right - 36, below - 36, 36};
         b[n++] = (Button){SIGN_PUNCH, PAD_1, right - 118, below - 29, LARGE};
@@ -46,7 +46,7 @@ static int buttons(Button* b) {
     }
     b[n++] = (Button){SIGN_1, PAD_1, x - gap, y, LARGE}; b[n++] = (Button){SIGN_3, PAD_3, x, y + gap, LARGE}; b[n++] = (Button){SIGN_4, PAD_4, x + gap, y, LARGE};
     b[n++] = (Button){SIGN_2, PAD_2, x, y - gap, LARGE};
-    if (layout != TOUCH_SIGHT) b[n++] = (Button){SIGN_BLOCK, PAD_BLOCK, right - 33, below - 33, 33};
+    b[n++] = (Button){SIGN_BLOCK, PAD_BLOCK, right - 33, below - 33, 33};
     if (layout == TOUCH_MIGHT) return n;        /* it strikes, and the others gather strength */
     b[n++] = (Button){SIGN_THROW, PAD_THROW, x - gap - 50, y + gap - 3, SMALL};
     b[n++] = (Button){SIGN_STYLE, PAD_STYLE, right - 33, y - gap - 7, SMALL};
@@ -116,6 +116,11 @@ static void down(Finger* f) {
         return;
     }
     if ((f->use = on_display(f)) != FREE) { tapped |= f->use == ON_COMPASS ? PAD_THROW : PAD_4; return; }
+    if (shown && layout == TOUCH_SIGHT) {
+        extern int screen_width, screen_height; extern unsigned int sight_tap(float x);
+        f->use = FREE; tapped |= sight_tap((f->x - width / 2) / SDL_min(width / screen_width, height / screen_height));
+        return;
+    }
     if (button_under(f) >= 0) {
         f->use = ON_BUTTONS; enter(f);
         if (f->button == SIGN_RUN) running = !running;
