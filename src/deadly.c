@@ -81,7 +81,8 @@ static void scan_fatality(int button) {     /* the third fatality of those who a
     scan_switch_sequences(list);
 }
 void deadly_scan(int button) {
-    if (!deadly_style(plyr_pdata)) { scan_fatality(button); return; }
+    scan_fatality(button);
+    if (!deadly_style(plyr_pdata)) return;
     unsigned int* list = 0;
     if (plyr_pdata->character_id == JAX) list = button == 1 ? jax_1 : button == 3 ? jax_3 : button == 4 ? jax_4 : 0;
     jax_4[2] = (unsigned int)(uintptr_t)x_gun;

@@ -1,13 +1,15 @@
-"""The fatalities of the six fighters who are in Deadly Alliance too, for tools/deadly_alliance.py: what each one's file has for it. What happens at which moment is in src/deadly_fatal.c."""
+"""The fatalities of the six fighters who are in Deadly Alliance too, and of the two who come from there, for tools/deadly_alliance.py: what each one's file has for it. What happens at which moment is in src/deadly_fatal.c."""
 import struct
 # file, how many animations its fatality has for the one who does it (from 33 on) and for the victim (from 38 on), models among the fighter's own: (which, name)
 # and pictures of effects, some of them shared by all
 FATALITIES = [('rayden', 1, 1, (), ((23, 'DA_ARC'), (20, 'DA_SPARK'), (24, 'DA_BURNT'), (14, 'DA_BURST'), ('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x7B, 'DA_SMOKE'))), ('scorpion', 1, 5, ((3, 'DA_SKULL'),), ()), ('subzero', 1, 2, ((6, 'DA_SPINE'),), ()), ('limei', 2, 2, (), ()),
-              ('blind', 5, 13, ((5, 'DA_EYE'), (6, 'DA_MIND')), ((18, 'DA_AURA'),)), ('drunkenfighter', 3, 1, (), ())]
+              ('blind', 5, 13, ((5, 'DA_EYE'), (6, 'DA_MIND')), ((18, 'DA_AURA'),)), ('drunkenfighter', 3, 1, (), ()), ('shangtsung', 1, 1, ((2, 'DA_BEAM'),), ((21, 'DA_SOUL'), (22, 'DA_SOUL_TAIL'), ('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x70, 'DA_SKINS'))),
+              ('jax', 1, 0, (), (('gameart', 0x70, 'DA_SKINS'),))]
 NUMBERS = 0x7E00
-# their sounds, as (bank, number) in MSLASSET.MS2 and in the order of src/deadly_fatal.c: Raiden's, Sub-Zero's, Scorpion's, Li Mei's, Kenshi's, Bo' Rai Cho's
+# their sounds, as (bank, number) in MSLASSET.MS2 and in the order of src/deadly_fatal.c: Raiden's, Sub-Zero's, Scorpion's, Li Mei's, Kenshi's, Bo' Rai Cho's, Shang Tsung's, Jax's
 SOUNDS = [(66, 55), (37, 14), (37, 0), *((37, i) for i in range(15, 20)), (37, 13), *((42, i) for i in range(30, 37)), (39, 0), (39, 30), (39, 31), *((39, i) for i in range(34, 38)),
-          (32, 10), (32, 11), (32, 12), (66, 122), (66, 120), *((29, i) for i in (2, 3, 10, 11, 13, 15, 16, 17)), (66, 101), (23, 0), (23, 10)]
+          (32, 10), (32, 11), (32, 12), (66, 122), (66, 120), *((29, i) for i in (2, 3, 10, 11, 13, 15, 16, 17)), (66, 101), (23, 0), (23, 10),
+          *((78, i) for i in (10, 11, 12, 13, 14, 15, 17)), (3, 80), (3, 81), (3, 82), (62, 10)]
 
 def camera(b):                          # -> four words a time: the number of a function there, and what it is given
     count, code, names, _ = struct.unpack_from('<4I', b); w = struct.unpack('<%dI' % (len(b) // 4), b); at = 16 + 8 * count; first = len(w) - code // 4
