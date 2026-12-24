@@ -385,7 +385,6 @@ void sprites_gather(void) {
     blend_from = 5; blend_to = 6;
     render_2d_objs(0);
     { extern void outfits_draw(void); outfits_draw(); }
-    { extern void deadly_page_draw(void); deadly_page_draw(); }
     controls_draw();
     pause_options_draw();
     quests_draw();

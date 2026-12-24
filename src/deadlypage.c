@@ -1,4 +1,5 @@
-/* The character select has Deadly Alliance's fighters on a second page, which L1 and R1 turn: game/src/game/pselect.c has the pages, tools/deadly_fighters.py brings the pictures. */
+/* The pictures of Deadly Alliance's fighters on the character select. tools/deadly_fighters.py brings them; WideGrid in src/screens.cpp and
+   game/src/game/pselect.c have their places. */
 #include "game/game_info.h"
 #include "runtime/plyr_info.h"
 #include "runtime/mk_fileinfo.h"
@@ -15,9 +16,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-extern int screen_width, native_page(void);         /* the page that is shown, -1 where there is only one */
-extern void native_turn_page(int player);
 
 const signed char deadly_fighters[2] = {33, 40};
 extern const MkFileEntry mkda_shang_file_table[];
@@ -86,19 +84,3 @@ RwTexture* deadly_picture(int slot, const char* name) {
     return t;
 }
 
-/* The line under the fighters: the button, and what the other page has. */
-enum { PAGE_LINE = 466 };
-void deadly_page_draw(void) {
-    int user = pointer_on_fighters(1) ? 0 : pointer_on_fighters(2) ? 1 : -1, page = native_page();
-    if (page < 0 || user < 0) return;
-    const char* says = page ? "DECEPTION FIGHTERS" : "DEADLY ALLIANCE FIGHTERS";
-    float middle = screen_width / 2.0f - (screen_width - 640) / 2;
-    page_words(says, middle + 1.2f, PAGE_LINE + 1.2f, 0.66f, 1, 0);
-    float wide = page_words(says, middle, PAGE_LINE, 0.66f, 1, 220);
-    page_sign(input_sign(g_game_info.players[user].pad_index, PAD_STYLE, 0), middle - wide / 2 - 15, PAGE_LINE, 20);
-    page_sign(input_sign(g_game_info.players[user].pad_index, PAD_THROW, 0), middle + wide / 2 + 15, PAGE_LINE, 20);
-}
-int deadly_page_under(float x, float y) { return native_page() >= 0 && y > PAGE_LINE - 12 && x > 190 && x < 450; }
-void deadly_page_switches(unsigned int pressed, int user) {
-    if ((pressed & (PAD_STYLE | PAD_THROW)) && native_page() >= 0 && pointer_on_fighters(user)) native_turn_page(user - 1);
-}

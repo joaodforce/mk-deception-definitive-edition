@@ -484,6 +484,147 @@ protected:
     LineCopy(SEScreen_t* s, unsigned int was, unsigned int number, const char* was_name, const char* name) : screen(s), was(was), number(number), was_name(was_name), name(name) { if (s->animScenes) first_scene = s->animScenes->count; }
 };
 
+/* The fighters from Deadly Alliance on the character select: one more column at each side of the grid. All 27 places stay where they were,
+   and the frame grows by a copy of one of its columns at each side, in its own size. What the new columns do not need yet is bare stone.
+   The new places are copies of the ones beside them; Jax is number 27 and Shang Tsung 28 in the game's table (pselect.c). */
+extern "C" int deadly_here(void);
+extern "C" int screen_width;
+class WideGrid : LineCopy {
+    enum { CELLS = 27, ACROSS = 66, LEFT = 0x3F0, RIGHT = 0x3F1, GO = 0x1F40, IF = 0x2AF9, FOCUS = 0x3F6, FRAME_FROM = 2, FRAME_WIDE = 512, CUT_LEFT = 160, CUT_RIGHT = 424 };
+    static const int beside[2];
+    static bool is_frame(const SEBaseElement_t* e) { return e->typeTag == kScreenTagPOLY && ((const SEPoly_t*)e)->textureString && !strcmp(((const SEPoly_t*)e)->textureString, "ps_frameBkgd_Clarge"); }
+    static SEObject_t* inside(SEObject_t* o) { return holds(o) && o->children && o->children->count ? (SEObject_t*)o->children->entries[0] : 0; }
+    static SEObject_t* grid(SEObject_t* o, int deep = 0) {          /* the object with the frame and the places */
+        if (!holds(o) || deep > 8) return 0;
+        SEObject_t* g = inside(o);
+        if (o->typeTag == kScreenTagOBJ && holds(g) && g->children && g->children->count > 3 && is_frame(g->children->entries[0])) return o;
+        for (int i = 0; o->children && i < o->children->count; i++) if (SEObject_t* found = grid((SEObject_t*)o->children->entries[i], deep + 1)) return found;
+        return 0;
+    }
+    static SEEvent_t* event_of(SEObject_t* o, unsigned int id) { for (int i = 0; o->events && i < o->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)o->events->events[i]) if (e->id == id) return e; return 0; }
+    void go(SEObject_t* cell, unsigned int way, int to) {
+        SEEvent_t* e = event_of(cell, way);
+        if (e == 0 || e->actionCount == 0 || e->actions[0].actionType != GO) return;
+        SEAttributes_t* a = e->actions[0].attrs = settings(e->actions[0].attrs);
+        a->attributes[1]->value = to;
+    }
+    static SEBaseElement_t* piece(const SEPoly_t* frame, float from, float to, float by) {         /* of the frame, upright and moved by so much */
+        SEPoly_t* p = again(frame, sizeof *p);
+        for (int i = 0; i < 4; i++) {
+            float x = i & 1 ? to : from;
+            p->positions[i].x = x + by;
+            p->uvs[i][0] = (x - FRAME_FROM) / FRAME_WIDE;
+        }
+        return (SEBaseElement_t*)p;
+    }
+    /* "if the number is 26, that place" is the last of a long row of such questions: two more follow */
+    void also(SEObject_t* whole, unsigned int id, SEObject_t* const added[2]) {
+        for (int i = 0; whole->events && i < whole->events->count; i++) {
+            SEEvent_t* old = (SEEvent_t*)whole->events->events[i];
+            if (old == 0 || old->id != id || old->actionCount < 4) continue;
+            unsigned int n = old->actionCount, last = n - 2, above = 0;
+            for (unsigned int k = 0; k < n; k++) if (old->actions[k].numOfSubActions == 1 && old->actions[k].startOfSubAction == last) above = k;
+            if (old->actions[last].actionType != IF || old->actions[n - 1].actionType != FOCUS || above == 0) continue;
+            SEEvent_t* e = (SEEvent_t*)game_alloc(sizeof *e + (n + 6) * sizeof(SEAction_t));
+            memcpy((void*)e, (void*)old, sizeof *old + (n - 1) * sizeof(SEAction_t));
+            e->actionCount = n + 6; e->actions[above].startOfSubAction = n; e->actions[above].numOfSubActions = 3;
+            for (int k = 0; k < 3; k++) {
+                SEAction_t *ask = &e->actions[n + k], *then = &e->actions[n + 3 + k];
+                *ask = old->actions[last]; *then = old->actions[n - 1];
+                ask->startOfSubAction = n + 3 + k; ask->attrs = settings(ask->attrs); then->attrs = settings(then->attrs);
+                then->startOfSubAction = n + 6;
+                if (k) { ask->attrs->attributes[2]->value = CELLS - 1 + k; then->attrs->attributes[1]->value = (size_t)added[k - 1]; }
+            }
+            whole->events->events[i] = (ScreenEvent*)e;
+        }
+    }
+public:
+    WideGrid(SEScreen_t* s) : LineCopy(s, 0xFFFFFFFF, 0, "\1", "") {
+        SEObject_t* whole = grid(s->objects);
+        if (whole == 0 || s->animScenes == 0) return;
+        SEObject_t* g = inside(whole);
+        SEObject_t *heads = 0, *cells[2] = {0, 0}, *added[2][2];
+        for (int i = 1; i < g->children->count; i++) {
+            SEObject_t* o = (SEObject_t*)g->children->entries[i];
+            if (!holds(o) || o->children == 0) continue;
+            if (o->typeTag == kScreenTagOBJ && holds(inside(o)) && inside(o)->children && inside(o)->children->count == CELLS) heads = inside(o);
+            if (o->children->count == CELLS && event_of(inside(o), UP)) {
+                SEEvent_t* e = event_of(inside(o), UP);
+                int user = e->actions[0].actionType == GO ? (int)e->actions[0].attrs->attributes[0]->value : 0;
+                if (user == 1 || user == 2) cells[user - 1] = o;
+            }
+        }
+        if (heads == 0 || cells[0] == 0 || cells[1] == 0) return;
+        SEAttributes_t* list = whole->classInfo->params;
+        int first = (int)list->count - CELLS;
+        if (first < 1 || list->attributes[0]->value != CELLS || list->attributes[first]->type != 5) return;
+
+        /* the faces */
+        SEAttributes_t* more = (SEAttributes_t*)game_alloc(sizeof *more + (list->count + 2) * sizeof(void*));
+        memcpy((void*)more, (void*)list, sizeof *more + (list->count - 1) * sizeof(void*));
+        more->attributes[0] = again(list->attributes[0], sizeof(SEBaseAttribute_T)); more->attributes[0]->value = CELLS + 2;
+        for (int k = 0; k < 2; k++) {
+            int by = k ? ACROSS : -ACROSS, shown = -1;
+            SEObject_t* like = (SEObject_t*)heads->children->entries[beside[k]];
+            for (int i = 0; i < CELLS; i++) {       /* the list has the pictures or what holds them */
+                void* e = (void*)list->attributes[first + i]->value; SEObject_t* o = (SEObject_t*)heads->children->entries[i];
+                if (i == beside[k] && (e == o || e == inside(o) || (inside(o) && e == inside(inside(o))))) shown = first + i;
+            }
+            if (shown < 0) return;
+            SEObject_t* o = (SEObject_t*)copy((SEBaseElement_t*)like);
+            o->transform->translation.x += by;
+            heads->children = with(heads->children, (SEBaseElement_t*)o);
+            SEBaseAttribute_T* a = more->attributes[more->count++] = again(list->attributes[shown], sizeof(SEBaseAttribute_T));
+            a->value = (size_t)copied((void*)a->value);
+            for (int user = 0; user < 2; user++) {
+                added[user][k] = (SEObject_t*)copy(cells[user]->children->entries[beside[k]]);
+                added[user][k]->transform->translation.x += by;
+            }
+        }
+        whole->classInfo = again(whole->classInfo, sizeof *whole->classInfo); whole->classInfo->params = more;
+        wire();
+        for (int user = 0; user < 2; user++) {
+            for (int k = 0; k < 2; k++) {
+                go(added[user][k], UP, CELLS + k); go(added[user][k], DOWN, CELLS + k);
+                go(added[user][k], LEFT, k ? beside[1] : CELLS); go(added[user][k], RIGHT, k ? CELLS + 1 : beside[0]);
+                for (int row = 0; row < 3; row++) go((SEObject_t*)cells[user]->children->entries[row * 9 + (k ? 8 : 0)], k ? RIGHT : LEFT, CELLS + k);
+                join((SEObject_t*)cells[user]->children->entries[beside[k]], added[user][k]);
+                cells[user]->children = with(cells[user]->children, (SEBaseElement_t*)added[user][k]);
+            }
+            also(whole, user ? 8169 : 8168, added[user]);
+        }
+        for (int k = 0; k < 2; k++) join((SEObject_t*)heads->children->entries[beside[k]], (SEObject_t*)heads->children->entries[CELLS + k]);
+        keep_scenes();
+
+        /* the frame */
+        const SEPoly_t* frame = (const SEPoly_t*)g->children->entries[0];
+        SEElements_t* l = g->children;
+        for (int i = 1; i < l->count; i++) if (l->entries[i]->typeTag == kScreenTagPOLY) for (int c = 0; c < 4; c++) ((SEPoly_t*)l->entries[i])->positions[c].x += ACROSS;
+        SEElements_t* all = (SEElements_t*)game_alloc(list_size(l) + 4 * sizeof(void*));
+        all->entries[0] = piece(frame, FRAME_FROM, CUT_LEFT, -ACROSS);
+        all->entries[1] = piece(frame, CUT_LEFT, CUT_LEFT + ACROSS, -ACROSS);
+        all->entries[2] = piece(frame, CUT_LEFT, CUT_RIGHT + ACROSS, 0);
+        all->entries[3] = piece(frame, CUT_RIGHT, CUT_RIGHT + ACROSS, ACROSS);
+        all->entries[4] = piece(frame, CUT_RIGHT + ACROSS, FRAME_FROM + FRAME_WIDE, ACROSS);
+        for (int i = 1; i < l->count; i++) all->entries[4 + i] = l->entries[i];
+        all->count = l->count + 4;
+        g->children = all;
+        whole->pad04 |= PLACE_FIT;
+    }
+};
+const int WideGrid::beside[2] = {9, 17};
+/* The wide grid on a screen that is too narrow for it: all of it is smaller, and nothing is pulled out of shape. */
+extern "C" void native_fit(void* object) {
+    enum { WIDE = 772, MIDDLE = 322, TOP = 7, HIGH = 194 };
+    ScreenObject* o = (ScreenObject*)object;
+    SETransform* t = o->m_ext->transform;
+    float size = screen_width < WIDE + 8 ? screen_width / (WIDE + 8.0f) : 1;
+    if (t == 0 || t->scale.x == size) return;
+    t->scale.x = t->scale.y = size;
+    t->pivot.x = MIDDLE; t->pivot.y = TOP + HIGH * 0.25f;
+    o->UpdateTransform();
+}
+
 enum { CRT_LOOK = 0x3725, CRT_STEPS = 0x37DE };
 static const struct { unsigned int number; const char *name, *text; } video_options[] = {{CRT_LOOK, "CRT_LOOK", "CRT LOOK"}, {0x3717, "TEXTURE_FILTER", "TEXTURE FILTER"}, {0x3724, "HDR", "HDR"}};
 enum { VIDEO_OPTIONS = sizeof video_options / sizeof *video_options };
@@ -1232,7 +1373,7 @@ extern "C" char* extra_option_text(const char* name) {
 static void dump_part(SEBaseElement_t* e, int deep) {
     if (e == 0 || deep > 14) return;
     if (e->typeTag == kScreenTagTEXT) { printf("%*stext %zx %s\n", deep * 2, "", (size_t)e, ((SEText_t*)e)->string0 ? ((SEText_t*)e)->string0 : "-"); return; }
-    if (e->typeTag == kScreenTagPOLY) { SEPoly_t* p = (SEPoly_t*)e; printf("%*spicture %s\n", deep * 2, "", p->textureString ? p->textureString : "-"); return; }
+    if (e->typeTag == kScreenTagPOLY) { SEPoly_t* p = (SEPoly_t*)e; printf("%*spicture %s", deep * 2, "", p->textureString ? p->textureString : "-"); for (int i = 0; i < 4; i++) printf(" (%.1f %.1f, %.4f %.4f)", p->positions[i].x, p->positions[i].y, p->uvs[i][0], p->uvs[i][1]); puts(""); return; }
     if (e->typeTag != kScreenTagOBJ && e->typeTag != kScreenTagGROP) { printf("%*sother %x\n", deep * 2, "", e->typeTag); return; }
     SEObject_t* o = (SEObject_t*)e;
     printf("%*s%s %zx flags %x", deep * 2, "", e->typeTag == kScreenTagOBJ ? "object" : "group", (size_t)o, o->flags);
@@ -1243,7 +1384,7 @@ static void dump_part(SEBaseElement_t* e, int deep) {
         SEEvent_t* v = (SEEvent_t*)o->events->events[i];
         if (v == 0) continue;
         printf("%*s  event %d:", deep * 2, "", v->id);
-        for (unsigned int k = 0; k < v->actionCount; k++) { printf(" %x(", v->actions[k].actionType); SEAttributes_t* a = v->actions[k].attrs; for (unsigned int m = 0; a && m < a->count; m++) if (a->attributes[m]->type == 4 || a->attributes[m]->type == 7 || a->attributes[m]->type == 8) printf("\"%s\",", (const char*)a->attributes[m]->value); else printf("%d:%zx,", a->attributes[m]->type, (size_t)a->attributes[m]->value); printf(")"); }
+        for (unsigned int k = 0; k < v->actionCount; k++) { printf(" %x", v->actions[k].actionType); if (v->id == 8168) printf("<%u+%u>", v->actions[k].startOfSubAction, v->actions[k].numOfSubActions); printf("("); SEAttributes_t* a = v->actions[k].attrs; for (unsigned int m = 0; a && m < a->count; m++) if (a->attributes[m]->type == 4 || a->attributes[m]->type == 7 || a->attributes[m]->type == 8) printf("\"%s\",", (const char*)a->attributes[m]->value); else printf("%d:%zx,", a->attributes[m]->type, (size_t)a->attributes[m]->value); printf(")"); }
         puts("");
     }
     for (int i = 0; o->children && i < o->children->count; i++) dump_part((SEBaseElement_t*)o->children->entries[i], deep + 1);
@@ -1316,6 +1457,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         *to = r.screen();
         if (!strcmp(made->names[i], "op_options")) add_options(*to);
 #ifdef MKD_PS2
+        if (deadly_here() && (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_practice"))) WideGrid wide(*to);
         if (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_arena") || !strcmp(made->names[i], "p_practice")) { usual_back((*to)->objects, false); usual_back((*to)->objects, true); }
 #endif
         if (!strcmp(made->names[i], "pp_view_profile")) { ProfileScreens change(*to); change.view(); }

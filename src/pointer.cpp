@@ -18,7 +18,6 @@ extern "C" {
 #include "scene.h"
 #include "online.h"
 #include "outfits.h"
-extern "C" int deadly_page_under(float x, float y);
 extern int screen_width, screen_height;
 int native_cell_open(int slot);
 void native_poly_corner(ScreenPoly* p, ScreenMatrixStack* of, int i, float* x, float* y);
@@ -340,7 +339,6 @@ unsigned int click(const Chain* c, int user) {
     sign(c->part[0]->m_ext, &said, &nearest);
     if (said) return said;
     if (pointer_on_fighters(user) && outfits_under(mouse_x, mouse_y)) return pointer_outfit_button();
-    if (pointer_on_fighters(user) && deadly_page_under(mouse_x, mouse_y)) return PAD_STYLE;
     if (profile_line()) return PAD_STYLE;
     bool choice = false, on_it = false, takes = false, starts = false, sideways = false;
     for (int i = c->count - 1; i >= 0; i--) {
