@@ -780,7 +780,10 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         /* marked pieces come last and let what is behind them through, by their picture's alpha */
         if (m->blended && !through && !glows && model->order < 0x12) { through = 1; SDL_BindGPUGraphicsPipeline(pass, clear_pipelines[hdr][1][1]); }
         SDL_BindGPUFragmentSamplers(pass, 0, t, 2);
-        SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0);
+        for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) {        /* sparks and splinters lit by the fighters' lamps */
+            if (model->copy_count) { memcpy(frame.world, model->copies[k], sizeof frame.world); SDL_PushGPUVertexUniformData(c, 0, &frame, sizeof frame); }
+            SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0);
+        }
     }
 }
 
@@ -909,6 +912,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     memcpy(frame.opening, model->opening, sizeof frame.opening); memcpy(frame.seen_from, model->seen_from, sizeof frame.seen_from);
     float depth = lights->fog_to - lights->fog_from;
     frame.fog_range[0] = depth > 0 ? 1 / depth : 1; frame.fog_range[1] = lights->fog_to;
+    frame.fog_range[2] = model->painted;        /* the waves of Sindel's scream fade later than an arena's shadows and windows with the same numbers do */
     place_glows(model, frame.point_at, frame.point_color);
     if (!model->lights && !model->sky && lights->lamp_at[3] > 0) { memcpy(frame.point_at[1], lights->lamp_at, 16); memcpy(frame.point_color[1], lights->lamp_color, 16); }
     if (model->lights) {
