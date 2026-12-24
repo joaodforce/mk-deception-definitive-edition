@@ -21,8 +21,7 @@ static void scan_fatality(int button) {     /* the third fatality of those who a
     int way[12]; float to;
     if (deadly_fatality_inputs(plyr_pdata->character_id, way, &to) != button - 1) return;
     list[0] = 0x3FFFFFFE; list[1] = 0x01000000 | 50; list[2] = (unsigned int)(uintptr_t)do_my_3rd_fatality;
-    for (int i = 0; i < 4; i++) list[3 + i] = 0x80000000 | way[i];
-    list[7] = NONE;
+    for (int i = 0; i < 5; i++) list[3 + i] = i < 4 && way[i] ? 0x80000000 | way[i] : NONE;       /* three or four */
     scan_switch_sequences(list);
 }
 /* That game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
