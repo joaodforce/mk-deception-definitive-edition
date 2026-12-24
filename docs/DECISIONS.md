@@ -312,7 +312,8 @@ On a screen with room above white, HDR in Game Options, Video lets fire, sparks,
 - The picture is still mixed exactly as without HDR, in the same steps up to white. Its fourth channel, unused before, collects how much light was added at each dot, and what is drawn in front takes that away again. Letting the colours themselves go beyond white would be simpler, but smoke in front of a fire would then come out brighter than without HDR.
 - Only at the end does each dot get brighter, by that amount and by how bright it already is. So thin haze stays as it is, and the brightest dots approach the screen's limit without reaching it.
 - Added light alone left fire and weapon trails too modest, so flames, embers, lava, lightning and weapon trails shine several times stronger, Scorpion's flaming sword trail most of all. They are found by the names of their pictures (`glare_of` in `src/assets.c`).
-- The eyes of Scorpion, Sub-Zero, Smoke, Sindel and Tanya glow, in all of their costumes. Only the part of the head's picture that the eyes are painted on does (`give_eyes`), so nothing shows from behind or on the rest of the head. Without HDR they are as in the original.
+- The eyes of Scorpion, Sub-Zero, Smoke, Sindel, Tanya, Hotaru, Havik and Shao Kahn glow, in all of their costumes, Raiden's red in this game's outfits and blue-white in Deadly Alliance's, and Noob's as a shadow but not as a man. Only the part of the head's picture that the eyes are painted on does (`give_eyes`), so nothing shows from behind or on the rest of the head. Shao Kahn's mask has no eyes, only sockets, so light fills those. The hood of Havik's other outfit hides his eyes from most angles, so they light his face too. Without HDR all are as in the original.
+- **Dark Raiden, a trial.** In this game's outfits he also has the lightning Deadly Alliance puts about him, and it, his moves and his fatalities are red. The pictures are turned red as they are read (`turn_red` in `src/assets.c`) and blue tints as particles are drawn. All of it hangs on `outfit_dark_raiden` in `src/outfits.c`: when that returns 0, he is as before.
 - Videos stay as they are. With HDR off, or on a screen without room above white, nothing here applies.
 - It takes 1.2 to 1.5 ms more per picture at 1920x1080 on a GTX 960. 
 - SDL does not tell an Apple TV's HDR, and tvOS gives no usable brightness for the television. The port asks tvOS whether the television has HDR, and the setup asks the player to raise a square until it no longer stands out from the brightest white. The picture itself goes out the same way as on a Mac.
@@ -348,7 +349,7 @@ These are the game's own code. The menu engine reads the disc's screen files, so
 - **Versus starts against the computer**, and a second player who presses Start on character select takes over the other side. The original's Versus always waits for two.
   - Until then, player one picks both fighters and the arena on the original's practice select screen (`native_single`). After the match comes that screen again.
   - Joining begins the original's screen for two, with player one's box where it was. From then on it is the original's Versus until somebody goes back to the main menu.
-  - If another gamepad is connected, a line under the fighters says that player two can press Start. On the keyboard it is Space, because Enter chooses for player one in every menu.
+  - Player one is whoever opened Versus. A line under the fighters says how the other device joins: Start on a gamepad, Enter (or Space) on the keyboard, as during a fight in the tower. Other buttons on that device still choose for player one, so that one person can change devices; only Start and Enter join. The same holds on the select screens of the tower, Chess Kombat and Puzzle Kombat, where the original's "Press Start button" stands on the second player's side.
   - Nobody can join once the match has begun. That stays the arcade tower's own, where it works as in the original: "Player 2 has entered the tournament".
   - Matches against the computer give no koins. It plays as in the middle of the tower (`get_ladder_position`), and the Kombat difficulty option counts as always.
 - **The first screen, with GameSpy's name on it, can be skipped** with the buttons that skip the films after it. The original shows it for five seconds.
@@ -516,23 +517,30 @@ One button on the character select, square or X, changes the outfit of the fight
 - **The Monster** is in Deception itself: `freak.ssf`, a skin of Scorpion's that can otherwise not be chosen. It is there without the other disc. No disc has a picture of him for the character select, so `tools/stage_pictures.py` takes one with the game.
 - **Not locked.** Deadly Alliance's outfits and the Monster are there from the start. Deception's second ones still come from the Krypt.
 
-### Sharper faces on the character select
-
-The small faces are 62 by 46 pixels. Chess Kombat has larger portraits of everyone, and for eleven fighters they are the same painting: Dairou, Havik, Jade, Kabal, Kira, Kobra, Li Mei, Noob-Smoke, Raiden, Shujinko and Tanya. `src/faces.c` lays those exactly over the small face, which keeps its framing and background. The other fifteen are painted in another pose there, so they keep their original faces.
-
 ### Deadly Alliance's fighters
 
 Jax and Shang Tsung, who are not in Deception, come from the same disc. They keep the whole feel they have there: their three styles, combos, distances, damage and special moves are read from Deadly Alliance's own scripts and animations (`tools/deadly_fighters.py`), and what its code does for them is in `src/deadly.c`.
 
 - **Breaker** is the one thing they gain from Deception. Weapon impalement and the reversal, which Deception dropped, work for them.
-- **The select screen** is wider, so that both have a cell of their own and the button for the stage stays free. The added part is built from the pieces of the screen itself; nothing is stretched.
-- **Their faces there** are cut from the large pictures that game has of them, because its small ones are only 52 pixels wide.
+- **The select screen** has a board of eleven by four, so that all of Deadly Alliance's cast fits around Deception's, whose fighters stay in their rows. It does not scroll, because two players choose at the same time. The places are three quarters of their size, so the board is as high as before. It is put together from pieces of the game's own frame (`WideGrid` in `src/screens.cpp`).
+- **Who is not in the game yet** stands there dark and without colour, as Deception shows who is still locked, and the cursors go past them. Two places in the last row are empty for later ideas.
+- **Their faces there** are cut from the large pictures that game has of them, because its small ones are only 52 pixels wide. Deception's cast keeps its original faces. Chess Kombat has larger portraits, but for many it shows another pose, and a mix did not look like one set.
+- **The computer** plays them with Deception's decisions and difficulty settings, which look like a later version of Deadly Alliance's own. What it can choose from is theirs: the attacks for each distance, the combinations, the throws, and the special moves with the distances that Deadly Alliance's program lists for each.
 - **Yellow style names.** The name of their fighting style in the fight keeps the lettering it has in Deadly Alliance: yellow, or silver for a weapon. If one fighter ever comes in both games' versions, this can tell them apart.
 - **REVERSAL.** The word slides in as it does there.
 - **No hara-kiri without one.** The computer does not try to finish itself with a fighter who has none. That also goes for Deception's own bosses, who fell over instead.
 - **Victory poses, winner's name and shells.** Both have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
 - **Their own fatality.** Each has the one from Deadly Alliance, with its buttons, animations, camera and sounds. It runs like the third fatality below and is their only one. Shang Tsung's beam and souls and the pieces on the floor are drawn by `src/deadly_fatal.c` with that game's pictures. The large pools of blood are several of Deception's side by side, which makes them a little brighter than there. The time after Shang Tsung's is longer, because the souls keep coming.
 - **No hara-kiri**, as in that game. The computer does not try one with them.
+
+#### Another fighter from Deadly Alliance, step by step
+
+1. In `tools/deadly_fighters.py`, make a `Fighter` with the three styles (the row in `fstyle_table`, and a style of Deception's to take the shape from) and the special moves (`moves`).
+2. What the program did for that fighter goes to `src/deadly.c`: the buttons of the special moves, projectiles, and what they do to the other.
+3. **The computer's special moves.** Give the fighter's number in Deadly Alliance's program in `NUMBERS`; `specials` then writes the lists. A move that is in the program and not in a script needs a number in `BY_CALL` and a call for it in `deadly_call`. Check it with a few computer fights at different difficulties: every special move and the throw should come up, about as often as with Deception's own fighters.
+4. Names, voices, victory pose, fatality, both outfits with their cloth, and wounds.
+5. On the board, take the fighter out of `heads` after the second and out of `others`, and give the place a cursor and a row in the game's table (`pselect.c`).
+6. Rewind check (`MKD_AGREE=1`, with and without `MKD_BACK=7`) against several fighters, and a higher `VERSION` in `src/online.c`.
 
 ### A third fatality
 

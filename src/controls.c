@@ -160,7 +160,7 @@ void controls_draw(void) {
     const char* pad = set == SET_KEYS ? 0 : input_pad_name(set);
     if (pad) tidy(name, sizeof name, pad);
     if (state == LISTENS) { snprintf(name, sizeof name, "PRESS THE %s FOR %s", set == SET_KEYS ? "KEY" : "BUTTON", does[at]); words(name, 320, 116, 0.75f, 1, 255); }
-    else words(set == SET_KEYS ? "ONE PLAYER CAN USE THE KEYBOARD" : pad ? name : set == SET_PAD_2 ? "PRESS START ON A SECOND CONTROLLER TO JOIN A FIGHT" : "NO CONTROLLER CONNECTED", 320, 116, 0.75f, 1, 170);
+    else words(set == SET_KEYS ? "PLAYER 2 JOINS WITH ENTER" : pad ? name : set == SET_PAD_2 ? "PLAYER 2 JOINS WITH START ON A SECOND CONTROLLER" : "NO CONTROLLER CONNECTED", 320, 116, 0.75f, 1, 170);
     for (int i = 0; i < lines(); i++) {
         int lit = i == at, waits = lit && state == LISTENS;
         place(i, &l, &t, &r, &b);

@@ -724,10 +724,12 @@ static void jax_says(int n) {
     if (line) noise_later(line, wait);
 }
 
+/* The computer's list of special moves has the gun too. As in Deadly Alliance, he does not take it while he holds his tonfas. */
+static void computer_gun(void) { if (plyr_pdata->player_slot != 2) go(x_gun); }
 /* What the scripts call by a number, in the places that Deception left empty. */
 void deadly_call(int n) {
     if (n == 14) fireballs_close(); else if (n == 15) fireballs_go(); else if (n == 31) forward_zap(); else if (n == 32) fireballs_far();
-    else if (n >= 38 && n <= 42) jax_says(n); else if (n == 45) gun_start();  else if (n == 47) soul_steal(); 
+    else if (n >= 38 && n <= 42) jax_says(n); else if (n == 45) gun_start(); else if (n == 46) computer_gun(); else if (n == 47) soul_steal(); 
     else if (n == PUNCH_TRAIL) punch_trail(); else if (n == PUNCH_RING) punch_ring(plyr_obj, 1); else if (n >= 1000) noise(n - 1000);
 }
 

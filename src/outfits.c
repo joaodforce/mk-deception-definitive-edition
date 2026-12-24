@@ -40,6 +40,7 @@ void SDL_free(void* what);
 extern PlyrPdata* plyr_pdata;
 extern MkObj* plyr_obj;
 extern int limb_meat_chunk_list[];
+extern void hide_material(RpMaterial* material);
 extern void mks_cloth_bones_init_by_tbl(struct ClothInitEntry* table, int count), mks_mat_id_set_zbias(int id, float bias), mks_cb1_eq_cloth_bone(int id), mks_cb2_eq_cloth_bone(int id),
     mks_insert_cloth_force_bones(float length, float stiffness), mks_cb1_set_ground_y(float y), mks_cb1_add_coll_pt(float x, float y, float z), mks_cb1_set_coll_offset(float x, float y, float z),
     mks_set_cb1_target_bone_cb2(void), mks_cc1_eq_insert_cloth_coll(int bone, float radius), mks_ccp1_eq_insert_cloth_coll_plane(int bone, float distance, float x, float y, float z),
@@ -146,8 +147,8 @@ static const Step shang_2[] = {
 static const Step jax_1[] = {{0}};
 static const Step jax_2[] = {
     {TOWARDS, 7, 8}, {TOWARDS, 11, 12}, {TOWARDS, 12, 13}, {TOWARDS, 13, 14}, {TOWARDS, 14, 10}, {TOWARDS, 8, 9}, {TOWARDS, 9, 10}, {TOWARDS, 10, 14}, {BETWEEN, 10, 14, {0.062f, 1}},
-    {PLANE, 9, 0, {0, 0.7433f, -0.669f, 0.1739f}}, {HANGS, 2}, {HANGS, 3}, {HANGS, 5}, {HANGS, 6}, {PLANE, 9, 0, {0, 0, 1, 0.18f}}, {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {HANGS, 12}, {HANGS, 13}, {HANGS, 14},
-    {PLANE, 9, 0, {0, 1, 0, -0.13f}}, {HANGS, 10}, {HANGS, 14}, {0}};
+    {PLANE, 9, 0, {0, 0.7433f, -0.669f, 0.1739f}}, {HANGS, 2}, {HANGS, 3}, {HANGS, 5}, {HANGS, 6}, {PLANE, 9, 0, {0, 0, 1, 0.18f}}, {HANGS, 8}, {HANGS, 9}, {HANGS, 12}, {HANGS, 13},
+    {PLANE, 9, 0, {0, 0, 1, 0.21f}}, {HANGS, 10}, {HANGS, 14}, {PLANE, 9, 0, {0, 1, 0, -0.13f}}, {HANGS, 10}, {HANGS, 14}, {0}};
 
 /* ---- which there are ---- */
 
@@ -180,6 +181,8 @@ static int number(int fighter, int look) {      /* in the list above, or -1 */
     return -1;
 }
 static int number_of(const PlyrInfo* p) { return number(p->player_index, outfit_look(p)); }
+/* In his own two outfits of this game Raiden is dark: his lightning is red. */
+int outfit_dark_raiden(int player) { const PlyrInfo* p = &g_game_info.players[player]; return p->player_index == RAIDEN && outfit_look(p) <= LOOK_SECOND; }
 enum { TOWER_SLOT = 0x7E0000, ON_TOWER = 9 };        /* as in ladder.c */
 static PlyrInfo on_tower[ON_TOWER];
 PlyrInfo* outfit_on_tower(int place) { return &on_tower[place]; }
@@ -355,7 +358,7 @@ static void near(int piece, float bias) {
         MK_MATERIAL_PLUGIN(a->geometry->matList.materials[piece])->flags |= IN_METRES;     /* there a step is a length at the fighter's own distance */
     }
 }
-static void start_lightning(int slot), start_fire(int side, int slot), start_mist(int side, int slot);
+static void start_lightning(int slot, int bareheaded), start_fire(int side, int slot), start_mist(int side, int slot);
 
 /* The head's own movements in place of the fighter's: the burning skull's jaw hangs open with those. */
 void outfit_faces(PlyrPdata* p) {
@@ -374,6 +377,10 @@ void outfit_faces(PlyrPdata* p) {
 /* After the fighter's own script has started him. */
 void outfit_dress(void) {
     PlyrInfo* p = plyr_pdata->plyr_info;
+    if (p && tower_place(p) < 0 && outfit_dark_raiden(p->plyr_num) && there(0)) {
+        int slot = outfit_lightning_slot(p->plyr_num);
+        if (slot >= 0) start_lightning(slot, p->flags_14_bits.alternate_costume);
+    }
     if (!outfit_other_cloth()) return;
     int slot = slot_of(p), side = tower_place(p) >= 0 ? 2 : p->plyr_num, n = outfit_section(slot) / 2, size = 0, round = 0;
     dressing = 1;
@@ -403,7 +410,7 @@ void outfit_dress(void) {
         }
     }
     dressing = 0;
-    if (deadly[n].fighter == RAIDEN) start_lightning(slot);
+    if (deadly[n].fighter == RAIDEN) start_lightning(slot, 0);
     if (deadly[n].fighter == SUBZERO) start_mist(side, slot);
     if (n == 3) start_fire(side, slot);
 }
@@ -467,7 +474,7 @@ static float p_lightning(void) {
     return 1.0f;
 }
 
-static void start_lightning(int slot) {
+static void start_lightning(int slot, int bareheaded) {
     static const int bones[] = {0x1000, 0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1006, 0x1007, 0x1008, 0x1009, -1, -1, 0x100C, 0x100D, 0x100E, 0x100F, 0x1010, 0x1011, 0x1012, 0x1013, 0x1014, 0x1015, 0x1016,
         0x1017, 0x1018, 0x1019, 0};
     static struct { void (*callback)(void*); int status; void* result; } response;
@@ -495,6 +502,7 @@ static void start_lightning(int slot) {
     RpClumpForAllAtomics(skin->clumps[0], first_atomic, &a);
     l->pieces = a ? a->geometry->matList.numMaterials : 0; if (l->pieces > PIECES) l->pieces = PIECES;
     for (int i = 0; i < l->pieces; i++) l->at[i].wait = part(30);
+    if (bareheaded && a) hide_material(a->geometry->matList.materials[0]);        /* the piece about the hat */
     response.callback = 0;
     mslBankLoadAsync(0, 0, "lightning.msb", &response); l->bank = response.status ? 0 : response.result;
 }
@@ -717,13 +725,16 @@ void outfits_draw(void) {
         }
     }
 }
-/* Versus against the computer, with another gamepad lying ready: how its player joins (p_second_joins in pselect.c). */
+/* Versus against the computer, and what player one does not use: how somebody joins with it (p_second_joins in pselect.c). */
 void joining_draw(void) {
-    if (!native_single || flow_second() != SECOND_MAY || !input_another() || input_second() || !pointer_on_fighters(1) && !pointer_on_fighters(2)) return;
+    if (!native_single || flow_second() != SECOND_MAY || input_second() || !pointer_on_fighters(1) && !pointer_on_fighters(2)) return;
+    static const char* const says[] = {0, "PLAYER 2: PRESS START", "PLAYER 2: PRESS ENTER", "PLAYER 2: PRESS START OR ENTER"};
+    const char* line = says[input_joins()];
+    if (line == 0) return;
     const float x = 320, y = 466;
     float at = x + (screen_width - 640) / 2;
-    page_words("PLAYER 2: PRESS START", at + 1.2f, y + 1.2f, 0.66f, 1, 0);
-    page_words("PLAYER 2: PRESS START", at, y, 0.66f, 1, 200);
+    page_words(line, at + 1.2f, y + 1.2f, 0.66f, 1, 0);
+    page_words(line, at, y, 0.66f, 1, 200);
 }
 int outfits_under(float x, float y) {
     int i = choosing(pointer_pad() + 1);
