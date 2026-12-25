@@ -373,25 +373,29 @@ index bec1c03f..992af572 100644
  float p_move_pbars_off_screen(void);
  int adjust_p2_life(float amount);
 diff --git a/include/game/settings.h b/include/game/settings.h
-index c2fcc30e..2a37bb3c 100644
+index c2fcc30e..3aa49719 100644
 --- a/include/game/settings.h
 +++ b/include/game/settings.h
-@@ -20,8 +20,8 @@ typedef struct GameSettings {
+@@ -20,9 +20,9 @@ typedef struct GameSettings {
      int konquest_loading_image;
      int chess_loading_image;
      int puzzle_loading_image;
 -    int field_4C;
 -    int field_50;
+-    int color_red;
 +    int extras;             /* ours, in places the game leaves at 0; 0 is how we ship. EXTRA_… */
 +    int lit_finishers;      /* the arena does not darken */
-     int color_red;
++    int more;               /* was color_red, which nothing sets: 50 in its first 8 bits, and ours above them, as extras is full. MORE_… */
      int color_blue;
      int color_green;
-@@ -30,8 +30,22 @@ typedef struct GameSettings {
+     int display_brightness;
+@@ -30,8 +30,24 @@ typedef struct GameSettings {
      int contrast;
  } GameSettings;
  
 +enum { EXTRA_SKIP_LOADING = 1, EXTRA_PLAIN_TOWER = 2, EXTRA_DEEP_BLACKS = 4, EXTRA_PUZZLE_BEHIND = 32, EXTRA_NO_SHELF = 64, EXTRA_HDR = 128, EXTRA_NO_WAYPOINTS = 256, EXTRA_HDR_SETUP = 127 << 9 /* src/hdrsetup.c */, EXTRA_CRT = 63 << 16, EXTRA_CRT_OFF = 1 << 16 /* from before it had steps */, EXTRA_CRT_STEP = 1 << 18 /* times the step + 1 */, EXTRA_RANDOM_TOWER = 1 << 22, EXTRA_SIGHT_ORIGINAL = 1 << 23 /* src/sight.c: Deadly Alliance's own display */, EXTRA_NO_TREASURE = 1 << 24, EXTRA_NO_GATE = 1 << 25, EXTRA_PLAIN_CHESS = 1 << 26, EXTRA_SMALL_HERO = 1 << 27, EXTRA_PLAIN_PEOPLE = 1 << 28, EXTRA_DARK_LAMPS = 1 << 29, EXTRA_SOFT_PICTURE = 1 << 30, EXTRA_FILTER = 8 | 16, EXTRA_FILTER_ON = 8, EXTRA_FILTER_OFF = 8 | 16 };      /* no choice of filter yet: as is best for the device */
++
++enum { MORE_DARK_WINDOWS = 1 << 8, MORE_EMPTY_AIR = 1 << 9 };
 +
  extern GameSettings game_settings;
  
@@ -6795,7 +6799,7 @@ index dcf701a0..c8b08579 100644
 +OUTLIVES StorageDevice storage_status[STORAGE_MAX_DEVICES];
 +OUTLIVES ProfileUnlockSummary gp_data;
 diff --git a/src/game/menu.c b/src/game/menu.c
-index c3c33b3b..e04d467a 100644
+index c3c33b3b..16be1ce6 100644
 --- a/src/game/menu.c
 +++ b/src/game/menu.c
 @@ -1,3 +1,4 @@
@@ -6839,6 +6843,15 @@ index c3c33b3b..e04d467a 100644
  
  static ModeSelectPortrait portrait_list[] = {
      { "msel_goro.sec", 0x1E },
+@@ -176,7 +191,7 @@ void adjust_screen_position(int direction) {
+ }
+ 
+ int get_color_red_value(void) {
+-    return game_settings.color_red;
++    return game_settings.more & 0xFF;
+ }
+ 
+ int get_color_green_value(void) {
 @@ -606,7 +621,13 @@ static void cconfig_set_default(int player) {
      }
  }
@@ -10998,7 +11011,7 @@ index 8375705a..99898970 100644
      plyr_obj->ang.y += 3.14f;
      set_anim_script(plyr_anim_pdata, shared_ani[SHARED_ANI_BACK_GETUP_12], 3);
 diff --git a/src/game/settings.c b/src/game/settings.c
-index c388376f..ea79fb7b 100644
+index c388376f..c1ac6a8b 100644
 --- a/src/game/settings.c
 +++ b/src/game/settings.c
 @@ -1,3 +1,4 @@
@@ -11020,7 +11033,7 @@ index c388376f..ea79fb7b 100644
  
  static float p_save_game_settings(void);
  static int find_first_potential_device_for_game_settings(void);
-@@ -43,16 +44,44 @@ int get_kombat_difficulty(void) {
+@@ -43,16 +44,45 @@ int get_kombat_difficulty(void) {
      return game_settings.kombat_difficulty;
  }
  
@@ -11030,7 +11043,7 @@ index c388376f..ea79fb7b 100644
 +    static const signed char topics[] = {
 +        TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_KOMBAT,
 +        TOPIC_KOMBAT, TOPIC_KOMBAT, TOPIC_GENERAL, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_BOARDS,
-+        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_GENERAL,
++        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_GENERAL,
 +    };
 +
 +    return line >= 0 && line < (int)sizeof(topics) ? topics[line] : -1;
@@ -11066,6 +11079,7 @@ index c388376f..ea79fb7b 100644
 +        break;
 +    case TOPIC_KONQUEST:
 +        game_settings.extras &= ~(EXTRA_NO_WAYPOINTS | EXTRA_NO_TREASURE | EXTRA_NO_GATE | EXTRA_SMALL_HERO | EXTRA_PLAIN_PEOPLE | EXTRA_DARK_LAMPS | EXTRA_SOFT_PICTURE);
++        game_settings.more &= ~(MORE_DARK_WINDOWS | MORE_EMPTY_AIR);
 +        break;
 +    case TOPIC_GENERAL:
 +        game_settings.extras &= ~(EXTRA_SKIP_LOADING | EXTRA_NO_SHELF);
@@ -11074,10 +11088,14 @@ index c388376f..ea79fb7b 100644
  }
  
  void reset_default_audio_settings(void) {
-@@ -63,6 +92,36 @@ void reset_default_audio_settings(void) {
+@@ -63,6 +93,40 @@ void reset_default_audio_settings(void) {
      }
  }
  
++static void set_more(int which, int on) {
++    game_settings.more = on ? game_settings.more | which : game_settings.more & ~which;
++}
++
 +static void set_extra(int which, int on) {
 +    game_settings.extras = on ? game_settings.extras | which : game_settings.extras & ~which;
 +}
@@ -11111,7 +11129,7 @@ index c388376f..ea79fb7b 100644
  void set_game_option(int option_id, int value) {
      int index;
  
-@@ -118,6 +177,50 @@ void set_game_option(int option_id, int value) {
+@@ -118,6 +182,53 @@ void set_game_option(int option_id, int value) {
              game_settings.blood_level = value;
          }
          break;
@@ -11157,12 +11175,15 @@ index c388376f..ea79fb7b 100644
 +        set_extra(EXTRA_SOFT_PICTURE, value);
 +        break;
 +    case 21:
++        set_more(MORE_DARK_WINDOWS, !value);
++        break;
++    case 22:
 +        set_extra(EXTRA_NO_SHELF, !value);
 +        break;
      }
  }
  
-@@ -142,6 +245,34 @@ int get_game_option(int option_id) {
+@@ -142,6 +253,36 @@ int get_game_option(int option_id) {
          return game_settings.death_traps;
      case 7:
          return game_settings.blood_level;
@@ -11193,6 +11214,8 @@ index c388376f..ea79fb7b 100644
 +    case 20:
 +        return (game_settings.extras & EXTRA_SOFT_PICTURE) != 0;
 +    case 21:
++        return (game_settings.more & MORE_DARK_WINDOWS) == 0;
++    case 22:
 +        return (game_settings.extras & EXTRA_NO_SHELF) == 0;
      default:
          return 0;

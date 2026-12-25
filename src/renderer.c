@@ -24,7 +24,7 @@ typedef struct VertexFrame {
     float half_right[4], half_up[4], ambient[4], point_at[2][4], point_color[2][4], eye[4];
 } VertexFrame;
 
-typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4], lantern[6][4], lantern_color[6][4]; } SceneryFrame;
+typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4], lantern[6][4], lantern_color[6][4], pane[4], window[4]; } SceneryFrame;
 
 typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], face[4], lamp_at[2][4], lamp_shade[2][4]; } Surface;
 
@@ -960,6 +960,15 @@ static int near_lanterns(const SceneLights* lights, NativeMesh* mesh, const floa
     return n;
 }
 
+/* How much light a house has in its windows. Each goes by a clock of its own: some are lit at dusk, others later, and most go dark during the night. */
+static float at_home(float hour, const float world[4][4]) {
+    if (hour < 0) return 0;
+    unsigned h = (unsigned)(int)floorf(world[3][0] * 2 + 0.5f) * 73856093u ^ (unsigned)(int)floorf(world[3][2] * 2 + 0.5f) * 19349663u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+    float a = (h & 255) / 255.0f, b = (h >> 8 & 255) / 255.0f, on = 17.2f + 1.6f * a, off = (h >> 16 & 7) == 0 ? 30 : 22 + 3.5f * b, t = hour < 12 ? hour + 24 : hour;     /* one in eight burns until morning */
+    float up = (t - on) * 4, down = (off - t) * 12;
+    up = fminf(up, down); return up <= 0 ? 0 : up >= 1 ? 1 : up;
+}
+
 static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, SceneModel* model, SceneLights* lights, const float vp[4][4]) {
     SceneryFrame frame;
     ModelBuffers* b = model->mesh->gpu;
@@ -1008,14 +1017,16 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         if (hides != solid) SDL_BindGPUGraphicsPipeline(pass, scenery_pipeline(model, solid = hides));
         if (hdr) glare(pass, m->glare);
         frame.lantern_color[0][3] = m->burns;
+        memcpy(frame.pane, m->pane, 16); frame.window[0] = m->paned; frame.window[1] = m->paned > 0 && !model->copy_count ? at_home(lights->evening, model->world) : 0;
         SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
         SDL_GPUTextureSamplerBinding t[2] = {{pick(b->textures[sub->material]), sampler_for(m->sampling)},
                                              {pick(b->shadows[sub->material]), sampler_for(m->shadow_sampling)}};
         SDL_BindGPUFragmentSamplers(pass, 0, t, 2);
         for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) {
             if (model->copy_count) {
-                float was_at[6][4]; memcpy(was_at, frame.lantern, sizeof was_at);
+                float was_at[6][4], was_lit = frame.window[1]; memcpy(was_at, frame.lantern, sizeof was_at);
                 memcpy(frame.world, model->copies[k], sizeof frame.world);
+                if (m->paned > 0) frame.window[1] = at_home(lights->evening, frame.world);
                 if (lights->lantern_count && !model->sky) {
                     if (k < KEPT && kept_all) { memcpy(frame.lantern, kept[k].at, sizeof frame.lantern); memcpy(frame.lantern_color, kept[k].color, sizeof frame.lantern_color); }
                     else {
@@ -1023,8 +1034,8 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
                         if (k < KEPT) { memcpy(kept[k].at, frame.lantern, sizeof frame.lantern); memcpy(kept[k].color, frame.lantern_color, sizeof frame.lantern_color); }
                     }
                     frame.lantern_color[0][3] = m->burns;
-                    if (memcmp(was_at, frame.lantern, sizeof was_at)) SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
                 }
+                if (was_lit != frame.window[1] || memcmp(was_at, frame.lantern, sizeof was_at)) SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
             }
             SDL_PushGPUVertexUniformData(c, 0, &frame, offsetof(SceneryFrame, lantern));     /* the lamps are for the dots alone */
             if (m->unlit != 1) { SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0); continue; }

@@ -8,6 +8,7 @@ typedef struct SceneMaterial {
     int width, height;
     const unsigned char* before; int before_width, before_height; float still;       /* a mouth of Konquest's people: the picture it had, and how much of that is still seen */
     int speaks, changed;
+    float pane[4], paned;           /* where in its picture a window is that light may come through, and how bright the picture is there */
     int burns;                      /* a flame: no lamp shines on it */
     float color[4];                 /* material colour times its diffuse strength */
     float ambient[4];               /* light that reaches it from everywhere */
@@ -40,7 +41,7 @@ typedef struct SceneLights {
     float scenery_ambient[4], back[4], near_clip, far_clip;
     float point_at[2][4], point_color[2][4];    /* glows from hits and projectiles: w of the place is how far they reach, 0 for none */
     float lamp_at[4], lamp_color[4];        /* a lamp that hangs in the arena and shines on the scenery alone, kept as those are */
-    float lantern[128][4], lantern_color[128][4]; int lantern_count, soft;      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
+    float lantern[128][4], lantern_color[128][4]; int lantern_count, soft; float evening;      /* evening: 0 to 24 while windows are lit, or -1 */      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
     float shadow_axes[3][4], shadow_strength, shadow_floor;

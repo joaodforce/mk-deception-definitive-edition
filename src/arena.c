@@ -260,6 +260,24 @@ static void find_lantern(SceneModel* m, RpAtomic* atomic) {
         return;
     }
 }
+/* ---- and its windows ----
+   Pictures of houses hold their windows, some many of them; here is where paper or glass is, from the left and top to the right and bottom, and how bright it is there. */
+static const struct { const char* picture; float pane[4], bright; } window_kinds[] = {
+    {"KON_dojo", {0.50f, 0.30f, 1, 0.92f}, 0.55f}, {"KON_building", {0.47f, 0.52f, 0.70f, 1}, 0.45f}, {"KON_academy_wall3", {0.24f, 0.44f, 0.77f, 0.75f}, 0.5f},
+    {"KON_windows", {0.29f, 0.01f, 0.73f, 0.33f}, 0.45f}, {"KON_windows2", {0, 0.41f, 0.42f, 0.81f}, 0.45f}, {"KON_windows3", {0.32f, 0.01f, 0.78f, 0.24f}, 0.45f},
+    {"KON_window", {0.13f, 0.36f, 0.88f, 0.60f}, 0.38f}, {"KON_shoji_door", {0, 0, 1, 1}, 0.45f}, {"KON_redbldg_door", {0, 0, 1, 1}, 0.5f}, {"KON_store_door", {0, 0, 1, 1}, 0.32f},
+    {"KON_redbldg", {0.12f, 0.26f, 0.90f, 0.64f}, 0.5f}, {"KON_redbldg3", {0.22f, 0.28f, 0.80f, 0.62f}, 0.5f}, {"KON_panel", {0, 0.2f, 1, 1}, 0.5f},
+    {"KON_monastery_win", {0.10f, 0.42f, 0.92f, 0.86f}, 0.42f},
+    {"KON_ed_an_window", {0, 0, 1, 1}, 0.55f}, {"KON_ed_window", {0, 0, 1, 1}, 0.5f},
+    {"O_Window01", {0.08f, 0.08f, 0.92f, 0.92f}, 0.5f}, {"O_buildingwindow", {0, 0, 1, 1}, 0.4f},
+    {"ord_hutwindow", {0, 0, 1, 1}, 0.4f}, {"ord_hutdoor", {0.2f, 0.18f, 0.8f, 0.72f}, 0.4f}};
+static void find_windows(SceneModel* m, const RpGeometry* g) {
+    for (int k = 0; k < m->material_count; k++) for (size_t i = 0; i < sizeof window_kinds / sizeof *window_kinds; i++) {
+        const RwTexture* t = g->matList.materials[k]->texture;
+        if (!t || strcasecmp(t->name, window_kinds[i].picture)) continue;
+        memcpy(m->materials[k].pane, window_kinds[i].pane, 16); m->materials[k].paned = window_kinds[i].bright;
+    }
+}
 /* How bright they are at this hour: lit at dusk, out in the morning. A fire always burns, and by day the sun outshines it. */
 static float lanterns_burn(int fire) {
     extern float konquest_hour(void); float h = konquest_hour(), up = (h - 16.5f) / 2.5f, down = (7.5f - h) / 2;
@@ -289,7 +307,7 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     memset(m, 0, sizeof *m);
     m->mesh = native_mesh(atomic->geometry);
     m->materials = read_materials(atomic->geometry, &m->material_count);
-    if (in_konquest) find_lantern(m, atomic);
+    if (in_konquest) { find_lantern(m, atomic); find_windows(m, atomic->geometry); }
     m->scenery = 1;
     m->two_sided = 1;   /* PS2 strips have no reliable winding: that console never hides back faces */
     RpSkin* skin = RpSkinGeometryGetSkin(atomic->geometry);
@@ -606,6 +624,7 @@ static void konquest_lights(void) {
     }
     extern int native_soft_picture(void);
     s->lantern_count = 0; s->soft = native_soft_picture();
+    extern int native_lit_windows(void); extern float konquest_hour(void); s->evening = native_lit_windows() ? konquest_hour() : -1;
     memcpy(s->scenery_ambient, s->ambient, 16); memcpy(s->scenery_dir, s->dir, sizeof s->dir); memcpy(s->scenery_color, s->color, sizeof s->color);
     memcpy(sky_lights.scenery_ambient, sky.scenery_ambient, 16); memcpy(sky_lights.ambient, sky.scenery_ambient, 16);
     if (Camera) { s->near_clip = Camera->nearPlane; s->far_clip = Camera->farPlane; }
@@ -781,7 +800,7 @@ static void load_arena_effects(MkObj* back) {
 /* No place at all, for menus that show a model of their own, evenly lit. */
 static float sight;     /* how far an arena is drawn */
 void arena_none(SceneLights* lights, float light) {
-    sight = 0; in_might = 0; lights->lantern_count = lights->soft = 0;
+    sight = 0; in_might = 0; lights->lantern_count = lights->soft = 0; lights->evening = -1;
     scene_lights = lights;
     lights->near_clip = 0.25f; lights->far_clip = 125;     /* as init_camera sets them */
     memset(lights->scenery_shine_color, 0, 16);
@@ -827,7 +846,7 @@ void arena_sight(SceneLights* lights) {
 
 /* Lamps, fog, shadows and how far one sees, from the script's tables. */
 static void light_place(SceneLights* lights) {
-    scene_lights = lights; in_might = 0; memset(lights->lamp_at, 0, sizeof lights->lamp_at); lights->lantern_count = lights->soft = 0;
+    scene_lights = lights; in_might = 0; memset(lights->lamp_at, 0, sizeof lights->lamp_at); lights->lantern_count = lights->soft = 0; lights->evening = -1;
     read_lights(level->lights_bgnd, lights->scenery_ambient, lights->scenery_dir, lights->scenery_color);
     /* get_bgnd_specular_light: the first lamp of the arena's own list, or a standard one */
     static const struct { float color[4], dir[4]; } standard = {{0.75f, 0.75f, 0.75f}, {0.2654f, -0.0998f, 0.959f}};
