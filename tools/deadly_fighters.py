@@ -493,11 +493,12 @@ def main():
     print('reactions not found:', lost)
 # The PS2's numbers of the banks of sounds: what the fighters shout, and by the GameCube's number the announcer, the sounds of fights and the fighters' own
 SHOUTS = (72, 71, 67, 70, 73, 75, 68, 69, 77, 76)
-BANKS = {1: 1, 2: 2, 3: 66, 62: 25, 63: 41, 64: 36, 65: 39, 66: 42, 68: 28, 70: 24, 71: 21, 72: 27, 73: 31, 74: 33, 75: 30, 76: 22, 78: 40, 80: 26, 81: 35, 83: 38}
+BANKS = {1: 1, 2: 2, 3: 66, 62: 25, 63: 41, 64: 36, 65: 39, 66: 42, 68: 28, 70: 24, 71: 21, 72: 27, 73: 31, 74: 33, 75: 30, 76: 22, 78: 40, 80: 26, 81: 35, 83: 38, 69: 23, 77: 37, 79: 32, 82: 34, 84: 20, 85: 78, 86: 79, 87: 80,
+         95: 72, 90: 71, 89: 67, 88: 70, 91: 73, 92: 75, 93: 68, 94: 69, 97: 77, 98: 76}
 def cues(program):
-    """What the fighters shout, then every sound by its number in Deadly Alliance: src/deadly.c counts on it. Those of others, and those that Deception has, are left empty."""
+    """What the fighters shout, then every sound by its number in Deadly Alliance: src/deadly.c counts on it. Those of others are left empty."""
     at = program.at['mk_sound_table']; out = [(bank, i) for bank in SHOUTS for i in range(117)]
     for i in range(1410):
-        bank, cue = program.u(at + 28 * i, 2); out.append((BANKS[bank], cue) if bank in BANKS and i not in SOUND else (1, 0xFFFFFF))
+        bank, cue = program.u(at + 28 * i, 2); out.append((BANKS[bank], cue) if bank in BANKS else (1, 0xFFFFFF))
     return out
 if __name__ == '__main__': main()
