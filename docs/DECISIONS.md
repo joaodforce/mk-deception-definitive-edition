@@ -430,6 +430,9 @@ These lines are not in the original:
 | Lava Glow | On | [Lava that lights what is beside it, and air that shimmers](#konquest) |
 | Birds and Crickets | On | [A few birds by day, a cricket at night](#konquest) |
 | Footprints | On | [Faint prints, dust and splashes under his feet](#konquest) |
+| Lived-in Homes | On | [Furniture and people in the village's houses](#konquest). Off is the original's |
+| Koin Trader | On | [Somebody who changes koins of one colour into another](#konquest) |
+| Door Challenges | On | [A dojo and Test Your Might behind doors](#konquest) |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -718,6 +721,15 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - They light the scenery for each dot, because the ground is made of large triangles, and people for each corner. Each piece gets the six nearest to the camera that reach it.
   - They cost 0.6 ms a frame in Earthrealm's village and 1.5 ms in Chaosrealm, which has the most, at 1920 by 1080 on a MacBook Air with other work going on. An Apple TV was not measured.
   - For tests, `MKD_LANTERNS=0` turns them off, `MKD_HOUR=20` sets the clock, and `MKD_LAMPS=1` prints where they are. `MKD_STAND_AGAIN=900` puts Shujinko at the place of `MKD_STAND` once more after a scene of the story.
+- **Lived-in homes** (`src/homes.c`, `src/homes.inc`, `src/houses.inc`). The houses of the first village were bare rooms. They now have tables, rugs, jars, sacks and a lantern, all models from the disc, in a few arrangements that keep the way to chests and koins free.
+  - In the evening the villagers whose day ends there are at home and can be spoken to, with their own words. By day most of them are outside, as before.
+  - What one sees through the open door gets dark at night. The original showed a bright day at any hour.
+- **A sign for doors worth opening.** A large dragon koin turns above them, and the map shows a koin of the same colour with a line in its legend: platinum for the koin trader, red for the dojo, green for Test Your Might. Gold stays treasure. The same signs can serve every realm.
+- **The koin trader** (`src/trader.c`) sits in a house of the first village that was locked and empty. He gives 80 koins of one colour for 100 of another, and changes one colour a day without the fee.
+- **Door challenges** (`src/challenge.c`), a trial so far, both in the first village.
+  - The dojo is behind a door that was always locked. The fight takes place in the indoor hall that the disc has as part of Earthrealm's arena. The master changes daily. Three levels give 50, 120 or 250 koins. After a defeat one can try again or go back to the door.
+  - Test Your Might uses the port's own version of it, with Shujinko, in up to three rounds from an easy, middle or hard start. It needs Deadly Alliance's file, like the one in the main menu; without it the sign and the door's prompt are not there.
+- For tests, `MKD_HOUSES=ticks` goes from house to house, `MKD_TRADER=1` prints his koins, and `MKD_DUEL=mission,who,flags,arena` starts a fight.
 - **Lit windows** (`window_kinds` in `src/arena.c`, `at_home` in `src/renderer.c`). Many houses are painted with paper or glass windows that turned grey-blue at night. Now the bright parts of those pictures shine warmly from within in the evening, and the wood in front of them stays dark.
   - Each house goes by a clock of its own: it is lit between 17:15 and 18:50 and goes dark between 22:00 and 1:30. One in eight stays lit until morning. Windows the original already painted as lit stay as they were, for instance in Outworld and Chaosrealm.
   - The windows light nothing around them. `MKD_WINDOWS=0` turns them off for tests.
