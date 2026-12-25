@@ -1267,6 +1267,15 @@ class OptionList {
         o->transform->translation.y = y;
         if (o->liveObject) ((ScreenObject*)o->liveObject)->UpdateTransform();
     }
+    /* A picture keeps one of the game's 500 places for flat pictures from when it is first drawn until its page closes. With many
+       lines gone through none was left, and the last ones had no frame: so a line that is not shown gives its places back. */
+    static void give_back(SEBaseElement_t* e) {
+        if (e == 0) return;
+        if (e->typeTag == kScreenTagPOLY) { if (ScreenPoly* p = ((SEPoly_t*)e)->liveObject) p->Close(); return; }
+        if (e->typeTag != kScreenTagOBJ && e->typeTag != kScreenTagGROP) return;
+        const SEElements_t* in = ((SEObject_t*)e)->children;
+        for (int i = 0; in && i < in->count; i++) give_back(in->entries[i]);
+    }
     /* The arrow beside a value, turned to point up or down and put right of the line. As it is drawn it points left. */
     static SEObject_t* arrow(SEObject_t* line, bool down) {
         SEElements_t* parts = line->children && line->children->count ? ((SEObject_t*)line->children->entries[0])->children : 0;
@@ -1301,6 +1310,8 @@ class OptionList {
             int from_last = (count < PLACES ? count : PLACES) - 1 - at;
             bool seen = at >= 0 && from_last >= 0, reflected = seen && from_last < REFLECTED;
             show(lines[i].line, seen); show(lines[i].below, reflected);
+            if (!seen) give_back((SEBaseElement_t*)lines[i].line);
+            if (!reflected) give_back((SEBaseElement_t*)lines[i].below);
             if (seen) put(lines[i].line, (count < FEW ? TOP_OF_FEW : TOP) + BETWEEN * at);
             if (reflected) put(lines[i].below, IN_WATER + BETWEEN_IN_WATER * from_last);
             show(lines[i].more[0], at == 0 && first > 0);
