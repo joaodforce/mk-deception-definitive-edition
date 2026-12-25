@@ -161,7 +161,8 @@ void homes_enter(const HomeRoom* r) {
         CollisionObj* c = add_shape_to_global_collision_list(&shape, 0x80000000);
         if (c) mk_insert(&c->hdr, &hits);
     }
-    KonquestNpc* villager = shop ? listed("npc_vender3") : h->who ? gone_home(h->who) : 0;
+    KonquestNpc* villager = shop ? listed("npc_61_walk") : h->who ? gone_home(h->who) : 0;
+    if (shop && !villager) villager = listed("npc_vender3");
     KonquestTimedEvent* e = villager ? AT(villager->data->timed_events) : 0;
     if (e == 0) return;
     /* A copy of the villager: the one outdoors has gone home. The last thing on his day's list says how he answers. */
@@ -180,6 +181,13 @@ void homes_enter(const HomeRoom* r) {
     if (getenv("MKD_HOUSES")) printf("resident %s: %d, answers with %u, hour %.2f\n", h->who, n != 0, at_home->events[3].script_function, konquest_pdata->time_of_day);
 }
 
+void homes_outside(unsigned char c[4]) {
+    static const unsigned char night[3] = {52, 60, 96};
+    float hour = konquest_pdata->time_of_day, day = (hour < 12 ? hour - 5.5f : 19 - hour) / 1.5f;
+    day = !homes_on() || day > 1 ? 1 : day < 0 ? 0 : day;
+    for (int i = 0; i < 3; i++) c[i] = night[i] + (255 - night[i]) * day;
+    c[3] = 255;
+}
 void homes_talk(void) { extern void npc_signal_event(KonquestNpc*, int); KonquestNpc* n = at_home ? find_npc_by_data(at_home) : 0; if (n) npc_signal_event(n, 3); }        /* a test */
 void homes_leave(void) {
     trader_leave();

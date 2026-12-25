@@ -79,10 +79,12 @@ static int read_table(void) {
 }
 
 /* ---- what outlives a screen ---- */
+static OUTLIVES int visit; extern float p_konquest_mode(void);        /* from a door in Konquest: how many tries are left */
 static OUTLIVES int chosen, level;      /* chosen: 1 this, 2 Test Your Sight */
 OUTLIVES int sight_level;
-void might_begin(void) { chosen = 1; level = 0; }
-void sight_begin(void) { chosen = 2; sight_level = 0; }
+void might_begin(void) { chosen = 1; level = 0; visit = 0; }
+void might_from_konquest(int first) { visit = 3; level = first; }
+void sight_begin(void) { visit = 0; chosen = 2; sight_level = 0; }
 /* The select screen goes on to the ladder or to a fight by itself; chosen for this, it comes here. */
 MainProcEntryFn might_instead(MainProcEntryFn next) {
     extern float p_ladder_select(void), p_gamelogic(void), p_attract_mode(void);
@@ -595,9 +597,9 @@ float p_might_mode(void) {
     static struct { void (*callback)(void*); int status; void* result; } response;
     extern void mslBankLoadAsync(void* system, unsigned int flags, char* file, void* r);
     turn_controllers_off();
-    if (!read_table()) { chosen = 0; gamelogic_jump(6, p_main_menu); return -1; }
+    if (!read_table()) { chosen = 0; gamelogic_jump(visit ? 4 : 6, visit ? p_konquest_mode : (MainProcEntryFn)p_main_menu); visit = 0; return -1; }
     memset(&m, 0, sizeof m);
-    chosen = 1;         /* and still after the pause menu's PLAYER SELECT */
+    chosen = !visit;         /* and still after the pause menu's PLAYER SELECT */
     if (getenv("MKD_MIGHT")) level = atoi(getenv("MKD_MIGHT")) & 7;
     PlyrInfo* players = g_game_info.players;
     int in[2] = {players[0].player_state != 0, players[1].player_state != 0};
@@ -664,6 +666,11 @@ float p_might_mode(void) {
     tick(won ? 90 : 30);
     hud_hear_out(m.last);
     end_here();
+    if (visit) {        /* three tries, or until one fails */
+        visit = won ? visit - 1 : 0;
+        if (visit && level < 7) { level++; gamelogic_jump(6, p_might_mode); } else { visit = 0; gamelogic_jump(4, p_konquest_mode); }
+        return -1;
+    }
     if (won) level = (level + 1) % 8; else if (level) level--;
     gamelogic_jump(6, p_might_mode);
     return -1;

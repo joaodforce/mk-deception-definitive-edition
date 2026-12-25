@@ -36,7 +36,7 @@ extern void menu_sound(int sound), npc_lip_synch(int sound_id, LipSyncKeyframe* 
 extern void obj_set_color_for_all_materials(MkObj* obj, const RwRGBA* color);
 extern MkObj* load_named_model_from_slot(int slot, const char* name, int type, int see_through);
 extern MkObj* konquest_hero(void);
-extern int get_konquest_game_mode(void), get_game_state(void), exec_tick_ctr;
+extern int get_konquest_game_mode(void), get_game_state(void), exec_tick_ctr, mode_of_play;
 extern RwTexture* load_tga(int handle, unsigned int id);
 extern float quest_width(const char* text);
 
@@ -62,7 +62,8 @@ int trader_place(int region, float* x, float* z) {
 
 /* ---- the koins one sees ---- */
 static MkObj* alive(int i) { return koin[i].object && koin[i].object->hdr.instance == koin[i].instance ? koin[i].object : 0; }
-void trader_load(void) { memset(koin, 0, sizeof koin); trader = 0; tried = near_now = open = closing = 0; }
+void trader_load(void) { challenge_load(); memset(koin, 0, sizeof koin); trader = 0; tried = near_now = open = closing = 0; }
+static int have(int c);
 static void load(void) {
     tried = 1;
     for (int i = 0; i < KOINS; i++) {
@@ -75,7 +76,7 @@ static void load(void) {
         for (MkPtr* p = o->sobj_list; p; p = p->next) { PebbleData* d = create_pebble_userdata((MkSobj*)p->hdr, PILE + 1, 0); if (d) d->count = 0; }
         koin[i].object = o; koin[i].instance = o->hdr.instance;
     }
-    if (getenv("MKD_TRADER")) printf("trader: koins loaded\n");
+    if (getenv("MKD_TRADER")) printf("trader: koins loaded, he has %d %d %d %d %d %d\n", have(0), have(1), have(2), have(3), have(4), have(5));
 }
 /* flat: it lies on its face */
 static void put(MkObj* o, int n, const Vec* at, float turn, float size, int flat) {
@@ -118,6 +119,12 @@ void trader_tick(void) {
         }
     }
     if (!inside && trader_on() && alive(0)) { Vec at = {s->x, s->y + 0.04f * sinf(exec_tick_ctr * 0.03f), s->z}; put(alive(0), 0, &at, s->turn + exec_tick_ctr * 0.02f, 1.9f, 0); }
+    float x, z; int colour;
+    for (int n = 0; !inside && challenge_sign(konquest_pdata->region_index, n, &x, &z, &colour); n++) if (colour >= 0 && alive(colour)) {       /* the other doors' signs */
+        Vec at = {x + sinf(challenge_way(n)) * 1.7f, s->y + 0.04f * sinf(exec_tick_ctr * 0.03f + n), z + cosf(challenge_way(n)) * 1.7f};
+        put(alive(colour), 0, &at, exec_tick_ctr * 0.02f + n, 1.9f, 0);
+    }
+    challenge_tick();
     int now = before_him();
     if (now == near_now) return;
     near_now = now;
@@ -133,6 +140,7 @@ void trader_tick(void) {
 void trader_light(struct SceneLights* l) {
     extern float konquest_hour(void);
     const struct Shop* s = here();
+    if (mode_of_play != 7) return;
     float hour = konquest_hour(), day = (hour < 12 ? hour - 5.5f : 18.5f - hour) / 2;
     day = day < 0 ? 0 : day > 1 ? 1 : day;
     if (!s || !trader_on() || day > 0.95f || get_game_state() == 0x14 || l->lantern_count >= 128) return;
@@ -223,14 +231,6 @@ static void icon(int c, float x, float y, float size, int bright) {
     }
     sprite_add(1, t, 5, 6, v);
 }
-/* its point, and how far its back is from it */
-static void arrow(float x, float y, float wide, float high, const unsigned char* c) {
-    const float at[4][2] = {{x, y}, {x, y}, {x + wide, y + high}, {x + wide, y - high}};
-    SpriteVertex v[4];
-    memset(v, 0, sizeof v);
-    for (int i = 0; i < 4; i++) { v[i].pos[0] = (at[i][0] + (screen_width - 640) / 2) / screen_width; v[i].pos[1] = at[i][1] / screen_height; memcpy(v[i].color, c, 3); v[i].color[3] = 255; }
-    sprite_add(1, 0, 5, 6, v);
-}
 void trader_draw(void) {
     static const unsigned char gold[3] = {190, 140, 30}, white[3] = {235, 235, 230}, grey[3] = {140, 150, 146}, dim[3] = {70, 74, 70};
     static const char* const lines[3] = {"YOU GIVE", "YOU GET", "HOW MANY"};
@@ -255,7 +255,7 @@ void trader_draw(void) {
         window_words(line, lines[i], LEFT + 26, y + 20, 0, c);
         if (i == 2) snprintf(text, sizeof text, "%d", amount); else snprintf(text, sizeof text, "%s", names[i ? get : give]);
         window_words(line, text, 370, y + 20, 1, c);
-        if (i == row) { arrow(284, y + 15, 8, 7, gold); arrow(456, y + 15, -8, 7, gold); }
+        if (i == row) { window_arrow(284, y + 15, 8, 7, gold); window_arrow(456, y + 15, -8, 7, gold); }
         if (i < 2) icon(i ? get : give, 478, y + 3, 24, 255);
     }
     float y = LINES + 3 * HIGH + 22;

@@ -129,6 +129,15 @@ void marks_map(int region, int left) {
         string_left_xy(MARK_TEXT, 6, "Koin trader", left + 34, 0x4A, 0x1E);
         konquest_map_koin = 5;
     }
+    int colour, line = 0x4A + 24;
+    for (int n = 0; challenge_sign(region, n, &shop_x, &shop_z, &colour); n++) if (colour >= 0) {
+        konquest_map_koin = colour;
+        konquest_map_mark(0, shop_x, shop_z, 24, 0x1F);
+        ScreenObj* o = konquest_map_mark(0, 0, 0, 18, 0x1E);
+        if (o) { o->x = left + 12; o->y = line - 1; }
+        string_left_xy(MARK_TEXT, 6, challenge_name(n), left + 34, line, 0x1E);
+        konquest_map_koin = 5; line += 24;
+    }
     const Giver* g = giver_of(quest_marked());
     int at = g ? quest_region(g->quest) : 0;
     if (!g || (at != region && !(at == 1 && region == 2))) return;

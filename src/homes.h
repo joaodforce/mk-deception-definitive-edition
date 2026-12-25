@@ -11,6 +11,14 @@ void homes_light(struct SceneLights* lights);
 struct KonquestNpcData;
 int trader_on(void), trader_lives(int building), trader_place(int region, float* x, float* z);
 void trader_load(void), trader_tick(void), trader_leave(void);
+void homes_outside(unsigned char colour[4]);       /* how bright the view through the door is at this hour */
+/* challenge.c: a dojo and Test Your Might behind doors */
+int challenges_on(void), challenge_sign(int region, int n, float* x, float* z, int* colour) /* 0: there are no more; colour -1: not here */;
+float challenge_way(int n);
+const char* challenge_name(int n);
+void challenge_load(void), challenge_tick(void), challenge_step(unsigned int held[2]), challenge_draw(void);
+int challenge_press(void), challenge_up(void), dojo_level(int usual), dojo_koins(int usual);
+const char* dojo_words(int id, const char* usual);
 int trader_press(void), trader_up(void);
 void trader_step(unsigned int held[2]), trader_draw(void), trader_light(struct SceneLights* lights);
 #endif
