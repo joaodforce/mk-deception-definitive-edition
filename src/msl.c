@@ -275,6 +275,36 @@ void sound_forget(void) {
     leave();
 }
 
+/* A practice fight that starts again (practice.c). The game then knows its sounds by the numbers they had. */
+static struct { Playing playing[SOUNDS]; Levels everything, duck; double now; } thens[2];      /* the fight, and the finishing moves */
+void sound_remember(int which) {
+    enter();
+    memcpy(thens[which].playing, playing, sizeof playing); thens[which].everything = everything; thens[which].duck = duck; thens[which].now = now;
+    leave();
+}
+static void later(Slide* s, double by) { s->from += by; s->to += by; }
+void sound_recall(int which) {
+    enter();
+    for (Playing* p = playing; p < playing + SOUNDS; p++) if (p->handle) {
+        const Playing* t = 0;
+        for (int i = 0; i < SOUNDS && !t; i++) if (thens[which].playing[i].handle == p->handle && !thens[which].playing[i].dying) t = &thens[which].playing[i];
+        if (t && !p->dying) { p->asked = t->asked; p->level = t->level; p->slide = t->slide; later(&p->slide, now - thens[which].now); }
+        else p->dying = 1;
+        p->paused = 0;
+    }
+    for (const Playing* t = thens[which].playing; t < thens[which].playing + SOUNDS; t++) if (t->handle && !t->dying && lasts(t->commands, t->count) == FOREVER) {
+        Playing *to = 0, *p;
+        for (p = playing; p < playing + SOUNDS; p++) if (p->handle == t->handle && !p->dying) break;
+        if (p < playing + SOUNDS) continue;
+        for (p = playing; p < playing + SOUNDS; p++) if (p->handle == 0) { to = p; break; } else if (p->dying) to = p;
+        if (to == 0) break;
+        *to = *t; to->next += now - thens[which].now; later(&to->slide, now - thens[which].now);
+        for (int i = 0; i < to->count; i++) later(&to->voice[i].slide, now - thens[which].now);
+    }
+    everything = thens[which].everything; duck = thens[which].duck; slide_duck.on = slide_everything.on = 0;
+    leave();
+}
+
 /* --- banks --- */
 static Bank* load(const char* name) {
     char path[128];
@@ -295,6 +325,23 @@ static Bank* load(const char* name) {
     }
     b->next = banks; banks = b;                     /* kept for good: a rematch wants the same address again */
     return b;
+}
+
+/* The next sound asked for is only the first of its waves, for so long (ms), fading in and out: a piece of a bed that never ends. 0: as it is */
+static struct { int rises, lasts, falls; } next_short;
+void sound_short(int rises, int lasts, int falls) { next_short.rises = rises; next_short.lasts = lasts; next_short.falls = falls; }
+static const Command* shortened(const Command* c, int count, int* now_count) {
+    static Command made[8][4]; static int turn;
+    Command* m = made[turn++ % 8];
+    while (count > 0 && c->type != PLAY) c++, count--;
+    if (count == 0) return 0;
+    memset(m, 0, sizeof made[0]);
+    m[0] = (Command){.wave = c->wave, .type = PLAY, .flags = c->flags, .volume = 0, .pitch = 4096};
+    m[1] = (Command){.type = SLIDE, .duration = next_short.rises, .volume = 16383, .pitch = 4096};
+    m[2] = (Command){.type = SLIDE, .delay = next_short.lasts, .duration = next_short.falls, .volume = 0, .pitch = 4096};
+    m[3] = (Command){.type = END, .delay = next_short.falls};
+    *now_count = 4;
+    return m;
 }
 
 typedef struct Response { void (*callback)(struct Response*); int status; void* result; } Response;
@@ -374,6 +421,7 @@ unsigned int mslBankPlayVolPanPitch(Bank* b, int id, int track, int priority, fl
         memset(p, 0, sizeof *p);
         if (handle == 0) { if (++handles == 0) handles = 1; handle = handles; }
         p->handle = handle; p->since = account.tick; p->bank = b; p->commands = b->commands + b->sounds[which].first; p->count = b->sounds[which].count;
+        if (next_short.lasts) { int n; const Command* s = shortened(p->commands, p->count, &n); if (s) { p->commands = s; p->count = n; } }
         p->track = track; p->priority = priority; p->asked = p->level = (Levels){volume, pan, pitch}; p->next = now; belongs(p);
     }
 done:

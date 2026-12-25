@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "online.h"
 #include "host_data.h"
 #include "input.h"
 #include "input_host.h"
@@ -85,6 +86,7 @@ static bool key_down[SDL_SCANCODE_COUNT], key_tapped[SDL_SCANCODE_COUNT];
 static unsigned int key_means[SDL_SCANCODE_COUNT];
 enum { SEATS = 4 };                         /* the third and the fourth only in Motor Kombat; their buttons do what the second player's do */
 static int current[SEATS] = {-1, -1, -1, -1};           /* what each player used last */
+static int first = -1;                       /* on Versus' character select: the device player one came with, whatever else is pressed there */
 static Uint64 current_at[SEATS], steps;         /* counted in steps of the game, 60 a second */
 static int listening = -1, heard = HEARD_NOTHING, lost;
 
@@ -193,14 +195,14 @@ void input_event(const SDL_Event* e, int on_tv) {
 /* In menus. On the Xbox's and Nintendo's gamepads the button that goes back is where their own menus have it. */
 static unsigned int menu_pad(int look, int control) {
     unsigned int back = pointer_usual_back();
-    static const unsigned int usual[CONTROLS] = {PAD_3, PAD_4, PAD_1, PAD_2, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_BLOCK, 0, 0, PAD_START, 0, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT};
+    static const unsigned int usual[CONTROLS] = {PAD_3, PAD_4, PAD_1, PAD_2, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_BLOCK, 0, 0, PAD_START, PAD_SELECT, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT};
     unsigned int b = usual[control];
     if (look == LOOK_XBOX) return control == CONTROL_EAST ? back : b == back ? PAD_4 : b;
     if (look == LOOK_NINTENDO) return control == CONTROL_EAST ? PAD_3 : control == CONTROL_SOUTH ? back : b == back ? PAD_4 : b;
     return b;
 }
 static const struct { SDL_Scancode key; unsigned int bit; } menu_keys[] = {       /* the first of each is the one shown */
-    {SDL_SCANCODE_T, PAD_1}, {SDL_SCANCODE_U, PAD_2}, {SDL_SCANCODE_J, PAD_4}, {SDL_SCANCODE_LSHIFT, PAD_STYLE}, {SDL_SCANCODE_LCTRL, PAD_THROW}, {SDL_SCANCODE_TAB, PAD_ITEM}, {SDL_SCANCODE_H, PAD_BLOCK},
+    {SDL_SCANCODE_T, PAD_1}, {SDL_SCANCODE_U, PAD_2}, {SDL_SCANCODE_J, PAD_4}, {SDL_SCANCODE_LSHIFT, PAD_STYLE}, {SDL_SCANCODE_LCTRL, PAD_THROW}, {SDL_SCANCODE_TAB, PAD_ITEM}, {SDL_SCANCODE_C, PAD_SELECT}, {SDL_SCANCODE_H, PAD_BLOCK},
     {SDL_SCANCODE_SPACE, PAD_START}, {SDL_SCANCODE_G, PAD_3},
     {SDL_SCANCODE_UP, PAD_UP}, {SDL_SCANCODE_DOWN, PAD_DOWN}, {SDL_SCANCODE_LEFT, PAD_LEFT}, {SDL_SCANCODE_RIGHT, PAD_RIGHT},
     {SDL_SCANCODE_W, PAD_UP}, {SDL_SCANCODE_S, PAD_DOWN}, {SDL_SCANCODE_A, PAD_LEFT}, {SDL_SCANCODE_D, PAD_RIGHT}};
@@ -214,6 +216,7 @@ static unsigned int key_meaning(int k, int menu) {
     }
     for (int i = 0; i < KEY_DOES; i++) if (chosen.bound[SET_KEYS][i] == k) return bits[i];
     if (is_enter(k) || k == SDL_SCANCODE_ESCAPE) return PAD_START;
+    if (k == SDL_SCANCODE_C) return PAD_SELECT;       /* as in the menus, unless it was chosen for something else */
     return k == SDL_SCANCODE_UP ? PAD_UP : k == SDL_SCANCODE_DOWN ? PAD_DOWN : k == SDL_SCANCODE_LEFT ? PAD_LEFT : k == SDL_SCANCODE_RIGHT ? PAD_RIGHT : 0;
 }
 static unsigned int pad_meaning(int player, int look, int control, int menu) {
@@ -221,7 +224,7 @@ static unsigned int pad_meaning(int player, int look, int control, int menu) {
     if (control == CONTROL_START) return PAD_START;
     if (control >= CONTROL_UP && control <= CONTROL_RIGHT) return bits[DO_UP + control - CONTROL_UP];
     for (int i = 0; i < PAD_DOES; i++) if (chosen.bound[player > 1 ? 1 : player][i] == control) return bits[i];
-    return 0;
+    return control == CONTROL_SELECT ? PAD_SELECT : 0;
 }
 
 /* The button that was pressed goes to whoever listens, and to nobody else. */
@@ -283,15 +286,20 @@ void input_step(int together) {
     }
     Device* k = &device[KEYBOARD];
     k->pressed = k->started = 0;
-    for (int i = 1; i < SDL_SCANCODE_COUNT; i++) if (key_tapped[i]) { k->pressed = 1; if (is_enter(i)) k->started = 1; }
+    for (int i = 1; i < SDL_SCANCODE_COUNT; i++) if (key_tapped[i]) { k->pressed = 1; if (is_enter(i) || (menu && i == SDL_SCANCODE_SPACE)) k->started = 1; }
 
     int taken = hears(), theirs = 0;
     if (second == SECOND_NONE) for (int i = 0; i < DEVICES; i++) device[i].player = 0;
     if (second == SECOND_NONE) current[1] = -1;
     for (int i = 0; i < DEVICES; i++) theirs += device[i].here && device[i].player == 1;
-    if (!taken && !theirs && second != SECOND_NONE && current[0] >= 0) for (int i = 0; i <= KEYBOARD; i++) {
-        if (!device[i].here || i == current[0] || !(second == SECOND_MAY ? device[i].started : device[i].pressed)) continue;
-        device[i].player = 1; current[1] = i; current_at[1] = steps;
+    /* In a menu any device chooses for player one, and the last one used is current. But who joins there may well try some buttons
+       first, and that must not make theirs player one's: then Start would do nothing, and Enter would choose. */
+    if (second != SECOND_MAY || !menu || theirs) first = -1;
+    else if (first < 0 || !device[first].here) first = current[0];
+    int one = first >= 0 ? first : current[0], joined = -1;
+    if (!taken && !theirs && second != SECOND_NONE && one >= 0) for (int i = 0; i <= KEYBOARD; i++) {
+        if (!device[i].here || i == one || !(second == SECOND_MAY ? device[i].started : device[i].pressed)) continue;
+        device[i].player = 1; current[1] = i; current_at[1] = steps; current[0] = one; joined = i;
         break;
     }
 
@@ -313,7 +321,7 @@ void input_step(int together) {
     if (k->pressed && !taken) used(KEYBOARD);
     for (int i = 1; i < SDL_SCANCODE_COUNT; i++) {
         if (!key_down[i] && !key_tapped[i]) { key_means[i] = 0; continue; }
-        if (key_tapped[i]) key_means[i] = taken ? 0 : key_meaning(i, menu);
+        if (key_tapped[i]) key_means[i] = taken ? 0 : joined == KEYBOARD && is_enter(i) ? PAD_START : key_meaning(i, menu);      /* the Enter that joins chooses nothing yet */
         now[k->player] |= key_means[i];
         key_tapped[i] = false;
     }
@@ -322,6 +330,7 @@ void input_step(int together) {
         if (!taken) now[0] |= touched;
     }
     touched_before = touched;
+    for (int p = 0; p < SEATS; p++) if (now[p] & PAD_SELECT && (p > 1 || (!practice_can_reset() && !(menu && pointer_can_turn(online_on() ? online_me() + 1 : p + 1))))) now[p] &= ~PAD_SELECT;       /* nothing else knows this button */
     if (SDL_getenv("MKD_INPUT")) { static unsigned int before[SEATS]; for (int p = 0; p < SEATS; p++) { if (now[p] & ~before[p]) fprintf(stderr, "step %d: player %d presses %x\n", (int)steps, p + 1, now[p] & ~before[p]); before[p] = now[p]; } }
     for (int p = 0; p < SEATS; p++) {           /* of several gamepads, the stick that is pushed furthest */
         float best[2][2] = {{0}};
@@ -334,6 +343,17 @@ void input_step(int together) {
     }
 }
 unsigned int input_buttons(int player) { return now[player]; }
+int input_second(void) { for (int i = 0; i < DEVICES; i++) if (device[i].here && device[i].player == 1) return 1; return 0; }
+/* What somebody could join with on Versus' character select: JOIN_ values. A computer always has a keyboard; a phone or a TV may. */
+int input_joins(void) {
+    int one = first >= 0 ? first : current[0], with = 0;
+    if (one < 0) return 0;
+    for (int i = 0; i < MOST_PADS; i++) if (device[i].here && i != one) with |= JOIN_PAD;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    if (!SDL_HasKeyboard()) return with;
+#endif
+    return one == KEYBOARD ? with : with | JOIN_KEYS;
+}
 
 /* Whether a control outside the game's own buttons is free for something else, such as the texture filter. */
 int input_free_key(int scancode) { prepare(); for (int i = 0; i < KEY_DOES; i++) if (chosen.bound[SET_KEYS][i] == scancode) return 0; return listening < 0; }
@@ -392,7 +412,7 @@ const unsigned char* input_sign(int player, unsigned int bit, int playing) {
     }
     if (look == LOOK_REMOTE) {
         int c = playing ? bit == PAD_3 ? CONTROL_SOUTH : bit == PAD_START ? CONTROL_START : bit == PAD_1 && flow_is_puzzle() ? CONTROL_EAST : -1
-            : bit == PAD_3 ? CONTROL_SOUTH : bit == pointer_back() ? CONTROL_EAST : bit == PAD_START || bit == pointer_outfit_button() ? CONTROL_START : -1;
+            : bit == PAD_3 ? CONTROL_SOUTH : bit == pointer_back() ? CONTROL_EAST : bit == PAD_START || bit == pointer_outfit_button() || bit == PAD_SELECT ? CONTROL_START : -1;
         return c < 0 ? 0 : button_picture(look, c, 0);
     }
     if (look == LOOK_KEYS) {

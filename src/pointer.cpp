@@ -338,6 +338,7 @@ unsigned int click(const Chain* c, int user) {
     float nearest = 1e12f;
     sign(c->part[0]->m_ext, &said, &nearest);
     if (said) return said;
+    if (outfits_turn_under(mouse_x, mouse_y)) return PAD_SELECT;
     if (pointer_on_fighters(user) && outfits_under(mouse_x, mouse_y)) return pointer_outfit_button();
     if (profile_line()) return PAD_STYLE;
     bool choice = false, on_it = false, takes = false, starts = false, sideways = false;
@@ -463,7 +464,7 @@ int pointer_wanted(void) {
 
 int pointer_wraps(int direction) {
     ScreenMgr* m = native_screens();
-    if (!screen_open() || pause_options_up() || quests_up()) return 0;
+    if (!screen_open() || pause_options_up() || quests_up() || trader_up() || challenge_up()) return 0;
     int pad = pointer_pad(), user = g_game_info.pads[pad].player ? g_game_info.pads[pad].player->plyr_num + 1 : 0;
     int id = direction == PAD_UP ? SE_EVT_DPAD_UP : direction == PAD_DOWN ? SE_EVT_DPAD_DOWN : direction == PAD_LEFT ? SE_EVT_DPAD_LEFT : SE_EVT_DPAD_RIGHT;
     Chain c;
@@ -518,15 +519,17 @@ unsigned int pointer_usual_back(void) { return BACK_BUTTON; }
 /* ---- the outfits on the character select: src/outfits.c ---- */
 
 unsigned int pointer_outfit_button(void) { return BACK_BUTTON == PAD_1 ? PAD_4 : PAD_1; }      /* the one beside the button that goes back; X on an Xbox gamepad either way */
-int pointer_on_fighters(int user) {
+static int on_fighters(int user, bool chess) {
     ScreenMgr* m = native_screens();
     if (!screen_open() || m->m_eventsEnabled == 0) return 0;
     const char* name = m->m_stack[m->m_activeCount]->GetName();
-    if (strcmp(name, "p_select") && strcmp(name, "p_practice")) return 0;
+    if (strcmp(name, "p_select") && strcmp(name, "p_practice") && !(chess && !strcmp(name, "bg_player_select"))) return 0;
     Chain c;
     chain_of(m->m_stack[m->m_activeCount]->GetRoot(), user, &c);
     return c.count && is_cell(c.part[c.count - 1]);
 }
+int pointer_on_fighters(int user) { return on_fighters(user, false); }
+int pointer_can_turn(int user) { return on_fighters(user, true); }
 
 unsigned int pointer_main(void) {
     if (flow_place() == PLACE_TITLE) return PAD_START;
@@ -553,7 +556,10 @@ unsigned int remote_step(const Remote* r) {
     if (!pointer_wanted()) { way[0] = way[1] = 0; pressed_last = false; still = 0; return 0; }      /* only where the finger is, so that a menu does not start with a jump */
     if (r->click) { b |= flow_place() == PLACE_TITLE ? PAD_START : PAD_3; still = STILL; }
     if (r->back) b |= pointer_back();
-    if (r->start) b |= pointer_on_fighters(pointer_pad() + 1) ? pointer_outfit_button() : PAD_START;
+    static unsigned int means;               /* what Play/Pause does is settled when it goes down */
+    if (r->start && means == 0) { means = outfits_one_button(pointer_pad() + 1); if (means == 0) means = PAD_START; }
+    if (!r->start) means = 0;
+    b |= means;
     if (up || (down_now && fabsf(by[0]) + fabsf(by[1]) > 0.5f)) by[0] = by[1] = 0;
     if (still) { still--; way[0] = way[1] = 0; pressed_last = false; return b; }
     if (up && fabsf(way[0]) < STEP && fabsf(way[1]) < STEP) way[0] = way[1] = 0;
@@ -635,7 +641,7 @@ static unsigned int online_click(const Pointer* p) {
     if (life == 0) return 0;
     life--;
     if (ticks_since == 0) return 0;
-    if (pause_options_up() || controls_shown() || quests_up()) { life = 0; return PAD_3; }
+    if (pause_options_up() || controls_shown() || quests_up() || trader_up() || challenge_up()) { life = 0; return PAD_3; }
     if (part.board_left) {
         unsigned int sign = 0;
         for (int i = 0; i < part.signs; i++) { float x = mouse.x * screen_width, y = (1 - mouse.y) * screen_height; if (x >= part.sign[i].l && x <= part.sign[i].r && y >= part.sign[i].b && y <= part.sign[i].t) sign = part.sign[i].bit; }
@@ -685,6 +691,8 @@ unsigned int pointer_step(const Pointer* p) {
     }
     if (pause_options_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return pause_options_point(p); }
     if (quests_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return quests_point(p); }
+    if (trader_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return trader_point(p); }
+    if (challenge_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return challenge_point(p); }
     mouse_x = p->x * screen_width - (screen_width - 640) / 2; mouse_y = p->y * 480;
     if (part.left) part.left--;
     if (part.board_left) part.board_left--;

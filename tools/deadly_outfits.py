@@ -1,4 +1,4 @@
-"""The outfits of six fighters who are in Deadly Alliance too, for tools/deadly_alliance.py: each brought into the shape Deception's own have.
+"""The outfits of six fighters who are in Deadly Alliance too, and of those who are only there, for tools/deadly_alliance.py: each brought into the shape Deception's own have.
 A fighter there and here has the same bones under the same numbers; only those of loose cloth differ, and src/outfits.c sets them up."""
 import math, struct
 # file; its name on the character select, and the pictures in PSELART.SSF (section, first of a pair); in the program, the table of its loose cloth and its rows; the picture that takes the bruises, for both colours
@@ -8,7 +8,22 @@ OUTFITS = [
     ('subzero', 'SUBZERO_1', (0, 47), 0x366070, 10, 'SZ_HEAD', 'SZ_HEAD'), ('alt_subzero', 'SUBZERO_2', (18, 0), 0x366070, 10, 'altSZ_face', 'altSZ_face'),
     ('limei', 'LIMEI_1', (0, 67), 0x362C20, 27, 'lm_face', 'APLM_face'), ('alt_limei', 'LIMEI_2', (9, 0), 0x363060, 30, 'lmface_256', 'APALTLM_face'),
     ('blind', 'KENSHI_1', (0, 49), 0x361C00, 11, 'HI-FACE', 'HI-FACE'), ('alt_blind', 'KENSHI_2', (2, 0), 0x361DC0, 30, 'blindALT_face', 'blindALT_face'),
-    ('drunkenfighter', 'BORAICHO_1', (1, 8), 0x364C60, 35, 'BRC_head', 'APBRC_head'), ('alt_drunkenfighter', 'BORAICHO_2', (10, 0), 0x3651E0, 11, 'AltBRC_head', 'APAltBRC_head')]
+    ('drunkenfighter', 'BORAICHO_1', (1, 8), 0x364C60, 35, 'BRC_head', 'APBRC_head'), ('alt_drunkenfighter', 'BORAICHO_2', (10, 0), 0x3651E0, 11, 'AltBRC_head', 'APAltBRC_head'),
+    ('jax', 'JAX_1', (1, 12), 0x366750, 0, 'jx_face', 'jx_face'), ('alt_jax', 'JAX_2', (5, 0), 0x366750, 14, 'jx_face', 'jx_face'),
+    ('shangtsung', 'SHANG_1', (1, 2), 0x3637E0, 35, 'ShangTsungTexture3', 'ShangTsungTexture3AP'), ('alt_shangtsung', 'SHANG_2', (15, 0), 0x363D60, 9, 'AltSTface', 'APAltSTface'),
+    ('sonya', 'SONYA_1', (1, 10), 0x3641A0, 19, 'sb_face', 'sb_face'), ('alt_sonya', 'SONYA_2', (16, 0), 0x3644A0, 19, 'sb_face', 'sb_face'),
+    ('alt_kitana', 'KITANA_1', (0, 53), 0x367020, 18, 'hi-face', 'hi-face'), ('kitana', 'KITANA_2', (7, 0), 0x367020, 18, 'hi-face', 'hi-face'),
+    ('cage', 'CAGE_1', (0, 61), 0x361A40, 8, 'jc_face', 'jc_face'), ('alt_cage', 'CAGE_2', (3, 0), 0x361A40, 0, 'jc_face', 'jc_face'),
+    ('quanchi', 'QUANCHI_1', (0, 57), 0x363ED0, 18, 'QHead', 'QHead'), ('alt_quanchi', 'QUANCHI_2', (11, 0), 0x361A40, 0, 'QHEAD', 'QHEAD'),
+    ('kano', 'KANO_1', (0, 59), 0x366980, 27, 'kano_face', 'kano_face'), ('alt_kano', 'KANO_2', (6, 0), 0x366DC0, 15, 'alt_kano_face', 'alt_kano_face'),
+    ('cyrax', 'CYRAX_1', (0, 63), 0x362270, 24, 'cyrax_head', 'ap_cyrax_head'), ('alt_cyrax', 'CYRAX_2', (4, 0), 0x362630, 8, 'alt_cyrax_face', 'alt_cyrax_face'),
+    ('khan', 'HSUHAO_1', (0, 65), 0x361A40, 0, 'HH_head2', 'APHH_head2'), ('alt_khan', 'HSUHAO_2', (22, 0), 0x361A40, 0, 'AltHH_head2', 'APAltHH_head2'),
+    ('subzerette', 'FROST_1', (1, 0), 0x366200, 18, 'FR_face', 'APFR_face'), ('alt_subzerette', 'FROST_2', (17, 0), 0x3664D0, 16, 'AltFR_face', 'APAltFR_face'),
+    ('reptile', 'REPTILE_1', (1, 14), 0x3647A0, 15, 'face', 'ap_face'), ('alt_reptile', 'REPTILE_2', (13, 0), 0x364A00, 15, 'face', 'ap_face'),
+    ('vamp_f', 'NITARA_1', (1, 16), 0x367B60, 26, 'vamp_damage', 'vamp_damage'), ('alt_vamp_f', 'NITARA_2', (19, 0), 0x367F70, 16, 'alt_vamp_damage', 'alt_vamp_damage'),
+    ('alt_kunglao', 'KUNGLAO_1', (1, 6), 0x3677A0, 24, 'kl_face', 'kl_face'), ('kunglao', 'KUNGLAO_2', (8, 0), 0x3672F0, 30, 'kl_face', 'kl_face'),
+    ('mavado', 'MAVADO_1', (0, 55), 0x3653A0, 32, 'm_face', 'm_face'), ('alt_mavado', 'MAVADO_2', (21, 0), 0x361A40, 0, 'm_face', 'm_face'),
+    ('drahmin', 'DRAHMIN_1', (0, 51), 0x362770, 14, 'Dface', 'Dface'), ('alt_drahmin', 'DRAHMIN_2', (20, 0), 0x3629A0, 16, 'Dface', 'Dface')]
 NUMBERS = 0x7D00                    # of the sections: no other has them
 MATERIAL = struct.pack('<I', 0x895303)
 # where each of the fifteen parts that can come off begins, as in limb_root_bids (mk_obj.c)
@@ -16,7 +31,7 @@ LIMBS = [0x1010, 0x1019, 0x1015, 0x1011, 0x1018, 0x1014, 0x100F, 0x1008, 0x1005,
 TORSO, PELVIS = 14, 13
 HANGS_ON = {12: 13, 9: 13, 11: 12, 10: 11, 8: 9, 7: 8, 3: 14, 6: 14, 0: 14, 2: 3, 1: 2, 5: 6, 4: 5}
 
-def convert(tool, load, program):       # -> what goes into outfits.ssf: for each outfit both colours, then the pictures of the character select
+def shaper(tool):                       # -> costume, below, and how a material names a picture; tools/deadly_fighters.py has use for them too
     new = tool.NEW
     chunk = lambda kind, x: struct.pack('<3I', kind, len(x), new) + x
     def split(b):
@@ -34,11 +49,12 @@ def convert(tool, load, program):       # -> what goes into outfits.ssf: for eac
             world.append((m, t)); extra = [x for kind, x in split(parts[1 + i][1]) if kind == 0x11E]
             number, nodes = struct.unpack_from('<4x2i', extra[0]) if extra else (None, 0)
             ids.append((number, parent))
-            if nodes: order = [struct.unpack_from('<i', extra[0], 20 + 12 * k)[0] for k in range(nodes)]
+            if nodes: order = [struct.unpack_from('<i', extra[0], 20 + 12 * k)[0] & 0xFFFF for k in range(nodes)]
         return world, ids, order
-    def costume(x):
-        """One shape of all its parts, as each Deception outfit is, and every triangle under the number of the part of the body it goes with, so that it can come off with it."""
-        parts = split(split(tool.chunks(x[8:]))[0][1]); shapes = split(parts[2][1])[1:]; atomic = next(x for kind, x in parts if kind == 0x14)
+    def costume(x, ready=False, gown=False):
+        """One shape of all its parts, as each Deception outfit is, and every triangle under the number of the part of the body it goes with, so that it can come off with it.
+        The skirt of a gown goes with the upper body, which it is one piece with: on its own it would stay behind as an empty bell."""
+        parts = split(split(x[8:] if ready else tool.chunks(x[8:]))[0][1]); shapes = split(parts[2][1])[1:]; atomic = next(x for kind, x in parts if kind == 0x14)
         world, ids, order = skeleton(parts[1][1]); frame = {number: i for i, (number, _) in enumerate(ids) if number is not None}; at = [world[frame[n]][1] for n in order]
         def limb(number):
             while number not in LIMBS:
@@ -63,6 +79,7 @@ def convert(tool, load, program):       # -> what goes into outfits.ssf: for eac
                 most = sorted(((w, to[b]) for w, b in zip(much, which) if w > 0.03), reverse=True)[:3]; whole = sum(w for w, _ in most)
                 most = [(w / whole, b) for w, b in most] + [(0.0, 0)] * (4 - len(most)); bones.append(bytes(b for _, b in most)); shares.append(struct.pack('<4f', *(w for w, _ in most)))
         made, out, count, depth, pieces, triangles = {}, [], {}, [], [], []
+        if gown: limbs = [TORSO if l == PELVIS and n & 0x2000 else l for l, n in zip(limbs, order)]
         for a, b, c, m in corners:
             pull = {}
             for v in (a, b, c):
@@ -71,7 +88,7 @@ def convert(tool, load, program):       # -> what goes into outfits.ssf: for eac
             key = max(hangs)[1] if hangs else max(pull, key=pull.get), m        # loose cloth stays with what it hangs from
             if key not in made:         # ten for each part, the last of which are its wounds
                 part = key[0]; k = count[part] = count.get(part, -1) + 1; made[key] = len(out); pieces.append(part); x = materials[m]; i = x.index(MATERIAL) + 12
-                before, = struct.unpack_from('<I', x, i + 4); now = (part + 1) * 10 + min(k, {TORSO: 5, PELVIS: 6}.get(part, 7))
+                before, = struct.unpack_from('<I', x, i + 4); before &= 0x7FFFFFFF; now = (part + 1) * 10 + min(k, {TORSO: 5, PELVIS: 6}.get(part, 7))
                 if before: depth.append((len(out), before))
                 out.append(x[:i + 4] + struct.pack('<I', now) + x[i + 8:])
             triangles.append((a, b, c, made[key]))
@@ -121,19 +138,25 @@ def convert(tool, load, program):       # -> what goes into outfits.ssf: for eac
                 + chunk(0x14, atomic) + chunk(3, b''))
         return x[:8] + chunk(0x10, body), b''.join(struct.pack('<2I', *d) for d in depth)
 
+    return costume, name
+
+def convert(tool, load, program):       # -> what goes into outfits.ssf: for each outfit both colours, then the pictures of the character select
+    costume, name = shaper(tool)
     effects = tool.members(load('gameart.ssf')[0][1])[1]; art = [tool.members(x)[1] for kind, x in load('pselart.ssf') if x[:4] == b' CES']; out, pictures = [], []
     for n, (file, title, (page, first), table, rows, *faces) in enumerate(OUTFITS):
-        parts = load(file + '.ssf'); shared = tool.members(parts[2][1])[1]
-        clips = tool.members(parts[10][1])[1]; looks = [clips[51 + i][1] or clips[51][1] for i in range(6)]       # the face at rest, blinking, grinning, in pain, mad and snarling: each head has bones of its own for it
+        parts = load(file + '.ssf'); sets = [tool.members(x)[1] for _, x in parts[:3]]
+        looks_of = [x for x in sets if x[0][0] == 1 and x[1][0] in (1, 4)] if 'subzerette' in file else sets[:2]; shared = next(x for x in sets if x not in looks_of)      # Frost's stand in another order
+        clips = tool.members(parts[10][1])[1]; looks = [clips[51 + i][1] or clips[51][1] for i in range(6)] if clips[51][1] else []       # the face at rest, blinking, grinning, in pain, mad and snarling: each head has bones of its own for it
         assert all(b'_rest' in x[:24].lower() if i == 0 else x[:4] == b'MKA1' for i, x in enumerate(looks))
         for colors in range(2):
-            items = tool.members(parts[colors][1])[1]; models = [x for kind, x in items if kind == 4]; textures = [tool.picture(x) for kind, x in items if kind == 3]
-            body, depth = costume(models[0]); whole = lambda x: x[:8] + tool.chunks(x[8:])
+            items = looks_of[colors]; models = [x for kind, x in items if kind == 4]; textures = [tool.picture(x) for kind, x in items if kind == 3]
+            body, depth = costume(models[0], gown=file in ('shangtsung', 'rayden')); whole = lambda x: x[:8] + tool.chunks(x[8:])
             def ranged(x):              # a model says between which pictures its own are
                 at = [i for i, picture in enumerate(textures) if name(picture) in x]
                 return struct.pack('<2I', at[0], at[-1]) + x[8:] if at else struct.pack('<2i', 0, -1) + x[8:]
             inside = [(1, 'FACEDAM', items[0][1]), (4, 'COSTUME', ranged(body)), (4, 'REFLECT', ranged(whole(models[1]))), (1, 'FACE', faces[colors].encode() + b'\0'), (1, 'DEPTH', depth),
                       (1, 'CLOTH', program.b[table - 0xFFF00:table - 0xFFF00 + 40 * rows])] + [(1, 'FACE_ANI_%d' % i, tool.animation(x)) for i, x in enumerate(looks)]
+            if len(items) > 1 and items[1][0] == 1: inside.append((1, 'LIGHTS', items[1][1]))     # the flip book of Cyrax's lamps
             if 'rayden' in file:        # the lightning about him: a skin of its own, and its flip book
                 count, at, _ = struct.unpack('<3I', shared[1][1]); frames = [x for kind, x in shared if kind == 3][at:at + count]; assert len(frames) == count and len(models) == 3
                 inside += [(4, 'ENERGY', ranged(whole(models[2]))), (1, 'ENERGY_BOOK', struct.pack('<3I', count, len(textures), 0))]; textures += [tool.picture(x) for x in frames]

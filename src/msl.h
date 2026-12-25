@@ -4,6 +4,8 @@
 enum { SOUND_RATE = 48000 };                        /* the PS2's */
 void sound_mix(float* stereo, int frames);          /* the next frames; time passes only here */
 void sound_forget(void);                            /* a rematch: everything that plays stops */
+void sound_remember(int which);                     /* for going back to now: what plays */
+void sound_recall(int which);                       /* what began since then stops; music and other sounds without an end go on, or start again if they stopped */
 int sound_playing(void);
 /* for online play: what the game learns about its sounds goes by ticks */
 void sound_by_ticks(int on);

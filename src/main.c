@@ -118,10 +118,11 @@ static SceneModel** scene(int* count) {
     SceneModel* parts = arena_parts(&n);
     int k = 0;
     if (alone >= 0) { SceneLights* l = stage_lights(); n = 0; l->back[0] = l->back[1] = l->back[2] = alone; }
-    if (n + STAGE_FIGHTERS > room) all = realloc(all, (room = n + 64) * sizeof *all);
+    if (n + STAGE_FIGHTERS + 1 > room) all = realloc(all, (room = n + 64) * sizeof *all);
     for (int i = 0; i < (alone >= 0 ? 1 : STAGE_FIGHTERS) && !empty; i++) if (stage_model(i)) all[k++] = stage_model(i);
     const char* skip = getenv("MKD_SKIP");      /* leaves one part out, to find which one draws what */
     for (int i = 0; i < n; i++) if (skip == 0 || atoi(skip) != i) all[k++] = &parts[i];
+    if (grass_model()) all[k++] = grass_model();
     *count = k;
     return all;
 }
@@ -150,8 +151,8 @@ static unsigned int scripted(const char* list, int tick) {
         }
         return tick < 20 ? 0 : held[which];
     }
-    static const char names[] = "udlr1234bstipxqewz";
-    static const unsigned int bits[] = {PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_1, PAD_2, PAD_3, PAD_4, PAD_BLOCK, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_START, 0, PAD_LOOK_LEFT, PAD_LOOK_RIGHT, PAD_LOOK_UP, PAD_LOOK_DOWN};
+    static const char names[] = "udlr1234bstipxqewzc";
+    static const unsigned int bits[] = {PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_1, PAD_2, PAD_3, PAD_4, PAD_BLOCK, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_START, 0, PAD_LOOK_LEFT, PAD_LOOK_RIGHT, PAD_LOOK_UP, PAD_LOOK_DOWN, PAD_SELECT};
     unsigned int now = 0;
     while (list && *list) {
         char* end;
@@ -314,7 +315,7 @@ static const struct { unsigned int bit; int button; SDL_Scancode key; } made_of[
     {PAD_1, SDL_GAMEPAD_BUTTON_WEST, SDL_SCANCODE_T}, {PAD_2, SDL_GAMEPAD_BUTTON_NORTH, SDL_SCANCODE_U},
     {PAD_3, SDL_GAMEPAD_BUTTON_SOUTH, SDL_SCANCODE_G}, {PAD_4, SDL_GAMEPAD_BUTTON_EAST, SDL_SCANCODE_J},
     {PAD_STYLE, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_SCANCODE_LSHIFT}, {PAD_THROW, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_SCANCODE_LCTRL},
-    {PAD_START, SDL_GAMEPAD_BUTTON_START, SDL_SCANCODE_RETURN}, {PAD_LOOK_LEFT, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_SCANCODE_ESCAPE},
+    {PAD_START, SDL_GAMEPAD_BUTTON_START, SDL_SCANCODE_RETURN}, {PAD_SELECT, SDL_GAMEPAD_BUTTON_BACK, SDL_SCANCODE_C}, {PAD_LOOK_LEFT, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_SCANCODE_ESCAPE},
     {PAD_BLOCK, -1, SDL_SCANCODE_SPACE}, {PAD_ITEM, -2, SDL_SCANCODE_TAB}};
 static void pretend_pad(int which, const char* script, int tick) {
     static SDL_Joystick* made[4]; static SDL_JoystickID id[4];
@@ -420,6 +421,7 @@ static void game_view(float vp[4][4], SceneLights* lights, float shape) {
             window[1] = half / away;
         }
     }
+    extern int tour_see(float[4][4], float*); tour_see(eye, &window[1]);
     window[0] = window[1] * shape;
     look_through(eye, window, vp, lights);
     memcpy(viewed, vp, sizeof viewed);
@@ -564,6 +566,7 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--mode")) { select = 1; begin = 0; if (!shortcut_take(v)) { fprintf(stderr, "no such mode: %s\n", v); return 2; } }      /* as from an Apple TV's Top Shelf */
         else if (!strcmp(argv[i], "--alone")) alone = atof(v);              /* for tools/stage_pictures.py too */
         else if (!strcmp(argv[i], "--practice")) { practice = 1; continue; }
+        else if (!strcmp(argv[i], "--fatality")) { extern int native_training; practice = native_training = 1; continue; }
         else if (!strcmp(argv[i], "--empty")) { empty = 1; continue; }        /* only the arena, for its picture (tools/stage_pictures.py) */
         else if (!strcmp(argv[i], "--lit-finishers")) { finishers_go_dark = 0; continue; }
         else if (!strcmp(argv[i], "--deep-blacks")) { renderer_deep_blacks(deep_blacks = 1); continue; }

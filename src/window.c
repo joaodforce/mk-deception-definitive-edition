@@ -108,3 +108,18 @@ void window_words(PfxFontSlot* font, const char* text, float x, float y, int mid
     pfxfont_begin_render(); pfxfont_string_render(&s, middle ? x - s.width / 2 : x, screen_height - y); pfxfont_end_render();
     pfxfont_string_cleanup(&s);
 }
+float window_width(PfxFontSlot* font, const char* text) {
+    static PfxFontString s;
+    if (font == 0 || font->face == 0) return 0;
+    pfxfont_string_init(&s); pfxfont_string_set(&s, font, text, 0, 0);
+    float wide = s.width;
+    pfxfont_string_cleanup(&s);
+    return wide;
+}
+void window_arrow(float x, float y, float wide, float high, const unsigned char* c) {
+    const float at[4][2] = {{x, y}, {x, y}, {x + wide, y + high}, {x + wide, y - high}};
+    SpriteVertex v[4];
+    memset(v, 0, sizeof v);
+    for (int i = 0; i < 4; i++) { v[i].pos[0] = (at[i][0] + (screen_width - 640) / 2) / screen_width; v[i].pos[1] = at[i][1] / screen_height; memcpy(v[i].color, c, 3); v[i].color[3] = 255; }
+    sprite_add(1, 0, 5, 6, v);
+}

@@ -6,11 +6,19 @@
 typedef struct SceneMaterial {
     const unsigned char* pixels;    /* RGBA8, alpha is the gloss map */
     int width, height;
+    const unsigned char* before; int before_width, before_height; float still;       /* a mouth of Konquest's people: the picture it had, and how much of that is still seen */
+    int speaks, changed;
+    float pane[4], paned;           /* where in its picture a window is that light may come through, and how bright the picture is there */
+    int grass, upright;             /* ground where tufts may grow; and the tufts themselves, which take light as the ground does */
+    int lava;                       /* its picture is lava */
+    int soft;                       /* feet leave prints there */
+    int burns;                      /* a flame: no lamp shines on it */
     float color[4];                 /* material colour times its diffuse strength */
     float ambient[4];               /* light that reaches it from everywhere */
     float boost;                    /* makes the light that reaches it stronger, up to full */
     float shine[4]; float shine_limit;     /* what scenery takes of it */                 /* highlight colour; w is the sharpness */
     int hidden, two_sided, blended, order;
+    float metres;               /* or closer by this length, wherever the fighter stands */
     float nearer;               /* wins over what lies this much closer: a step in 1 / distance */
     int limb;                       /* which of a fighter's 15 limbs it belongs to, or -1 */
     int sampling;                   /* the engine's filter and wrap flags */
@@ -36,6 +44,9 @@ typedef struct SceneLights {
     float scenery_ambient[4], back[4], near_clip, far_clip;
     float point_at[2][4], point_color[2][4];    /* glows from hits and projectiles: w of the place is how far they reach, 0 for none */
     float lamp_at[4], lamp_color[4];        /* a lamp that hangs in the arena and shines on the scenery alone, kept as those are */
+    float lantern[128][4], lantern_color[128][4]; int lantern_count, soft, soft_shadows; float evening;      /* evening: 0 to 24 while windows are lit, or -1 */      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
+    const unsigned char* lava_map; int lava_version; float lava, lava_clock;       /* Konquest's lava from above, see lava.c, whether some is near, and a clock */
+    float wet, drops, rain_clock;           /* Konquest's ground after rain: how wet, how much falls now, and a clock for the rings in the puddles */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
     float shadow_axes[3][4], shadow_strength, shadow_floor;
@@ -49,16 +60,25 @@ typedef struct SceneModel {
     int bone_count;
     float world[4][4];
     /* scenery only: how the game asked for it to be drawn */
-    int scenery, hidden, put_away, two_sided, order, over_sprites, no_depth_test, no_depth_write;
+    int fades, scenery, hidden, put_away, two_sided, order, over_sprites, no_depth_test, no_depth_write;
     int faces;                      /* it is turned to the camera, so once more for each share of the screen */
     int sky;                        /* the backdrop: neither fog nor the arena's light reaches it. 2: further than the camera sees, and still drawn. 3: the fog reaches it */
     float cutoff;                   /* scenery: dots fainter than this are left out */
+    int edges;                      /* scenery: soft edges of cut-out pictures hide nothing */
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
+    int painted;                    /* a fighter's, but with light painted on it, as scenery has */
+    int grass;                      /* some of it is such ground */
+    int lava;                       /* some of it is lava */
+    int smoke; float smoke_at[3];   /* smoke rises from there: 1 more than its kind in air.c */
+    int chest;                      /* 1 a common chest, 2 a golden one */
+    int plant; float crown_at[3], crown_wide, crown_high;       /* a tree or bush: 1 more than its kind in air.c, the lowest and middle point of its leaves, and how far they go */
+    int lantern; float lantern_at[3];       /* one hangs, stands or burns in it, there: 1 more than its kind */
     int copy_count;                 /* more than 0: drawn once at each of these places instead of at world */
     float (*copies)[4][4];
     float limb_worlds[15][4][4];    /* where the limbs that came off are */
     unsigned int limbs_off;         /* one bit for each */
+    float feet[3];                  /* of whom it is the shadow */
     int flat_shadow;                /* not seen itself: one of Konquest's people pressed flat, to darken the ground */
     int casts_shadow;               /* on the floor, from around the model's own place */
     float opening[4], seen_from[4]; /* seen only through an opening in a wall: from x, to x, the wall's z, 1 if so; and the camera's place */
@@ -82,6 +102,34 @@ int boards_in_front(void);         /* 3 and 4 go over the scene and not behind i
 void sprites_clear(int which);
 void sprite_pixels(int which, const unsigned char* pixels, int width, int height, int sampling, int from, int to, const SpriteVertex corners[4]);     /* from the bottom left round to the bottom right; pixels 0: plain */
 void sprites_gather(void);
+
+/* grass.c: tufts on Konquest's lawns */
+int grass_ground(const char* picture);
+/* chests.c: light in Konquest's chests */
+int chest_kind(const char* picture);     /* 1 a common one, 2 a golden one */
+void chests_begin(void); void chests_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3]);
+void grass_begin(void);
+void grass_add(const SceneModel* m, const float right[3], const float up[3], const float at[3], const float pos[3]);
+void grass_end(const float eye[3]);
+SceneModel* grass_model(void);
+
+/* air.c: leaves, fireflies and embers in Konquest */
+int air_plant(const char* picture);
+int lava_picture(const char* name);
+void lava_begin(void), lava_end(SceneLights* s);
+void lava_piece(const SceneModel* m, const float right[3], const float up[3], const float at[3], const float pos[3]);
+int step_ground(const char* picture);
+void steps_settle(void);
+void steps_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3], float passed, float day);
+int grass_ground_at(float at[3], float up[3], float color[3], int* under);
+int grass_places(float (*out)[3], int most, float x, float z, float reach, float apart);
+void birds_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3], float passed, float day, float night);
+float lava_near(const float at[3], float from[3]);
+void air_begin(const SceneLights* s);
+int air_smokes(const char* picture, float wide, float deep);
+void air_smoke(int kind, const float at[3], const float eye[3]);
+void air_source(int kind, const float at[3], float wide, float high, const float eye[3]);
+void air_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3]);
 void sprites_behind(void);
 void screen_shape(float wide_over_high);
 enum { TOUCH_MENU, TOUCH_FIGHT, TOUCH_PUZZLE, TOUCH_KONQUEST, TOUCH_CHESS, TOUCH_TALK, TOUCH_WATCH, TOUCH_MIGHT, TOUCH_SIGHT };      /* TALK, WATCH: somebody speaks, a finishing move is shown */
@@ -115,7 +163,7 @@ SceneLights* stage_lights(void);
 int engine_start(void);             /* assets.c; once, before anything is loaded */
 
 /* fight.c: the game's own fighting code; look is 0 to 3: costume times two, plus one for the other colours */
-enum { PAD_ITEM = 1, PAD_BLOCK = 2, PAD_STYLE = 4, PAD_THROW = 8, PAD_2 = 0x10, PAD_4 = 0x20, PAD_3 = 0x40, PAD_1 = 0x80,
+enum { PAD_ITEM = 1, PAD_BLOCK = 2, PAD_STYLE = 4, PAD_THROW = 8, PAD_2 = 0x10, PAD_4 = 0x20, PAD_3 = 0x40, PAD_1 = 0x80, PAD_SELECT = 0x100,        /* only on the fighters of a character select */
        PAD_START = 0x800, PAD_UP = 0x1000, PAD_RIGHT = 0x2000, PAD_DOWN = 0x4000, PAD_LEFT = 0x8000,
        PAD_LOOK_LEFT = 0x10000, PAD_LOOK_RIGHT = 0x20000, PAD_LOOK_UP = 0x40000, PAD_LOOK_DOWN = 0x80000 };      /* the last four for Konquest's camera, where there is no second stick */
 void fight_sticks(int pad, const float left[2], const float right[2]);     /* -1 to 1, right and down */
@@ -123,6 +171,10 @@ void fight_prepare(unsigned int seed);           /* before the arena */
 void fight_walls(void);
 int fight_start(const char* first, const char* second, int first_look, int second_look, int practice, int computer);   /* computer: 1 for the first fighter, 2 for the second, 3 for both */
 void fight_buttons(int pad, unsigned int buttons);
+int flow_practice(void);            /* a practice fight, and nothing else about to come up */
+int practice_can_reset(void);
+void practice_step(unsigned int held[2]);
+int training_shown(void); void training_draw(void);     /* practice.c: the list of fatality training */
 void fight_new_screen(void);
 void fight_step(void);              /* a 60th of a second */
 void fight_report(int tick);
@@ -209,6 +261,8 @@ void motor_look_from(int view);                     /* the game's camera is that
 /* a list of models: fighters and scenery */
 void renderer_draw(SceneModel** models, int count, SceneLights* lights, const float view_projection[4][4]);
 void renderer_forget(void);          /* every picture and model is sent again when it is next drawn */
+void renderer_unlink(void);          /* before snapshot_take() in a fight: no model says where it was sent to, so that none is wrong about it later */
+void renderer_put_back(void);        /* after snapshot_restore() of that: only what is different now is sent again */
 void renderer_went_back(void);       /* after rewind_back(): what may be another picture or model now is sent again */
 void renderer_changed(const unsigned char* pixels);     /* a picture that was drawn before is not as it was */
 int renderer_save(const char* path);
@@ -227,12 +281,17 @@ void page_sign(const unsigned char* picture, float x, float y, float size);     
 float page_words(const char* text, float x, float y, float size, int side, int shade);    /* side: 0 begins at x, 1 around x, 2 ends at x; gives the width */
 unsigned int pointer_outfit_button(void);       /* changes the outfit on the character select */
 int pointer_on_fighters(int user);              /* this player's cursor is on the fighters there */
+int pointer_can_turn(int user);                 /* the same, also when Chess Kombat's teams are chosen: SELECT turns some portraits */
 void pause_options(unsigned int held[2]), pause_options_draw(void);         /* pauseoptions.c */
 int pause_options_up(void);
 unsigned int pause_options_point(const Pointer* p);
 void quests_step(unsigned int held[2]), quests_draw(void);     /* quests.c */
 int quests_up(void);
 unsigned int quests_point(const Pointer* p);
+int challenge_up(void);     /* challenge.c */
+unsigned int challenge_point(const Pointer* p);
+int trader_up(void);     /* trader.c */
+unsigned int trader_point(const Pointer* p);
 void renderer_hdr(float strength);     /* light brighter than white where the screen has room for it; 0: none */
 void renderer_deep_blacks(int on);     /* leave out the PS2's slightly lighter picture */
 void renderer_crt(float strength);     /* the shades, colours and glow of a television with a tube: 0 for none, 1 for all of it */
@@ -246,4 +305,5 @@ float screen_laid_for(void);                            /* sprites.c: the shape 
 void renderer_point(float* x, float* y);     /* from a place in the window to one in the picture, both 0 to 1 */
 int renderer_height(void);
 void renderer_stop(void);
+extern int spear_breaks;             /* src/spear.c */
 #endif

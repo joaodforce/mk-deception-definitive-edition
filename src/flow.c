@@ -100,6 +100,7 @@ int flow_place(void) {
     return running == p_attract_mode ? PLACE_TITLE : running == p_krypt_mode ? PLACE_KRYPT : running == p_mk_chess || running == p_mk_chess_continue ? PLACE_CHESS
         : running == p_konquest_mode ? PLACE_KONQUEST : running == p_gamelogic || might_running() || puzzle ? PLACE_FIGHT : PLACE_MENU;
 }
+int flow_practice(void) { return mode_of_play == 4 && (only_fights || running == p_gamelogic) && next == 0 && !rematch && !together; }
 int flow_changed(void) { int c = changed; changed = 0; return c; }
 
 void native_wide_screen(int on) { wide_screen = on; screen_shape(on ? shape_now() : 4 / 3.0f); }
@@ -129,6 +130,7 @@ static int fills_screen(MainProcEntryFn entry) {
 }
 
 static void begin(MainProcEntryFn entry) {
+    snapshot_drop(SNAPSHOT_PRACTICE); snapshot_drop(SNAPSHOT_FINISH);
     fight_new_screen();
     puzzle = entry == p_puzzle_fighter; running = entry;
     in_3d = entry == p_gamelogic || entry == p_ladder_select || entry == p_mk_chess || entry == p_mk_chess_continue || entry == p_krypt_mode || entry == p_konquest_mode || entry == p_might_mode || entry == p_sight_mode || entry == p_motor_mode || puzzle;
@@ -148,17 +150,20 @@ static void begin(MainProcEntryFn entry) {
     turn_controllers_on();
 }
 
+/* The game keeps a copy of the settings in the file and writes it back with every profile, so what is written past it has to reach the copy too. */
+static void settings_written(void) { save_read(0, &storage_status[0].settings, sizeof(GameSettings)); }
+
 /* The texture filter on or off, at once and from now on: the settings in the file get it too, but nothing else that may have changed since. */
 void filter_turn(void) {
     enum { AT = offsetof(GameSettings, extras) };
     int on = !get_texture_filter(), saved;
     set_texture_filter(on);
     renderer_say(on ? "TEXTURE FILTER: ON" : "TEXTURE FILTER: OFF");
-    if (save_read(AT, &saved, sizeof saved)) { saved = (saved & ~EXTRA_FILTER) | (game_settings.extras & EXTRA_FILTER); save_write(AT, &saved, sizeof saved); }
+    if (save_read(AT, &saved, sizeof saved)) { saved = (saved & ~EXTRA_FILTER) | (game_settings.extras & EXTRA_FILTER); save_write(AT, &saved, sizeof saved); settings_written(); }
 }
 
 /* How this player's picture looks changes nothing in the game. */
-enum { OWN_LOOK = EXTRA_DEEP_BLACKS | EXTRA_CRT | EXTRA_FILTER | EXTRA_HDR | EXTRA_HDR_SETUP | EXTRA_NO_SHELF | EXTRA_NO_WAYPOINTS | EXTRA_NO_TREASURE | EXTRA_NO_GATE };       /* and what helps in Konquest */
+enum { OWN_LOOK = EXTRA_DEEP_BLACKS | EXTRA_CRT | EXTRA_FILTER | EXTRA_HDR | EXTRA_HDR_SETUP | EXTRA_NO_SHELF | EXTRA_NO_WAYPOINTS | EXTRA_NO_TREASURE | EXTRA_NO_GATE | EXTRA_SMALL_HERO | EXTRA_PLAIN_PEOPLE | EXTRA_DARK_LAMPS | EXTRA_SOFT_PICTURE };       /* and what helps in Konquest */
 void look_save(int rules) {
     int extras;
     if (!save_read(offsetof(GameSettings, extras), &extras, sizeof extras)) return;
@@ -169,6 +174,8 @@ void look_save(int rules) {
     }
     save_write(offsetof(GameSettings, volume), game_settings.volume, sizeof game_settings.volume);
     save_write(offsetof(GameSettings, extras), &extras, sizeof extras);
+    save_write(offsetof(GameSettings, more), &game_settings.more, sizeof(int));
+    settings_written();
 }
 
 /* ---- online ---- */
@@ -206,6 +213,7 @@ void flow_online(int mode, const OnlineRules* r, unsigned int seed, const unsign
     for (int i = 0; i <= 10; i++) { mark_as_unlocked(&p1_profile, 4, i); mark_as_unlocked(&p2_profile, 4, i); }      /* Shujinko's moves */
     give_keys(p1_temp_switch_map, keys[0]); give_keys(p2_temp_switch_map, keys[1]); p1_use_temp_switch_map = p2_use_temp_switch_map = 1;
     mode_of_play = mode == ONLINE_PUZZLE ? 6 : mode == ONLINE_CHESS ? 9 : 1;
+    native_single = native_training = 0;
     for (int i = 0; i < 2; i++) { bind_player_to_port(&g_game_info.players[i], i); g_game_info.players[i].player_state = 1; }
     g_game_info.assigned_player_count = 2;
     one_player_ladder_init();
@@ -339,7 +347,10 @@ int flow_second(void) {
     const PlyrInfo* two = &g_game_info.players[1];
     if (!together && motor_second() >= 0) return motor_second();
     if (together || might_running() || g_game_info.feature_flags.powerbars_locked) return SECOND_NONE;
+    if (native_single && running == p_pselect) return next ? SECOND_NONE : SECOND_MAY;       /* there both sides are player one's until somebody joins */
+    if (mode_of_play == 4) return SECOND_NONE;
     if (two->player_state == 1 || two->player_state == 2) return g_game_info.pads[1].player ? SECOND_HERE : SECOND_WAITS;
+    if (two->player_state == 0 && (running == p_pselect || running == p_bg_pselect || running == p_pz_pselect)) return next ? SECOND_NONE : SECOND_MAY;      /* "Press Start button" stands there on the second player's side */
     if (two->player_state == 0 && flow_place() == PLACE_FIGHT && !fight_paused() && ok_to_join_in()) return SECOND_MAY;
     return g_game_info.pads[1].player && flow_place() == PLACE_FIGHT ? SECOND_HERE : SECOND_NONE;
 }

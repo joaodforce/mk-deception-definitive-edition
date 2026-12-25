@@ -1,5 +1,6 @@
 /* Disc files and their sections: the game's interface (mk_hwfile, section.c, asset.c) over the PS2 files in data/.
    Everything is read at once, so nothing here waits. */
+#include "fullmodel.h"
 #include "runtime/plyr_pdata.h"
 #include "runtime/section.h"
 #include "runtime/asset.h"
@@ -11,6 +12,7 @@
 #include "assets.h"
 #include "files.h"
 #include "outfits.h"
+#include "deadly.h"
 #include "rw/rwstream.h"
 #include "rw/batextur.h"
 #include <stdio.h>
@@ -123,9 +125,9 @@ static void put_outfit_on(int handle) {
     Slot* slot = get_slot(handle);
     int n = outfit_section(handle);
     unsigned int head[4];
-    MkFileInfo* info = &over[n >= 24];
+    MkFileInfo* info = &over[n >= 2 * DEADLY_OUTFITS];
     File* f = n < 0 || slot->first == 0 ? 0 : disc_file(info->name);
-    if (f && disc_read(f, head, 28 + 16 * (n % 24), 16)) { Section* s = put(slot, info, f, head[1], head[2]); if (s) s->outfit = n; }
+    if (f && disc_read(f, head, 28 + 16 * (n % (2 * DEADLY_OUTFITS)), 16)) { Section* s = put(slot, info, f, head[1], head[2]); if (s) s->outfit = n; }
 }
 /* Deadly Alliance's lightning by itself, for a Raiden who wears clothes of this game: 0 or 1 says for which player. It comes with that game's first outfit, whose trousers his are like.
    The slot it is in, or -1 without the file. */
@@ -145,7 +147,38 @@ void outfit_load_pictures(int handle) {
     Slot* slot = get_slot(handle);
     unsigned int head[4];
     File* f = slot->first ? 0 : disc_file(over[0].name);
-    if (f && disc_read(f, head, 28 + 16 * 24, 16)) put(slot, &over[0], f, head[1], head[2]);
+    if (f && disc_read(f, head, 28 + 16 * 2 * DEADLY_OUTFITS, 16)) put(slot, &over[0], f, head[1], head[2]);
+}
+/* One fighter's part of data/fatalities.ssf, in a slot of its own: the animations into `clips` and the camera's words. How many of those there are, or 0. */
+int fatality_load(int which, AnimScript** clips, int most, const unsigned int** camera) {
+    static MkFileInfo info = {"fatalities.ssf", 0, MK_FILE_TYPE_SECTION};
+    Slot* slot = get_slot(FATALITY_SLOT);
+    unsigned int head[3][4];
+    File* f = disc_file(info.name);
+    Section* s;
+    unload_section_slot(FATALITY_SLOT);
+    if (f == 0 || !disc_read(f, head, 28 + 16 * 3 * which, sizeof head) || (s = put(slot, &info, f, head[0][1], head[0][2])) == 0) return 0;
+    for (int i = 0; i < s->count && i < most; i++) clips[i] = (AnimScript*)(s->data + s->members[i].offset);
+    if ((s = put(slot, &info, f, head[1][1], head[1][2])) == 0) return 0;
+    lightning_red(4, which == 0 && plyr_pdata && outfit_dark_raiden(plyr_pdata->plyr_num) ? s->data : 0);
+    void* words = game_alloc(head[2][2]);
+    if (!disc_read(f, words, head[2][1], head[2][2])) return 0;
+    *camera = words;
+    return head[2][2] / 16;
+}
+/* One of Shao Kahn's animations with the hammer, beside what is loaded for a fatality */
+int leg_beat_load(AnimScript** clip) {
+    extern const MkFileEntry shaokahn_file_table[];
+    static MkFileInfo info = {"shk_ham_anims.sec", shaokahn_file_table, MK_FILE_TYPE_SECTION};
+    enum { OVERHEAD = 32 };
+    const MkFileEntry* was = get_current_ssf_file();
+    unload_section_slot(FATALITY_SLOT);
+    load_ssf(shaokahn_file_table);
+    Section* s = add(FATALITY_SLOT, &info);
+    if (was) load_ssf(was);
+    if (s == 0 || s->count <= OVERHEAD) return 0;
+    *clip = (AnimScript*)(s->data + s->members[OVERHEAD].offset);
+    return 1;
 }
 static int outfit_right(int handle) {
     int n = outfit_section(handle);
@@ -269,7 +302,7 @@ static Section* by_id(int handle, unsigned int id) {
 
 void* load_named_binary_block(int handle, const char* name, int* size) {
     Section* s; int i = look(handle, name, &s);
-    if (i < 0) return handle == 0x2001E ? arena_block(name, size) : 0;     /* that slot is the arena's */
+    if (i < 0) return handle == 0x2001E || handle == 0x8003D ? arena_block(name, size) : 0;     /* those slots are the arena's, the second one in Chess Kombat */
     if (size) *size = s->members[i].size;
     return s->data + s->members[i].offset;
 }
@@ -403,7 +436,7 @@ MkObj* load_named_model_for_bgnd(const char* name, int type, int see_through) { 
 MkObj* load_named_model_for_player(const char* name, PLYR_NUM player, int type, int flags) {
     extern int fighters_light;
     extern MkObj* plyr_obj;
-    if (plyr_obj && plyr_obj->oid == 0xC022) return 0;      /* the fighters on the arcade tower carry nothing */
+    if (plyr_obj && IS_FULL_MODEL(plyr_obj)) return 0;      /* they carry nothing */
     int slot = player == 0 ? 0x3000A : 0x4000A;
     for (int k = 0; k < 2; k++) {
         Section* s; int i = look(slot + k, name, &s);

@@ -113,4 +113,9 @@ void particles_gather(void) {
         render_transl_atomics();
     }
     might_draw(); stage_draw();
+    if (Camera) {
+        const RwMatrix* m = RwFrameGetLTM(Camera->object.object.parent);
+        air_draw(&m->right.x, &m->up.x, &m->pos.x, &m->at.x);
+        chests_draw(&m->right.x, &m->up.x, &m->pos.x, &m->at.x);
+    }
 }

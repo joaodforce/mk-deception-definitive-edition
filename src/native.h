@@ -2,12 +2,13 @@
 #define MKD_NATIVE_H
 /* Shared by the native (Mac/Windows) layer. No game headers here. */
 
+enum { ROUNDED = 255 };
 typedef struct NativeVertex {
     float pos[3];
     float normal[3];
     float uv[2], uv2[2];
     unsigned char color[4];
-    unsigned char bone[4];
+    unsigned char bone[4];      /* the last is ROUNDED for the points that smooth.c adds: uv2 and the third weight hold something else then */
     float weight[3];
 } NativeVertex;
 
@@ -29,7 +30,14 @@ typedef struct NativeMesh {
     int plain, moved;           /* made from the engine's own lists, so it can go from one shape to another (pose_mesh); the renderer has not seen the last change yet */
     int shape[2]; float between;
     NativeVertex* rest;         /* what its bones move, when that is done here (pose_painted) */
+    struct NativeMesh* smooth;  /* the same with rounder shapes, see smooth.c */
+    float middle[3], size;      /* a ball around it, once somebody asked; 0 before */
+    unsigned long long parts;   /* and there: which parts it has */
 } NativeMesh;
+
+NativeMesh* native_smooth_mesh(NativeMesh* mesh, unsigned long long seen);
+void renderer_let_go(const NativeMesh* mesh);        /* it is about to be freed */
+void native_smooth_free(NativeMesh* mesh);
 
 /* PS2 mesh decoder (ps2mesh.c). Returns 0 when the data is not understood. */
 /* bones/bone_count: the material's own bone table; the packets index into it. */

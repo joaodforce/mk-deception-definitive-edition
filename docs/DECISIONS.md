@@ -108,6 +108,8 @@ The game assumes that an address fits in 32 bits, and its scripts and tables sto
 
 Instead, all of the game's memory sits in the same 4 GB region as the program. The upper half of every address is then the same, and `WIDE()` in `compat/runtime/wide.h` puts it back. Structures that scripts share with C get 32-bit twins.
 
+This can fail silently: a field that is a number in one place and an address in another keeps only half of the address. That is how everybody in Konquest lost the gestures they make while they talk, such as the runner who sulks after losing his race. We then went through every script on the disc for tables that are passed as numbers, and found no other case.
+
 Byte order matters too. Scripts set an object's flags by number, and the GameCube counts them from the other end of the word than a Mac or PS2 does.
 
 Two more pieces depend on the machine:
@@ -201,6 +203,12 @@ Noob-Smoke is two fighters. The game loads and moves both, and hides the one who
 
 In 16 of the 22 arenas, the lamps that light the fighters turn with the camera, so a fighter never shows only their dark side. The angle is the one in the arena's file plus the camera's own turn. We checked it against the original's memory.
 
+## Soft edges of plants and fences
+
+In Konquest, leaves, flowers, lattices and rails are flat pictures with soft edges. The original draws them in one go, and even a dot that is almost invisible fills in the depth. What lies behind it and comes later is then missing, and a line of the wall or sky farther back shows around the plant. A television hid that; a sharp picture does not.
+
+So their firm dots, above 80%, are drawn as solid. The soft edges follow once everything solid is there, the farthest first, and do not fill in the depth. This holds for pictures that are mostly either clear or solid, so glows and light beams stay as they were. It also leaves out what lies flat on the ground, which has to stay under people's shadows.
+
 ## See-through clothing
 
 Some capes, veils, straps and fringes are marked in the model file as see-through. They are drawn after everything solid, lowest number first, and mixed with what is behind them by the alpha in their picture. As on the PS2, this takes two passes: first the sides that face away from the camera, from the lowest number up, then the sides that face it, from the highest down.
@@ -253,6 +261,14 @@ Each stroke lights up the whole place. The arena's script turns its lamps up (`b
 ## Glows from hits and projectiles
 
 There are at most two at a time, as in the original; a third puts out the oldest. Colour, reach and place come from the fighter's script. On scenery the light weakens with distance from each vertex. On a fighter it has one strength for the whole body, and the arena's own lamps are dimmed by up to half while it lasts. That rule is in the GameCube source, and pictures of an ice ball arriving on the PS2 version fit it. The ice ball itself is lit by nothing: only its painted colours count.
+
+What fighters throw is often painted on its corners as well as lit: Sindel's scream, Raiden's bolt. Three things follow from that, checked against the PS2.
+
+- The paint counts together with the lamps, as on an arena's parts. Without it the sparks in the scream are nearly black.
+- Such a model fades before its strength is stopped at full, so it stays strong for longer. An arena's shadows and windows, with the same numbers, are stopped first.
+- One model can stand for several pieces, such as those sparks or the rocks that fall in the Lost Warriors' arena. It is drawn at each of their places.
+
+One thing differs from the original on purpose. The scream goes where Sindel faces, and when the other fighter sidesteps around her meanwhile, the camera swings round and the waves fly at it. The PS2 version then fills the picture with one for a moment. Here a wave fades out before it gets there. Screams seen from the side stay further away than that, and her fatalities are left as they were.
 
 ## Dark scenes without coloured bands
 
@@ -317,6 +333,16 @@ On a screen with room above white, HDR in Game Options, Video lets fire, sparks,
 
 A fighter who is hit often gets a bruised and bloody face, in four steps. The game changes the face's picture for that, and until the outfits were added we read a fighter's pictures only once, so nobody showed it.
 
+## Scorpion's spear and what stands in its way
+
+In the original, projectiles only look at how far the opponent is, never at what stands between. So the spear hits through a statue, but the opponent, once pulled, hangs on the statue until the pull is given up, with the spear left in them.
+
+- Whatever a blow can break, the spear breaks as it flies through, whether it hits anybody or not. It uses the same call as a blow, so each stage does what it does for a blow. Only the fall of an opponent who is thrown about right next to a statue, spire or column of Deadly Alliance's stages is left out, because the spear would miss them.
+- What does not break lets the spear through, as it does Sub-Zero's ice. The opponent is pulled round it, on the nearer side and at the same speed.
+- With nothing in the way, no number of the throw or the pull changes. We compared 34 throws tick by tick with the build before, also blocked, ducked and missed ones.
+- If a pull still has to be given up, the spear goes back to its owner instead of staying in the opponent.
+- `src/spear.c` does all this. Fatalities and Puzzle Kombat keep the spear as it was.
+
 ## One fix to the original picture
 
 In the Beetle Lair, the corridor behind the closed door runs behind the windows to its left. Up close, the PS2 shows it as a dark slab outside. We draw it only where it is seen through the doorway, so the windows show sky. This is the only place where we knowingly leave the original's scenery.
@@ -341,7 +367,12 @@ These are the game's own code. The menu engine reads the disc's screen files, so
 - The PS2's Kontent list has a demo of another game, Area 51. The GameCube's leaves it out and moves the credits up, and we do the same to the PS2's (`KontentList` in `src/screens.cpp`).
 - **One press, one screen.** The console took a while to load the next screen, and by then a button was up again. Here the next screen is there at once, and one press used to lead from the logo past the opening and the title screen into the main menu. A button that is still down when a screen comes up now counts only after it was let go (`fight_new_screen` in `src/fight.c`).
 - **Quit Game** is a line of our own below the main menu's last one, because a console has a power button instead. It is a copy of the Puzzle Kombat line (`QuitLine` in `src/screens.cpp`), and the original's lines stay where they were. It fades out and closes the game without asking, since nothing is unsaved in the main menu.
-- **Single Match** is a line of our own below Practice in the Kombat menu, for trying a fighter in the computer's hands. One player picks both fighters and the arena on the original's practice select screen, fights one match and comes back to that screen. The match runs by the rules of Versus, so it gives no koins and does not touch the tower. The computer plays as in the middle of the tower (`get_ladder_position`), where the original also puts it in some of its own fights, and the Kombat difficulty option counts as always. A second controller cannot join. `--mode single` starts there.
+- **Versus starts against the computer**, and a second player who presses Start on character select takes over the other side. The original's Versus always waits for two.
+  - Until then, player one picks both fighters and the arena on the original's practice select screen (`native_single`). After the match comes that screen again.
+  - Joining begins the original's screen for two, with player one's box where it was. From then on it is the original's Versus until somebody goes back to the main menu.
+  - Player one is whoever opened Versus. A line under the fighters says how the other device joins: Start on a gamepad, Enter (or Space) on the keyboard, as during a fight in the tower. Other buttons on that device still choose for player one, so that one person can change devices; only Start and Enter join. The same holds on the select screens of the tower, Chess Kombat and Puzzle Kombat, where the original's "Press Start button" stands on the second player's side. There those words name Enter when the keyboard is free (`joins_say` in `src/screens.cpp`).
+  - Nobody can join once the match has begun. That stays the arcade tower's own, where it works as in the original: "Player 2 has entered the tournament".
+  - Matches against the computer give no koins. It plays as in the middle of the tower (`get_ladder_position`), and the Kombat difficulty option counts as always.
 - **The first screen, with GameSpy's name on it, can be skipped** with the buttons that skip the films after it. The original shows it for five seconds.
 - **Edges.** Cut-out pictures have a colour, mostly white or black, where nothing shows. Enlarging them for a modern screen mixed it into their edges, as thin pale lines on roofs and hills. The renderer now gives those dots the colour of the picture next to them (`clean_edges` in `src/renderer.c`).
 - **Fighting style names** at the start of a fight are skipped while a loading picture is still up. Ours could end a moment after the fight began, so the fight now waits for it.
@@ -363,9 +394,9 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 
 | Page | Lines |
 |---|---|
-| Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
+| Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower, Minigame Every |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Playable Fighters, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light, Glowing Chests, Wet Ground, Smoke, Lava Glow, Birds and Crickets, Footprints |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -381,14 +412,35 @@ These lines are not in the original:
 | Skip Loading | Off | On goes through a short black screen in place of the loading pictures, which the original keeps up for a set time |
 | Detailed Tower | On | [The arcade tower with full models](#the-arcade-tower). Off is the original's |
 | Random Tower | Off | [Other opponents each time](#the-arcade-tower). Off keeps the original's 14 towers |
+| Minigame Every | 5 fights | [Test Your Might and Test Your Sight between fights](#minigames-test-your-might-and-test-your-sight). Only with Deadly Alliance's files |
 | Waypoints | On | [Fast travel in Konquest](#konquest) |
 | Treasure on Map | On | [Treasure in Konquest](#konquest) |
 | Village Gate | On | [The way back to the village](#konquest) |
+| Playable Shujinko | On | [Shujinko's fighter model in Konquest](#konquest). Off is the original's small one |
+| Playable Fighters | On | [The other fighters in Konquest as they are in fights](#konquest). Off is the original's small ones |
+| Detailed People | On | [Rounder people who look at Shujinko](#konquest). Off is the original's |
+| Warm Lamps | On | [Lanterns, lamps and fires that give light](#konquest). Off is the original's |
+| Soft Picture | Off | [A picture as soft as a PS2 on a television](#konquest), in Konquest only |
+| Lit Windows | On | [Windows with light behind them in the evening](#konquest). Off is the original's |
+| Leaves and Embers | On | [What drifts through the air](#konquest): leaves, fireflies, embers |
+| Soft Shadows | On | [Shadows of people that get softer away from the feet](#konquest) |
+| Grass | On | [Tufts of grass on lawns and meadows](#konquest) |
+| Waypoint Light | On | [Unlocked waypoints light what is around them](#konquest) |
+| Glowing Chests | On | [Light in closed chests, gold or silver](#konquest) |
+| Wet Ground | On | [Puddles and reflections in the rain](#konquest). Off is the original's |
+| Smoke | On | [Smoke over roofs and fires in Konquest](#konquest) |
+| Lava Glow | On | [Lava that lights what is beside it, and air that shimmers](#konquest) |
+| Birds and Crickets | On | [A few birds by day, a cricket at night](#konquest) |
+| Footprints | On | [Faint prints, dust and splashes under his feet](#konquest) |
+| Lived-in Homes | On | [Furniture and people in the village's houses](#konquest). Off is the original's |
+| Koin Trader | On | [Somebody who changes koins of one colour into another](#konquest) |
+| Door Challenges | On | [A dojo and Test Your Might behind doors](#konquest) |
+| Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
 
 - The lines are copies of the Death Traps line, made when the screen is loaded (`ExtraOption` in `src/screens.cpp`), so they look, sound and light up like the others. A page has the original's eight places. With more lines than that, they move through them as the player goes up and down. The game's own small arrow, turned, shows where there is more. The water reflects the lowest three lines on the page, as in the original.
-- They are saved in places in the profile file that the original leaves at zero, and zero means the default. Older files therefore stay valid.
+- They are saved in places in the profile file that the original leaves at zero, and zero means the default. Older files therefore stay valid. Minigame Every is where the console kept its colour setting for red, which is 50 in every older file and also means the default. It takes only the first 8 bits there, as the Konquest options are above them.
 
 The Video page set up a television: contrast, brightness, widescreen, progressive scan and the picture's position. The port sets the picture's shape from the window, and the others did nothing, so they are gone. The page now holds four lines: Deep Blacks, off by default, which leaves out the PS2's lighter picture, [CRT Look](#crt-look), [Texture Filter](#texture-filter) and [HDR](#hdr).
 
@@ -442,10 +494,21 @@ The Krypt, its prices, its prizes and the Kontent pages are the game's own code 
 The rules, the computer's play, the spells and the camera are the game's own code. We compared the board, the menus and the way into a fight with the PS2 version.
 
 - The PS2 shows whose turn it is with a sign at the top of the board. The GameCube has the pictures but never shows them. We show the sign with either disc.
+- **The pieces are the playable fighters**, with their moving hair and clothes, instead of the small models from Konquest.
+  - The original had to use the small ones. A fighter's files are 2 to 2.7 MB and the board needs up to ten fighters, more than 20 MB in a console with 24 or 32 MB for everything. A small model is about 0.1 MB.
+  - Here a full board takes about 80 MB more on a PC, or 250 MB on a Mac (510 to 760), where the graphics share the memory. It needs 0.3 seconds more to load, and 0.7 ms of work per tick instead of 0.15 (2014 desktop processor). Drawing it at 1920x1080 takes 3.1 ms instead of 2.6 (GeForce GTX 960).
+  - The animations are the original's, made for the small models' skeleton, as on the arcade tower. `src/fullmodel.c` does what the two have in common. Goro's lower arms, which the small model lacks, are held folded by his own animation. That is the movement of folding them, so it stands still at its end (`3`); looped, the arms swing all the time.
+  - Pieces are drawn 2.2 times as large as in a fight. The game's cloth would stretch at that size, so it is worked out at the fighter's own size (`cloth_resize` in `cloth.c`).
+  - A piece is solid except while a spell or the end fades it. Otherwise pictures with soft edges, such as hair, would show the board through the body.
+  - Detailed Chess in the options brings the small models back. Deadly Alliance's fighters have none and always stand there with the full one.
+- **Every fighter can be chosen**, those from Deadly Alliance too. The select screen has the fight's board of eleven by four, or nine by three without that disc. The PS2's has 24 places for 26 fighters and a random one, so Darrius, Kira and Liu Kang could never be chosen there.
+  - Their portraits beside the board and the large pictures on the select screen are cut from the pictures Deadly Alliance has of them (`src/deadlypage.c`).
+  - A fighter who is added to the fight's board is on the chess board too (`chess_fighters` in `mk_chess.c`). If he carries something besides his clothes, such as Kung Lao's hat, `deadly_worn` in `deadly_moves.c` has to name it. The tower uses the same line.
 - Seven texts are in the PS2's program and not in its text file, such as "TAKES THE SQUARE". We supply them for the PS2's files (`mk_chess_string` in `mk_chess.c`).
 - Both consoles draw the results picture so low that its foot is cut off. We moved it up, and its texts with it.
 - Goro and Shao Kahn can be pieces with either disc. `tools/bosses.py` adds them to the PS2's list of pieces.
 - The board's music is named in the board's own table in the disc's script, so its number is the disc's own and is not translated (`CHESS_MUSIC` in `mk_chess.c`).
+- A fight for a square has the arena's own walls, as on the PS2: eight of them, 9.2 units from the middle, just before the raised floor. The game asks for them in Chess Kombat's own place in memory (`0x8003D` in `sections.c`).
 - The console keeps parts of the board's files in memory during a fight. Here every change of screen starts from a clean state, so those parts are loaded again, and `OUTLIVES` marks what the match has to remember.
 
 ### Puzzle Kombat
@@ -475,6 +538,9 @@ It is the game's own code, with the PS2's numbers for pictures and sounds where 
 - **Not skippable there, but here:** a button ends the camera's flight and the opening words of Test Your Sight.
 - **Deception's fighters** do the movements of Deadly Alliance's. In Test Your Might, those who are new move like the one there who is most like them.
 - **Two players** stand side by side. The second one joins at character select, as in arcade mode.
+- **Between fights** (`src/between.c`), as in that game: in Arcade and Versus one of the two comes before the next fight once enough fights are over, Test Your Might first, then in turns. A lost fight counts too. MINIGAME EVERY in Game Options, Kombat, goes from 3 to 10 fights or off; that game's 5 is the default. The players keep their fighters, and only people play, not the computer's fighter. Never online.
+- **Koins only there,** and behind Konquest's door. Each win between fights pays silver or onyx koins, by chance, as many as that game gives. In Test Your Might each of two players has a chance of their own, in Test Your Sight both play for the same. Played on their own from the menu they pay nothing, and the boards show none.
+- **The level between fights** is kept in the profile, as in that game, one for each of the two (two bytes of the profile that Deception leaves at zero). Of two players, the one who has come further decides. That game's counter starts at -1, so its first one comes a fight later than the setting says; ours does not.
 - `might_begin()` or `sight_begin()` and the select screen are all it takes to start one, so that they can be opened from other places later.
 
 ### Motor Kombat
@@ -531,13 +597,88 @@ One button on the character select, square or X, changes the outfit of the fight
 
 - **From Deadly Alliance** come both outfits of Raiden, Scorpion, Sub-Zero, Li Mei, Kenshi and Bo' Rai Cho. `tools/deadly_outfits.py` brings them into the shape Deception's have and writes `data/outfits.ssf`. The fighter's own file is still loaded, for the weapons, wounds and movements; the outfit goes on top of it, where things are looked for by name first (`src/sections.c`).
 - **Limbs.** In Deception's models each part that can come off is a small skeleton of its own. Deadly Alliance's have one for the whole body, so the tool cuts it up in the same fifteen places, and the cut ends come from the fighter's own outfit.
+- **Four bones.** Deception's models hang each point on three bones at most. A few of Deadly Alliance's use four: the skeleton that Sub-Zero pulls out, Raiden's lightning, blood. `posed()` in the shaders gives the fourth what the other three leave; without it those points are drawn towards the model's root as long strips.
 - **Loose cloth** hangs as that game's program sets it up. `src/outfits.c` has those steps as tables.
+  - One exception: the chests of Sonya, Kitana, Frost, Nitara and Li Mei. Deadly Alliance hangs them much looser than Deception does its own fighters', most of all Nitara's, and they swing on after each move. Side by side that looked exaggerated. They now use the settings of Deception's Sindel, and Sonya's first outfit those of her second (`calm_chest`). Deception's own fighters are untouched: Mileena's movement was compared with the PS2 game tick by tick and is the same.
+- **Cloth on a body that comes apart.** Skirts and robes that hang from the hips go with the upper body, or an empty bell of cloth would stay behind. When a part comes off, its cloth keeps the folds it had. Deception's own outfits stiffen into their first shape there, as in the original.
 - **Effects.** The fire on Scorpion's skull, the lightning about Raiden with its crackle, and the mist behind Sub-Zero's arms are that game's.
 - **The dark Raiden's lightning is red.** In this game's outfits he also has the lightning that Deadly Alliance puts about him, and it, his moves and his fatalities are red; in Deadly Alliance's outfits it stays blue. The pictures are turned red as they are read (`turn_red` in `src/assets.c`) and blue tints as particles are drawn. All of it hangs on `outfit_dark_raiden` in `src/outfits.c`: when that returns 0, he is as on the disc.
 - **Faces** move as that game moves them, since each head has bones of its own for it. With Deception's movements the burning skull's jaw hung open.
 - **The same outfit twice:** the second player gets its other colours, as in both games.
+- **Remembered.** Each player's last choice for each fighter is kept in a small file beside the profiles, also after closing the game. It counts once the fighter is chosen. Online it is left out.
 - **The Monster** is in Deception itself: `freak.ssf`, a skin of Scorpion's that can otherwise not be chosen. It is there without the other disc. No disc has a picture of him for the character select, so `tools/stage_pictures.py` takes one with the game.
 - **Not locked.** Deadly Alliance's outfits and the Monster are there from the start. Deception's second ones still come from the Krypt.
+
+### Deadly Alliance's fighters
+
+Fifteen fighters whom Deception does not let you choose come from the same disc: Jax, Shang Tsung, Kung Lao, Johnny Cage, Sonya, Kitana, Frost, Nitara, Quan Chi, Drahmin, Kano, Mavado, Reptile, Cyrax and Hsu Hao. So do Deadly Alliance's own versions of the six who are in both games. They keep the whole feel they have there: their three styles, combos, distances, damage and special moves are read from Deadly Alliance's own scripts and animations (`tools/deadly_fighters.py`), and what its code does for them is in `src/deadly.c`.
+
+- **Breaker** is the one thing they gain from Deception. Weapon impalement and the reversal, which Deception dropped, work for them.
+- **The select screen** has a board of eleven by four, so that all of Deadly Alliance's cast fits around Deception's, whose fighters stay in their rows. It does not scroll, because two players choose at the same time. The places are three quarters of their size, so the board is as high as before. It is put together from pieces of the game's own frame (`WideGrid` in `src/screens.cpp`).
+- **Who is not in the game yet** stands there dark and without colour, as Deception shows who is still locked, and the cursors go past them. Two places in the last row are empty for later ideas.
+- **Their faces there** are cut from the large pictures that game has of them, because its small ones are only 52 pixels wide. Deception's cast keeps its original faces. Chess Kombat has larger portraits, but for many it shows another pose, and a mix did not look like one set.
+- **The computer** plays them with Deception's decisions and difficulty settings, which look like a later version of Deadly Alliance's own. What it can choose from is theirs: the attacks for each distance, the combinations, the throws, and the special moves with the distances that Deadly Alliance's program lists for each.
+- **Yellow style names.** The name of their fighting style in the fight keeps the lettering it has in Deadly Alliance: yellow, or silver for a weapon. With the six who come in both games' versions, this tells them apart.
+- **REVERSAL.** The word slides in as it does there.
+- **No hara-kiri without one.** The computer does not try to finish itself with a fighter who has none. That also goes for Deception's own bosses, who fell over instead.
+- **The six who are in both games:** Scorpion, Sub-Zero, Raiden, Kenshi, Li Mei and Bo' Rai Cho. Deadly Alliance's version of each is a fighter of its own, with that game's styles, special moves, outfits and fatality.
+  - The Select button (C on a keyboard) turns the portrait under the cursor over to it and back, as Mortal Kombat Trilogy did with its older versions. A line above the outfit says which of the two it is and shows the button, and it can be clicked or tapped. On the Apple TV's own remote, which has no button to spare, Play/Pause goes through the outfits and then turns the portrait.
+  - Each player can stand on or choose either version, also in Chess Kombat, practice and online.
+  - Whenever the game chooses somebody, it is Deception's: at random, on the tower, on the computer's chess board, in Konquest and in the menus. `deadly_usual` gives Deception's number for one of them.
+  - Deception's versions keep their Deadly Alliance outfits and the third fatality.
+  - Raiden's lightning hits whoever touches him, and misses only when the other stands against a wall, as in Deadly Alliance on the PS2 (seen in PCSX2). There, a step into the other throws him back faster than Deception does, so `bolt_meets` in `src/deadly_moves_both.h` counts his place beside the hand.
+- **Started and left in Deception.** Its disc has unfinished versions of some of them, with styles changed or missing. Nothing of those is used, except the small face under the life bar of Jax, Shang Tsung, Kung Lao, Cage and Quan Chi. For the others, setup cuts that face from their large picture in Deadly Alliance (`small_face` in `tools/deadly_fighters.py`).
+- **Victory poses, winner's name and shells.** All have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
+- **Their own fatality.** Each has the one from Deadly Alliance, with its buttons, animations, camera and sounds. It runs like the third fatality below and is their only one. Shang Tsung's beam and souls and the pieces on the floor are drawn by `src/deadly_fatal.c` with that game's pictures. The large pools of blood are several of Deception's side by side, which makes them a little brighter than there. The time after Shang Tsung's is longer, because the souls keep coming.
+- **No hara-kiri**, as in that game. The computer does not try one with them.
+- **Quan Chi's second fatality** is the Leg Beat he had in Mortal Kombat 4, which João asked for: towards, down, towards and the fourth button. Both fighters move as they did there: João chose to build in that game's movement for this one scene, an exception to the rule that nothing from a disc is kept in the repository. `tools/leg_beat.py` turned it from the PlayStation disc's file into `src/leg_beat_moves.h`, so players do not need that game. `src/leg_beat.h` plays it on any two fighters and adds what the original left out. His hands close on the ankle, whatever the size of the opponent. The torn leg is the opponent's own and loose at the knee. The movement runs at that game's own speed, a frame every sixtieth of a second and so about two blows a second. A blow stops it for two or three of those and shakes the body, and he gathers himself longer for every third. The cameras are ours. He beats on until the picture goes dark, as there.
+- **Changed on purpose, for a fair fight.** These are not as in Deadly Alliance:
+  - While a weapon is in the opponent, a combo ends in the second style and does not lead back to the first, or it would never end.
+  - Onaga cannot be impaled.
+  - When Hsu Hao flings somebody who is stopped by a wall, he slides back by the distance the other one did not fly. Otherwise he could throw again at once, without end.
+  - Two Drahmins share one sound of flies.
+- **Drahmin's club** is on his right arm only, so he is never mirrored. Deception mirrors a fighter who changes sides, and then the bare arm struck.
+- **Their portraits** are cut so that each head is centered and as large as Deception's own. When Select turns one over, the new picture pushes the old one out in half a second, to the left for Deadly Alliance's and back to the right.
+- **The announcer** says the winner's name half a second after it is on the screen.
+
+#### Another fighter from Deadly Alliance, step by step
+
+1. In `tools/deadly_fighters.py`, make a `Fighter` with the three styles (the row in `fstyle_table`, and a style of Deception's to take the shape from) and the special moves (`moves`).
+2. What the program did for that fighter goes to `src/deadly_moves.c`, with the buttons of the special moves in `deadly_scan` of `src/deadly.c`. The fatality goes to `src/deadly_fatal_cast.h`.
+3. **The computer's special moves.** Give the fighter's number in Deadly Alliance's program in `NUMBERS`; `specials` then writes the lists. A move that is in the program and not in a script needs a number in `BY_CALL` and a call for it in `deadly_call`. Check it with a few computer fights at different difficulties: every special move and the throw should come up, about as often as with Deception's own fighters.
+4. Names, voices, victory pose, fatality, both outfits with their cloth, and wounds.
+5. On the board, set the last value of the fighter's row in `heads` (`src/deadlypage.c`) to 1.
+6. Rewind check (`MKD_AGREE=1`, with and without `MKD_BACK=7`) against several fighters, and a higher `VERSION` in `src/online.c`.
+
+#### What is still missing, by fighter
+
+For polishing one by one later.
+
+- **All of them:** the wounds that Deadly Alliance shows on faces and bodies during a fight, apart from the blood that Deception adds. What a fighter carries on the body, such as Kung Lao's hat, is hidden while a finishing move is done to them, as Deception does with everybody's.
+- **Kung Lao:** nothing else known.
+- **Johnny Cage:** the brain he tears out always looks human. In Deadly Alliance it has its own colours for Reptile and Cyrax.
+- **Sonya:** the pool of blood at the end of her fatality is larger than there.
+- **Kitana:** the pieces when he bursts, and the blood before, are Deception's own. The head sinks into the swollen body, which was not compared side by side with the original.
+- **Frost:** the ice on the ground reaches a little further to the sides than there, because Deception's fighters stand wider. The upper body in her fatality breaks into Deception's own pieces of ice.
+- **Nitara:** nothing else known.
+- **Quan Chi:** in the Leg Beat, blood and sounds are Deception's, and the cameras are not Mortal Kombat 4's.
+- **Drahmin:** the pieces and the burst of blood when the head goes are Deception's own.
+- **Kano:** the handfuls that he tears out are Deception's own pieces, and the blood that runs from them is Deception's too.
+- **Mavado:** the pieces that stick to the hooks on his boots in the fatality are Deception's own, and so is the blood.
+- **Reptile:** his blood is green as there, but the flesh that flies when a finishing move tears him apart is red. How fast his acid's steam and splashes fade in the fatality is set by eye. On the chess board and the tower his tail is softer than in a fight and curls to one side, because it would stand straight out behind him there.
+- **Cyrax:** the computer is not warned that one of his bombs is about to go off, as it is in Deadly Alliance, so it does not step away. The blood and the pieces in the fatality are Deception's own.
+- **Scorpion, Sub-Zero, Raiden, Kenshi, Li Mei and Bo' Rai Cho** (their Deadly Alliance versions): the blood and pieces of their fatalities are Deception's own, as in the third fatality below. How fast the smoke, dust, ice and sparks of their special moves fade was set from that game's program and not compared side by side with the running game.
+- **Kenshi:** the computer uses his slam seldom, because that game allows it at one distance only.
+- **Hsu Hao:** the heart that beats in his chest is missing on the chess board, where only its red frame shows. The blood of the fatality is Deception's own.
+
+### A third fatality
+
+Raiden, Scorpion, Sub-Zero, Li Mei, Kenshi and Bo' Rai Cho also have the fatality they had in Deadly Alliance, as their third.
+
+- **Animations, models, cameras and sounds** come from the disc (`tools/deadly_fatalities.py` writes `data/fatalities.ssf`). When what happens is in that game's code, not in a script, so `src/deadly_fatal.c` has the same order of events by the same frames of the animation. Its cameras are lists of simple orders, which `follow_camera_words` in `cam.c` follows.
+- **Blood and pieces** are Deception's own, so that the third does not look like a guest next to the other two.
+- **The same buttons** as in Deadly Alliance, and none of them clashes with a finishing move of Deception's. The moves list shows them, and the computer uses the third too.
+- **Not locked**, and it works in every arena and with every outfit. Without the disc the six have two fatalities, as before.
 - **Where:** in every mode with that character select, also online, where both players' games have to be made from the same discs anyway. Puzzle and Chess Kombat keep their own.
 
 ### Konquest
@@ -585,6 +726,70 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - All those of the village, without the gate.
   - Main story steps and the parts of a longer quest are left out. The Chaosrealm cleric's quest counts as completed the moment it is given, so there the chest decides. Mavado's trade of koins is never completed and stays active.
   - For tests, `MKD_QUESTS=1` prints each page and `2` makes up a state for every quest. `MKD_STAND=x,z,angle` puts Shujinko somewhere, for instance in the way of who gives a quest.
+- **Playable Shujinko** (`src/standins.c`). The boy and the old man are drawn with the model they have in fights. The discs have no such model for his three ages in between; those get the rounder shapes below.
+  - The small figure stays what the game moves, and is only not drawn. The full model takes over its joints each tick, and the turn of its head when he looks around, so walking, talking and story scenes are unchanged. Its clothes and hair move by themselves.
+  - Meditating speeds up the game's clock. The clothes stay at normal speed then, or hair and robe would fly up.
+- **Playable Fighters** (`src/standins.c`). The realms show 43 small models of fighters that exist in full, from this game or from Deadly Alliance. The nearest four within 40 metres are drawn in full, two on the Apple TV and the iPhone, because each takes about 80 MB. Whoever is in both games is this game's version.
+  - The table `fighters` says who takes the place of which small model and in what outfit: the one that looks like the small model. Smoke is the robot, Noob is masked, and Raiden from before Onaga wears his Deadly Alliance clothes. Reptile was a masked ninja in the small model; the full one is the lizard he is in Deadly Alliance.
+  - Each is scaled so that shoulders and feet are where the small figure has them. The joint of the head is no measure: it sits lower in a full head.
+  - Only Shujinko and Bo' Rai Cho have mouth shapes for speech. The others borrow Shujinko's: how far each shape moves the jaw, lips and lids is read once, scaled to the width of the mouth, and added to the fighter's own face.
+  - Liu Kang's ghost is so thin in fights that he could hardly be found here, so his pictures are twice as dense. Baraka's blades are always out, as on the small model. Reptile's head is made looking up, so it is lowered by half a radian.
+  - Without a full model and still small: Blaze, Mokap, Moloch, Fujin, Jarek, Kai, Kid Goro, Kintaro, Meat, Motaro, Rain, Reiko, Sareena, Sektor, Shinnok, Stryker and the Tarkatans and soldiers.
+- **Fights against the old fighters** (`native_konquest_opponent`). The PS2 scripts number Jax, Raiden, Quan Chi, Kung Lao, Cage, Sonya and Shang Tsung right after Onaga. Our list is the GameCube's, with Goro, Shao Kahn and "random" in between, so Jax was Goro and Shang Tsung was Cage. The numbers are now moved, and the ported fighters are used in place of the unfinished ones on Deception's disc. Raiden is this game's, in his Deadly Alliance clothes.
+- **Detailed people** (`src/smooth.c`, `src/people.c`). Two things for everybody who walks about in Konquest, animals included.
+  - Rounder shapes: each triangle becomes nine that follow a curve through the same corners (curved PN triangles), made when a figure is first drawn. Pictures, joints and corners stay. Corners at the same place share one direction, so no gaps open.
+  - A new point hangs on the bones of all its corners, and a plain mix of them left the triangle as soon as a joint bent: elbows became hoses, and shoulders sank in. Each new point therefore also keeps where every bone's share of the corners lies, and stays on the triangle in every pose (`posed()` in the shaders). It needs no more memory, because it uses fields that people leave empty. There is room for three bones; where corners hang on more, about one place in fifty, the edge stays straight.
+  - Spears, swords and shields stay as they are. The curve made loaves of them.
+  - A mouth is often a separate layer just above the face, and a robe just above a chest. A curve stops halfway to the next layer, and does not sink at all where one lies close below; otherwise lips vanished and shirts came through.
+  - The models carry clothes and heads for many people, most of them hidden. Only what shows is made rounder, which is made anew when a figure becomes somebody else. It takes a few milliseconds.
+  - People turn their heads to Shujinko within 4.5 m and let go beyond 6 m, as far as a neck goes. This is only in the picture; the game does not know of it. Whoever is talking to him, was hit, or plays a part in a story scene does not: some gestures turn the whole body away, and the two together twisted the neck.
+  - On a Mac this showed no difference in speed in the village, and about 30 MB more memory. It is not measured on a phone or an Apple TV.
+  - We left out real shadows for them: they already have the original's flat ones.
+  - Faces and clothes of the rounder people get a fine relief in the shader, made from their own painted pictures. It fades with distance and ends where a picture ends. It is weak on purpose: stronger, it made women, scarves and masks look wrinkled.
+  - The mouths of townspeople go over from one picture to the next in 5 ticks. On the disc some men's mouths lack the mark that says they are see-through, which showed a square around them, or a mouth through a mask; every picture named `kon_mouth…` now has it.
+  - Shujinko's fighter model speaks: his face takes the pose that belongs to the mouth picture the game gives the small model. He blinks while he is silent.
+  - For tests, `MKD_HERO`, `MKD_PEOPLE_DETAIL` and `MKD_LOOK_AT` set to `0` or `1` turn each part off or on, and `2` switches it every 200 ticks. `MKD_SEE=turn,away,half height,height` points the camera at Shujinko, and with a fifth number at that one of the people around. `MKD_BESIDE=distance,degrees` puts him beside them. `MKD_SMOOTH_SAY=1` and `MKD_LOOK_SAY=1` print what happens. Heads turn only in ticks that are drawn.
+  - `MKD_PARADE=90` puts everybody in the realm before Shujinko, one after the other, `MKD_PARADE_ONE=name` only one, and `MKD_PARADE_TALK=1` lets him talk to them. With `MKD_SMOOTH_CHECK=1` it prints how far the new points are from the original triangles, for each picture; more than 0.03 is a fault.
+- **Warm lamps** (`lantern_kinds` in `src/arena.c`, `lanterns()` in the shaders). On the discs, Earthrealm's lanterns, Edenia's street lamps, Chaosrealm's lit huts and all torches and fires are bright pictures that light nothing.
+  - Where a model carries one of these pictures, there is now a light, with a colour and a reach for each kind. Lanterns and lamps are lit at dusk and go out in the morning. Fires always burn and flicker a little.
+  - They light the scenery for each dot, because the ground is made of large triangles, and people for each corner. Each piece gets the six nearest to the camera that reach it.
+  - They cost 0.6 ms a frame in Earthrealm's village and 1.5 ms in Chaosrealm, which has the most, at 1920 by 1080 on a MacBook Air with other work going on. An Apple TV was not measured.
+  - For tests, `MKD_LANTERNS=0` turns them off, `MKD_HOUR=20` sets the clock, and `MKD_LAMPS=1` prints where they are. `MKD_STAND_AGAIN=900` puts Shujinko at the place of `MKD_STAND` once more after a scene of the story.
+- **Lived-in homes** (`src/homes.c`, `src/homes.inc`, `src/houses.inc`). The houses of the first village were bare rooms. They now have tables, rugs, jars, sacks and a lantern, all models from the disc, in a few arrangements that keep the way to chests and koins free. He walks around all of it; what stands right beside a koin does not block him.
+  - In the evening the villagers whose day ends there are at home and can be spoken to, with their own words. By day most of them are outside, as before.
+  - What one sees through the open door gets dark at night. The original showed a bright day at any hour.
+- **A sign for doors worth opening.** A large dragon koin turns above them, and the map shows a koin of the same colour with a line in its legend: platinum for the koin trader, red for the dojo, green for Test Your Might. Gold stays treasure. The same signs can serve every realm.
+- **The koin trader** (`src/trader.c`) sits in a house of the first village that was locked and empty. He gives 80 koins of one colour for 100 of another, and changes one colour a day without the fee.
+- **Door challenges** (`src/challenge.c`), a trial so far, both in the first village.
+  - The dojo is behind a door that was always locked. The fight takes place in the indoor hall that the disc has as part of Earthrealm's arena. The master changes daily. Three levels give 50, 120 or 250 koins. After a defeat one can try again or go back to the door.
+  - The fight runs on the rules of the village's last lesson, but does not count as that lesson. The scripts read how often it was won, and the closing scene with Bo' Rai Cho waits for it. For tests, `MKD_STORY=1` prints what the story remembers.
+  - The hall's windows get dark in the evening, by the hour at which he went in.
+  - Test Your Might uses the port's own version of it, with Shujinko, in up to three rounds from an easy, middle or hard start. It needs Deadly Alliance's file, like the one in the main menu; without it the sign and the door's prompt are not there.
+- For tests, `MKD_HOUSES=ticks` goes from house to house, `MKD_TRADER=1` prints his koins, and `MKD_DUEL=mission,who,flags,arena` starts a fight.
+- **Lit windows** (`window_kinds` in `src/arena.c`, `at_home` in `src/renderer.c`). Many houses are painted with paper or glass windows that turned grey-blue at night. Now the bright parts of those pictures shine warmly from within in the evening, and the wood in front of them stays dark.
+  - Each house goes by a clock of its own: it is lit between 17:15 and 18:50 and goes dark between 22:00 and 1:30. One in eight stays lit until morning. Windows the original already painted as lit stay as they were, for instance in Outworld and Chaosrealm.
+  - The windows light nothing around them. `MKD_WINDOWS=0` turns them off for tests.
+  - The number that holds our settings was full. The next ones are in the upper bits of the original's setting for red, which nothing could change (`MORE_…` in `game/settings.h`).
+- **Leaves and embers** (`src/air.c`). Leaves fall from the trees of Earthrealm, Edenia and Orderrealm in the colour of their branches. Fireflies glow around trees and bushes in Earthrealm and Edenia at night, but not in rain or snow. A few embers rise over warm fires, and everywhere in Netherrealm.
+  - They are few and small on purpose. They hide behind what is in front of them, and there are none inside houses or while the game is paused.
+  - Where each one is follows from the time alone, so nothing is kept and the game's own chance is not touched. Their two pictures are made by the program.
+  - Drawing them and the lit windows made no measurable difference at 1920 by 1080 on a MacBook Air. An Apple TV was not measured. `MKD_AIR=0` turns them off for tests, and `MKD_AIR_SAY=1` prints the trees and fires around.
+- **Soft shadows** (`marks_fragment` and `floor_fragment`). The original's shadows are sharp and equally dark all over. They keep their shape and place, but blur and fade a little the farther they are from the feet, up to 16 cm at 2 m. `MKD_SHADOWS=0` turns this off for tests. Fights keep the shadows they had.
+- **Grass** (`src/grass.c`). On the discs a lawn is a flat picture. Small tufts now stand on the lawns and meadows of Earthrealm and Edenia, within 21 m of the camera and lower towards the edge. Orderrealm's lawns stay trimmed.
+  - A place grows the same tuft every time. It takes the ground's colour there, and the hour, lamps and haze reach it as they reach the ground, so from afar it melts into the picture.
+  - None stand where the picture is not green, or where a path, a stone or a floor lies on the ground.
+  - They are worked out anew when the camera has moved 60 cm, in about 2 ms on a MacBook Air. `MKD_GRASS=0` turns them off for tests.
+- **Waypoint light** (`waypoints_light` in `src/waypoints.c`). An unlocked waypoint sheds its realm's colour on ground, walls and people within 7.5 m, weakly by day. It flares for a moment when it is unlocked. It uses the same lights as the lamps, but does not depend on Warm Lamps. `MKD_WAYLIGHT=0` turns it off for tests.
+- **Glowing chests** (`src/chests.c`). The chests on the discs are plain. A closed one now has light in the seam below its lid, golden in a golden chest and silver in a common one, with a faint light on the ground and a few rising specks.
+  - The light comes out while the lid opens and then dies down. An open chest was emptied already, so it is dark, and what is left to find shows from afar.
+  - The angle of the lid is all it goes by, so nothing is kept or saved for it. `MKD_CHESTS=0` turns it off for tests.
+- **Wet ground** (`src/rain.c`, `soaked` in `src/shaders/shaders.glsl`). On the discs the rain changes nothing but the sky and the drops. Now the ground gets darker within half a minute and dries within two after the rain, by the clock of the game: meditating dries it in seconds. Puddles stand in the low places, with rings where drops fall; bare ground has more of them than grass, and the stones of a road stand out of the water.
+  - The ground of every realm lies at height 0. So the world is drawn once more from below, at half the size, and the puddles show that picture; rough ground shows a blurred one. It is drawn only while the ground is wet, and costs about 1.5 ms a frame on a MacBook Air.
+- **Smoke** (`src/air.c`). The smith's chimney smokes while he works. Two in three of the round huts in Earthrealm and Edenia smoke through the top of their thatch when people cook: in the morning, at noon and in the evening. Open fires have a thin column, and coals steam a little. Torches do not smoke.
+- **Lava** (`src/lava.c`). Rocks, walls and people beside the lava of Netherrealm and Outworld take on its glow, and the air over it shimmers. When a realm loads, the port draws a map of its lava from above once, in about 20 ms; the light and the shimmering both read that map. The shimmering moves the finished picture by a dot or two, before the clock and the compass are drawn, and leaves Shujinko still.
+- **Birds and crickets** (`src/birds.c`). The original already has a bed of insects and random calls in the distance, by day and by night, and those are left alone. Ours are few. About one in three squares of 30 metres has three to six birds in the grass of Earthrealm and Edenia, by day and when it is dry. They peck and hop, and fly off when Shujinko comes within five metres; the square then stays empty for four minutes. Their wings are the disc's softest footsteps, played high and quick. At night one cricket at a time sings somewhere close by, a second or two of the disc's own night sound, and falls silent when he walks up to it.
+- **Footprints** (`src/steps.c`). Shujinko leaves faint prints in earth, sand and mud, which fade within 24 seconds, or 12 in the rain. Walking raises a little dust there. On wet ground a step throws a few drops and a small ring instead, and the original's puff under a running foot stays away; under a roof the ground is dry. Grass and stone take no prints. The sounds of his steps are the original's.
+- **Soft Picture.** The PS2 sent 448 lines, and a television mixed each with its neighbours. The setting does the same in the last step, so the texts get softer as well. `MKD_SOFT=1` turns it on for tests.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
 
 ### Saving
@@ -630,6 +835,19 @@ Moves and their timing are the original's. A fatality has to be entered within 5
 - **Menus ignore the choices.** They always use the usual buttons, so no choice can lock anybody out.
 - **Character select goes back like every other screen.** On the PS2's disc, that one screen and its arena picker went back with L2, and triangle opened the handicap; Puzzle and Chess Kombat's select screens already used triangle. `usual_back` in `src/screens.cpp` swaps the two when the screen is read. The GameCube's disc needs no change. Online play got a new version number for it, because both computers must read the buttons alike.
 - **A button that is already in use** trades places with the one it replaces, so every action always has a button.
+- **Select in practice** starts the match again at once (`src/practice.c`); C does on the keyboard. The original did nothing with that button in a fight. As for a
+  rematch, the whole state goes back (`src/snapshot.c`): places, health, weapons, blood, and the arena with everything broken and the level the
+  fight was on. The state is remembered when the fighters can first move, and given up on the next screen. Only what changed is sent to the
+  graphics chip again, and the music goes on. It takes 4 to 14 ms. The options stay as they were set, and so does time played. It does nothing in the pause menu, or
+  if the player has given the button another meaning in fights. A phone's touch buttons do not have it.
+- **Fatality Training** (KOMBAT, below Practice) is practice in which the opponent is dizzy from the start and stays so. A finishing move can be tried again and again without a fight first. `src/practice.c`:
+  - The list below the life bar shows one move at a time: its buttons for the side the player stands on, and the distance, in gold once the fighters stand like that.
+  - The throw button goes to the next move. For the hara-kiri it is the player's own fighter who has lost, so the state goes back to the start of the match and the other one becomes dizzy.
+  - The inventory button lets the game do the move itself, after a step to the middle of the working distance. This starts the same function as the buttons do, so what is seen is the real move.
+  - After a move, or a hit that ends the match, all goes back to the dizzy opponent by itself. Select does so at once. This is the same snapshot as above, with a second one for this moment (`SNAPSHOT_FINISH`).
+  - The style button keeps its meaning: it turns to the fatality stance, in which the buttons do not strike.
+  - Without blood there are no fatalities, so with Blood Level at None the menu says that blood is turned off.
+  - Its mode number in the menu is 32 (30 is Motor Kombat). For tests, `--mode fatality` goes there through character select, and `--fatality` with `--fight` starts at once, but without the list's words, whose font comes with the menus.
 - **Another window in front.** Controllers go on playing (SDL's `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`), so that a player can take notes beside the game. The keyboard and the mouse do not, also when the mouse passes over the game's window. Nothing pauses or goes silent. A window that is covered or minimized gets no pictures, and the game keeps its speed without them.
 - **The choices belong to the device**, in `profiles.mkd.controls`, and are not shared through iCloud: another device has other controllers.
 - **Everybody is player one** until somebody joins from another device. Two players on one keyboard are not supported: they would be cramped, and many keyboards miss keys when several are held.
@@ -707,7 +925,7 @@ If the router does not open the port, the game asks a public STUN server (Google
 - On an Apple TV, `xcrun devicectl device process launch --console` starts the app with the same options. Pictures from `--shot` go to the app's `tmp` folder. `--window-test` opens a real window there and says how many pictures came late.
 - After changing a file in `game/`, run `tools/save_patches.sh` to write the change back to `patches/`. New files belong in `src/`.
 - `./check.sh` builds and runs a version with memory checks.
-- `--screen 5` starts a chess match for two players, `6` one against the computer, `7` the game's demonstration, and `8` lets the computer play itself to the end. `MKD_WIN=0` or `1` decides every fight for that side.
+- `--screen 5` starts a chess match for two players, `6` one against the computer, `7` the game's demonstration, and `8` lets the computer play itself to the end. `MKD_WIN=0` or `1` decides every fight for that side and ends the match after three turns. `MKD_TEAMS=` and ten fighter numbers with commas choose both teams, `MKD_PIECES=0` or `1` the small or the full models, and `MKD_NO_DEADLY=1` acts as if Deadly Alliance's disc were missing.
 - `--every 100` with `--shot` saves a picture every 100 ticks, and `--draw-from` skips drawing before that tick.
 - `tools/pair.sh` and `tools/pair_menu.sh` start two muted copies that play each other, with made-up delay and loss. `MKD_ROUTER=none` keeps a test away from the router, and `MKD_CLIPBOARD=file` from the clipboard. `tools/router.py` is a made-up router.
 - Tests can run without a window or sound:
@@ -725,8 +943,9 @@ If the router does not open the port, the game asks a public STUN server (Google
 - Tests save nothing. `MKD_SAVES=folder` lets them, in a folder of their own. `MKD_WAV=file.wav` keeps the sound a test would have made.
 - `MKD_PROFILE=0` to `7` makes that saved profile player one's from the start. The main menu lets go of it again, as in the original.
 - `MKD_WIN=0` or `1` lets that side win every round, which is the quick way up the tower, also Puzzle Kombat's. `MKD_PUZZLE=place,super` picks one of its six places (-1 for any) and gives the first player that super move.
+- `MKD_BETWEEN=5` starts as if so many fights were over, and prints when a minigame comes between two fights and what koins there are.
 - `MKD_LADDER=list,beaten` starts the arcade tower with that one of its 14 lists of opponents and so many of them already beaten. List -1 is a random tower, and `MKD_TOWER="fighter,outfit,arena ..."` puts those on it from the bottom up.
-- `MKD_FINISH=who,kind` ends a test fight quickly with a finishing move: fighter 0 or 1, then 1 or 2 for a fatality and 3 for a hara-kiri. 11 to 13 do the same by pressing the buttons.
+- `MKD_FINISH=who,kind` ends a test fight quickly with a finishing move: fighter 0 or 1, then 1 or 2 for a fatality and 3 for a hara-kiri. 4 is the third fatality of those who have one. 11 to 14 do the same by pressing the buttons; give the winner to a person then, with `--input`, as a computer would press others.
 - `MKD_CLOSE=1` keeps the loser of such a fight within reach, and `MKD_PICK=1` keeps the first fighter beside the arena's weapon until someone picks it up. With `--shot`, `MKD_SHOTS=60` saves a picture every 60 ticks from then on.
 - `MKD_AT=x,z` keeps the second fighter at that place with the first beside them, until the arena takes over; `x,z,a,b` puts the first on the side a,b. After a space, a second place is for a lower level. `MKD_TRAP=n,obstacle` then sets off function n of the arena's script as if they had touched that obstacle. `MKD_AFTER=tick` leaves both alone until then. The piranhas of Yin Yang Island in the dark are `MKD_AT=-14,0`. The statue in Golden Desert is `MKD_AT="20.3,23 26,-4.5,0,1" MKD_TRAP=231,76`.
 - `--texture-filter 0` or `1` starts without or with the filter, whatever the settings say. `MKD_TURN=60` switches it every 60 ticks.

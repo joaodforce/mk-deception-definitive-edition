@@ -108,9 +108,9 @@ static int alpha_follows(unsigned char* data, Member* m, int i) {
 }
 
 /* The dark Raiden's lightning is red: what is blue or violet turns red, as bright as it was, and the white core gets a tinge of it. */
-static const unsigned char* red_section[4];         /* the files whose lightning that goes for */
+static const unsigned char* red_section[5];         /* the files whose lightning that goes for */
 void lightning_red(int place, const unsigned char* section) { red_section[place] = section; }
-void lightning_gone(const unsigned char* section) { for (int i = 0; i < 4; i++) if (red_section[i] == section) red_section[i] = 0; }
+void lightning_gone(const unsigned char* section) { for (int i = 0; i < 5; i++) if (red_section[i] == section) red_section[i] = 0; }
 static void turn_red(RwTexture* t, const unsigned char* section, const char* name) {
     static const char* const all[] = {"RD_PF_LIGHTNING", "RAIDEN_PROJECTILE", "RD_RAIDEN_BOLT", "RD_LIGHTENING", "RD_RAIDEN_PROJECTILE", "RD_NIGHTWOLF_BOLT", "TELE_ENERGY", "ELE_BOLT", "PHOTON", "ELECTRICSPARK",
         "TEXTURE_", "DA_ARC", "DA_SPARK", "WEAPON_SPARK", "SBSPLASH"};       /* the last is a white cloud, which the game tints */
@@ -256,6 +256,7 @@ int start_engine(void) {
 int engine_start(void) { return start_engine(); }
 
 /* The highlight, which the game's code can change at any time. */
+#include "outfits.h"
 extern int mode_of_play;        /* 7 is Konquest, whose people have clothes under the same numbers */
 int ice_is_added;
 static const float ice_added[3] = {0.5f, 0.58f, 0.45f};       /* measured beside the PS2's */
@@ -274,10 +275,13 @@ void refresh_material(SceneMaterial* s, RpMaterial* m) {
     s->iced = saved != 0;
     if (saved && ice_is_added) { s->iced = 2; for (int c = 0; c < 3; c++) s->shine[c] = tint[c] / 255.0f * ice_added[c]; s->shine_limit = 1; }      /* Motor Kombat's is laid over the colours, each part's in its own tint */
     /* set by the fighter's script. Measured: -0.05 raises the PS2's depth by 65.5 of 65535, and that depth is a quarter of 1 / distance */
-    s->nearer = plug->z_bias * -0.08f;
-    if (getenv("MKD_BIAS") && plug->z_bias != 0) printf("bias %s %08x %g\n", m->texture ? m->texture->name : "-", plug->flags, plug->z_bias);
+    s->nearer = plug->z_bias * -0.08f; s->metres = 0;
+    if (plug->flags & IN_METRES) { s->nearer = 0; s->metres = -plug->z_bias; }
+    static int told = -1;        /* asked once: Windows takes its time to answer, and a chess board has hundreds of materials */
+    if (told < 0) told = (getenv("MKD_BIAS") != 0) + 2 * (getenv("MKD_SHINE") != 0);
+    if (told & 1 && plug->z_bias != 0) printf("bias %s %08x %g\n", m->texture ? m->texture->name : "-", plug->flags, plug->z_bias);
     s->mirror = mirror && mirror->raster ? mirror->raster->unk04 : 0;
-    if (getenv("MKD_SHINE")) printf("shine %s %08x power %.1f: %.2f %.2f %.2f %.0f iced %d mirror %s tint %02x%02x%02x spec %.2f raster %p %dx%d\n", m->texture ? m->texture->name : "-", plug->flags, plug->field_04, s->shine[0], s->shine[1], s->shine[2], s->shine[3], s->iced, mirror ? mirror->name : "-", tint[0], tint[1], tint[2], m->surface.specular, m->texture ? (void*)m->texture->raster : 0, m->texture && m->texture->raster ? m->texture->raster->unk0C : 0, m->texture && m->texture->raster ? m->texture->raster->unk10 : 0);
+    if (told & 2) printf("shine %s %08x power %.1f: %.2f %.2f %.2f %.0f iced %d mirror %s tint %02x%02x%02x spec %.2f raster %p %dx%d\n", m->texture ? m->texture->name : "-", plug->flags, plug->field_04, s->shine[0], s->shine[1], s->shine[2], s->shine[3], s->iced, mirror ? mirror->name : "-", tint[0], tint[1], tint[2], m->surface.specular, m->texture ? (void*)m->texture->raster : 0, m->texture && m->texture->raster ? m->texture->raster->unk0C : 0, m->texture && m->texture->raster ? m->texture->raster->unk10 : 0);
     s->mirror_width = s->mirror ? mirror->raster->unk0C : 0;
     s->mirror_height = s->mirror ? mirror->raster->unk10 : 0;
 }
@@ -368,6 +372,7 @@ SceneMaterial* read_materials(RpGeometry* geometry, int* count_out) {
         refresh_material(s, m);
         s->two_sided = (plug->flags & 0x08000000) != 0;
         s->blended = (plug->flags & 0x40000000) != 0;
+        if (m->texture && !strncasecmp(m->texture->name, "kon_mouth", 9)) s->blended = s->speaks = 1;      /* every mouth has the skin around it cut out, but the men of Orderrealm were not marked for it: a square showed */
         s->order = (plug->flags >> 16) & 0xFF;
         s->limb = (int)((plug->flags & 0xBFF) / 10) - 1;        /* as the console's skin drawing works it out */
         if (s->limb >= 15) s->limb = -1;

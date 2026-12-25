@@ -83,15 +83,17 @@ static int read_table(void) {
 }
 
 /* ---- what outlives a screen ---- */
+static OUTLIVES int visit; extern float p_konquest_mode(void);        /* from a door in Konquest: how many tries are left */
 static OUTLIVES int chosen, level;      /* chosen: 1 this, 2 Test Your Sight */
 OUTLIVES int sight_level;
-void might_begin(void) { chosen = 1; level = 0; }
-void sight_begin(void) { chosen = 2; sight_level = 0; }
+void might_begin(void) { chosen = 1; level = 0; visit = 0; }
+void might_from_konquest(int first) { visit = 3; level = first; }
+void sight_begin(void) { visit = 0; chosen = 2; sight_level = 0; }
 /* The select screen goes on to the ladder or to a fight by itself; chosen for this, it comes here. */
 MainProcEntryFn might_instead(MainProcEntryFn next) {
     extern float p_ladder_select(void), p_gamelogic(void), p_attract_mode(void);
     extern int* native_menu_mode(void);
-    if (!chosen) return next;
+    if (!chosen) return between_instead(next);
     if (next == p_ladder_select || next == p_gamelogic) return chosen == 2 ? p_sight_mode : p_might_mode;
     if (next == (MainProcEntryFn)p_main_menu) *native_menu_mode() = 0x2C5 + chosen;       /* its line in Kontent (tests in screens.cpp) */
     if (next == (MainProcEntryFn)p_main_menu || next == p_attract_mode) chosen = 0;
@@ -136,6 +138,7 @@ static struct {
     int people, first, all_ready, time_up, seconds, intro_done, skip_intro, sign, bars, heckling, said_bad, said_good;
     unsigned int crowd, heckle, hurry, last;
     AnimScript* clip[CLIPS];
+    int koin[2];                /* what each can win */
     MkObj *room, *room2, *sky;
     Chip chips[CHIPS_MOST];
     Puff puffs[PUFFS_MOST];
@@ -171,7 +174,9 @@ static void show_bars(void) {
     m.bars = 1;
 }
 static void show_result(int i, int art) { picture(OID_RESULT + i, art, m.people == 1 ? screen_width / 2 - 128 : i == 0 ? 64 : screen_width - 320, TOP_Y - 64, 0x20); }
-static float p_items(void) {        /* what lies there and the koins for it; between two players one after the other */
+static int pays(void) { return between_fights() || visit; }       /* between fights and in Konquest, but not on its own */
+static ScreenObj* koin_picture(int oid, int i, int x) { return picture(oid, m.koin[i] == KOIN_ONYX ? KOINS + 2 : KOINS + 5, x, ITEM_Y + 11, 0x31); }
+static float p_items(void) {        /* what lies there and, where it pays, the koins for it; between two players one after the other */
     int x = screen_width / 2 - 200;
     const Object* o = &objects[level];
     char points[12];
@@ -179,14 +184,14 @@ static float p_items(void) {        /* what lies there and the koins for it; bet
     picture(OID_ITEMS, ITEM_BAR, x, ITEM_Y, 0x32); picture(OID_ITEMS, ITEM_BAR + 1, x + 256, ITEM_Y, 0x32);
     picture(OID_KOINS, ICONS + level, x + 17, ITEM_Y + 13, 0x31);
     if (m.people == 2) picture(OID_KOINS, ICONS + level, x + 383 - o->icon_width, ITEM_Y + 13, 0x31);
-    else { picture(OID_KOINS, KOINS + 5, x + 347, ITEM_Y + 11, 0x31); string_right_xy(OID_KOINS, 1, points, x + 342, ITEM_Y + 17, 0x30); }
+    else if (pays()) { koin_picture(OID_KOINS, m.first, x + 347); string_right_xy(OID_KOINS, 1, points, x + 342, ITEM_Y + 17, 0x30); }
     for (int i = 0; i <= 20; i++) { pfx_2d_obj_set_alpha_by_id(OID_ITEMS, 255 * i / 20); pfx_2d_obj_set_alpha_by_id(OID_KOINS, 255 * i / 20); rest(1); }
-    if (m.people < 2) return -1;
+    if (m.people < 2 || !pays()) return -1;
     rest(120);
     hud_fade(OID_KOINS, 255, 0, 20);
     hide_or_show_2d_obj_by_id(OID_KOINS, 1);
-    picture(OID_KOINS2, KOINS + 5, x + 20, ITEM_Y + 11, 0x31); string_left_xy(OID_KOINS2, 1, points, x + 55, ITEM_Y + 17, 0x30);
-    picture(OID_KOINS2, KOINS + 2, x + 347, ITEM_Y + 11, 0x31); string_right_xy(OID_KOINS2, 1, points, x + 342, ITEM_Y + 17, 0x30);
+    koin_picture(OID_KOINS2, 0, x + 20); string_left_xy(OID_KOINS2, 1, points, x + 55, ITEM_Y + 17, 0x30);
+    koin_picture(OID_KOINS2, 1, x + 347); string_right_xy(OID_KOINS2, 1, points, x + 342, ITEM_Y + 17, 0x30);
     hud_fade(OID_KOINS2, 0, 255, 20);
     return -1;
 }
@@ -600,14 +605,18 @@ static void bank_here(void* r) {}
 float p_might_mode(void) {
     static struct { void (*callback)(void*); int status; void* result; } response;
     extern void mslBankLoadAsync(void* system, unsigned int flags, char* file, void* r);
+    int between = between_fights();
     turn_controllers_off();
-    if (!read_table()) { chosen = 0; gamelogic_jump(6, p_main_menu); return -1; }
+    if (!read_table()) { chosen = 0; gamelogic_jump(visit ? 4 : between ? 1 : 6, visit ? p_konquest_mode : between ? p_gamelogic : (MainProcEntryFn)p_main_menu); visit = 0; return -1; }
     memset(&m, 0, sizeof m);
-    chosen = 1;         /* and still after the pause menu's PLAYER SELECT */
+    chosen = !between && !visit;         /* and still after the pause menu's PLAYER SELECT */
+    if (between) level = between_level(0);
     if (getenv("MKD_MIGHT")) level = atoi(getenv("MKD_MIGHT")) & 7;
     PlyrInfo* players = g_game_info.players;
     int in[2] = {players[0].player_state != 0, players[1].player_state != 0};
+    if (between) for (int i = 0; i < 2; i++) in[i] = between_in(i);       /* and not the one the computer plays */
     if (!in[0] && !in[1]) in[0] = 1;
+    for (int i = 0; i < 2; i++) m.koin[i] = chance(2) ? KOIN_ONYX : KOIN_SILVER;
     m.people = in[0] + in[1]; m.first = in[0] ? 0 : 1;
     for (int i = 0; i < 2; i++) { m.side[i].in = in[i]; m.side[i].plyr = &players[i]; m.side[i].x = m.people == 1 ? 0 : i ? 0.5f : -0.5f; }
     set_section_memory_scheme(0);
@@ -660,17 +669,24 @@ float p_might_mode(void) {
     tick(60);
     for (int i = 1; i <= 20; i++) { for (int k = 0; k < 2; k++) pfx_2d_obj_set_alpha_by_id(OID_RESULT + k, 255 - 255 * i / 20); tick(1); }
     m.heckling = 0;
-    for (int i = 0; i < 2; i++) if (m.side[i].result == 1) {
-        award_koins_to_player(i, objects[level].points, i ? 2 : 5);
-        show_koin_award(i, objects[level].points, i ? 2 : 5, 0x23);
+    int points = objects[level].points;
+    if (!visit) { if (won) level = (level + 1) % 8; else if (level) level--; }
+    if (between) between_keep(0, level);
+    for (int i = 0; i < 2; i++) if (pays() && m.side[i].result == 1) {
+        award_koins_to_player(i, points, m.koin[i]);
+        show_koin_award(i, points, m.koin[i], 0x23);
         say(SND_KOINS);
     }
-    if (won) save_both_profiles(2);     /* as after a fight */
+    if (pays()) save_both_profiles(2);     /* as after a fight */
     if (won == 0 && m.people == 2) m.last = say(SND_NOTHING);
-    tick(won ? 90 : 30);
+    tick(won && pays() ? 90 : 30);
     hud_hear_out(m.last);
     end_here();
-    if (won) level = (level + 1) % 8; else if (level) level--;
-    gamelogic_jump(6, p_might_mode);
+    if (visit) {        /* three tries, or until one fails */
+        visit = won ? visit - 1 : 0;
+        if (visit && level < 7) { level++; gamelogic_jump(6, p_might_mode); } else { visit = 0; gamelogic_jump(4, p_konquest_mode); }
+        return -1;
+    }
+    if (between) gamelogic_jump(1, p_gamelogic); else gamelogic_jump(6, p_might_mode);
     return -1;
 }

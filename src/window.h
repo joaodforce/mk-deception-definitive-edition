@@ -8,7 +8,9 @@ enum { FONT_TITLE, FONT_LINE };
 void window_frame(float l, float t, float r, float b);
 void window_line(float l, float r, float y, int bright);       /* one that fades out to both sides, as between the menu's lines */
 void window_row(float l, float r, float t, float b, int chosen);
+void window_arrow(float x, float y, float wide, float high, const unsigned char* colour);       /* its point, and how far its back is from it */
 void window_box(float l, float t, float r, float b, const unsigned char* colour);
 PfxFontSlot* window_font(int which);        /* the pause menu's own letters */
 void window_words(PfxFontSlot* font, const char* text, float x, float y, int middle, const unsigned char* colour);
+float window_width(PfxFontSlot* font, const char* text);
 #endif

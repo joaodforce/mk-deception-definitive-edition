@@ -15,6 +15,7 @@
 #include "game/konquest.h"
 #include "game/konquest_pdata.h"
 #include "game/plyr.h"
+#include "game/plyr_globals.h"
 #include "game/moves.h"
 #include "game/bgnd_item.h"
 #include "platform/io.h"
@@ -127,13 +128,14 @@ int touch_layout(void) {
 int weapon_near(void) {
     extern int native_weapon_near(PlyrInfo* player);
     PlyrInfo* p = &g_game_info.players[online_on() ? online_me() : 0];
+    if (training_shown()) return 1;      /* that button shows the move there */
     return p->player_state == 2 && native_weapon_near(p);
 }
 int fight_person(void) { return motor_on() ? 0 : g_game_info.plyr0.player_state == 2 ? 0 : g_game_info.plyr1.player_state == 2 ? 1 : -1; }
 
 const char* fighter_name(int number) { return global_player_data[number].name; }
 
-enum { CHARACTERS = 32 };
+enum { CHARACTERS = PLYR_ALL };       /* all of global_player_data, with those of Deadly Alliance; #50 and on are its versions of Deception's */
 static int character(const char* name) {
     if (*name == '#') return atoi(name + 1);       /* young Shujinko, 26, has the old one's name */
     for (int i = 0; i < CHARACTERS; i++) if (global_player_data[i].name && !strcasecmp(global_player_data[i].name, name)) return i;
@@ -247,7 +249,7 @@ static void drop_gone_entries(void) {
 }
 
 /* One tick, a 60th of a second, in the order of the game's main loop. */
-static void finish_for_tests(void);
+static void trace_for_tests(void); static void finish_for_tests(void);
 static void push_for_tests(void), pick_for_tests(void), hold_for_tests(void), win_for_tests(void);
 int finishing_since;     /* the tick a finishing move began, for tests */
 
@@ -257,6 +259,7 @@ void tour_where(void);
 void tour_objects(void), tour_spots(void), tour_visit(void);
 void fight_step(void) {
     flow_step();
+    practice_step(held);
     exec_tick_ctr++;
     extern int flow_together(void); if (!flow_together()) held[0] |= shortcut_buttons();
     if (getenv("MKD_TOUR") && !(getenv("MKD_TOUR_END") && exec_tick_ctr >= atoi(getenv("MKD_TOUR_END")))) { unsigned int now = tour_buttons(); if (now != ~0u) held[0] = now; }
@@ -268,6 +271,7 @@ void fight_step(void) {
     if (hdr_setup(held[0] | held[1]) == 0) held[0] = held[1] = 0;      /* its pages took them */
     pause_options(held);
     quests_step(held);
+    { extern void trader_step(unsigned int*); trader_step(held); extern void challenge_step(unsigned int*); challenge_step(held); }
     if (!g_game_info.flag_bits.controller_disable_guard) game_tick_ctr++;       /* not while paused */
     if (reseed_rnd_tbl) reload_rnd_tbl();       /* the console did this once a picture */
     for (int i = 0; i < 2; i++) {
@@ -286,9 +290,10 @@ void fight_step(void) {
         stale[i] &= held[i]; pad->edge = pad->buttons & ~pad->prev_buttons & ~stale[i];
     }
     particles_tick();
+    if (getenv("MKD_TRACE")) trace_for_tests();
     if (getenv("MKD_FINISH")) finish_for_tests();
     if (getenv("MKD_WIN")) win_for_tests();
-    if (getenv("MKD_PUSH")) push_for_tests();
+    if (getenv("MKD_PUSH") && g_game_info.plyr1.mirror_a && mode_of_play != 9) push_for_tests();
     if (getenv("MKD_PICK")) pick_for_tests();
     if (getenv("MKD_AT")) hold_for_tests();
     tell_scripts();
@@ -298,9 +303,10 @@ void fight_step(void) {
     mkproc_dispatch();
     arena_tick();
     if (getenv("MKD_WHERE")) tour_where();
+    if (getenv("MKD_HOUSES")) tour_houses();
     if (getenv("MKD_OBJECTS")) tour_objects();
     if (getenv("MKD_SPOTS")) tour_spots();
-    if (getenv("MKD_VISIT") || getenv("MKD_STAND")) tour_visit();
+    if (getenv("MKD_VISIT") || getenv("MKD_STAND") || getenv("MKD_PARADE") || getenv("MKD_DUEL")) tour_visit();
     if (camera_mat && Camera) RwFrameUpdateObjects(Camera->object.object.parent);       /* moves with a camera of their own write its place straight in; particles look it up to face it */
     _rwFrameSyncDirty();
     stage_publish();
@@ -317,12 +323,12 @@ static void finish_by_buttons(int by, int which) {
     if (told) return;
     if (began == 0) {
         if (!finisher_inputs(p[by]->pdata, which, d, &button, &from, &to)) { printf("%s has no finisher %d\n", global_player_data[p[by]->player_index].name, which + 1); told = 1; return; }
-        if (g_game_info.flag_bits.controllers_disabled || (which < 2 ? p[by] : p[!by])->pdata->state != 0) { g_game_info.pads[0].buttons = g_game_info.pads[1].buttons = 0; return; }
+        if (g_game_info.flag_bits.controllers_disabled || (which != 2 ? p[by] : p[!by])->pdata->state != 0) { g_game_info.pads[0].buttons = g_game_info.pads[1].buttons = 0; return; }
         began = exec_tick_ctr + 30; g_game_info.field_200 = 0;
         while (d[n]) n++;
     }
     int at = exec_tick_ctr - began;
-    if (pressed == 0 && which < 2) {       /* until the last button, as directions also walk */
+    if (pressed == 0 && which != 2) {       /* until the last button, as directions also walk */
         float x = p[!by]->mirror_a->pos.value.x - p[by]->mirror_a->pos.value.x, z = p[!by]->mirror_a->pos.value.z - p[by]->mirror_a->pos.value.z;
         float want = (from + to) / 2 / sqrtf(x * x + z * z);
         p[!by]->mirror_a->pos.value.x = p[by]->mirror_a->pos.value.x + x * want; p[!by]->mirror_a->pos.value.z = p[by]->mirror_a->pos.value.z + z * want;
@@ -333,7 +339,7 @@ static void finish_by_buttons(int by, int which) {
     g_game_info.pads[0].buttons = g_game_info.pads[1].buttons = 0;
     if (at >= 0 && at < 6 * n) {
         if (at % 6 < 3) g_game_info.pads[pad].buttons = bits[d[at / 6]];
-        if (which < 2) g_game_info.pads[pad].buttons |= PAD_BLOCK;      /* or two directions in a row make a dash */
+        if (which != 2) g_game_info.pads[pad].buttons |= PAD_BLOCK;      /* or two directions in a row make a dash */
     } else if (at >= 6 * n) {       /* the button once the fighter stands still, but within the 50 ticks there are */
         if (pressed == 0 && (which == 2 || p[by]->pdata->state == 0 || at > 46)) pressed = at;
         if (pressed && at < pressed + 3) g_game_info.pads[pad].buttons = attack[button];
@@ -342,13 +348,29 @@ static void finish_by_buttons(int by, int which) {
     if (at > 90) { told = 1; printf("%s finisher %d %s (%d)\n", global_player_data[p[by]->player_index].name, which + 1, g_game_info.field_200 == which + 1 ? "works" : "FAILED", g_game_info.field_200); }
 }
 
-/* For tests: MKD_FINISH=who,kind[,wait] has fighter who (0 or 1) win quickly and then do finish move kind (1, 2, or 3 on oneself; 0 leaves it to the buttons; 11 to 13 press the buttons in the moves list), after so
+/* For tests: MKD_TRACE=1 prints each change of what the two fighters do: tick, animation, picture of how many, speed, state. */
+static void trace_for_tests(void) {
+    static struct { void* script; float step; int state; } was[2]; int when = 0; float gap = 0;      /* MKD_GAP=tick,distance puts them so far apart, once */
+    if (getenv("MKD_GAP") && sscanf(getenv("MKD_GAP"), "%d,%f", &when, &gap) == 2 && (int)game_tick_ctr == when) {
+        MkObj *a = g_game_info.plyr0.mirror_a, *b = g_game_info.plyr1.mirror_a; float dx = b->pos.value.x - a->pos.value.x, dz = b->pos.value.z - a->pos.value.z, l = gap / sqrtf(dx * dx + dz * dz);
+        b->pos.value.x = a->pos.value.x + dx * l; b->pos.value.z = a->pos.value.z + dz * l;
+    }
+    for (int i = 0; i < 2; i++) {
+        PlyrPdata* p = i ? g_game_info.plyr1.pdata : g_game_info.plyr0.pdata; if (p == 0 || p->anim_proc == 0) continue;
+        AnimPdata* a = (AnimPdata*)pdata_of_proc(p->anim_proc); if (a == 0) continue;
+        if (a->script == was[i].script && atoi(getenv("MKD_TRACE")) < 2 && a->step == was[i].step && p->state == was[i].state) continue;
+        printf("%d %5u %s %.2f/%g x%.2f %x at %.2f %.2f %.2f\n", i, game_tick_ctr, a->script ? (char*)a->script + 4 : "-", a->frame, a->high_frame, a->step, p->state, p->plyr_info->mirror_a->pos.value.x, p->plyr_info->mirror_a->pos.value.y, p->plyr_info->mirror_a->pos.value.z);
+        was[i].script = a->script; was[i].step = a->step; was[i].state = p->state;
+    }
+}
+
+/* For tests: MKD_FINISH=who,kind[,wait] has fighter who (0 or 1) win quickly and then do finish move kind (1, 2, 4 for Deadly Alliance's, or 3 on oneself; 0 leaves it to the buttons; 11 to 14 press the buttons in the moves list), after so
    many ticks: at 0 the camera may still be on its way round, and the move's own starts from there. */
 static void finish_for_tests(void) {
     static int who = -1, kind, wait, since;
     extern int f_fatality_available, f_fatality_was_done;
     extern float xz_distance_between_players(void);
-    extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void);
+    extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void), start_3rd_fatality(void), start_leg_beat(void);
     PlyrInfo* p[2] = {&g_game_info.plyr0, &g_game_info.plyr1};
     if (who == -1) { who = -2; if (getenv("MKD_FINISH")) sscanf(getenv("MKD_FINISH"), "%d,%d,%d", &who, &kind, &wait); }
     if (who < 0) return;
@@ -361,16 +383,21 @@ static void finish_for_tests(void) {
         b->x += (a->x - b->x) * 0.1f; b->z += (a->z - b->z) * 0.1f;
     }
     if (f_fatality_was_done || !f_fatality_available) return;
+    if (kind == 9) { extern int has_suicide(const PlyrPdata* who); static int told; if (!told++) printf("fighter %d: hara-kiri %d\n", p[!who]->pdata->character_id, has_suicide(p[!who]->pdata));
+        g_game_info.pads[who].buttons = g_game_info.pads[who].edge = 0; return; }       /* the winner only waits */
     if (kind > 10) return;
-    if (kind == 0) { static int told; if (told++) return; for (int i = 0; i < 2; i++) { struct FatalityDefinition* d = p[i]->pdata->runtime_data->fatality_definition; printf("distances %d: first %.2f to %.2f, second %.2f to %.2f\n", i, d->primary_min, d->primary_max, d->secondary_min, d->secondary_max); }
+    if (kind == 0) { static int told; if (told++) return; for (int i = 0; i < 2; i++) { struct FatalityDefinition* d = p[i]->pdata->runtime_data->fatality_definition; if (d) printf("distances %d: first %.2f to %.2f, second %.2f to %.2f\n", i, d->primary_min, d->primary_max, d->secondary_min, d->secondary_max); }
         printf("finish now: tick %d, %.2f apart\n", exec_tick_ctr, sqrtf(xz_distance_between_players())); return; }
     int by = kind == 3 ? !who : who;
     if (p[!who]->pdata->state != 0x4203) return;
     if (since == 0) since = exec_tick_ctr;
     if (exec_tick_ctr - since < wait) return;
+    extern int has_suicide(const PlyrPdata* who); if (kind == 3 && !has_suicide(p[by]->pdata)) return;
+    if ((kind == 1 || kind == 2) && p[by]->pdata->runtime_data->fatality_definition == 0) return;      /* those from Deadly Alliance have only kind 4 */
+    if (kind == 5 && p[by]->pdata->character_id != 35) return;
     printf("finish move %d by %d\n", kind, by); finishing_since = exec_tick_ctr;
     f_fatality_was_done = 1;
-    xfer_proc(p[by]->idle_proc, kind == 1 ? start_fatality : kind == 2 ? start_2nd_fatality : start_suicide);
+    xfer_proc(p[by]->idle_proc, kind == 1 ? start_fatality : kind == 2 ? start_2nd_fatality : kind == 4 ? start_3rd_fatality : kind == 5 ? start_leg_beat : start_suicide);
 }
 
 /* For tests: MKD_WIN=who wins every round, a second into it. */
@@ -393,6 +420,11 @@ void native_say_ladder(int* e, int* looks) {
     if (getenv("MKD_LADDER")) for (int i = 0; i < 8; i++) fprintf(stderr, "tower %d: fighter %d, outfit %d, arena %d\n", i, e[4 * i + 2], looks[i], e[4 * i]);
 }
 void native_ladder_for_tests(int* list, int* beaten) { if (getenv("MKD_LADDER")) sscanf(getenv("MKD_LADDER"), "%d,%d", list, beaten); if (*list < 0) { *list = 0; game_settings.extras |= EXTRA_RANDOM_TOWER; } }      /* -1: a random one */
+void native_chess_teams_for_tests(int* first, int* second) {      /* MKD_TEAMS: ten fighters */
+    const char* s = getenv("MKD_TEAMS");
+    for (int i = 0; s && i < 10; i++) { (i < 5 ? first : second)[i % 5] = atoi(s); s = strchr(s, ','); if (s) s++; }
+}
+int native_plain_chess(void) { return getenv("MKD_PIECES") ? !atoi(getenv("MKD_PIECES")) : !flow_together() && game_settings.extras & EXTRA_PLAIN_CHESS; }      /* the original's small models as pieces; online both players have to have the same */
 int native_chess_winner(void) { static int turns; return getenv("MKD_WIN") && ++turns % 4 == 0 ? atoi(getenv("MKD_WIN")) : -1; }      /* after three turns */
 int native_puzzle_winner(int tick) { return getenv("MKD_WIN") && tick == 60 ? atoi(getenv("MKD_WIN")) : -1; }
 
