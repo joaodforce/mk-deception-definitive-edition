@@ -40,9 +40,11 @@ static Standin* standin(void) { return hero && hero->hdr.instance == hero_life &
 static int fighter_of_age(int age) { return age == 0 ? 26 : age == 4 ? 25 : -1; }
 /* The fighters are taller than Konquest's people and doors allow for: as tall as the small one of the same age. */
 static float height_of_age(int age) { return age == 0 ? 0.915f : 0.94f; }
-static int wanted(void) { return getenv("MKD_HERO") ? atoi(getenv("MKD_HERO")) : !(game_settings.extras & EXTRA_SMALL_HERO); }
-int native_detailed_people(void) { return getenv("MKD_PEOPLE_DETAIL") ? atoi(getenv("MKD_PEOPLE_DETAIL")) : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
-int native_people_look(void) { return getenv("MKD_LOOK_AT") ? atoi(getenv("MKD_LOOK_AT")) : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
+/* For tests: 0, 1, or 2 for on and off in turn. */
+static int said_so(const char* what) { extern int exec_tick_ctr; int v = atoi(getenv(what)); return v == 2 ? exec_tick_ctr / 200 & 1 : v; }
+static int wanted(void) { return getenv("MKD_HERO") ? said_so("MKD_HERO") : !(game_settings.extras & EXTRA_SMALL_HERO); }
+int native_detailed_people(void) { return getenv("MKD_PEOPLE_DETAIL") ? said_so("MKD_PEOPLE_DETAIL") : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
+int native_people_look(void) { return getenv("MKD_LOOK_AT") ? said_so("MKD_LOOK_AT") : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
 
 int native_replaced(const MkObj* small) {
     Standin* s = standin();
@@ -164,6 +166,7 @@ void native_hero_made(MkObj* small, int age) {
     if (standin()) take_off(hero);
     destroy_mkprocs_pid(PID);
     if (_create_mkproc_generic_bigstack(PID, 0x14, p_standin, sizeof *s, (void**)&s) == 0) return;      /* after the joints (0x13), before the cloth (0x16) */
+    if (getenv("MKD_HERO_SAY")) printf("hero made: age %d\n", age);
     hero = s; hero_life = s->hdr.instance;
     s->small = small; s->small_life = small->hdr.instance; s->age = age; s->full = 0; s->full_life = 0; s->dressed = 0;
     if (wanted()) put_on(s);

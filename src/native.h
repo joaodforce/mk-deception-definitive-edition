@@ -30,9 +30,11 @@ typedef struct NativeMesh {
     int shape[2]; float between;
     NativeVertex* rest;         /* what its bones move, when that is done here (pose_painted) */
     struct NativeMesh* smooth;  /* the same with rounder shapes, see smooth.c */
+    unsigned long long parts;   /* and there: which parts it has */
 } NativeMesh;
 
-NativeMesh* native_smooth_mesh(NativeMesh* mesh);
+NativeMesh* native_smooth_mesh(NativeMesh* mesh, unsigned long long seen);
+void renderer_let_go(const NativeMesh* mesh);        /* it is about to be freed */
 void native_smooth_free(NativeMesh* mesh);
 
 /* PS2 mesh decoder (ps2mesh.c). Returns 0 when the data is not understood. */

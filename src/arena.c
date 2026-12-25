@@ -935,7 +935,11 @@ void arena_update(const float eye[4][4]) {
         m->sky = owners[i] == g_game_info.sky ? sky_in_haze ? 3 : 1 + in_konquest : 0;
         if (in_konquest && m->bones && m->bone_count > 8 && !m->flat_shadow && !IS_FULL_MODEL(owners[i])) {      /* people and animals */
             m->mesh = native_mesh(atomic->geometry);
-            if (!m->hidden && native_detailed_people()) m->mesh = native_smooth_mesh(m->mesh);
+            if (!m->hidden && native_detailed_people()) {
+                unsigned long long seen = 0;
+                for (int k = 0; k < m->mesh->sub_count && k < 64; k++) if (!mk_get_specular_material_plugin(atomic->geometry->matList.materials[m->mesh->subs[k].material])->flags.bits.hidden) seen |= 1ull << k;
+                m->mesh = native_smooth_mesh(m->mesh, seen);
+            }
         }
         if (hide_from >= 0 && i >= hide_from && i < hide_to) m->hidden = 1;
         m->copy_count = 0;

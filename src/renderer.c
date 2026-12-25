@@ -633,13 +633,18 @@ static void resend(ModelBuffers* b, NativeMesh* mesh) {
     if (own) SDL_ReleaseGPUTransferBuffer(gpu, own);
 }
 
+static void release(ModelBuffers* b) {
+    SDL_ReleaseGPUBuffer(gpu, b->vertices); SDL_ReleaseGPUBuffer(gpu, b->indices);
+    free(b->textures); free(b->shadows); free(b->pictures); free(b->shadow_pictures); free(b->full); free(b->full_pictures); free(b);
+}
+void renderer_let_go(const NativeMesh* mesh) { for (int i = sent_count - 1; i >= 0; i--) if (sent[i]->of == mesh) { release(sent[i]); sent[i] = sent[--sent_count]; } }
+
 /* After a snapshot is put back: other pictures and models may stand at the same addresses, so all are sent afresh. */
 void renderer_forget(void) {
     send_loaded();
     for (int i = 0; i < known_count; i++) { if (known[i].texture) SDL_ReleaseGPUTexture(gpu, known[i].texture); if (known[i].finer) SDL_ReleaseGPUTexture(gpu, known[i].finer); }
     for (int i = 0; i < sent_count; i++) {
-        SDL_ReleaseGPUBuffer(gpu, sent[i]->vertices); SDL_ReleaseGPUBuffer(gpu, sent[i]->indices);
-        free(sent[i]->textures); free(sent[i]->shadows); free(sent[i]->pictures); free(sent[i]->shadow_pictures); free(sent[i]->full); free(sent[i]->full_pictures); free(sent[i]);
+        release(sent[i]);
     }
     known_count = sent_count = 0;
 }
