@@ -17,6 +17,7 @@
 #include "scene.h"
 #include "native.h"
 #include "homes.h"
+#include "assets.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -64,6 +65,7 @@ static const struct House { int building, door; int layout; const char* who; } h
 static struct { MkObj* object; unsigned int instance; } models[THINGS];
 static struct { float x, y, z; } lamps[4];
 static int lamp_count;
+static float reach[THINGS][4];       /* how far each goes from its middle: the least x and z, the greatest x and z */
 static MkPtr* hits;
 static KonquestNpcData* at_home;
 
@@ -73,6 +75,14 @@ extern void trader_enter(KonquestNpcData* who, const Vec* table);
 
 static void in_places(MkObj* o, int count) {
     for (MkPtr* p = o->sobj_list; p; p = p->next) { PebbleData* d = create_pebble_userdata((MkSobj*)p->hdr, count, 0); if (d) d->count = 0; }
+}
+static RpAtomic* measure(RpAtomic* a, void* to) {
+    float* r = to; NativeMesh* m = native_mesh(a->geometry);
+    for (unsigned i = 0; m && i < m->vertex_count; i++) {
+        const float* p = m->vertices[i].pos;
+        r[0] = fminf(r[0], p[0]); r[1] = fminf(r[1], p[2]); r[2] = fmaxf(r[2], p[0]); r[3] = fmaxf(r[3], p[2]);
+    }
+    return a;
 }
 void homes_load(void) {
     if (getenv("MKD_PARTS")) {
@@ -93,6 +103,9 @@ void homes_load(void) {
             if (o == 0) continue;
             o->light_flags = 1;
             insert_fgnd_mkobj(o); obj_create_sobjs(o); in_places(o, SPOTS);
+            reach[i][0] = reach[i][1] = 1e9f; reach[i][2] = reach[i][3] = -1e9f;
+            RpClumpForAllAtomics(clump, measure, reach[i]);
+            if (getenv("MKD_PARTS") || getenv("MKD_WALK")) printf("thing %d from %.2f %.2f to %.2f %.2f\n", i, reach[i][0], reach[i][1], reach[i][2], reach[i][3]);
             models[i].object = o; models[i].instance = o->hdr.instance;
         }
         unload_section_slot(SLOT);
@@ -155,12 +168,25 @@ void homes_enter(const HomeRoom* r) {
         if (o == 0 || (t->wide && taken(r, at.x, at.z, t->wide * size))) continue;
         put(o, count[s->thing]++, &at, s->turn, size * (s->narrow ? s->narrow : 1), size, size);
         if (s->thing == LANTERN && lamp_count < 4) { lamps[lamp_count].x = at.x; lamps[lamp_count].y = at.y + 0.5f * size; lamps[lamp_count++].z = at.z; }
-        if (t->wide == 0) continue;
+        int row = s->thing == TABLE || s->thing == SACKS || s->thing == POTS || s->thing == WASHING;      /* longer than deep */
+        if ((t->wide == 0 && !row)) continue;
         CollisionShape shape; Vec foot = {at.x, at.y - 1, at.z};
-        build_col_shape_vertical_cylinder(&shape, &foot, t->wide * size, 3);
+        if (row) {
+            const float* m = reach[s->thing]; float c = cosf(s->turn), d = sinf(s->turn), x = (m[0] + m[2]) / 2 * size, z = (m[1] + m[3]) / 2 * size;
+            foot.x += c * x + d * z; foot.z += c * z - d * x;
+            float half[2] = {(m[2] - m[0]) / 2 * size, (m[3] - m[1]) / 2 * size}; int near = 0;
+            for (int k = 0; k < r->count; k++) {
+                float ax = r->at[k][0] - foot.x, az = r->at[k][1] - foot.z;
+                near |= hypotf(fmaxf(fabsf(c * ax - d * az) - half[0], 0), fmaxf(fabsf(d * ax + c * az) - half[1], 0)) < 0.5f;
+            }
+            if (near) { if (getenv("MKD_WALK")) printf("open: %d of house %d\n", s->thing, r->building); continue; }        /* nothing keeps him from a koin beside it */
+            build_col_shape_vertical_box(&shape, &foot, (m[2] - m[0]) * size, 3, fmaxf((m[3] - m[1]) * size, 0.2f), s->turn);
+        } else build_col_shape_vertical_cylinder(&shape, &foot, t->wide * size, 3);
+        if (getenv("MKD_WALK")) printf("furniture %d at %.2f %.2f turn %.2f size %.2f\n", s->thing, s->x, s->z, s->turn, size);
         CollisionObj* c = add_shape_to_global_collision_list(&shape, 0x80000000);
         if (c) mk_insert(&c->hdr, &hits);
     }
+    if (getenv("MKD_WALK")) for (int k = 0; k < r->count; k++) printf("koin or so at %.2f %.2f\n", r->at[k][0] - middle.x, r->at[k][1] - middle.z);
     KonquestNpc* villager = shop ? listed("npc_61_walk") : h->who ? gone_home(h->who) : 0;
     if (shop && !villager) villager = listed("npc_vender3");
     KonquestTimedEvent* e = villager ? AT(villager->data->timed_events) : 0;
@@ -181,13 +207,15 @@ void homes_enter(const HomeRoom* r) {
     if (getenv("MKD_HOUSES")) printf("resident %s: %d, answers with %u, hour %.2f\n", h->who, n != 0, at_home->events[3].script_function, konquest_pdata->time_of_day);
 }
 
-void homes_outside(unsigned char c[4]) {
+static void outside(float hour, unsigned char c[4]) {
     static const unsigned char night[3] = {52, 60, 96};
-    float hour = konquest_pdata->time_of_day, day = (hour < 12 ? hour - 5.5f : 19 - hour) / 1.5f;
-    day = !homes_on() || day > 1 ? 1 : day < 0 ? 0 : day;
+    float day = (hour < 12 ? hour - 5.5f : 19 - hour) / 1.5f;
+    day = day > 1 ? 1 : day < 0 ? 0 : day;
     for (int i = 0; i < 3; i++) c[i] = night[i] + (255 - night[i]) * day;
     c[3] = 255;
 }
+void homes_outside(unsigned char c[4]) { outside(homes_on() ? konquest_pdata->time_of_day : 12, c); }
+void dojo_outside(unsigned char c[4]) { outside(dojo_fight() ? dojo_hour() : 12, c); }
 void homes_talk(void) { extern void npc_signal_event(KonquestNpc*, int); KonquestNpc* n = at_home ? find_npc_by_data(at_home) : 0; if (n) npc_signal_event(n, 3); }        /* a test */
 void homes_leave(void) {
     trader_leave();
@@ -198,7 +226,8 @@ void homes_leave(void) {
 }
 
 void homes_light(struct SceneLights* s) {
-    extern int exec_tick_ctr;
+    extern int exec_tick_ctr; extern MkObj* konquest_hero(void);
+    if (getenv("MKD_WALK") && lamp_count && konquest_hero() && exec_tick_ctr % 10 == 0) printf("in the house at %.2f %.2f\n", konquest_hero()->pos.value.x - konquest_pdata->fallback_tile_position.x, konquest_hero()->pos.value.z - konquest_pdata->fallback_tile_position.z);      /* a test */
     for (int i = 0; i < lamp_count && s->lantern_count < 128; i++) {
         float* to = s->lantern[s->lantern_count]; float* color = s->lantern_color[s->lantern_count++];
         float breath = 0.95f + 0.05f * sinf(exec_tick_ctr * 0.05f + i * 2);

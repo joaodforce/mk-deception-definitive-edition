@@ -1229,6 +1229,11 @@ void arena_update(const float eye[4][4]) {
                 m->materials[k].color[0] = material->color.red / 255.0f * full;
                 m->materials[k].color[1] = material->color.green / 255.0f * full;
                 m->materials[k].color[2] = material->color.blue / 255.0f * full;
+                extern int dojo_fight(void); extern void dojo_outside(unsigned char*);
+                if (dojo_fight() && material->texture && !strcmp(material->texture->name, "KON_earthrealm_backdrop")) {     /* the hall's windows show it, and it is a picture of a bright day */
+                    unsigned char light[4]; dojo_outside(light);
+                    for (int c = 0; c < 3; c++) m->materials[k].color[c] *= light[c] / 255.0f;
+                }
                 /* painted colours: the PS2 counts 128 as full strength on the ground (part numbers with 0x800) and on what gets no light
                    (portals, koins, the beam), and 255 on houses, trees and moving pictures such as water, flames and the Nexus's sky */
                 m->materials[k].full_at_255 = in_konquest && (MK_MATERIAL_PLUGIN(material)->flags & 0x10000000 || (!m->sky && atomic->geometry->flags & 0x20 && !(plug->flags & 0x800)));
