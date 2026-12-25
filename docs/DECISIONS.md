@@ -602,7 +602,7 @@ Fifteen fighters whom Deception does not let you choose come from the same disc:
 - **Victory poses, winner's name and shells.** All have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
 - **Their own fatality.** Each has the one from Deadly Alliance, with its buttons, animations, camera and sounds. It runs like the third fatality below and is their only one. Shang Tsung's beam and souls and the pieces on the floor are drawn by `src/deadly_fatal.c` with that game's pictures. The large pools of blood are several of Deception's side by side, which makes them a little brighter than there. The time after Shang Tsung's is longer, because the souls keep coming.
 - **No hara-kiri**, as in that game. The computer does not try one with them.
-- **Quan Chi's second fatality** is the Leg Beat he had in Mortal Kombat 4, which João asked for: towards, down, towards and the fourth button. It has no files of its own. The first half is Havik's, who tears off a leg too, and the blows are Shao Kahn's with the hammer; both are on every Deception disc. The leg is the opponent's own. He beats on until the picture goes dark, as there. `leg_beat` in `src/deadly_fatal.c`.
+- **Quan Chi's second fatality** is the Leg Beat he had in Mortal Kombat 4, which João asked for: towards, down, towards and the fourth button. Both fighters move as they did there: João chose to build in that game's movement for this one scene, an exception to the rule that nothing from a disc is kept in the repository. `tools/leg_beat.py` turned it from the PlayStation disc's file into `src/leg_beat_moves.h`, so players do not need that game. `src/leg_beat.h` plays it on any two fighters and adds what the original left out. His hands close on the ankle, whatever the size of the opponent. The torn leg is the opponent's own and loose at the knee. A blow stops the picture's movement for a moment and shakes the body, and no two take the same time. The cameras are ours. He beats on until the picture goes dark, as there.
 - **Changed on purpose, for a fair fight.** These are not as in Deadly Alliance:
   - While a weapon is in the opponent, a combo ends in the second style and does not lead back to the first, or it would never end.
   - Onaga cannot be impaled.
@@ -632,7 +632,7 @@ For polishing one by one later.
 - **Kitana:** the pieces when he bursts, and the blood before, are Deception's own. The head sinks into the swollen body, which was not compared side by side with the original.
 - **Frost:** the ice on the ground reaches a little further to the sides than there, because Deception's fighters stand wider. The upper body in her fatality breaks into Deception's own pieces of ice.
 - **Nitara:** nothing else known.
-- **Quan Chi:** the Leg Beat uses Deception's camera, blows and blood. In Mortal Kombat 4 he walks up to the body; here the picture cuts to it.
+- **Quan Chi:** in the Leg Beat, blood and sounds are Deception's, and the cameras are not Mortal Kombat 4's.
 - **Drahmin:** the pieces and the burst of blood when the head goes are Deception's own.
 - **Kano:** the handfuls that he tears out are Deception's own pieces, and the blood that runs from them is Deception's too.
 - **Mavado:** the pieces that stick to the hooks on his boots in the fatality are Deception's own, and so is the blood.
