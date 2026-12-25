@@ -257,6 +257,7 @@ layout(set = 2, binding = 0) uniform sampler2D base;
 layout(set = 2, binding = 1) uniform sampler2D shadow;
 layout(set = 2, binding = 2) uniform sampler2D mirrored;
 layout(set = 2, binding = 3) uniform sampler2D lava_map;
+layout(set = 2, binding = 4) uniform sampler2D dice_map;       // dice() for whole numbers from -128 to 127, see make_dice in renderer.c
 layout(location = 0) in vec2 uv;
 layout(location = 1) in vec2 uv2;
 layout(location = 2) in vec4 color;
@@ -296,7 +297,7 @@ vec3 lava_light() {
 // Konquest's ground in the rain: darker, with a dull shine all over and puddles in the low places. wet: how wet, a clock, how much falls, how bare the ground is.
 // The world is reflected at the height that every realm's ground has, 0; it was drawn before, upside down.
 float dice(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float hills(vec2 p) { vec2 i = floor(p), k = p - i; k = k * k * (3.0 - 2.0 * k); return mix(mix(dice(i), dice(i + vec2(1, 0)), k.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), k.x), k.y); }
+float hills(vec2 p) { vec2 i = floor(p), k = p - i; k = k * k * (3.0 - 2.0 * k); return textureLod(dice_map, (i + k + 0.5) / 256.0, 0.0).r; }
 vec2 rings(vec2 p, float clock) {
     vec2 sum = vec2(0);
     for (int i = 0; i < 2; i++) {
@@ -323,7 +324,7 @@ vec3 soaked(vec3 c, vec3 paint) {
     vec2 q = gl_FragCoord.xy / (2.0 * vec2(textureSize(mirrored, 0))); q.y = 1.0 - q.y;
     vec2 side = normalize(vec2(to.z, -to.x));
     q += vec2(dot(shake, side), dot(shake, normalize(to.xz)) * 0.6) * 0.02 * pool;
-    vec3 clean = textureLod(mirrored, q, 0.0).rgb, dull = vec3(0);
+    vec3 clean = pool > 0.0 ? textureLod(mirrored, q, 0.0).rgb : vec3(0), dull = vec3(0);
     for (int i = 0; i < 4; i++) dull += textureLod(mirrored, q + vec2(0, (float(i) - 1.5) * 0.035), 3.5).rgb * 0.25;       // rough ground draws lights out towards us
     float glance = pow(1.0 - clamp(slope, 0.0, 1.0), 5.0);
     c *= mix(1.0, mix(0.78, 0.55, pool), much * mix(0.4, 1.0, bare));
@@ -424,7 +425,8 @@ void main() {
     if (far < 5 && abs(whole) > 1e-9) {
         float up = min(far, 2.0), wide = 0.01 + 0.075 * up; dark = 0;
         for (int i = 0; i < 20; i++) {
-            vec2 p = place(i) * wide, dots = vec2(p.x * y.y - p.y * y.x, p.y * x.x - p.x * x.y) / whole;       // so many metres on the ground are so many dots
+            if (i == 10 && dark <= 0.0) break;      // every other place first; most ground near people has no shadow at all
+            vec2 p = place(i < 10 ? i * 2 + 1 : i * 2 - 20) * wide, dots = vec2(p.x * y.y - p.y * y.x, p.y * x.x - p.x * x.y) / whole;       // so many metres on the ground are so many dots
             dark += textureLod(picture, (gl_FragCoord.xy + dots) / size, 0).r / 20.0;
         }
         dark *= 1.0 - 0.22 * up;

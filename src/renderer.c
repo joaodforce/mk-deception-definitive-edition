@@ -29,15 +29,17 @@ typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4]
 
 typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], face[4], lamp_at[2][4], lamp_shade[2][4]; } Surface;
 
-typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, resent /* since it was made */, *full, *full_pictures, *lies; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; pieces that lie flat; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
+typedef struct Box { float low[3], high[3]; } Box;
+typedef struct ModelBuffers { Box *boxes, *level; /* round each piece, and round its parts that lie flat enough for puddles; as long as nothing was resent */ SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, resent /* since it was made */, *full, *full_pictures, *lies; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; pieces that lie flat; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
 
 static SDL_GPUTexture* make_texture(const unsigned char* pixels, int w, int h);
+static SDL_GPUTexture* make_dice(void);
 static SDL_Window* window;
 static SDL_GPUDevice* gpu;
 static int hdr;             /* the picture has room for light brighter than white, see shaders.glsl; each kind of picture has its own pipelines */
 static SDL_GPUGraphicsPipeline* skin_pipelines[2];
 static SDL_GPUTexture *target, *resolved, *depth;
-static SDL_GPUTexture *mirror_target, *mirrored, *mirror_depth, *nothing;       /* what wet ground reflects; the last: for ground that is dry */
+static SDL_GPUTexture *mirror_target, *mirrored, *mirror_depth, *nothing, *dice;       /* what wet ground reflects; the last: for ground that is dry */
 static void forget_mirror(void);
 static int upside_down;         /* while that is drawn */
 static SDL_GPUTexture *lava_map, *hazed;
@@ -374,12 +376,12 @@ int renderer_start(int w, int h, int show_window) {
         for (int k = 0; k < 3; k++) {
             char name[2][40];
             SDL_snprintf(name[0], 40, "scenery_%s%sfragment", i ? "glow_" : "", sizes[k]); SDL_snprintf(name[1], 40, "solid_%s%sfragment", i ? "over_" : "", sizes[k]);
-            scenery_fragments[i][k] = shader(name[0], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4); solid_fragments[i][k] = shader(name[1], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4);
+            scenery_fragments[i][k] = shader(name[0], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5); solid_fragments[i][k] = shader(name[1], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5);
             if (!scenery_fragments[i][k] || !solid_fragments[i][k]) return fail("scenery shaders");
         }
     }
     static const unsigned char black[4] = {0, 0, 0, 255};
-    if ((nothing = make_texture(black, 1, 1)) == 0) return fail("scenery");
+    if ((nothing = make_texture(black, 1, 1)) == 0 || (dice = make_dice()) == 0) return fail("scenery");
     if (!scenery_vertex) return fail("scenery shaders");
     return 1;
 }
@@ -455,6 +457,23 @@ static SDL_GPUTexture* make_texture(const unsigned char* pixels, int w, int h) {
     SDL_GPUTexture* texture = empty_texture(w, h, level_count(w, h));
     fill_texture(texture, pixels, w, h, 0);
     return texture;
+}
+
+/* The numbers behind the puddles' shapes, in a picture: reckoning them for each dot took a graphics chip longer than all the rest of the ground. */
+static SDL_GPUTexture* make_dice(void) {
+    unsigned char* to = malloc(256 * 256 * 4);
+    for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++) {
+        float q[3], p[2] = {x < 128 ? x : x - 256, y < 128 ? y : y - 256}, add = 0;       /* as dice() in shaders.glsl */
+        for (int k = 0; k < 3; k++) { float v = p[k & 1] * 0.1031f; q[k] = v - floorf(v); }
+        add = q[0] * (q[1] + 33.33f) + q[1] * (q[2] + 33.33f) + q[2] * (q[0] + 33.33f);
+        for (int k = 0; k < 3; k++) q[k] += add;
+        float v = (q[0] + q[1]) * q[2]; v -= floorf(v);
+        for (int k = 0; k < 4; k++) to[(y * 256 + x) * 4 + k] = (unsigned char)(v * 255 + 0.5f);
+    }
+    SDL_GPUTexture* made = empty_texture(256, 256, 1);
+    if (made) send_pixels(made, to, 256, 256, 0);
+    free(to);
+    return made;
 }
 
 /* ---- the texture filter: textures twice as fine, made the first time they are drawn ---- */
@@ -566,7 +585,9 @@ static int shared_texture(const unsigned char* pixels, int w, int h, int samplin
     int none = 0, whole = 0;
     for (int i = 0; pixels && i < w * h; i++) { none += pixels[i * 4 + 3] < 8; whole += pixels[i * 4 + 3] > 247; }
     k->cut = none > w * h / 50 && whole > w * h / 10 && (none + whole) * 20 > w * h * 13;     /* a glow or a beam is mostly in between */
-    for (int i = 0; pixels && i < w * h; i++) if (pixels[i * 4 + 3] != 255) { k->full = 0; break; }
+    int faint = 0, holes = 0;       /* many walls and roofs have a few dots just below full strength, which nobody sees; drawn as solid they hide what is behind them */
+    for (int i = 0; pixels && i < w * h; i++) { faint += pixels[i * 4 + 3] < 248; holes += pixels[i * 4 + 3] < 128; }
+    k->full = holes == 0 && faint * 50 <= w * h;
     unsigned char* clean = cut_out && pixels && !k->full ? clean_edges(pixels, w, h) : 0;
     k->texture = make_texture(clean ? clean : pixels, w, h);
     free(clean);
@@ -641,20 +662,27 @@ static ModelBuffers* upload(SceneModel* model) {
         b->textures[i] = shared_texture(m->pixels, m->width, m->height, wraps(model, m)); b->full_pictures[i] = known[b->textures[i]].full;
         b->shadows[i] = shared_texture(m->shadow, m->shadow_width, m->shadow_height, m->shadow_sampling);
     }
-    b->full = malloc(model->mesh->sub_count + 1); b->lies = malloc(model->mesh->sub_count + 1);
+    b->full = malloc(model->mesh->sub_count + 1); b->lies = malloc(model->mesh->sub_count + 1); b->boxes = malloc((model->mesh->sub_count + 1) * sizeof *b->boxes); b->level = malloc((model->mesh->sub_count + 1) * sizeof *b->level);
     for (int i = 0; i < model->mesh->sub_count; i++) {
         const NativeSubMesh* sub = &model->mesh->subs[i];
-        b->full[i] = 1;      /* 128 is full strength */
-        for (unsigned k = 0; k < sub->index_count && b->full[i]; k++) b->full[i] = model->mesh->vertices[model->mesh->indices[sub->first_index + k]].color[3] >= 128;
-        float flat = 0, all = 0;
+        int least = 255; Box box = {{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+        for (unsigned k = 0; k < sub->index_count; k++) {
+            const NativeVertex* v = &model->mesh->vertices[model->mesh->indices[sub->first_index + k]];
+            if (v->color[3] < least) least = v->color[3];
+            for (int c = 0; c < 3; c++) { box.low[c] = fminf(box.low[c], v->pos[c]); box.high[c] = fmaxf(box.high[c], v->pos[c]); }
+        }
+        b->boxes[i] = box;
+        b->full[i] = least == 255 ? 2 : least >= 128;       /* 1: where 128 is full strength; 2: where 255 is, too */
+        float flat = 0, all = 0; Box level = {{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
         for (unsigned k = 0; k + 2 < sub->index_count; k += 3) {
             const float *p[3]; float u[3], v[3];
             for (int c = 0; c < 3; c++) p[c] = model->mesh->vertices[model->mesh->indices[sub->first_index + k + c]].pos;
             for (int c = 0; c < 3; c++) { u[c] = p[1][c] - p[0][c]; v[c] = p[2][c] - p[0][c]; }
             float x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0];
             flat += fabsf(y); all += sqrtf(x * x + y * y + z * z);
+            if (fabsf(y) > 0.9f * sqrtf(x * x + y * y + z * z)) for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) { level.low[a] = fminf(level.low[a], p[c][a]); level.high[a] = fmaxf(level.high[a], p[c][a]); }
         }
-        b->lies[i] = flat > 0.7f * all;
+        b->lies[i] = flat > 0.7f * all; b->level[i] = level;
     }
     b->chin = find_chin(model);
     return b;
@@ -676,7 +704,7 @@ static void resend(ModelBuffers* b, NativeMesh* mesh) {
 
 static void release(ModelBuffers* b) {
     SDL_ReleaseGPUBuffer(gpu, b->vertices); SDL_ReleaseGPUBuffer(gpu, b->indices);
-    free(b->textures); free(b->shadows); free(b->pictures); free(b->shadow_pictures); free(b->full); free(b->lies); free(b->full_pictures); free(b);
+    free(b->textures); free(b->shadows); free(b->pictures); free(b->shadow_pictures); free(b->full); free(b->lies); free(b->boxes); free(b->level); free(b->full_pictures); free(b);
 }
 void renderer_let_go(const NativeMesh* mesh) { for (int i = sent_count - 1; i >= 0; i--) if (sent[i]->of == mesh) { release(sent[i]); sent[i] = sent[--sent_count]; } }
 
@@ -974,6 +1002,20 @@ static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const fl
     for (int i = 0; i < 4; i++) {
         ground.corner[i][0] = eye[0] + (i & 1 ? 60 : -60); ground.corner[i][1] = 0.02f; ground.corner[i][2] = eye[2] + (i & 2 ? 60 : -60); ground.corner[i][3] = 1;
     }
+    if (standing.many[0] > 0 && standing.many[0] < 24) {        /* only where people are: every dot of ground beyond that would be asked in vain */
+        float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f}; int n = 0;
+        for (int i = 0; i < (int)standing.many[0]; i++) {
+            const float* f = standing.feet[i];
+            if (vp[0][3] * f[0] + vp[1][3] * f[1] + vp[2][3] * f[2] + vp[3][3] < -6) continue;      /* behind the camera */
+            memmove(standing.feet[n++], f, 16);
+            for (int k = 0; k < 2; k++) { low[k] = fminf(low[k], f[k * 2] - 6); high[k] = fmaxf(high[k], f[k * 2] + 6); }
+        }
+        standing.many[0] = n;
+        if (n == 0) return;
+        for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) {
+            float *to = &ground.corner[i][k * 2]; *to = fminf(fmaxf(*to, low[k]), high[k]);
+        }
+    }
     glare(pass, 0); standing.many[1] = marks_part;
     SDL_PushGPUFragmentUniformData(c, 0, &standing, sizeof standing);
     SDL_BindGPUGraphicsPipeline(pass, ground_pipelines[hdr]);
@@ -1023,6 +1065,34 @@ static int ps2_draws(const NativeMesh* mesh, unsigned first, const float world[4
 }
 
 /* The lanterns that reach this piece, the nearest to the eye first. Far away they fade, so that none goes out at once when a nearer one takes its place. */
+/* Of those, the ones whose light touches this one piece: a mesh may be a whole street. */
+static int touching(const Box* box, const float world[4][4], const float from[6][4], const float from_color[6][4], float out[6][4], float color[6][4]) {
+    int n = 0; float axis[3];
+    for (int a = 0; a < 3; a++) axis[a] = world[a][0] * world[a][0] + world[a][1] * world[a][1] + world[a][2] * world[a][2];
+    memset(out, 0, 6 * 16);
+    for (int i = 0; i < 6 && from[i][3] > 0; i++) {
+        float away = 0;
+        for (int a = 0; a < 3 && axis[a] > 0; a++) {
+            float x = 0; for (int k = 0; k < 3; k++) x += (from[i][k] - world[3][k]) * world[a][k];
+            x /= axis[a]; float off = x < box->low[a] ? box->low[a] - x : x > box->high[a] ? x - box->high[a] : 0;
+            away += off * off * axis[a];
+        }
+        if (away >= from[i][3] * from[i][3]) continue;
+        memcpy(out[n], from[i], 16); memcpy(color[n++], from_color[i], 16);
+    }
+    return n;
+}
+/* Whether rain can be seen on this piece: only what lies flat, at the ground's height, gets wet; see soaked() in shaders.glsl. */
+static int gets_wet(const ModelBuffers* b, int piece, const float world[4][4]) {
+    const Box* x = &b->level[piece]; float low = world[3][1], high = low;
+    if (b->resent || fabsf(world[0][1]) + fabsf(world[2][1]) > 0.02f * fabsf(world[1][1])) return 1;       /* it leans */
+    if (x->low[0] > x->high[0]) return 0;
+    for (int a = 0; a < 3; a++) { float p = world[a][1] * x->low[a], q = world[a][1] * x->high[a]; low += fminf(p, q); high += fmaxf(p, q); }
+    return low < 0.5f && high > -0.5f;
+}
+static void pick_lamps(const ModelBuffers* b, int piece, const float world[4][4], const float from[6][4], const float from_color[6][4], float out[6][4], float color[6][4]) {
+    if (b->resent) { memcpy(out, from, 6 * 16); memcpy(color, from_color, 6 * 16); } else touching(&b->boxes[piece], world, from, from_color, out, color);
+}
 static int near_lanterns(const SceneLights* lights, NativeMesh* mesh, const float world[4][4], float out[6][4], float color[6][4]) {
     float at[3], low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f}, far[6]; int n = 0;
     if (lights->lantern_count == 0) return 0;
@@ -1036,7 +1106,8 @@ static int near_lanterns(const SceneLights* lights, NativeMesh* mesh, const floa
     float away = 0; for (int k = 0; k < 3; k++) away += (at[k] - lights->eye_from[k]) * (at[k] - lights->eye_from[k]);
     if (away > (85 + mesh->size * big) * (85 + mesh->size * big)) return 0;
     for (int i = 0; i < lights->lantern_count; i++) {
-        const float* l = lights->lantern[i]; float d = 0, e = 0, reach = l[3] + mesh->size * big;
+        const float* l = lights->lantern[i]; const float* shine = lights->lantern_color[i]; float d = 0, e = 0, reach = l[3] + mesh->size * big;
+        if (shine[0] + shine[1] + shine[2] < 0.003f) continue;      /* by day */
         for (int k = 0; k < 3; k++) { d += (l[k] - at[k]) * (l[k] - at[k]); e += (l[k] - lights->eye_from[k]) * (l[k] - lights->eye_from[k]); }
         if (d > reach * reach || e > 70 * 70) continue;
         int to = n < 6 ? n++ : 6;
@@ -1121,8 +1192,9 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         memcpy(frame.lamp_dir, lights->scenery_dir[0], 16); memcpy(frame.lamp_color, lights->scenery_color[0], 16);
         memcpy(frame.lamp2_dir, lights->scenery_dir[1], 16); memcpy(frame.lamp2_color, lights->scenery_color[1], 16);
     }
-    memset(frame.lantern, 0, sizeof frame.lantern);
-    if (!model->sky && !model->painted) near_lanterns(lights, model->mesh, model->world, frame.lantern, frame.lantern_color);      /* of copies, each asks for itself below */
+    float all_at[6][4] = {{0}}, all_color[6][4] = {{0}};
+    memset(frame.lantern, 0, sizeof frame.lantern); memset(frame.lantern_color, 0, sizeof frame.lantern_color);
+    if (!model->sky && !model->painted) near_lanterns(lights, model->mesh, model->world, all_at, all_color);      /* of copies, each asks for itself below */
     static const float none[4]; float lamps[2][4], points[2][4];
     memcpy(points, frame.point_color, sizeof points);
     memcpy(lamps[0], frame.lamp_color, 16); memcpy(lamps[1], frame.lamp2_color, 16);
@@ -1148,17 +1220,18 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         frame.shine[3] = m->shine[0] > 0 ? m->shine[3] : 0;
         frame.second[0] = m->shadow_covers;
         frame.second[1] = !cut ? model->cutoff : soft_turn ? -FIRM : FIRM; frame.second[2] = model->blend_from == 2; frame.second[3] = m->glare;
-        int hides = usual && !m->full_at_255 && m->color[3] == 1 && b->full[i] && b->full_pictures[sub->material];
+        int hides = usual && m->color[3] == 1 && b->full[i] > (m->full_at_255 != 0) && b->full_pictures[sub->material];
         if (hdr) glare(pass, m->glare);
         frame.wet[0] = soaks && !m->upright && !m->burns ? lights->wet : 0; frame.wet[3] = m->grass ? 0.6f : 1;
         frame.lava[0] = heated && !m->lava && !m->burns ? lights->lava : 0;
+        pick_lamps(b, i, frame.world, all_at, all_color, frame.lantern, frame.lantern_color);
         frame.lantern_color[0][3] = m->burns;
         memcpy(frame.pane, m->pane, 16); frame.window[0] = m->paned; frame.window[2] = m->upright; frame.window[1] = m->paned > 0 && !model->copy_count ? at_home(lights->evening, model->world) : 0;
         SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
-        SDL_GPUTextureSamplerBinding t[4] = {{pick(b->textures[sub->material]), sampler_for(m->sampling)},
+        SDL_GPUTextureSamplerBinding t[5] = {{pick(b->textures[sub->material]), sampler_for(m->sampling)},
                                              {pick(b->shadows[sub->material]), sampler_for(m->shadow_sampling)},
-                                             {soaks ? mirrored : nothing, sampler_for(0x3300)}, {heated ? lava_map : nothing, sampler_for(0x3300)}};
-        SDL_BindGPUFragmentSamplers(pass, 0, t, 4);
+                                             {soaks ? mirrored : nothing, sampler_for(0x3300)}, {heated ? lava_map : nothing, sampler_for(0x3300)}, {dice, sampler_for(0)}};
+        SDL_BindGPUFragmentSamplers(pass, 0, t, 5);
         for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) {
             if (model->copy_count) {
                 if (upside_down && !model->sky && !reflected(model->mesh, model->copies[k])) continue;
@@ -1166,16 +1239,17 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
                 memcpy(frame.world, model->copies[k], sizeof frame.world);
                 if (m->paned > 0) frame.window[1] = at_home(lights->evening, frame.world);
                 if (lights->lantern_count && !model->sky) {
-                    if (k < KEPT && kept_all) { memcpy(frame.lantern, kept[k].at, sizeof frame.lantern); memcpy(frame.lantern_color, kept[k].color, sizeof frame.lantern_color); }
+                    if (k < KEPT && kept_all) { memcpy(all_at, kept[k].at, sizeof all_at); memcpy(all_color, kept[k].color, sizeof all_color); }
                     else {
-                        memset(frame.lantern, 0, sizeof frame.lantern); near_lanterns(lights, model->mesh, frame.world, frame.lantern, frame.lantern_color);
-                        if (k < KEPT) { memcpy(kept[k].at, frame.lantern, sizeof frame.lantern); memcpy(kept[k].color, frame.lantern_color, sizeof frame.lantern_color); }
+                        memset(all_at, 0, sizeof all_at); near_lanterns(lights, model->mesh, frame.world, all_at, all_color);
+                        if (k < KEPT) { memcpy(kept[k].at, all_at, sizeof all_at); memcpy(kept[k].color, all_color, sizeof all_color); }
                     }
+                    pick_lamps(b, i, frame.world, all_at, all_color, frame.lantern, frame.lantern_color);
                     frame.lantern_color[0][3] = m->burns;
                 }
                 if (was_lit != frame.window[1] || memcmp(was_at, frame.lantern, sizeof was_at)) SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
             }
-            int does = frame.wet[0] > 0 || frame.lava[0] > 0 ? ALL : frame.lantern[0][3] > 0 && !m->burns ? LIT : PLAIN;
+            int does = (frame.wet[0] > 0 && gets_wet(b, i, frame.world)) || frame.lava[0] > 0 ? ALL : frame.lantern[0][3] > 0 && !m->burns ? LIT : PLAIN;
             if (bound != (hides | does << 1)) { bound = hides | does << 1; SDL_BindGPUGraphicsPipeline(pass, scenery_pipeline(model, hides, does)); }
             SDL_PushGPUVertexUniformData(c, 0, &frame, offsetof(SceneryFrame, lantern));     /* the lamps are for the dots alone */
             if (m->unlit != 1) { SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0); continue; }
