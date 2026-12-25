@@ -555,7 +555,7 @@ static void blood_ball(void) {
 enum { FLAMES = 160, FUMES = 72, BITS = 130, BLOOD = 280 };
 typedef struct Skull {
     MkHdr hdr; Tra* tra; unsigned int tra_life; PlyrPdata* me; MkObj *model, *his; unsigned int model_life, his_life; PlyrPdata* him;
-    int phase, there; float left, ticks, bursts; Vec speed; Cloud fire, fumes, bits, blood; Flame a[FLAMES], b[FUMES], c[BITS], d[BLOOD];
+    int phase, there; float left, ticks, bursts, gone; Vec speed; Cloud fire, fumes, bits, blood; Flame a[FLAMES], b[FUMES], c[BITS], d[BLOOD];
 } Skull;
 enum { WITH_TRA, TO_HIM, BITES, OFF, GONE };
 static float turn_to(Vec way) { return atan2f(way.x, way.z); }
@@ -567,7 +567,7 @@ static float p_skull(void) {
         if (t) m->pos.value = t->at;
         if (t && t->state == SPENT) {
             if (t->blocked || his == 0) { Vec way = bounces(&t->at, 15, 0, &s->there); scale_v3(&s->speed, &way, 0.14f); s->phase = OFF; m->ang = (Vec){0, turn_to(way), 0}; }
-            else { s->phase = TO_HIM; s->left = 3; s->bursts = 11; }
+            else { s->phase = TO_HIM; s->left = 3; s->bursts = 11; if (s->speed.x == 0 && s->speed.z == 0) s->speed = t->speed; }
         } else if (t == 0 || t->state != WAITS) s->speed = t ? t->speed : s->speed;
         if (t == 0) s->phase = s->speed.x == 0 && s->speed.z == 0 ? GONE : OFF;
     } else if (his == 0) s->phase = OFF;
@@ -587,7 +587,7 @@ static float p_skull(void) {
         if ((s->left -= game_speed) <= 0) { plyr_bleed_large_ext(s->him, 9, s->him); s->phase = OFF; }
     } else if (s->phase == OFF) {
         v3_x_v_add_v3(&m->pos.value, &s->speed, game_speed); m->ang.y = turn_to(s->speed); passes_camera(&s->there, &m->pos.value);
-        if (sqrtf(m->pos.value.x * m->pos.value.x + m->pos.value.z * m->pos.value.z) > 18) s->phase = GONE;
+        if (sqrtf(m->pos.value.x * m->pos.value.x + m->pos.value.z * m->pos.value.z) > 18 || (s->gone += game_speed) > 160) s->phase = GONE;
     }
     if (s->phase == GONE) m->flags.hidden = 1;
     else {

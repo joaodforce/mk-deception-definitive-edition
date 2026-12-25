@@ -2499,7 +2499,7 @@ index 2526bd84..fd16b47e 100644
          YXZ_angles_to_MKMATRIX(
              angles, jug->bones[0]->parent_matrix);
 diff --git a/src/game/fx.c b/src/game/fx.c
-index 5bdcea38..3d66ab83 100644
+index 5bdcea38..9095acbc 100644
 --- a/src/game/fx.c
 +++ b/src/game/fx.c
 @@ -33,7 +33,8 @@
@@ -2544,6 +2544,24 @@ index 5bdcea38..3d66ab83 100644
  
      pid = fighting_style_sign_pid(player);
      sign = MK_LIVE(moveset->style_sign, moveset->style_sign_instance);
+@@ -1185,6 +1195,17 @@ static void apply_special_fx_to_player(void* texture) {
+     }
+ }
+ 
++#ifdef MKD_NATIVE
++/* A model that is ice from the start, like a part that is left of somebody. */
++void native_ice_model(MkObj* object) {
++    object->flags.special_texture = 1;
++    RpClumpForAllAtomics(
++        object->clumps[0], swap_specular_texture_atomic_callback,
++        load_tga(FREEZE_TEXTURE_HANDLE, FREEZE_TEXTURE_OID));
++    object->light_flags = 0x20;
++}
++#endif
++
+ int can_i_do_fatality_now(int player) {
+     int winner;
+ 
 diff --git a/src/game/game.c b/src/game/game.c
 index 92b1c369..6148ad2a 100644
 --- a/src/game/game.c
@@ -11826,7 +11844,7 @@ index 968307d6..a6f5670b 100644
                       !is_special_move_available(plyr_pdata, 0x4244)))
                      goto next_sequence;
 diff --git a/src/runtime/cam.c b/src/runtime/cam.c
-index 4c9cb066..3ac247cd 100644
+index 4c9cb066..3dde3722 100644
 --- a/src/runtime/cam.c
 +++ b/src/runtime/cam.c
 @@ -526,6 +526,14 @@ static RwCamera* CameraCreate(int width, int height, int zbuffer) {
@@ -11894,7 +11912,7 @@ index 4c9cb066..3ac247cd 100644
              if (scripted_camera_data.look_mode == 3 ||
                  scripted_camera_data.look_mode == 1 ||
                  scripted_camera_data.look_mode == 2) {
-@@ -2788,9 +2817,45 @@ float p_scripted_camera(void) {
+@@ -2788,9 +2817,47 @@ float p_scripted_camera(void) {
      }
  }
  
@@ -11914,6 +11932,8 @@ index 4c9cb066..3ac247cd 100644
 +        case 0: _mkproc_sleep_ticks = (float)(int)w[1]; mkproc_sleep(); break;
 +        case 190: camera_set_movement_mode(moves[w[1]]); break;      /* the ways have other numbers there */
 +        case 191: camera_set_look_mode(looks[w[1]]); break;
++        case 192: { Vec at = {f[1], f[2], f[3]}; camera_set_movement_offset(&at); break; }
++        case 193: { Vec at = {f[1], f[2], f[3]}; camera_set_lookat_offset(&at); break; }
 +        case 194: camera_set_glitch_flag(); break;
 +        case 195: camera_set_movement_rate(f[1]); break;
 +        case 196: camera_set_rotation_rate(f[1]); break;
@@ -11940,7 +11960,7 @@ index 4c9cb066..3ac247cd 100644
      cmdscript_setup_execution(((struct CameraScriptPdata*)apdata)->script_slot,
                                ((struct CameraScriptPdata*)apdata)->function_index);
      cmdscript_execute(((struct CameraScriptPdata*)apdata)->script_slot);
-@@ -4330,7 +4395,7 @@ static float p_animate_camera_move(void) {
+@@ -4330,7 +4397,7 @@ static float p_animate_camera_move(void) {
                          }
                          break;
                      case 1:
@@ -11949,7 +11969,7 @@ index 4c9cb066..3ac247cd 100644
                                          event->volume);
                          break;
                      case 2:
-@@ -5206,3 +5271,11 @@ static void mkproc_sleep(void) {
+@@ -5206,3 +5273,11 @@ static void mkproc_sleep(void) {
  static void mkproc_jump_sleep(MkProcEntryFn entry) {
      aproc->vtbl->jump_sleep(entry, 0.0f);
  }

@@ -223,3 +223,265 @@ static void kunglao(void) {
     ani_to_frame_x(719); random_foot(1); ani_to_frame_x(903); random_foot(1); ani_to_frame_x(924); random_foot(1);
     ani_to_end();
 }
+
+/* ---- Kitana: a kiss that swells the victim until there is no more room ---- */
+
+typedef struct Stretch { MkHdr hdr; MkObj* obj; unsigned int life; int bones[15]; Vec by[15]; float ticks; } Stretch;
+static int stretching;
+static float p_stretch(void) {              /* bones grow, or shrink again, by so much a tick */
+    Stretch* s = (Stretch*)pdata_of_proc(aproc);
+    if (MK_HDR_LIVE(s->obj, s->life) == 0 || s->ticks <= 0) { stretching = 0; return -1; }
+    float by = s->ticks < game_speed ? s->ticks : game_speed;
+    for (int i = 0; s->bones[i] >= 0; i++) {
+        MkBone* b = s->obj->bones[s->bones[i]];
+        if (b == 0) continue;
+        if (!b->flags.scale_controlled) { b->scale = (Vec){1, 1, 1}; b->flags.scale_controlled = 1; }
+        v3_x_v_add_v3(&b->scale, &s->by[i], by);
+    }
+    s->ticks -= by;
+    return 1;
+}
+static Stretch* stretch(MkObj* obj, float ticks) {
+    Stretch* s = 0;
+    if (_create_mkproc_generic_tinystack(0x810C, 0x1B, p_stretch, sizeof *s, &s) == 0 || s == 0) return 0;
+    s->obj = obj; s->life = obj->hdr.instance; s->ticks = ticks; s->bones[0] = -1; stretching = 1;
+    return s;
+}
+static void swells(float way) {
+    static const signed char wide[] = {9, 17, 15, 3, 2, 1, 5, 4}, thick[] = {19, 18, 21, 20, 25, 24};
+    Stretch* s = stretch(plyr_obj, 10);
+    if (s == 0) return;
+    for (int i = 0; i < 8; i++) { s->bones[i] = wide[i]; s->by[i] = (Vec){0.2f * way, 0, 0.2f * way}; }
+    for (int i = 0; i < 6; i++) { s->bones[8 + i] = thick[i]; s->by[8 + i] = (Vec){0, 0.2f * way, 0.2f * way}; }
+    s->bones[14] = -1; old(way > 0 ? 268 : 269);
+    while (stretching) rest(1);
+}
+static float ki_swells(void) {
+    int who = plyr_pdata->character_id;
+    ani_to_frame_x(500); random_voice(16); swells(1);
+    ani_to_frame_x(600); swells(-1);
+    ani_to_frame_x(680); swells(1);
+    ani_to_frame_x(770); swells(-1);
+    ani_to_frame_x(805); spray(SPRAY | RAIN, plyr_obj, HEAD, plyr_pdata);
+    if (who != 46) old(who == 47 || who == 43 ? 276 : am_i_female(plyr_pdata) ? 274 : 275);
+    ani_to_frame_x(890); swells(1);
+    ani_to_frame_x(960);
+    shake_camera(4, 0.02f); hide_player(plyr_pdata, 1);
+    shards(plyr_obj, CHUNKS, (Shards){3, 100, 1, {0, 0.05f, 0}, 0.07f, 3}); shards(plyr_obj, CHUNKS, (Shards){CHEST, 100, 0, {0, 0.05f, 0}, 0.07f, 3}); shards(plyr_obj, SKINS, (Shards){6, 100, 1, {0, 0.05f, 0}, 0.07f, 3});
+    spray(LARGE | RAIN | BURST | BURST_FAST, plyr_obj, 6, plyr_pdata); old(270); big_pool(plyr_obj->pos.value, 0.5f, 6);
+    f_fatality_finished = 1; idle(plyr_anim_proc); rest(60);
+    return react_ends();
+}
+static void kitana(void) {
+    transition_to_anim_script_frame(victim_anim, OWN(38), 3, 0.1f, 100);
+    ani_to_frame_x(125); old(267);
+    ani_to_blend_frame(10); blend_to_ani(OWN(34), 0, 0.1f); he_does(ki_swells);
+    while (reacting) rest(1);
+    rest(180);
+}
+
+/* ---- Frost: he freezes from the feet up, and a kick breaks him off his legs ---- */
+
+extern void native_ice_model(MkObj* obj), freeze_player(void), unfreeze_player(void), pull_bone_hierarchy_mkobj(MkObj* obj);
+extern RpMaterial* material_set_color(RpMaterial* material, void* color);
+extern RpGeometry* RpGeometryForAllMaterials(RpGeometry* geometry, RpMaterialCallBack callback, void* data);
+enum { COLD_AIR = 300, RAY_OF_ICE = 60, ICE_PIECES = 9 };
+typedef struct Gather { MkHdr hdr; MkObj* obj; unsigned int life; int bone; float ticks, more; Cloud cloud; Flame flames[COLD_AIR]; } Gather;
+static float p_gather(void) {               /* cold that is drawn into her hand */
+    Gather* g = (Gather*)pdata_of_proc(aproc); Vec to;
+    if (MK_HDR_LIVE(g->obj, g->life) == 0) return -1;
+    get_bone_world_pos(g->obj, g->bone, &to); g->ticks += game_speed;
+    if (g->ticks < 150) for (g->more += 7 * game_speed; g->more >= 1; g->more -= 1) {
+        float a = sfrand(3.1416f), up = sfrand(1); Vec at = {to.x + cosf(a) * sqrtf(1 - up * up), to.y + up, to.z + sinf(a) * sqrtf(1 - up * up)};
+        flame(&g->cloud, at, 0.2f, 45)->alpha = 12;
+    }
+    float swirl = 1.1781f - 0.015f * g->ticks; if (swirl < 0) swirl = 0;
+    for (int i = 0; i < g->cloud.count; i++) {
+        Flame* f = &g->cloud.flame[i]; Vec d; v3_sub_v3(&d, &to, &f->at); float c = cosf(swirl), s = sinf(swirl), flat = swirl > 0 ? 0.383f : 1;
+        f->speed = (Vec){0.15f * (d.x * c + d.z * s), 0.15f * d.y * flat, 0.15f * (d.z * c - d.x * s)};
+        f->size = 0.2f * (1 - f->age / 60); f->alpha = f->age < 10 ? 12 * (f->age + 1) : 120;
+    }
+    cloud_tick(&g->cloud);
+    return g->ticks < 150 || g->cloud.count ? 1 : -1;
+}
+typedef struct Ray { MkHdr hdr; MkObj* obj; unsigned int life; PlyrPdata* me; Vec way; float far; Cloud cloud; Flame flames[RAY_OF_ICE]; } Ray;
+static int ray_on, ice_stage;
+static float p_ray(void) {
+    Ray* r = (Ray*)pdata_of_proc(aproc); Vec from, elbow, hand;
+    if (MK_HDR_LIVE(r->obj, r->life) == 0) return -1;
+    get_bone_world_pos(r->obj, 20, &elbow); get_bone_world_pos(r->obj, 24, &hand); get_bone_world_pos(r->obj, 26, &from);
+    uv_v3_to_v3(&hand, &elbow, &hand); r->way.y = hand.y < -0.02f ? 0.1f * hand.y : 0;
+    if (ray_on) for (int i = 0; i < 3; i++) {
+        Flame* f = flame(&r->cloud, (Vec){from.x + sfrand(0.01f), from.y + frand(0.02f), from.z + sfrand(0.01f)}, 0.4f, 20);
+        f->speed = (Vec){r->way.x + sfrand(0.03f), r->way.y ? r->way.y + frand(0.03f) : frand(0.01f), r->way.z + sfrand(0.03f)}; f->alpha = 100;
+    }
+    cloud_tick(&r->cloud);
+    return ray_on || r->cloud.count ? 1 : -1;
+}
+/* the ice around him comes in nine pieces from the floor up, each clearer at first */
+typedef struct Ice { MkHdr hdr; MkObj* obj; unsigned int life; int stage; MkSobj* piece[ICE_PIECES]; float alpha[ICE_PIECES], at[ICE_PIECES]; } Ice;
+static void ice_colour(Ice* ice, int n) {
+    RwRGBA c = {255, 255, 255, (unsigned char)ice->alpha[n]};
+    if (ice->piece[n]->atomic) RpGeometryForAllMaterials(ice->piece[n]->atomic->geometry, material_set_color, &c);
+}
+static void ice_shown(Ice* ice, int n, int on) { ice->piece[n]->pos.y = on ? ice->at[n] : -1000; ice->piece[n]->flags.pos_dirty = 1; }
+static float p_ice(void) {
+    Ice* ice = (Ice*)pdata_of_proc(aproc);
+    if (MK_HDR_LIVE(ice->obj, ice->life) == 0) return -1;
+    if (ice_stage > ICE_PIECES) { ice->obj->hdr.typed_vtbl->destroy(&ice->obj->hdr); return -1; }
+    if (ice_stage == ICE_PIECES && ice->stage < ICE_PIECES) { ice->stage = ICE_PIECES; for (int i = 4; i < 8; i++) if (ice->piece[i]) ice_shown(ice, i, 0); }     /* what was around the upper body */
+    while (ice->stage < ice_stage && ice->stage < ICE_PIECES - 1) if (ice->piece[++ice->stage]) ice_shown(ice, ice->stage, 1);
+    int n = ice->stage;
+    if (n >= 0 && n < ICE_PIECES - 1 && ice->piece[n]) { ice->alpha[n] = fminf(ice->alpha[n] * powf(1.2f, game_speed), 180); ice_colour(ice, n); }
+    update_mkobj(ice->obj);
+    return 1;
+}
+static void ice_around(void) {
+    static const float at[] = {0.119f, 0.3749f, 0.6817f, 1.0392f, 1.3339f, 1.3339f, 1.3339f, 1.3339f, 1.1825f}, clear[] = {126, 9, 9, 9, 9, 72, 72, 72, 255};
+    static const struct { short who; Vec size; } sizes[] = {{0, {1.05f, 0.93f, 1.2f}}, {33, {1.1f, 1, 1.1f}}, {40, {1, 0.95f, 1}}, {36, {1, 0.95f, 1.3f}}, {9, {0.9f, 0.9f, 1.1f}}, {12, {1.1f, 0.98f, 1.2f}}, {46, {1, 0.93f, 0.95f}},
+        {49, {1.15f, 1, 1.55f}}, {38, {0.9f, 0.93f, 1.1f}}, {23, {1.1f, 1, 1.4f}}, {41, {0.9f, 0.93f, 1}}, {35, {1, 0.97f, 1}}, {48, {1, 0.93f, 1}}, {37, {1, 0.95f, 1.1f}}, {42, {0.95f, 0.93f, 0.97f}}, {47, {1, 0.97f, 1.1f}},
+        {39, {0.93f, 0.93f, 1}}, {43, {0.98f, 1, 1.2f}}, {3, {1, 0.97f, 1.1f}}, {10, {1.05f, 0.95f, 1.2f}}, {45, {1, 0.93f, 1.15f}}};
+    Ice* ice = 0; MkObj* o = own_model("DA_4", 0x600A); Vec size = am_i_female(his_pdata) ? (Vec){0.93f, 0.93f, 1.05f} : (Vec){1.05f, 0.97f, 1.2f};
+    if (o == 0) return;
+    if (_create_mkproc_generic_tinystack(0x6011, 0x1B, p_ice, sizeof *ice, &ice) == 0 || ice == 0) { hide_obj(o); return; }
+    memset(&ice->hdr + 1, 0, sizeof *ice - sizeof ice->hdr);
+    for (unsigned int i = 0; i < sizeof sizes / sizeof *sizes; i++) if (sizes[i].who == his_pdata->character_id) size = sizes[i].size;
+    ice->obj = o; ice->life = o->hdr.instance; ice->stage = -1; o->flags.airborne = 1; o->pos.value = (Vec){0, 0.0001f, 0}; o->ang.y = 0;
+    MKMATRIX* m = his_obj->field_24; float turn = his_obj->ang.y; int flipped = his_obj->flags.bit0A_6, n = 0;
+    for (MkPtr* p = o->sobj_list; p && n < ICE_PIECES; p = p->next, n++) {
+        MkSobj* s = ice->piece[n] = (MkSobj*)p->hdr;
+        s->pos = (Vec){his_obj->pos.value.x + 0.1f * sinf(turn) + 0.03f * m->up.x, -1000, his_obj->pos.value.z + 0.1f * cosf(turn) + 0.03f * m->up.z};
+        s->ang = (Vec){0, turn + (flipped ? 0.84f : -0.84f), 0}; s->scale = size; if (flipped) s->scale.x = -size.x;
+        s->flags.pos_enabled = s->flags.ang_enabled = s->flags.scale_enabled = s->flags.pos_dirty = s->flags.ang_dirty = 1; s->z_offset = -100;
+        ice->at[n] = g_game_info.ground_height + size.y * at[n] + 0.03f; ice->alpha[n] = clear[n]; ice_colour(ice, n);
+    }
+    update_mkobj(o);
+}
+static void ice_breaks(MkObj* obj, int bone, float up) {
+    spew(plyr_pdata, obj, bone, (Spew){"DA_21", 12, 45, 1, 2, 0.05f, 0, 255, 2, -0.002f, 2, 180, 0.08f, {0, 0, 0}, {0, up, 0}});
+}
+static MkObj* second_body(void) {           /* another of him, to stand there without what is above the waist */
+    int slot = his_obj->oid == 0x1001 ? 0x3000A : 0x4000A; FighterRuntimeData* r = his_pdata->runtime_data;
+    MkObj* o = load_named_model_from_slot(slot, "COSTUME", 0x6005, 1);
+    if (o == 0) return 0;
+    o->flags.bit0A_6 = his_obj->flags.bit0A_6; o->flipped_bone_map = &flipped_human_bones;
+    obj_create_sobjs(o); specskin_initialize_clump(o->clumps[0]);
+    if (build_bones_tbl(o, r->primary_bone_tags) == 0) { hide_obj(o); return 0; }
+    insert_fgnd_mkobj(o); pull_bone_hierarchy_mkobj(o); hide_obj(o); limb_sever_hide_z_meat_chunks_all(o); mk_insert(&o->hdr, &his_obj->child_list); native_ice_model(o);
+    return o;
+}
+/* Deception's fighters have some bones twice, where they can be cut; what hangs on another (cloth, a face) goes with that. */
+static int leg(const MkBone* b) {
+    for (; b; b = b->transform_parent) if (b->tag & 0x1000) { int n = b->tag & 0xFFF; return n <= 11 && (0xDB7 >> n & 1); }     /* 0, 1, 2, 4, 5, 7, 8, 10 and 11 */
+    return 0;
+}
+static void legs_stand(MkObj* o) {
+    const RwMatrix* waist = his_obj->bones[3]->parent_matrix;
+    o->pos = his_obj->pos; o->ang = his_obj->ang;
+    for (unsigned int i = 0; i < o->bone_count && i < his_obj->bone_count; i++) {
+        MkBone *mine = o->bones[i], *his = his_obj->bones[i];
+        if (mine == 0 || his == 0 || mine->parent_matrix == 0 || his->parent_matrix == 0) continue;
+        *mine->parent_matrix = *his->parent_matrix;
+        if (!leg(his)) { RwMatrix* m = mine->parent_matrix; memset(&m->right, 0, sizeof m->right); memset(&m->up, 0, sizeof m->up); memset(&m->at, 0, sizeof m->at); mine->parent_matrix->pos = waist->pos; }
+    }
+    *o->field_24 = *his_obj->field_24; RwFrameUpdateObjects(o->frame); unhide_obj(o);
+}
+static void frost(void) {
+    static const float stages[] = {25, 58, 94, 136, 179, 186, 193, 201};
+    MkObj* legs = second_body(); Gather* g = 0; Ray* r = 0; Vec a, b;
+    ice_stage = -1; ray_on = 1;
+    plyr_anim_pdata->step = 0.5f; old(216);
+    if (_create_mkproc_generic_nostack(0x6014, 0x1F, p_gather, sizeof *g, &g) && g) {
+        g->obj = plyr_obj; g->life = plyr_obj->hdr.instance; g->bone = plyr_obj->flags.bit0A_6 ? HAND_L : HAND_R; g->ticks = g->more = 0;
+        flames_start(&g->hdr, &g->cloud, g->flames, COLD_AIR, art_of(plyr_pdata), "DA_18", 0, 0, 1, 1, -2000);
+    }
+    ani_to_end();
+    set_anim_script(plyr_anim_pdata, OWN(34), 0); plyr_anim_pdata->step = 1;
+    for (int i = 0; i < 3; i++) { plyr_anim_pdata->frame = 0; ani_to_end(); }
+    set_anim_script(plyr_anim_pdata, OWN(35), 3); transition_to_anim_script(victim_anim, OWN(38), 3, 0.1f);
+    ani_to_frame_x(20); old(214);
+    if (_create_mkproc_generic_nostack(0x6007, 0x1F, p_ray, sizeof *r, &r) && r) {
+        get_bone_world_pos(plyr_obj, 0, &a); get_bone_world_pos(his_obj, 0, &b);
+        r->obj = plyr_obj; r->life = plyr_obj->hdr.instance; r->way = (Vec){0.05f * (b.x - a.x), 0, 0.05f * (b.z - a.z)};
+        flames_start(&r->hdr, &r->cloud, r->flames, RAY_OF_ICE, art_of(plyr_pdata), "DA_19", 0, 0, 1, 1, -2000);
+    }
+    ice_around(); ice_stage = 0;
+    for (int i = 0; i < 8; i++) { ani_to_frame_x(stages[i]); ice_stage++; }
+    ray_on = 0; swap_active_plyr_proc(); freeze_player(); swap_active_plyr_proc();
+    ani_to_end();
+    set_anim_script(plyr_anim_pdata, OWN(36), 3); plyr_anim_pdata->step = 0.75f;
+    ani_to_frame_x(15);
+    if (legs) legs_stand(legs);
+    f_fatality_finished = 1; set_anim_script(victim_anim, OWN(39), 3); old(215);
+    plyr_anim_pdata->step = 0.25f; victim_anim->step = 0.5f; his_obj->flags.launched = 0;
+    for (unsigned int i = 1; i < his_obj->bone_count; i++) if (his_obj->bones[i] && his_obj->bones[i]->tag != 0x9000 && his_obj->bones[i]->transform_parent && leg(his_obj->bones[i])) obj_set_bone_collapse_flag(his_obj, i);
+    ice_stage = ICE_PIECES; ice_breaks(his_obj, 6, 0.04f); shake_camera(3, 0.03f);
+    ani_to_frame_x(26);
+    old(215); swap_active_plyr_proc(); unfreeze_player(); swap_active_plyr_proc();
+    piece(HEART, his_obj, CHEST, 0.05f); piece(RIBS, his_obj, CHEST, 0.05f); for (int i = 0; i < 3; i++) { piece(MEAT_MEDIUM, his_obj, CHEST, 0.05f); piece(MEAT_SMALL, his_obj, CHEST, 0.06f); }
+    ice_breaks(his_obj, 6, 0.02f);
+    spew(plyr_pdata, his_obj, 6, (Spew){"DA_20", 1, 2, 1, 1, 0.5f, 0, 60, 0.5f, 0, 30, 120, 0.03f, {0, 0, 0}, {0, 0, 0}});
+    hide_player(his_pdata, 1);
+    ani_to_end(); rest(60);
+}
+
+/* ---- Nitara: she jumps on him and drinks ---- */
+
+static void drinks(int much) { spray(much ? LARGE | RAIN : SPRAY | RAIN, plyr_obj, HEAD, his_pdata); }
+static void bits(MkObj* obj, int bone, float size, int many, Vec from, Vec way) { spew(plyr_pdata, obj, bone, (Spew){"DA_10", 16, 2, 0, 2, size, 0, 255, 2, -0.002f, many, 60, 0.015f, from, way}); }
+static void nitara(void) {
+    Vec at;
+    ani_to_frame_x(20); old(339);
+    ani_to_frame_x(121); transition_to_anim_script(victim_anim, OWN(38), 11, 0.2f);
+    ani_to_blend_frame(5); plyr_obj->flags.launched = 0; random_voice(11);
+    MkObjFlags mine = plyr_obj->flags, his = his_obj->flags;
+    his_obj->flags.bit0A_6 = 1; idle(victim_anim_proc);
+    plyr_grab_other_flip_states(0, plyr_obj->flags.bit0A_6 ? 2 : 1);
+    blend_to_ani(OWN(34), 3, 0.2f);
+    ani_to_frame_x(140);
+    old(340); random_voice_him(16);
+    bits(his_obj, CHEST, 0.09f, 30, (Vec){0, 0.05f, -0.01f}, (Vec){0, 0.1f, -0.01f}); stream(0, his_pdata, his_obj, CHEST, none, (Vec){0, 0.75f, 0});
+    drinks(1); plyr_bleed_large_ext(his_pdata, NECK, his_pdata); old(444);
+    ani_to_frame_x(220); drinks(1); old(444);
+    ani_to_frame_x(300); drinks(0);
+    ani_to_frame_x(305); plyr_bleed_mouth(plyr_pdata);
+    ani_to_frame_x(340); drinks(0); bits(plyr_obj, HEAD, 0.06f, 15, (Vec){0, 0.05f, 0.05f}, (Vec){0, 0, 0.02f}); old(341);
+    ani_to_frame_x(395); old(428); drinks(1); plyr_bleed_large_ext(his_pdata, NECK, his_pdata); old(444); bits(his_obj, CHEST, 0.12f, 30, (Vec){0, 0.05f, -0.01f}, (Vec){0, 0.1f, -0.01f});
+    ani_to_frame_x(475); drinks(0);
+    ani_to_frame_x(505); old(339); plyr_bleed_mouth(plyr_pdata);
+    ani_to_frame_x(650); random_hit(4); stream_stops(0); release_other_player();
+    f_fatality_finished = 1; xfer_player_proc(victim, player_sleep_forever); xfer_proc(victim_anim_proc, p_animate); his_obj->flags = his;
+    set_anim_script(victim_anim, OWN(39), 3);
+    ani_to_end();
+    plyr_obj->flags = mine; set_anim_script(plyr_anim_pdata, OWN(35), 3);
+    ani_to_frame_x(5); shards(his_obj, CHUNKS, (Shards){HEAD, 60, 0, {0, 0.05f, 0}, 0.03f, 3}); get_bone_world_pos(his_obj, HEAD, &at); big_pool(at, 0.5f, 6);
+    ani_to_frame_x(33); plyr_obj->flags.launched = 1; random_voice(12); random_foot(2);
+    ani_to_end(); rest(60);
+}
+
+/* ---- Quan Chi: he stands on him and pulls until the neck gives, and gives ---- */
+
+static float qu_falls(void) {
+    plyr_anim_pdata->step = 0.25f; transition_to_anim_script_frame(plyr_anim_pdata, OWN(39), 3, 0.1f, 20);
+    ani_to_frame_x(28); random_hit(9);
+    return react_ends();
+}
+static void quanchi(void) {
+    static const struct { short who; float by; } necks[] = {{0, 0.14f}, {33, 0.09f}, {40, 0.14f}, {36, 0.09f}, {9, 0.1f}, {12, 0.09f}, {46, 0.1f}, {49, 0.075f}, {38, 0.1f}, {23, 0.075f}, {41, 0.09f}, {35, 0.09f}, {48, 0.12f}, {37, 0.1f},
+        {42, 0.075f}, {47, 0.1f}, {39, 0.075f}, {43, 0.075f}, {3, 0.075f}, {10, 0.12f}, {45, 0.12f}};
+    float by = 0.1f;
+    for (unsigned int i = 0; i < sizeof necks / sizeof *necks; i++) if (necks[i].who == his_pdata->character_id) by = necks[i].by;
+    transition_to_anim_script(victim_anim, OWN(38), 11, 0.1f);
+    ani_to_frame_x(95); init_air_move(); random_voice(11);
+    ani_to_frame_x(135);
+    BoneMatcherState* hold = start_bone_matcher(plyr_obj, 11, his_obj, 15, 5); unsigned int life = hold ? hold->hdr.instance : 0;
+    if (hold) { hold->child_weight = 1; hold->parent_offset.x = hold->parent_offset.y = -0.05f; }
+    ani_to_frame_x(225); old(145); random_voice_him(16);
+    Stretch* neck = stretch(his_obj, 75); if (neck) { neck->bones[0] = NECK; neck->by[0] = (Vec){0, by, 0}; neck->bones[1] = -1; }
+    ani_to_frame_x(300); stretching = 0;
+    ani_to_frame_x(335); if (hold && hold->hdr.instance == life) hold->hdr.typed_vtbl->destroy(&hold->hdr);
+    random_voice(11);
+    ani_to_frame_x(380); init_ground_move(); random_voice(12); random_foot(2);
+    ani_to_frame_x(410); f_fatality_finished = 1; he_does(qu_falls);
+    ani_to_end(); rest(60);
+}
