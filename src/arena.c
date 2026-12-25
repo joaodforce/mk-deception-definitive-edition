@@ -328,7 +328,7 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     memset(m, 0, sizeof *m);
     m->mesh = native_mesh(atomic->geometry);
     m->materials = read_materials(atomic->geometry, &m->material_count);
-    if (in_konquest) { find_lantern(m, atomic); find_windows(m, atomic->geometry); find_plant(m, atomic->geometry); }
+    if (in_konquest) { find_lantern(m, atomic); find_windows(m, atomic->geometry); find_plant(m, atomic->geometry); for (int k = 0; k < m->material_count; k++) { const RwTexture* t = atomic->geometry->matList.materials[k]->texture; if (t && chest_kind(t->name)) m->chest = chest_kind(t->name); } }
     m->scenery = 1;
     m->two_sided = 1;   /* PS2 strips have no reliable winding: that console never hides back faces */
     RpSkin* skin = RpSkinGeometryGetSkin(atomic->geometry);
@@ -644,7 +644,7 @@ static void konquest_lights(void) {
         else if (l->type == 2 && !of_sky && points < 2) { memcpy(s->point_at[points], &l->object->pos.value, 12); s->point_at[points][3] = l->reach; memcpy(s->point_color[points++], color, 12); }
     }
     extern int native_soft_picture(void);
-    air_begin(); grass_begin(); s->lantern_count = 0; { extern void waypoints_light(SceneLights*); waypoints_light(s); } s->soft = native_soft_picture(); extern int native_soft_shadows(void); s->soft_shadows = native_soft_shadows();
+    air_begin(); grass_begin(); s->lantern_count = 0; { extern void waypoints_light(SceneLights*); waypoints_light(s); } chests_begin(); s->soft = native_soft_picture(); extern int native_soft_shadows(void); s->soft_shadows = native_soft_shadows();
     extern int native_lit_windows(void); extern float konquest_hour(void); s->evening = native_lit_windows() ? konquest_hour() : -1;
     memcpy(s->scenery_ambient, s->ambient, 16); memcpy(s->scenery_dir, s->dir, sizeof s->dir); memcpy(s->scenery_color, s->color, sizeof s->color);
     memcpy(sky_lights.scenery_ambient, sky.scenery_ambient, 16); memcpy(sky_lights.ambient, sky.scenery_ambient, 16);
@@ -1031,6 +1031,7 @@ static float at_the_lens(const float eye[4][4], const float* at) {
 
 /* Carries what the game's code did to each part over to the renderer. */
 extern MkObj* konquest_hero(void);
+extern void chest_seen(SceneLights* s, MkObj* object, int kind, const float right[3], const float up[3], const float ahead[3], const float at[3]);
 void arena_update(const float eye[4][4]) {
     static int listed, hide_from = -1, hide_to;
     if (count == 0) return;
@@ -1091,6 +1092,7 @@ void arena_update(const float eye[4][4]) {
             }
         } else if (m->lantern && !m->hidden) light_lantern(m, RwFrameGetLTM(atomic->object.parent));
         else if (m->plant && !m->hidden) in_the_air(m, RwFrameGetLTM(atomic->object.parent));
+        if (m->chest && !m->hidden && s && (s->id_flags & 0xFFF) == 1) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); chest_seen(scene_lights, owners[i], m->chest, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
         extern int native_tall_grass(void);
         if (in_konquest && m->scenery && !m->hidden && !m->sky && !m->copy_count && m->blend_to != 2 && native_tall_grass()) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); grass_add(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
         if (eye && doorway(atomic)) {

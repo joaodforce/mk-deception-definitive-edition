@@ -63,6 +63,7 @@ typedef struct SceneModel {
     float depth_bias;
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
     int grass;                      /* some of it is such ground */
+    int chest;                      /* 1 a common chest, 2 a golden one */
     int plant; float crown_at[3], crown_wide, crown_high;       /* a tree or bush: 1 more than its kind in air.c, the lowest and middle point of its leaves, and how far they go */
     int lantern; float lantern_at[3];       /* one hangs, stands or burns in it, there: 1 more than its kind */
     int copy_count;                 /* more than 0: drawn once at each of these places instead of at world */
@@ -95,6 +96,9 @@ void sprites_gather(void);
 
 /* grass.c: tufts on Konquest's lawns */
 int grass_ground(const char* picture);
+/* chests.c: light in Konquest's chests */
+int chest_kind(const char* picture);     /* 1 a common one, 2 a golden one */
+void chests_begin(void); void chests_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3]);
 void grass_begin(void);
 void grass_add(const SceneModel* m, const float right[3], const float up[3], const float at[3], const float pos[3]);
 void grass_end(const float eye[3]);

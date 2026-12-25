@@ -109,5 +109,6 @@ void particles_gather(void) {
     if (Camera) {
         const RwMatrix* m = RwFrameGetLTM(Camera->object.object.parent);
         air_draw(&m->right.x, &m->up.x, &m->pos.x, &m->at.x);
+        chests_draw(&m->right.x, &m->up.x, &m->pos.x, &m->at.x);
     }
 }

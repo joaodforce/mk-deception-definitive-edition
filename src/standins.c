@@ -53,6 +53,7 @@ int native_full_air(void) { return getenv("MKD_AIR") ? said_so("MKD_AIR") : !(ga
 int native_soft_shadows(void) { return getenv("MKD_SHADOWS") ? said_so("MKD_SHADOWS") : !(game_settings.more & MORE_HARD_SHADOWS); }
 int native_tall_grass(void) { return getenv("MKD_GRASS") ? said_so("MKD_GRASS") : !(game_settings.more & MORE_SHORT_GRASS); }
 int native_waypoint_light(void) { return getenv("MKD_WAYLIGHT") ? said_so("MKD_WAYLIGHT") : !(game_settings.more & MORE_DARK_WAYPOINTS); }
+int native_glowing_chests(void) { return getenv("MKD_CHESTS") ? said_so("MKD_CHESTS") : !(game_settings.more & MORE_DARK_CHESTS); }
 int native_soft_picture(void) { return getenv("MKD_SOFT") ? said_so("MKD_SOFT") : (game_settings.extras & EXTRA_SOFT_PICTURE) != 0; }
 
 int native_replaced(const MkObj* small) {
