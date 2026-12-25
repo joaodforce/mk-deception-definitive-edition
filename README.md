@@ -95,6 +95,8 @@ The textures are shown twice as fine, with smooth edges in place of jagged ones.
 
 ## HDR
 
+Frame Rate in Game Options, Video, also in the pause menu, shows how many pictures a second you get, how long the slowest one took and how many lines the picture has.
+
 On an HDR screen, HDR in Game Options, Video makes fire, sparks, weapon trails and magic brighter than white, and the eyes of Scorpion, Sub-Zero and Smoke glow. It is off at first. Turning it on opens a short setup, where you choose how bright they get. On an Apple TV it first asks how bright your television gets. To see the setup again, turn HDR off and on.
 
 ## Apple TV

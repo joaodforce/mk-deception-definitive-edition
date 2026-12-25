@@ -503,7 +503,7 @@ float brighter(vec4 c) {        // room: how strong, the brightest the screen ca
 void main() {
     vec2 dot_size = 1.0 / vec2(textureSize(picture, 0));
     vec3 sum = vec3(0);
-    for (int i = 0; i < 4; i++) { vec4 c = texture(picture, uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * dot_size); vec3 v = shades(c.rgb); sum += amount(v) * brighter(c) * smoothstep(0.5, 0.9, peak(v)); }
+    for (int i = 0; i < 4; i++) { vec4 c = texture(picture, uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * dot_size); vec3 v = shades(c.rgb); if (peak(v) > 0.5) sum += amount(v) * brighter(c) * smoothstep(0.5, 0.9, peak(v)); }
     result = vec4(sum * 0.25, 1);
 }
 #endif

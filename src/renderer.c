@@ -1733,7 +1733,7 @@ static void follow_screen(void) {
 }
 
 /* What a television's tube spreads around bright places: the picture as light, a quarter as large and in ever smaller copies,
-   and from those the glow, at that size too. */
+   and from those the glow. */
 static SDL_GPUTexture* tube_glow(SDL_GPUCommandBuffer* c, SDL_GPUSampler* edge, const float how[16]) {
     static SDL_GPUTexture* small[2]; static SDL_GPUGraphicsPipeline* pipelines[2]; static int w, h;
     static const char* const names[2] = {"spread_fragment", "around_fragment"};
@@ -1743,7 +1743,7 @@ static SDL_GPUTexture* tube_glow(SDL_GPUCommandBuffer* c, SDL_GPUSampler* edge, 
             SDL_GPUTextureCreateInfo info = {0};
             if (small[i]) SDL_ReleaseGPUTexture(gpu, small[i]);
             info.format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT; info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-            info.width = w; info.height = h; info.layer_count_or_depth = 1; info.num_levels = 1;
+            info.width = i ? SDL_max(w / 2, 1) : w; info.height = i ? SDL_max(h / 2, 1) : h; info.layer_count_or_depth = 1; info.num_levels = 1;       /* the glow itself is so soft that half the dots do */
             while (i == 0 && info.num_levels < 8 && SDL_min(w, h) >> info.num_levels) info.num_levels++;
             small[i] = SDL_CreateGPUTexture(gpu, &info);
         }
@@ -1835,8 +1835,7 @@ static int draw_film(SDL_GPUCommandBuffer* c) {
     return 1;
 }
 
-/* Some words in the lower left corner for a moment, whatever the game is showing. */
-/* A line of plain letters, white on black. */
+/* Words in the lower left corner, whatever the game is showing: a line of plain letters, white on black. */
 typedef struct Line { SDL_GPUTexture* picture; int w, h; } Line;
 static void write_line(Line* to, const char* words) {
     SDL_Surface* s = SDL_CreateSurface((int)strlen(words) * 8 + 8, 16, SDL_PIXELFORMAT_RGBA32);
