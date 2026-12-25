@@ -18,6 +18,7 @@
 #include "runtime/mk_obj.h"
 #include "scene.h"
 #include "marks.h"
+#include "homes.h"
 #include "waypoints.h"
 #include <math.h>
 #include <stdio.h>
@@ -105,6 +106,7 @@ static ScreenObj* mark;
 static int here, beat;
 static void tint(ScreenObj* o, int r, int g, int b, int a) { for (int i = 0; i < 4; i++) { o->pfx2d->verts[i].r = r; o->pfx2d->verts[i].g = g; o->pfx2d->verts[i].b = b; o->pfx2d->verts[i].a = a; } }
 
+extern int konquest_map_koin;
 void marks_map(int region, int left) {
     static char name[64], count[48];
     mark = 0; beat = 0;
@@ -118,6 +120,14 @@ void marks_map(int region, int left) {
         }
         treasure_count(region, &so_far, &all);
         if (all) { snprintf(count, sizeof count, "Treasure: %d of %d", so_far, all); string_left_xy(MARK_TEXT, 6, count, left + 34, 0x32, 0x1E); ScreenObj* koin = konquest_map_mark(0, 0, 0, 18, 0x1E); if (koin) { koin->x = left + 12; koin->y = 0x31; } }
+    }
+    float shop_x, shop_z;
+    if (trader_place(region, &shop_x, &shop_z)) {
+        konquest_map_koin = 0;       /* platinum, like his sign: the treasures are gold */
+        ScreenObj* o = konquest_map_mark(0, shop_x, shop_z, 24, 0x1F);
+        if ((o = konquest_map_mark(0, 0, 0, 18, 0x1E))) { o->x = left + 12; o->y = 0x49; }
+        string_left_xy(MARK_TEXT, 6, "Koin trader", left + 34, 0x4A, 0x1E);
+        konquest_map_koin = 5;
     }
     const Giver* g = giver_of(quest_marked());
     int at = g ? quest_region(g->quest) : 0;

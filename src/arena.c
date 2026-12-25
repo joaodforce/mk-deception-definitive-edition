@@ -668,7 +668,7 @@ static void konquest_lights(void) {
         else if (l->type == 2 && !of_sky && points < 2) { memcpy(s->point_at[points], &l->object->pos.value, 12); s->point_at[points][3] = l->reach; memcpy(s->point_color[points++], color, 12); }
     }
     extern int native_soft_picture(void);
-    air_begin(s); lava_begin(); grass_begin(); s->lantern_count = 0; { extern void waypoints_light(SceneLights*); waypoints_light(s); extern void homes_light(SceneLights*); homes_light(s); } chests_begin(); s->soft = native_soft_picture(); extern int native_soft_shadows(void); s->soft_shadows = native_soft_shadows();
+    air_begin(s); lava_begin(); grass_begin(); s->lantern_count = 0; { extern void waypoints_light(SceneLights*); waypoints_light(s); extern void homes_light(SceneLights*); homes_light(s); extern void trader_light(SceneLights*); trader_light(s); } chests_begin(); s->soft = native_soft_picture(); extern int native_soft_shadows(void); s->soft_shadows = native_soft_shadows();
     extern int native_lit_windows(void); extern float konquest_hour(void); s->evening = native_lit_windows() ? konquest_hour() : -1; extern void rain_look(SceneLights*); rain_look(s);
     memcpy(s->scenery_ambient, s->ambient, 16); memcpy(s->scenery_dir, s->dir, sizeof s->dir); memcpy(s->scenery_color, s->color, sizeof s->color);
     memcpy(sky_lights.scenery_ambient, sky.scenery_ambient, 16); memcpy(sky_lights.ambient, sky.scenery_ambient, 16);

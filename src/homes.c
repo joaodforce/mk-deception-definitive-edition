@@ -53,7 +53,7 @@ static const struct Thing { int inside, kind; float wide; /* what he walks into,
     [LANTERN] = {0, 56, 0}, [PLANT] = {0, 86, 0.35f}, [TWIGS] = {0, 12, 0}, [WASHING] = {0, 45, 0}, [TABLE] = {0, 44, 0.6f}, [STOOL] = {1, 22, 0.3f},
 };
 typedef struct Spot { int thing; float x, z, turn, size, y, narrow; } Spot;       /* size, narrow: 0 stands for 1. From the middle of the room; the camera looks towards -x, or from a corner in the large room */
-#define LAYOUTS 4
+#define LAYOUTS 5        /* the last is the trader's */
 static const Spot layouts[3][LAYOUTS][SPOTS] = {
 #include "homes.inc"
 };
@@ -68,7 +68,8 @@ static MkPtr* hits;
 static KonquestNpcData* at_home;
 
 static MkObj* alive(int i) { return models[i].object && models[i].object->hdr.instance == models[i].instance ? models[i].object : 0; }
-int homes_on(void) { return !getenv("MKD_BARE"); }
+int homes_on(void) { return !(game_settings.more & MORE_BARE_HOMES); }
+extern void trader_enter(KonquestNpcData* who, const Vec* table);
 
 static void in_places(MkObj* o, int count) {
     for (MkPtr* p = o->sobj_list; p; p = p->next) { PebbleData* d = create_pebble_userdata((MkSobj*)p->hdr, count, 0); if (d) d->count = 0; }
@@ -79,6 +80,7 @@ void homes_load(void) {
         char name[64];
         for (int i = 0; i < 7; i++) { snprintf(name, sizeof name, "kon_%s_obj.sec", realms[i]); tell_all(strdup(name), "OBJECTS"); snprintf(name, sizeof name, "kon_%s_int.sec", realms[i]); tell_all(strdup(name), "BACKGROUND"); }
     }
+    trader_load();
     memset(models, 0, sizeof models); lamp_count = 0; hits = 0; at_home = 0;
     if (konquest_pdata->region_index != 1) return;
     extern MkFileInfo sec_kon_earthrealm_1_obj, sec_kon_earthrealm_1_int;
@@ -114,17 +116,17 @@ static void put(MkObj* o, int n, const Vec* at, float turn, float wide, float hi
 static void none(MkObj* o) {
     for (MkPtr* p = o->sobj_list; p; p = p->next) { MkSobj* s = (MkSobj*)p->hdr; PebbleData* d = MK_HDR_LIVE((PebbleData*)s->bound_hdr, s->bound_instance); if (d) d->count = 0; }
 }
+static KonquestNpc* listed(const char* name) {
+    for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) { KonquestNpc* n = (KonquestNpc*)p->hdr; if (p->instance == n->hdr.instance && n->name && !strcmp(n->name, name)) return n; }
+    return 0;
+}
 /* The villager of that name while he is at home: from a little after the last thing on his day's list, which sends him home, until the first */
 static KonquestNpc* gone_home(const char* name) {
     float hour = konquest_pdata->time_of_day;
-    for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) {
-        KonquestNpc* n = (KonquestNpc*)p->hdr;
-        if (p->instance != n->hdr.instance || !n->name || strcmp(n->name, name)) continue;
-        KonquestTimedEvent* e = AT(n->data->timed_events);
-        int last = e ? get_row_count_for_table_by_pointer(konquest_pdata->script_owner, e) - 1 : 0;
-        return last > 0 && (hour < e[0].time.hour + e[0].time.minute / 60.0f || hour > e[last].time.hour + e[last].time.minute / 60.0f + 0.2f) ? n : 0;
-    }
-    return 0;
+    KonquestNpc* n = listed(name);
+    KonquestTimedEvent* e = n ? AT(n->data->timed_events) : 0;
+    int last = e ? get_row_count_for_table_by_pointer(konquest_pdata->script_owner, e) - 1 : 0;
+    return last > 0 && (hour < e[0].time.hour + e[0].time.minute / 60.0f || hour > e[last].time.hour + e[last].time.minute / 60.0f + 0.2f) ? n : 0;
 }
 
 /* Something of the game's stands there: a koin, a chest, a person */
@@ -138,12 +140,13 @@ void homes_enter(const HomeRoom* r) {
     const struct House* h = 0;
     Vec middle = konquest_pdata->fallback_tile_position;
     homes_leave();
-    if (!homes_on() || konquest_pdata->region_index != 1 || room < 0) return;
+    int shop = trader_lives(r->building);
+    if ((!homes_on() && !shop) || konquest_pdata->region_index != 1 || room < 0) return;
     for (unsigned i = 0; i < sizeof houses / sizeof *houses; i++) if (houses[i].building == r->building && houses[i].door == r->door) h = &houses[i];
     if (getenv("MKD_HOUSES")) printf("home %d door %d %s: %s\n", r->building, r->door, r->room, h ? h->who ? h->who : "nobody" : "not listed");
     if (h == 0) return;
     for (int i = 0; i < SPOTS; i++) {
-        const Spot* s = &layouts[room][h->layout][i];
+        const Spot* s = &layouts[room][shop ? LAYOUTS - 1 : h->layout][i];
         const struct Thing* t = &things[s->thing];
         MkObj* o = alive(s->thing);
         float size = s->size ? s->size : 1;
@@ -158,7 +161,7 @@ void homes_enter(const HomeRoom* r) {
         CollisionObj* c = add_shape_to_global_collision_list(&shape, 0x80000000);
         if (c) mk_insert(&c->hdr, &hits);
     }
-    KonquestNpc* villager = h->who ? gone_home(h->who) : 0;
+    KonquestNpc* villager = shop ? listed("npc_vender3") : h->who ? gone_home(h->who) : 0;
     KonquestTimedEvent* e = villager ? AT(villager->data->timed_events) : 0;
     if (e == 0) return;
     /* A copy of the villager: the one outdoors has gone home. The last thing on his day's list says how he answers. */
@@ -168,15 +171,18 @@ void homes_enter(const HomeRoom* r) {
     *at_home = *villager->data;
     POINT(at_home->timed_events, 0);
     at_home->position.x = middle.x + stand[room][0]; at_home->position.y = middle.y; at_home->position.z = middle.z + stand[room][1]; at_home->angle_y = stand[room][2];
-    at_home->events[3].script_function = e[events - 1].event_slot_3_script;
+    at_home->events[3].script_function = shop ? 0 : e[events - 1].event_slot_3_script;
+    if (shop) { at_home->position.x = middle.x - 1.25f; at_home->position.z = middle.z - 1.0f; at_home->angle_y = 1.5707963f; }
     add_npc(at_home);
     KonquestNpc* n = find_npc_by_data(at_home);
     if (n) { n->flags_1D_bit6 = 1; n->data_table_index = RESIDENT; n->name = "resident"; }
+    if (shop) { Vec table = {middle.x, middle.y + 0.92f, middle.z - 1.0f}; trader_enter(at_home, &table); }
     if (getenv("MKD_HOUSES")) printf("resident %s: %d, answers with %u, hour %.2f\n", h->who, n != 0, at_home->events[3].script_function, konquest_pdata->time_of_day);
 }
 
 void homes_talk(void) { extern void npc_signal_event(KonquestNpc*, int); KonquestNpc* n = at_home ? find_npc_by_data(at_home) : 0; if (n) npc_signal_event(n, 3); }        /* a test */
 void homes_leave(void) {
+    trader_leave();
     for (int i = 0; i < THINGS; i++) if (alive(i)) none(alive(i));
     lamp_count = 0;
     if (hits) { destroy_list(&hits); hits = 0; }

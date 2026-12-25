@@ -20,7 +20,7 @@ extern int pause_player, mode_of_play;
 
 enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
 enum { LIST = -1, KOMBAT, KONQUEST, AUDIO, VIDEO };       /* also their places in rows[] */
-enum { BLACKS = 12, CRT, FILTER, HDR, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, ROWS, ROW = 22, TOP = 121, WIDE = 330 };
+enum { BLACKS = 12, CRT, FILTER, HDR, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, ROWS, ROW = 22, TOP = 121, WIDE = 330 };
 static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     {"KOMBAT", LIST, TOPIC, KOMBAT}, {"KONQUEST", LIST, TOPIC, KONQUEST}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
     {"BLOOD LEVEL", KOMBAT, BLOOD}, {"DARK FATALITIES", KOMBAT, RULE},
@@ -28,7 +28,7 @@ static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     [BLACKS] = {"DEEP BLACKS", VIDEO, SWITCH}, [CRT] = {"CRT LOOK", VIDEO, STEPS}, [FILTER] = {"TEXTURE FILTER", VIDEO, SWITCH}, [HDR] = {"HDR", VIDEO, SWITCH},
     [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH},
     [HERO] = {"PLAYABLE SHUJINKO", KONQUEST, SWITCH}, [FIGHTERS] = {"PLAYABLE FIGHTERS", KONQUEST, SWITCH}, [PEOPLE] = {"DETAILED PEOPLE", KONQUEST, SWITCH},
-    [LAMPS] = {"WARM LAMPS", KONQUEST, SWITCH}, [SOFT] = {"SOFT PICTURE", KONQUEST, SWITCH}, [WINDOWS] = {"LIT WINDOWS", KONQUEST, SWITCH}, [AIR] = {"LEAVES AND EMBERS", KONQUEST, SWITCH}, [SHADOWS] = {"SOFT SHADOWS", KONQUEST, SWITCH}, [GRASS] = {"GRASS", KONQUEST, SWITCH}, [WAYLIGHT] = {"WAYPOINT LIGHT", KONQUEST, SWITCH}, [CHESTS] = {"GLOWING CHESTS", KONQUEST, SWITCH}, [WET] = {"WET GROUND", KONQUEST, SWITCH}, [SMOKE_ROW] = {"SMOKE", KONQUEST, SWITCH}, [LAVA] = {"LAVA GLOW", KONQUEST, SWITCH}, [BIRDS] = {"BIRDS AND CRICKETS", KONQUEST, SWITCH}, [STEP_ROW] = {"FOOTPRINTS", KONQUEST, SWITCH}};
+    [LAMPS] = {"WARM LAMPS", KONQUEST, SWITCH}, [SOFT] = {"SOFT PICTURE", KONQUEST, SWITCH}, [WINDOWS] = {"LIT WINDOWS", KONQUEST, SWITCH}, [AIR] = {"LEAVES AND EMBERS", KONQUEST, SWITCH}, [SHADOWS] = {"SOFT SHADOWS", KONQUEST, SWITCH}, [GRASS] = {"GRASS", KONQUEST, SWITCH}, [WAYLIGHT] = {"WAYPOINT LIGHT", KONQUEST, SWITCH}, [CHESTS] = {"GLOWING CHESTS", KONQUEST, SWITCH}, [WET] = {"WET GROUND", KONQUEST, SWITCH}, [SMOKE_ROW] = {"SMOKE", KONQUEST, SWITCH}, [LAVA] = {"LAVA GLOW", KONQUEST, SWITCH}, [BIRDS] = {"BIRDS AND CRICKETS", KONQUEST, SWITCH}, [STEP_ROW] = {"FOOTPRINTS", KONQUEST, SWITCH}, [HOMES] = {"LIVED-IN HOMES", KONQUEST, SWITCH}, [TRADER] = {"KOIN TRADER", KONQUEST, SWITCH}};
 static int open, topic, row, closing, changed, repeat;
 static unsigned int before;
 
@@ -57,6 +57,8 @@ static int value(int r) {
     case WAYPOINTS: return !(game_settings.extras & EXTRA_NO_WAYPOINTS);
     case TREASURE: return !(game_settings.extras & EXTRA_NO_TREASURE);
     case GATE_ROW: return !(game_settings.extras & EXTRA_NO_GATE);
+    case HOMES: return !(game_settings.more & MORE_BARE_HOMES);
+    case TRADER: return !(game_settings.more & MORE_NO_TRADER);
     case HERO: return !(game_settings.extras & EXTRA_SMALL_HERO);
     case FIGHTERS: return !(game_settings.more & MORE_SMALL_FIGHTERS);
     case PEOPLE: return !(game_settings.extras & EXTRA_PLAIN_PEOPLE);
@@ -93,6 +95,8 @@ static void set(int r, int v) {
     case BLACKS: game_settings.extras = v ? game_settings.extras | EXTRA_DEEP_BLACKS : game_settings.extras & ~EXTRA_DEEP_BLACKS; break;
     case SHADOWS: game_settings.more = v ? game_settings.more & ~MORE_HARD_SHADOWS : game_settings.more | MORE_HARD_SHADOWS; break;
     case FIGHTERS: game_settings.more = v ? game_settings.more & ~MORE_SMALL_FIGHTERS : game_settings.more | MORE_SMALL_FIGHTERS; break;
+    case HOMES: game_settings.more = v ? game_settings.more & ~MORE_BARE_HOMES : game_settings.more | MORE_BARE_HOMES; break;
+    case TRADER: game_settings.more = v ? game_settings.more & ~MORE_NO_TRADER : game_settings.more | MORE_NO_TRADER; break;
     case GRASS: game_settings.more = v ? game_settings.more & ~MORE_SHORT_GRASS : game_settings.more | MORE_SHORT_GRASS; break;
     case WAYLIGHT: game_settings.more = v ? game_settings.more & ~MORE_DARK_WAYPOINTS : game_settings.more | MORE_DARK_WAYPOINTS; break;
     case CHESTS: game_settings.more = v ? game_settings.more & ~MORE_DARK_CHESTS : game_settings.more | MORE_DARK_CHESTS; break;
