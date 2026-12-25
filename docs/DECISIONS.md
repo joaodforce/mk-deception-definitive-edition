@@ -375,7 +375,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -401,6 +401,7 @@ These lines are not in the original:
 | Leaves and Embers | On | [What drifts through the air](#konquest): leaves, fireflies, embers |
 | Soft Shadows | On | [Shadows of people that get softer away from the feet](#konquest) |
 | Grass | On | [Tufts of grass on lawns and meadows](#konquest) |
+| Waypoint Light | On | [Unlocked waypoints light what is around them](#konquest) |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -663,6 +664,7 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - A place grows the same tuft every time. It takes the ground's colour there, and the hour, lamps and haze reach it as they reach the ground, so from afar it melts into the picture.
   - None stand where the picture is not green, or where a path, a stone or a floor lies on the ground.
   - They are worked out anew when the camera has moved 60 cm, in about 2 ms on a MacBook Air. `MKD_GRASS=0` turns them off for tests.
+- **Waypoint light** (`waypoints_light` in `src/waypoints.c`). An unlocked waypoint sheds its realm's colour on ground, walls and people within 7.5 m, weakly by day. It flares for a moment when it is unlocked. It uses the same lights as the lamps, but does not depend on Warm Lamps. `MKD_WAYLIGHT=0` turns it off for tests.
 - **Soft Picture.** The PS2 sent 448 lines, and a television mixed each with its neighbours. The setting does the same in the last step, so the texts get softer as well. `MKD_SOFT=1` turns it on for tests.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
 
