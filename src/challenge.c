@@ -6,6 +6,7 @@
 #include "game/konquest_items.h"
 #include "game/konquest_pdata.h"
 #include "game/plyr_globals.h"
+#include "game/plyrprofile.h"
 #include "game/settings.h"
 #include "platform/display_metrics.h"
 #include "platform/io.h"
@@ -32,7 +33,7 @@ extern int get_konquest_game_mode(void), get_game_state(void), get_monk_age(void
 extern float quest_width(const char* text);
 extern void konquest_map_setup_fight(int, int, int, int, int, int, int, int, const char*), konquest_transition_to_fight(int), konquest_transition_to_might(void);
 
-static OUTLIVES struct { int on, level, who; } dojo;       /* the fight that is on */
+static OUTLIVES struct { int on, level, who; float hour; } dojo;       /* the fight that is on */
 static int near_now, open, closing, row, level;
 static unsigned int before;
 
@@ -58,7 +59,16 @@ static int before_him(void) {
     for (unsigned i = 0; i < sizeof doors / sizeof *doors; i++) if (doors[i].region == konquest_pdata->region_index && there(&doors[i]) && hypotf(hero->pos.value.x - doors[i].x, hero->pos.value.z - doors[i].z) < doors[i].reach) return i;
     return -1;
 }
-void challenge_load(void) { near_now = -1; open = closing = 0; dojo.on = 0; }
+/* For tests, MKD_STORY=1: all that the story remembers, each time Konquest starts. It must be the same after a dojo fight. */
+static void tell_story(void) {
+    extern int get_konq_profile_value(int, int);
+    static const int many[] = {300, 0, 200, 200, 200, 256};
+    unsigned sum = 0; int set = 0;
+    printf("story: passed %d, objective %d, age %d;", konquest_save_data.passed_last_mission, p1_profile_konquest->objective_index, get_monk_age());
+    for (int t = 0; t < 6; t++) for (int i = 0; i < many[t]; i++) { int v = get_konq_profile_value(t, i); sum = sum * 31 + v; set += v != 0; if (t == 5 && v) printf(" lesson %d: %d", i, v); }
+    printf("; %d set, sum %08x\n", set, sum);
+}
+void challenge_load(void) { near_now = -1; open = closing = 0; dojo.on = 0; if (getenv("MKD_STORY")) tell_story(); }
 void challenge_tick(void) {
     char text[48];
     int now = before_him();
@@ -89,7 +99,8 @@ static void go(void) {
     open = 0; closing = 1;
     if (doors[door].kind == MIGHT) { might_from_konquest(things[level].object); konquest_transition_to_might(); return; }
     int age = get_monk_age();
-    dojo.on = 1; dojo.level = level; dojo.who = master();
+    if (getenv("MKD_STORY")) tell_story();
+    dojo.on = 1; dojo.level = level; dojo.who = master(); dojo.hour = konquest_pdata->time_of_day;
     if (getenv("MKD_TRADER")) printf("dojo: %d, %s\n", dojo.who, levels[level].name);
     konquest_map_setup_fight(FREE_FIGHT, age < 2 ? 26 : 25, 0, dojo.who, 0, 1, 9, HALL, 0);
     konquest_transition_to_fight(1);
@@ -107,6 +118,8 @@ void challenge_step(unsigned int held[2]) {
 }
 
 /* ---- in the fight: src/game/konquest_missions.c asks ---- */
+float dojo_hour(void) { return dojo.hour; }
+int dojo_fight(void) { return dojo.on; }
 int dojo_level(int usual) { return dojo.on && usual != 8 ? levels[dojo.level].drone : usual; }
 int dojo_koins(int usual) { return dojo.on ? levels[dojo.level].koins : usual; }
 /* What the lesson says there. 0: nothing, and no window */
