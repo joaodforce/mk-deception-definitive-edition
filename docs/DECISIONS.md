@@ -628,7 +628,6 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - For tests, `MKD_QUESTS=1` prints each page and `2` makes up a state for every quest. `MKD_STAND=x,z,angle` puts Shujinko somewhere, for instance in the way of who gives a quest.
 - **Playable Shujinko** (`src/standins.c`). The boy and the old man are drawn with the model they have in fights. The discs have no such model for his three ages in between; those get the rounder shapes below.
   - The small figure stays what the game moves, and is only not drawn. The full model takes over its joints each tick, and the turn of its head when he looks around, so walking, talking and story scenes are unchanged. Its clothes and hair move by themselves.
-  - Its mouth does not move in conversations, which the small model's does.
   - Meditating speeds up the game's clock. The clothes stay at normal speed then, or hair and robe would fly up.
 - **Detailed people** (`src/smooth.c`, `src/people.c`). Two things for everybody who walks about in Konquest, animals included.
   - Rounder shapes: each triangle becomes nine that follow a curve through the same corners (curved PN triangles), made when a figure is first drawn. Pictures, joints and corners stay. Corners at the same place share one direction, so no gaps open.
