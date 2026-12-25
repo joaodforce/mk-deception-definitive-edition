@@ -287,7 +287,7 @@ static int start_picture(void) {
     if (!p.vertex_shader || !p.fragment_shader) return fail("shaders");
     floor_pipelines[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
     p.vertex_shader = shader("marks_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-    p.fragment_shader = shader("marks_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
+    p.fragment_shader = shader("marks_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
     if (!p.vertex_shader || !p.fragment_shader) return fail("shaders");
     ground_pipelines[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
     return floor_pipelines[hdr] && ground_pipelines[hdr] ? 1 : fail("shadows");
@@ -886,6 +886,7 @@ static int draw_marks(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
 }
 
 /* And on the ground, where nothing stands before it. */
+static struct { float feet[24][4], many[4]; } standing;
 static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const float eye[3], const float vp[4][4]) {
     struct { float vp[4][4], corner[4][4]; } ground;
     SDL_GPUTextureSamplerBinding t = {marks, sampler_for(0x3300)};
@@ -894,6 +895,7 @@ static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const fl
         ground.corner[i][0] = eye[0] + (i & 1 ? 60 : -60); ground.corner[i][1] = 0.02f; ground.corner[i][2] = eye[2] + (i & 2 ? 60 : -60); ground.corner[i][3] = 1;
     }
     glare(pass, 0);
+    SDL_PushGPUFragmentUniformData(c, 0, &standing, sizeof standing);
     SDL_BindGPUGraphicsPipeline(pass, ground_pipelines[hdr]);
     SDL_PushGPUVertexUniformData(c, 0, &ground, sizeof ground);
     SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
@@ -905,6 +907,10 @@ static void draw_shadow(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const 
     struct { float vp[4][4], corner[4][4]; } floor;
     const float (*axis)[4] = lights->shadow_axes;
     float settings[4] = {lights->shadow_strength, 0, 0, 0};
+    if (lights->soft_shadows) {
+        float up = lights->shadow_floor - model->world[3][1];
+        settings[1] = 0.5f + 0.5f * up * axis[0][1] / SHADOW_REACH; settings[2] = 0.5f - 0.5f * up * axis[1][1] / SHADOW_REACH; settings[3] = 0.5f / SHADOW_REACH;
+    }
     SDL_GPUTextureSamplerBinding t = {map, sampler_for(0x3300)};
     memcpy(floor.vp, vp, sizeof floor.vp);
     for (int i = 0; i < 4; i++) {
@@ -1303,7 +1309,9 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
         }
         if (i == n) break;
         if (sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) while (laid < shadows) { draw_shadow(c, pass, casters[laid], lights, shadow_maps[laid], vp); laid++; }
-        if (marked_ground && sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) { lay_marks(c, pass, lights->eye_from, vp); marked_ground = 0; }
+        if (marked_ground && sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) { standing.many[0] = 0;
+            for (int k = 0; k < count && lights->soft_shadows; k++) if (models[k]->flat_shadow && !models[k]->hidden && standing.many[0] < 24) memcpy(standing.feet[(int)standing.many[0]++], models[k]->feet, 12);
+            lay_marks(c, pass, lights->eye_from, vp); marked_ground = 0; }
         (sorted[i].model->scenery ? draw_scenery : draw_fighter)(c, pass, sorted[i].model, sorted[i].model->lights ? sorted[i].model->lights : lights, vp);
     }
     draw_sprites(c, pass, 0, vp);

@@ -41,7 +41,7 @@ typedef struct SceneLights {
     float scenery_ambient[4], back[4], near_clip, far_clip;
     float point_at[2][4], point_color[2][4];    /* glows from hits and projectiles: w of the place is how far they reach, 0 for none */
     float lamp_at[4], lamp_color[4];        /* a lamp that hangs in the arena and shines on the scenery alone, kept as those are */
-    float lantern[128][4], lantern_color[128][4]; int lantern_count, soft; float evening;      /* evening: 0 to 24 while windows are lit, or -1 */      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
+    float lantern[128][4], lantern_color[128][4]; int lantern_count, soft, soft_shadows; float evening;      /* evening: 0 to 24 while windows are lit, or -1 */      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
     float shadow_axes[3][4], shadow_strength, shadow_floor;
@@ -67,6 +67,7 @@ typedef struct SceneModel {
     float (*copies)[4][4];
     float limb_worlds[15][4][4];    /* where the limbs that came off are */
     unsigned int limbs_off;         /* one bit for each */
+    float feet[3];                  /* of whom it is the shadow */
     int flat_shadow;                /* not seen itself: one of Konquest's people pressed flat, to darken the ground */
     int casts_shadow;               /* on the floor, from around the model's own place */
     float opening[4], seen_from[4]; /* seen only through an opening in a wall: from x, to x, the wall's z, 1 if so; and the camera's place */

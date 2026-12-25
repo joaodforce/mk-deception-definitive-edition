@@ -375,7 +375,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -399,6 +399,7 @@ These lines are not in the original:
 | Soft Picture | Off | [A picture as soft as a PS2 on a television](#konquest), in Konquest only |
 | Lit Windows | On | [Windows with light behind them in the evening](#konquest). Off is the original's |
 | Leaves and Embers | On | [What drifts through the air](#konquest): leaves, fireflies, embers |
+| Soft Shadows | On | [Shadows of people that get softer away from the feet](#konquest) |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -656,6 +657,7 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - They are few and small on purpose. They hide behind what is in front of them, and there are none inside houses or while the game is paused.
   - Where each one is follows from the time alone, so nothing is kept and the game's own chance is not touched. Their two pictures are made by the program.
   - Drawing them and the lit windows made no measurable difference at 1920 by 1080 on a MacBook Air. An Apple TV was not measured. `MKD_AIR=0` turns them off for tests, and `MKD_AIR_SAY=1` prints the trees and fires around.
+- **Soft shadows** (`marks_fragment` and `floor_fragment`). The original's shadows are sharp and equally dark all over. They keep their shape and place, but blur and fade a little the farther they are from the feet, up to 16 cm at 2 m. `MKD_SHADOWS=0` turns this off for tests. Fights keep the shadows they had.
 - **Soft Picture.** The PS2 sent 448 lines, and a television mixed each with its neighbours. The setting does the same in the last step, so the texts get softer as well. `MKD_SOFT=1` turns it on for tests.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
 

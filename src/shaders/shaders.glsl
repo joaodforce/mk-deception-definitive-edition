@@ -281,7 +281,8 @@ void main() { result = vec4(1); }
 layout(set = 1, binding = 0) uniform Floor { mat4 vp; vec4 corner[4]; } f;
 #endif
 #ifdef marks_vertex         // Direct3D refuses a pair where the first gives something that the second never reads, so marks_fragment has its own
-void main() { gl_Position = f.vp * vec4(f.corner[gl_VertexIndex].xyz, 1); }
+layout(location = 0) out vec3 at;
+void main() { at = f.corner[gl_VertexIndex].xyz; gl_Position = f.vp * vec4(at, 1); }
 #endif
 #ifdef floor_vertex
 layout(location = 0) out vec2 uv;
@@ -289,7 +290,9 @@ void main() { gl_Position = f.vp * vec4(f.corner[gl_VertexIndex].xyz, 1); uv = v
 #endif
 #if defined(floor_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment)
 layout(set = 2, binding = 0) uniform sampler2D picture;
-#ifndef marks_fragment
+#ifdef marks_fragment
+layout(location = 0) in vec3 at;
+#else
 layout(location = 0) in vec2 uv;
 #endif
 layout(location = 0) out vec4 result;
@@ -297,11 +300,37 @@ layout(location = 0) out vec4 result;
 #if defined(floor_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)
 layout(set = 3, binding = 0) uniform Level { vec4 level, room, square, tube, soft; };
 #endif
+// a shadow is sharp at the feet, and softer and lighter the farther what casts it is from the ground. Twenty places in a spiral.
+#if defined(floor_fragment) || defined(marks_fragment)
+vec2 place(int i) { float a = 2.39996 * float(i); return vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 20.0); }
+#endif
 #ifdef floor_fragment
-void main() { result = vec4(0, 0, 0, level.x * texture(picture, uv).r); }
+void main() {
+    float dark = texture(picture, uv).r;
+    if (level.w > 0) {      // level.yz: the feet; level.w: how many of the picture's widths a metre is
+        float far = min(distance(uv, level.yz) / level.w, 2.0), wide = (0.01 + 0.075 * far) * level.w; dark = 0;
+        for (int i = 0; i < 20; i++) dark += textureLod(picture, uv + place(i) * wide, 0).r / 20.0;
+        dark *= 1.0 - 0.22 * far;
+    }
+    result = vec4(0, 0, 0, level.x * dark);
+}
 #endif
 #ifdef marks_fragment       // shadows drawn beforehand as the camera sees them
-void main() { result = vec4(0, 0, 0, texelFetch(picture, ivec2(gl_FragCoord.xy), 0).r); }
+layout(set = 3, binding = 0) uniform Feet { vec4 feet[24]; vec4 many; };
+void main() {
+    float dark = texelFetch(picture, ivec2(gl_FragCoord.xy), 0).r, far = 100;
+    vec2 x = dFdx(at.xz), y = dFdy(at.xz); float whole = x.x * y.y - x.y * y.x;
+    for (int i = 0; i < int(many.x); i++) far = min(far, distance(at.xz, feet[i].xz));
+    if (far < 5 && abs(whole) > 1e-9) {
+        vec2 size = vec2(textureSize(picture, 0)); float up = min(far, 2.0), wide = 0.01 + 0.075 * up; dark = 0;
+        for (int i = 0; i < 20; i++) {
+            vec2 p = place(i) * wide, dots = vec2(p.x * y.y - p.y * y.x, p.y * x.x - p.x * x.y) / whole;       // so many metres on the ground are so many dots
+            dark += textureLod(picture, (gl_FragCoord.xy + dots) / size, 0).r / 20.0;
+        }
+        dark *= 1.0 - 0.22 * up;
+    }
+    result = vec4(0, 0, 0, dark);
+}
 #endif
 #ifdef soft_vertex          // a triangle over the whole picture
 layout(location = 0) out vec2 uv;

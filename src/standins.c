@@ -50,6 +50,7 @@ int native_people_look(void) { return getenv("MKD_LOOK_AT") ? said_so("MKD_LOOK_
 int native_warm_lamps(void) { return getenv("MKD_LANTERNS") ? said_so("MKD_LANTERNS") : !(game_settings.extras & EXTRA_DARK_LAMPS); }
 int native_lit_windows(void) { return getenv("MKD_WINDOWS") ? said_so("MKD_WINDOWS") : !(game_settings.more & MORE_DARK_WINDOWS); }
 int native_full_air(void) { return getenv("MKD_AIR") ? said_so("MKD_AIR") : !(game_settings.more & MORE_EMPTY_AIR); }
+int native_soft_shadows(void) { return getenv("MKD_SHADOWS") ? said_so("MKD_SHADOWS") : !(game_settings.more & MORE_HARD_SHADOWS); }
 int native_soft_picture(void) { return getenv("MKD_SOFT") ? said_so("MKD_SOFT") : (game_settings.extras & EXTRA_SOFT_PICTURE) != 0; }
 
 int native_replaced(const MkObj* small) {
