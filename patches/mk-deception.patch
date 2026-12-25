@@ -374,7 +374,7 @@ index bec1c03f..992af572 100644
  float p_move_pbars_off_screen(void);
  int adjust_p2_life(float amount);
 diff --git a/include/game/settings.h b/include/game/settings.h
-index c2fcc30e..e8c0175b 100644
+index c2fcc30e..c71bad29 100644
 --- a/include/game/settings.h
 +++ b/include/game/settings.h
 @@ -20,9 +20,9 @@ typedef struct GameSettings {
@@ -396,7 +396,7 @@ index c2fcc30e..e8c0175b 100644
  
 +enum { EXTRA_SKIP_LOADING = 1, EXTRA_PLAIN_TOWER = 2, EXTRA_DEEP_BLACKS = 4, EXTRA_PUZZLE_BEHIND = 32, EXTRA_NO_SHELF = 64, EXTRA_HDR = 128, EXTRA_NO_WAYPOINTS = 256, EXTRA_HDR_SETUP = 127 << 9 /* src/hdrsetup.c */, EXTRA_CRT = 63 << 16, EXTRA_CRT_OFF = 1 << 16 /* from before it had steps */, EXTRA_CRT_STEP = 1 << 18 /* times the step + 1 */, EXTRA_RANDOM_TOWER = 1 << 22, EXTRA_NO_TREASURE = 1 << 24, EXTRA_NO_GATE = 1 << 25, EXTRA_PLAIN_CHESS = 1 << 26, EXTRA_SMALL_HERO = 1 << 27, EXTRA_PLAIN_PEOPLE = 1 << 28, EXTRA_DARK_LAMPS = 1 << 29, EXTRA_SOFT_PICTURE = 1 << 30, EXTRA_FILTER = 8 | 16, EXTRA_FILTER_ON = 8, EXTRA_FILTER_OFF = 8 | 16 };      /* no choice of filter yet: as is best for the device */
 +
-+enum { MORE_DARK_WINDOWS = 1 << 8, MORE_EMPTY_AIR = 1 << 9, MORE_HARD_SHADOWS = 1 << 10, MORE_SHORT_GRASS = 1 << 11, MORE_DARK_WAYPOINTS = 1 << 12, MORE_DARK_CHESTS = 1 << 13, MORE_DRY_GROUND = 1 << 14, MORE_NO_SMOKE = 1 << 15, MORE_DULL_LAVA = 1 << 16, MORE_NO_BIRDS = 1 << 17, MORE_NO_STEPS = 1 << 18 };
++enum { MORE_DARK_WINDOWS = 1 << 8, MORE_EMPTY_AIR = 1 << 9, MORE_HARD_SHADOWS = 1 << 10, MORE_SHORT_GRASS = 1 << 11, MORE_DARK_WAYPOINTS = 1 << 12, MORE_DARK_CHESTS = 1 << 13, MORE_DRY_GROUND = 1 << 14, MORE_NO_SMOKE = 1 << 15, MORE_DULL_LAVA = 1 << 16, MORE_NO_BIRDS = 1 << 17, MORE_NO_STEPS = 1 << 18, MORE_SMALL_FIGHTERS = 1 << 19 };
 +
  extern GameSettings game_settings;
  
@@ -5482,7 +5482,7 @@ index 6179fb63..ef632888 100644
      return result;
  }
 diff --git a/src/game/konquest_missions.c b/src/game/konquest_missions.c
-index e5af6c5e..4714e3b1 100644
+index e5af6c5e..70c0af81 100644
 --- a/src/game/konquest_missions.c
 +++ b/src/game/konquest_missions.c
 @@ -4,6 +4,7 @@
@@ -5605,7 +5605,25 @@ index e5af6c5e..4714e3b1 100644
  int text_window_state;
  
  static void enable_lip_synch_anim(void);
-@@ -967,6 +994,10 @@ void trial_round_init(void) {
+@@ -428,10 +455,17 @@ MkObj* trial_get_monk(void) {
+     return MK_HDR_LIVE(state->monk, state->monk_instance);
+ }
+ 
++#ifdef MKD_NATIVE
++extern int native_konquest_opponent(int who, int* flags);        /* src/standins.c */
++#endif
++
+ void konquest_map_setup_fight(
+     int mission, int pair_a_low, int pair_a_high,
+     int pair_b_low, int pair_b_high, int value_a, int value_b,
+     int background_root, const char* fight_name) {
++#ifdef MKD_NATIVE
++    pair_b_low = native_konquest_opponent(pair_b_low, &pair_b_high);
++#endif
+     konquest_save_data.player_a =
+         pair_a_low | (pair_a_high << 16);
+     konquest_save_data.player_b =
+@@ -967,6 +1001,10 @@ void trial_round_init(void) {
      if (mission_state->display_flags & 4) {
          turn_controllers_on();
          mission_state->display_flags &= ~4;
@@ -5616,7 +5634,7 @@ index e5af6c5e..4714e3b1 100644
          memset(
              &mission_state->required_sequences, 0,
              sizeof(mission_state->required_sequences));
-@@ -1073,16 +1104,16 @@ static float successful_trial_drone_wrapup(void) {
+@@ -1073,16 +1111,16 @@ static float successful_trial_drone_wrapup(void) {
      float animation_duration;
  
      if (wrapup != 0) {
@@ -5637,7 +5655,7 @@ index e5af6c5e..4714e3b1 100644
      post_sound_delay = entry->post_sound_delay;
  
      set_ani_speed(1.0f);
-@@ -1152,16 +1183,16 @@ static float failed_trial_drone_wrapup(void) {
+@@ -1152,16 +1190,16 @@ static float failed_trial_drone_wrapup(void) {
      float animation_duration;
  
      if (wrapup != 0) {
@@ -5658,7 +5676,7 @@ index e5af6c5e..4714e3b1 100644
      post_sound_delay = 0.0f;
  
      set_ani_speed(1.0f);
-@@ -1364,6 +1395,9 @@ int trial_end_round(void) {
+@@ -1364,6 +1402,9 @@ int trial_end_round(void) {
  
      if (drone_rounds >= drone_round_limit) {
          turn_controllers_on();
@@ -5668,7 +5686,7 @@ index e5af6c5e..4714e3b1 100644
          retry = trial_do_failure();
          turn_controllers_off();
          if (retry != 0) {
-@@ -1734,6 +1768,9 @@ int trial_check_state(void) {
+@@ -1734,6 +1775,9 @@ int trial_check_state(void) {
          complete = state->combo.complete;
          break;
      }
@@ -5678,7 +5696,7 @@ index e5af6c5e..4714e3b1 100644
      if (mission_state->field_2E8 != 2) {
          if (complete) {
              result = 2;
-@@ -2526,7 +2563,7 @@ void trial_show_spoken_text_window(
+@@ -2526,7 +2570,7 @@ void trial_show_spoken_text_window(
      MslSoundHandle voice = 0;
  
      if (sound >= 0) {
@@ -5687,7 +5705,17 @@ index e5af6c5e..4714e3b1 100644
      }
      trial_show_text_window(string_id, x, y, scale, style, flags);
      if (voice != 0) {
-@@ -2708,6 +2745,9 @@ float p_show_text_window(void) {
+@@ -2668,6 +2712,9 @@ void trial_set_next_mission(
+     int mission, int pair_a_low, int pair_a_high,
+     int pair_b_low, int pair_b_high, int value_a, int value_b,
+     int background_root) {
++#ifdef MKD_NATIVE
++    pair_b_low = native_konquest_opponent(pair_b_low, &pair_b_high);
++#endif
+     konquest_save_data.player_a =
+         pair_a_low | (pair_a_high << 16);
+     konquest_save_data.player_b =
+@@ -2708,6 +2755,9 @@ float p_show_text_window(void) {
          _mkproc_sleep_ticks = 1.0f;
          aproc->vtbl->sleep();
          if (mcard_msg_active == 0) {
@@ -5697,7 +5725,7 @@ index e5af6c5e..4714e3b1 100644
              if (((window->prompt_flags & 1) ||
                   (window->prompt_flags & 4)) &&
                  check_switch_edge(window->controller_port, 6)) {
-@@ -3238,7 +3278,7 @@ void trial_restart_round(void) {
+@@ -3238,7 +3288,7 @@ void trial_restart_round(void) {
      start_constrain_proc();
      skip_camera_intro();
      stop_tunes();
@@ -5706,7 +5734,7 @@ index e5af6c5e..4714e3b1 100644
          g_game_info.section->music_id_round_0_1);
      set_camera_destination(&camera_obj->pos.value);
      set_camera_target_angle(&camera_obj->ang);
-@@ -3301,7 +3341,7 @@ void play_background_music(int sound) {
+@@ -3301,7 +3351,7 @@ void play_background_music(int sound) {
          if (bgnd_music_ptr1 != 0) {
              snd_stop(bgnd_music_ptr1);
          }
@@ -5715,7 +5743,7 @@ index e5af6c5e..4714e3b1 100644
      }
  }
  
-@@ -3328,7 +3368,7 @@ void trial_start_tunes(void) {
+@@ -3328,7 +3378,7 @@ void trial_start_tunes(void) {
              if (bgnd_music_ptr1 != 0) {
                  snd_stop(bgnd_music_ptr1);
              }
@@ -5724,7 +5752,7 @@ index e5af6c5e..4714e3b1 100644
          }
      } else if (trial_show_standard_fight_messages()) {
          if (g_game_info.pselect.round_number == 1) {
-@@ -3339,7 +3379,7 @@ void trial_start_tunes(void) {
+@@ -3339,7 +3389,7 @@ void trial_start_tunes(void) {
                  if (bgnd_music_ptr1 != 0) {
                      snd_stop(bgnd_music_ptr1);
                  }
@@ -5733,7 +5761,7 @@ index e5af6c5e..4714e3b1 100644
              }
          } else {
              music = mission_state->tune_table
-@@ -3348,7 +3388,7 @@ void trial_start_tunes(void) {
+@@ -3348,7 +3398,7 @@ void trial_start_tunes(void) {
                  if (bgnd_music_ptr1 != 0) {
                      snd_stop(bgnd_music_ptr1);
                  }
@@ -5742,7 +5770,7 @@ index e5af6c5e..4714e3b1 100644
              }
          }
      } else if (g_game_info.pselect.round_number == 1) {
-@@ -3359,7 +3399,7 @@ void trial_start_tunes(void) {
+@@ -3359,7 +3409,7 @@ void trial_start_tunes(void) {
              if (bgnd_music_ptr1 != 0) {
                  snd_stop(bgnd_music_ptr1);
              }
@@ -5751,7 +5779,7 @@ index e5af6c5e..4714e3b1 100644
          }
      }
  }
-@@ -3380,7 +3420,7 @@ void trial_end_tunes(void) {
+@@ -3380,7 +3430,7 @@ void trial_end_tunes(void) {
          if (bgnd_music_ptr1 != 0) {
              snd_stop(bgnd_music_ptr1);
          }
@@ -11895,7 +11923,7 @@ index 8375705a..4c91212b 100644
      stop_me();
      set_my_state(0x4204);
 diff --git a/src/game/settings.c b/src/game/settings.c
-index c388376f..755fbedc 100644
+index c388376f..cfe9679a 100644
 --- a/src/game/settings.c
 +++ b/src/game/settings.c
 @@ -1,3 +1,4 @@
@@ -11927,7 +11955,7 @@ index c388376f..755fbedc 100644
 +    static const signed char topics[] = {
 +        TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_KOMBAT,
 +        TOPIC_KOMBAT, TOPIC_KOMBAT, TOPIC_GENERAL, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_BOARDS,
-+        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_GENERAL,
++        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_GENERAL,
 +    };
 +
 +    return line >= 0 && line < (int)sizeof(topics) ? topics[line] : -1;
@@ -11963,7 +11991,7 @@ index c388376f..755fbedc 100644
 +        break;
 +    case TOPIC_KONQUEST:
 +        game_settings.extras &= ~(EXTRA_NO_WAYPOINTS | EXTRA_NO_TREASURE | EXTRA_NO_GATE | EXTRA_SMALL_HERO | EXTRA_PLAIN_PEOPLE | EXTRA_DARK_LAMPS | EXTRA_SOFT_PICTURE);
-+        game_settings.more &= ~(MORE_NO_STEPS | MORE_NO_BIRDS | MORE_DULL_LAVA | MORE_NO_SMOKE | MORE_DRY_GROUND | MORE_DARK_CHESTS | MORE_DARK_WAYPOINTS | MORE_SHORT_GRASS | MORE_HARD_SHADOWS | MORE_DARK_WINDOWS | MORE_EMPTY_AIR);
++        game_settings.more &= ~(MORE_SMALL_FIGHTERS | MORE_NO_STEPS | MORE_NO_BIRDS | MORE_DULL_LAVA | MORE_NO_SMOKE | MORE_DRY_GROUND | MORE_DARK_CHESTS | MORE_DARK_WAYPOINTS | MORE_SHORT_GRASS | MORE_HARD_SHADOWS | MORE_DARK_WINDOWS | MORE_EMPTY_AIR);
 +        break;
 +    case TOPIC_GENERAL:
 +        game_settings.extras &= ~(EXTRA_SKIP_LOADING | EXTRA_NO_SHELF);
@@ -12013,7 +12041,7 @@ index c388376f..755fbedc 100644
  void set_game_option(int option_id, int value) {
      int index;
  
-@@ -118,6 +182,83 @@ void set_game_option(int option_id, int value) {
+@@ -118,6 +182,86 @@ void set_game_option(int option_id, int value) {
              game_settings.blood_level = value;
          }
          break;
@@ -12092,12 +12120,15 @@ index c388376f..755fbedc 100644
 +        set_more(MORE_NO_STEPS, !value);
 +        break;
 +    case 32:
++        set_more(MORE_SMALL_FIGHTERS, !value);
++        break;
++    case 33:
 +        set_extra(EXTRA_NO_SHELF, !value);
 +        break;
      }
  }
  
-@@ -142,6 +283,56 @@ int get_game_option(int option_id) {
+@@ -142,6 +286,58 @@ int get_game_option(int option_id) {
          return game_settings.death_traps;
      case 7:
          return game_settings.blood_level;
@@ -12150,6 +12181,8 @@ index c388376f..755fbedc 100644
 +    case 31:
 +        return (game_settings.more & MORE_NO_STEPS) == 0;
 +    case 32:
++        return (game_settings.more & MORE_SMALL_FIGHTERS) == 0;
++    case 33:
 +        return (game_settings.extras & EXTRA_NO_SHELF) == 0;
      default:
          return 0;
@@ -13727,7 +13760,7 @@ index 4c300202..04ceb8ba 100644
                  first_root = i;
              }
 diff --git a/src/runtime/mk_cmdscript.c b/src/runtime/mk_cmdscript.c
-index 65b3a807..abc15afe 100644
+index 65b3a807..4149fe23 100644
 --- a/src/runtime/mk_cmdscript.c
 +++ b/src/runtime/mk_cmdscript.c
 @@ -1,3 +1,4 @@
@@ -13754,7 +13787,7 @@ index 65b3a807..abc15afe 100644
  };
  
 +#ifdef MKD_NATIVE
-+enum { SCRIPT_SLOT_COUNT = 44 };       /* 24 more for the full models, src/fullmodel.h */
++enum { SCRIPT_SLOT_COUNT = 48 };       /* 28 more for the full models, src/fullmodel.h */
 +#else
  enum { SCRIPT_SLOT_COUNT = 20 };
 +#endif
