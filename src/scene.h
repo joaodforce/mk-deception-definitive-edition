@@ -64,6 +64,7 @@ typedef struct SceneModel {
     float depth_bias;
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
     int grass;                      /* some of it is such ground */
+    int smoke; float smoke_at[3];   /* smoke rises from there: 1 more than its kind in air.c */
     int chest;                      /* 1 a common chest, 2 a golden one */
     int plant; float crown_at[3], crown_wide, crown_high;       /* a tree or bush: 1 more than its kind in air.c, the lowest and middle point of its leaves, and how far they go */
     int lantern; float lantern_at[3];       /* one hangs, stands or burns in it, there: 1 more than its kind */
@@ -107,7 +108,9 @@ SceneModel* grass_model(void);
 
 /* air.c: leaves, fireflies and embers in Konquest */
 int air_plant(const char* picture);
-void air_begin(void);
+void air_begin(const SceneLights* s);
+int air_smokes(const char* picture, float wide, float deep);
+void air_smoke(int kind, const float at[3], const float eye[3]);
 void air_source(int kind, const float at[3], float wide, float high, const float eye[3]);
 void air_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3]);
 void sprites_behind(void);

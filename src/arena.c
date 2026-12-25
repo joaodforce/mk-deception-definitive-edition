@@ -278,6 +278,28 @@ static void find_windows(SceneModel* m, const RpGeometry* g) {
         memcpy(m->materials[k].pane, window_kinds[i].pane, 16); m->materials[k].paned = window_kinds[i].bright;
     }
 }
+/* ---- and what smokes (air.c) ---- */
+static void find_smoke(SceneModel* m, const RpGeometry* g) {
+    for (int k = 0; k < m->mesh->sub_count; k++) {
+        const RwTexture* t = g->matList.materials[m->mesh->subs[k].material]->texture; float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
+        if (!t || !air_smokes(t->name, 1, 1) && !air_smokes(t->name, 9, 9)) continue;
+        for (unsigned v = m->mesh->subs[k].first_index, end = v + m->mesh->subs[k].index_count; v < end; v++) for (int c = 0; c < 3; c++) {
+            float at = m->mesh->vertices[m->mesh->indices[v]].pos[c]; low[c] = fminf(low[c], at); high[c] = fmaxf(high[c], at);
+        }
+        if ((m->smoke = air_smokes(t->name, high[0] - low[0], high[2] - low[2])) == 0) continue;
+        float sum[2] = {0}; int n = 0;       /* from the middle of what is highest */
+        for (unsigned v = m->mesh->subs[k].first_index, end = v + m->mesh->subs[k].index_count; v < end; v++) {
+            const float* at = m->mesh->vertices[m->mesh->indices[v]].pos;
+            if (at[1] > high[1] - 0.04f * (high[1] - low[1])) { sum[0] += at[0]; sum[1] += at[2]; n++; }
+        }
+        m->smoke_at[0] = sum[0] / n; m->smoke_at[1] = high[1] - 0.03f * (high[1] - low[1]); m->smoke_at[2] = sum[1] / n;
+        return;
+    }
+}
+static void smoke_from(const SceneModel* m, const RwMatrix* w) {
+    const float* v = m->smoke_at; float at[3] = {w->right.x * v[0] + w->up.x * v[1] + w->at.x * v[2] + w->pos.x, w->right.y * v[0] + w->up.y * v[1] + w->at.y * v[2] + w->pos.y, w->right.z * v[0] + w->up.z * v[1] + w->at.z * v[2] + w->pos.z};
+    air_smoke(m->smoke, at, scene_lights->eye_from);
+}
 /* ---- and its trees, for what falls from them (air.c) ---- */
 static void find_plant(SceneModel* m, const RpGeometry* g) {
     float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
@@ -328,7 +350,7 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     memset(m, 0, sizeof *m);
     m->mesh = native_mesh(atomic->geometry);
     m->materials = read_materials(atomic->geometry, &m->material_count);
-    if (in_konquest) { find_lantern(m, atomic); find_windows(m, atomic->geometry); find_plant(m, atomic->geometry); for (int k = 0; k < m->material_count; k++) { const RwTexture* t = atomic->geometry->matList.materials[k]->texture; if (t && chest_kind(t->name)) m->chest = chest_kind(t->name); } }
+    if (in_konquest) { find_lantern(m, atomic); find_windows(m, atomic->geometry); find_plant(m, atomic->geometry); find_smoke(m, atomic->geometry); for (int k = 0; k < m->material_count; k++) { const RwTexture* t = atomic->geometry->matList.materials[k]->texture; if (t && chest_kind(t->name)) m->chest = chest_kind(t->name); } }
     m->scenery = 1;
     m->two_sided = 1;   /* PS2 strips have no reliable winding: that console never hides back faces */
     RpSkin* skin = RpSkinGeometryGetSkin(atomic->geometry);
@@ -644,7 +666,7 @@ static void konquest_lights(void) {
         else if (l->type == 2 && !of_sky && points < 2) { memcpy(s->point_at[points], &l->object->pos.value, 12); s->point_at[points][3] = l->reach; memcpy(s->point_color[points++], color, 12); }
     }
     extern int native_soft_picture(void);
-    air_begin(); grass_begin(); s->lantern_count = 0; { extern void waypoints_light(SceneLights*); waypoints_light(s); } chests_begin(); s->soft = native_soft_picture(); extern int native_soft_shadows(void); s->soft_shadows = native_soft_shadows();
+    air_begin(s); grass_begin(); s->lantern_count = 0; { extern void waypoints_light(SceneLights*); waypoints_light(s); } chests_begin(); s->soft = native_soft_picture(); extern int native_soft_shadows(void); s->soft_shadows = native_soft_shadows();
     extern int native_lit_windows(void); extern float konquest_hour(void); s->evening = native_lit_windows() ? konquest_hour() : -1; extern void rain_look(SceneLights*); rain_look(s);
     memcpy(s->scenery_ambient, s->ambient, 16); memcpy(s->scenery_dir, s->dir, sizeof s->dir); memcpy(s->scenery_color, s->color, sizeof s->color);
     memcpy(sky_lights.scenery_ambient, sky.scenery_ambient, 16); memcpy(sky_lights.ambient, sky.scenery_ambient, 16);
@@ -1086,12 +1108,14 @@ void arena_update(const float eye[4][4]) {
                     if (owners[i]->oid == SCREAM_SPARKS && at_the_lens(eye, &at.pos.x) == 0) continue;
                     if (m->lantern) light_lantern(m, &at);
                     if (m->plant) in_the_air(m, &at);
+                    if (m->smoke) smoke_from(m, &at);
                     to_columns(m->copies[m->copy_count++], &at);
                 }
                 if (m->copy_count == 0) m->hidden = 1;
             }
         } else if (m->lantern && !m->hidden) light_lantern(m, RwFrameGetLTM(atomic->object.parent));
         else if (m->plant && !m->hidden) in_the_air(m, RwFrameGetLTM(atomic->object.parent));
+        if (m->smoke && !m->hidden && !m->copy_count) smoke_from(m, RwFrameGetLTM(atomic->object.parent));
         if (m->chest && !m->hidden && s && (s->id_flags & 0xFFF) == 1) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); chest_seen(scene_lights, owners[i], m->chest, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
         extern int native_tall_grass(void);
         if (in_konquest && m->scenery && !m->hidden && !m->sky && !m->copy_count && m->blend_to != 2 && native_tall_grass()) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); grass_add(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }

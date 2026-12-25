@@ -55,6 +55,7 @@ int native_tall_grass(void) { return getenv("MKD_GRASS") ? said_so("MKD_GRASS") 
 int native_waypoint_light(void) { return getenv("MKD_WAYLIGHT") ? said_so("MKD_WAYLIGHT") : !(game_settings.more & MORE_DARK_WAYPOINTS); }
 int native_glowing_chests(void) { return getenv("MKD_CHESTS") ? said_so("MKD_CHESTS") : !(game_settings.more & MORE_DARK_CHESTS); }
 int native_wet_ground(void) { return getenv("MKD_WET_GROUND") ? said_so("MKD_WET_GROUND") : !(game_settings.more & MORE_DRY_GROUND); }
+int native_smoke(void) { return getenv("MKD_SMOKE") ? said_so("MKD_SMOKE") : !(game_settings.more & MORE_NO_SMOKE); }
 int native_soft_picture(void) { return getenv("MKD_SOFT") ? said_so("MKD_SOFT") : (game_settings.extras & EXTRA_SOFT_PICTURE) != 0; }
 
 int native_replaced(const MkObj* small) {
