@@ -258,6 +258,8 @@ What fighters throw is often painted on its corners as well as lit: Sindel's scr
 - Such a model fades before its strength is stopped at full, so it stays strong for longer. An arena's shadows and windows, with the same numbers, are stopped first.
 - One model can stand for several pieces, such as those sparks or the rocks that fall in the Lost Warriors' arena. It is drawn at each of their places.
 
+One thing differs from the original on purpose. The scream goes where Sindel faces, and when the other fighter sidesteps around her meanwhile, the camera swings round and the waves fly at it. The PS2 version then fills the picture with one for a moment. Here a wave fades out before it gets there. Screams seen from the side stay further away than that, and her fatalities are left as they were.
+
 ## Dark scenes without coloured bands
 
 When an arena goes dark for a finishing move, only the first few brightness steps of an 8-bit picture are left. Red, green and blue round to whole steps at different places, so a brown wall broke up into red, green and purple patches. The picture is now drawn with 10 bits per colour, and the last step to 8 bits varies the rounding from dot to dot. No dot moves by more than a few steps out of 255.

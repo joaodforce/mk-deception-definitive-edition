@@ -908,6 +908,19 @@ static int doorway(RpAtomic* a) {
 /* The game took this out of the list of what it draws, or put it back. Konquest keeps the figures of people who are out of sight that way. */
 void arena_put_away(MkObj* o, int away) { for (int i = 0; i < count; i++) if (owners[i] == o) list[i].put_away = away; }
 
+/* Sindel's scream goes where she faces. When the other fighter sidesteps around her meanwhile, the camera swings round with them and the waves,
+   which grow as they fly, come at it: on the PS2 one then covers the picture for a moment. Here they fade before that: 1 is all there, 0 gone.
+   Seen from the side, as usual, they stay further away than this. Her fatality keeps the original's look. */
+enum { SCREAM_SPARKS = 0x6012, SCREAM_WAVE = 0x6013 };
+static float at_the_lens(const float eye[4][4], const float* at) {
+    extern int f_fatality_was_done;
+    float away = 0;
+    if (eye == 0 || f_fatality_was_done) return 1;
+    for (int c = 0; c < 3; c++) away += (at[c] - eye[3][c]) * eye[2][c];
+    away = fminf(fmaxf((away - 1.1f) / 0.7f, 0), 1);
+    return away * away * (3 - 2 * away);
+}
+
 /* Carries what the game's code did to each part over to the renderer. */
 extern MkObj* konquest_hero(void);
 void arena_update(const float eye[4][4]) {
@@ -943,6 +956,7 @@ void arena_update(const float eye[4][4]) {
                     RwMatrix at;
                     if (s->flags.bit09_3 && !p->flags[k].bits.visible) continue;        /* the game has put this one away; without that bit it only notes there which are in view */
                     RwMatrixMultiply(&at, RwFrameGetLTM(atomic->object.parent), &p->pebbles[k].matrix);
+                    if (owners[i]->oid == SCREAM_SPARKS && at_the_lens(eye, &at.pos.x) == 0) continue;
                     to_columns(m->copies[m->copy_count++], &at);
                 }
                 if (m->copy_count == 0) m->hidden = 1;
@@ -1029,6 +1043,7 @@ void arena_update(const float eye[4][4]) {
             int effects = RpMatFXMaterialGetEffects(material);
             RwMatrix *first = 0, *second = 0;
             m->materials[k].color[3] = material->color.alpha / 255.0f;
+            if (owners[i]->oid == SCREAM_WAVE) m->materials[k].color[3] *= at_the_lens(eye, m->world[3]);
             if (material->texture && material->texture->raster) {       /* flames go through a row of pictures */
                 RwRaster* picture = material->texture->raster;
                 m->materials[k].pixels = picture->unk04; m->materials[k].width = picture->unk0C; m->materials[k].height = picture->unk10;
