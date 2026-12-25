@@ -108,6 +108,36 @@ static void follow(Standin* s) {
     update_bone_hierarchy(&full->hdr);
 }
 
+/* His face can move: the disc has poses for the sounds of speech. */
+enum { FACE_SLOT = 0x7E0070 };
+#include "runtime/plyr_pdata.h"
+#include "runtime/anim_transition.h"
+#include "runtime/mk_fileinfo.h"
+float p_animate(void);
+static AnimScript* moves[PLYR_ANI_COUNT + 40]; static AnimPdata* face; static MkObj* face_of; static unsigned int face_life;
+static void give_face(MkObj* full, struct FighterRuntimeData* data, PlyrInfo* wearer) {
+    load_ssf(wearer->flags_14_bits.alternate_costume ? global_player_data[wearer->player_index].alternate_model_files : global_player_data[wearer->player_index].model_files);
+    MkFileInfo* f = find_section_by_name(wearer->flags_14_bits.alternate_costume ? data->alternate_animation_section : data->animation_section);
+    face = 0; face_of = full; face_life = full->hdr.instance;
+    unload_section_slot(FACE_SLOT); memset(moves, 0, sizeof moves);
+    if (f) add_anim_section_async(FACE_SLOT, f, moves, 0, 0);
+    AnimScript** poses = moves + PLYR_ANI_COUNT;
+    if (getenv("MKD_LIPS_SAY")) { printf("face from %s: %p\n", wearer->flags_14_bits.alternate_costume ? data->alternate_animation_section : data->animation_section, (void*)f); for (int i = 0; i < PLYR_ANI_COUNT + 40; i++) if (moves[i]) printf("face %d\n", i - PLYR_ANI_COUNT); }
+    if (!poses[0]) return;
+    MkProc* p = create_mkproc_face_anim(0x5002, p_animate, &face);
+    if (!p) { face = 0; return; }
+    face->obj = full; face->obj_instance = full->hdr.instance;
+    set_anim_script(face, poses[0], 3); face->step = 1; face->transition_step = 0.2f; face->hand_transition = 1;
+}
+static void move_lips(void) {
+    static int last = -1; extern int exec_tick_ctr;
+    if (!face || !getenv("MKD_LIPS")) return;
+    int want = atoi(getenv("MKD_LIPS")); if (want < 0) want = 6 + exec_tick_ctr / -want % 18;
+    if (want == last && face->script == moves[PLYR_ANI_COUNT + want]) return;
+    last = want;
+    if (moves[PLYR_ANI_COUNT + want]) transition_to_anim_script(face, moves[PLYR_ANI_COUNT + want], 3, 0.15f);
+}
+
 static void take_off(Standin* s) {
     MkObj* full = MK_HDR_LIVE(s->full, s->full_life);
     if (full) full->hdr.typed_vtbl->destroy(&full->hdr);
@@ -146,6 +176,7 @@ static void put_on(Standin* s) {
         ClothBone* c = &full->cloth_bones[i];
         if (!c->flags_30_bits.use_ground_y) { c->flags_30_bits.use_ground_y = 1; c->ground_y = 0.03f; }
     }
+    give_face(full, data, wearer);
     s->dressed = 1;
 }
 
@@ -155,7 +186,7 @@ static float p_standin(void) {
     if (small == 0) { take_off(s); return -1; }
     if (!wanted() && s->full) take_off(s);
     if (wanted() && !MK_HDR_LIVE(s->full, s->full_life)) { take_off(s); put_on(s); }
-    if (s->full) { s->full->flags.hidden = small->flags.hidden; follow(s); }
+    if (s->full) { s->full->flags.hidden = small->flags.hidden; move_lips(); follow(s); }
     return 1;
 }
 
