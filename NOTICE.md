@@ -17,6 +17,8 @@ What this repository does contain from others:
 - Two of the shaders in `src/shaders/shaders.glsl` (`enlarge_fragment` and `crisp_fragment`) follow EASU and RCAS from [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR). Copyright (c) 2021 Advanced Micro Devices, Inc., under the MIT licence, whose text is the same as in [LICENSE](LICENSE).
 - `third_party/monocypher/` is [Monocypher](https://monocypher.org), cryptography by Loup Vaillant, under BSD-2-Clause or CC0 1.0.
 - `third_party/miniupnpc/` is the library part of [miniupnpc](https://miniupnp.tuxfamily.org) 2.3.3 by Thomas Bernard, which talks to routers, under BSD-3-Clause.
+- `third_party/stb/` is [stb_truetype](https://github.com/nothings/stb) by Sean Barrett, in the public domain or under MIT.
+- The builder's download also holds LLVM's compiler and linker (Apache 2.0 with LLVM exceptions), Python (PSF licence), SDL (zlib) and decomp-toolkit (MIT or Apache 2.0).
 - `tailnet/` uses [Tailscale](https://github.com/tailscale/tailscale)'s tsnet, under BSD-3-Clause, and the Go modules it needs, listed in `tailnet/go.mod` with their own licences. None of their code is here: the build fetches it.
 - `src/borrowed.c`, and a few short functions elsewhere in `src/`, follow functions in mk-deception.
 

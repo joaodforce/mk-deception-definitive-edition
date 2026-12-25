@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Makes the game on the player's computer with what is in the kit around this file. The builder's window runs it; so can you:
+
+    build.py --work FOLDER --gamecube GAME [--ps2 GAME] [--deadly-alliance GAME] [--armageddon GAME] --make mac=FOLDER
+
+Lines that start with "@" are for the window: "@ 3/7 text" is a step, "@! text" what went wrong, "@= file" what was made."""
+import argparse, glob, json, os, plistlib, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+KIT = os.path.dirname(os.path.abspath(__file__)); GAMES = 'gamecube', 'ps2', 'deadly-alliance', 'armageddon'
+WINDOWS = sys.platform == 'win32'; EXE = '.exe' if WINDOWS else ''; NAME = 'MK Deception'
+TARGETS = {'mac': ('arm64-apple-macos14.0', 'macos', '14.0'), 'ios': ('arm64-apple-ios17.0', 'ios', '17.0'), 'appletv': ('arm64-apple-tvos17.0', 'tvos', '17.0')}
+
+class Trouble(Exception):
+    """What went wrong, in words for the player."""
+def tool(name): return os.path.join(KIT, 'bin', name + EXE)
+def quiet(*c, **k): return subprocess.run([str(x) for x in c], capture_output=True, text=True, errors='replace', **k)
+
+class Build:
+    def __init__(self, a): self.a = a; self.work = os.path.abspath(a.work); self.step = 0; self.drawer = None; self.steps = 2 + 2 * len(a.make)
+    def say(self, text): self.step += 1; print(f'@ {self.step}/{self.steps} {text}', flush=True)
+    def path(self, *p): return os.path.join(self.work, *p)
+
+    def source(self):
+        """Our source as it is in this kit; what was read from the discs stays."""
+        os.makedirs(self.work, exist_ok=True)
+        for n in os.listdir(KIT + '/source'):
+            a, b = os.path.join(KIT, 'source', n), self.path(n)
+            if os.path.isdir(a): shutil.rmtree(b, ignore_errors=True); shutil.copytree(a, b)
+            else: shutil.copy(a, b)
+
+    def discs(self):
+        """Runs setup, unless the same games were read by the same setup before."""
+        games = {g: getattr(self.a, g.replace('-', '_')) for g in GAMES}; games = {g: os.path.abspath(f) for g, f in games.items() if f}
+        def stamp(f): s = os.stat(f); return [f, s.st_size, int(s.st_mtime)]
+        for f in games.values():
+            if not os.path.exists(f): raise Trouble(f'{f} is not there any more.')
+        rules = [open(f, 'rb').read().hex() for f in sorted(glob.glob(self.path('tools', '*.py')) + glob.glob(self.path('patches', '*')) + [self.path('setup.py')])]
+        import hashlib
+        now = json.dumps([hashlib.sha1(''.join(rules).encode()).hexdigest(), {g: stamp(f) for g, f in games.items()}]); mark = self.path('read.json')
+        if os.path.exists(mark) and open(mark).read() == now: return
+        if os.path.exists(mark): os.remove(mark)
+        shutil.rmtree(self.path('data'), ignore_errors=True)
+        free = shutil.disk_usage(self.work).free; packed = [g for g, f in games.items() if f.lower().endswith(('.7z', '.zip'))]
+        need = 1.8 + 1.5 * ('ps2' in games) + max([0] + [1.4 if g == 'gamecube' else 4.4 for g in packed])      # what is made, and the largest image while it is unpacked
+        if free < need * (1 << 30): raise Trouble(f'There is not enough free space: {need:.1f} GB are needed, and {free / (1 << 30):.1f} GB are free.')
+        for d in 'apple-tv', 'ios': os.makedirs(self.path(d), exist_ok=True)
+        p = subprocess.Popen([sys.executable, self.path('setup.py'), *(x for g, f in games.items() for x in ('--' + g, f))], cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace'); last = ''
+        for l in p.stdout:
+            print(l, end='', flush=True)
+            if l.startswith('== '): print('@. ' + l[3:].strip(), flush=True)
+            if l.strip(): last = l.strip()
+        if p.wait():
+            if 'No space left' in last or shutil.disk_usage(self.work).free < 50 << 20: raise Trouble('The disk is full. Make some room and press Build again.')
+            raise Trouble(last[7:] if last.startswith('setup: ') else 'The discs could not be read. The log says more.')
+        with open(mark, 'w') as f: f.write(now)
+
+    def program(self, target):
+        """Compiles the game for one kind of machine and links it with our own files."""
+        triple, plat, low = TARGETS[target]; here = os.path.join(KIT, 'targets', target); disc = 'gamecube' if os.path.exists(self.path('data/gamecube')) else 'ps2'
+        if disc == 'gamecube' and target != 'mac': raise Trouble('The iPhone and Apple TV apps need the PS2 disc too, for now.')
+        out = self.path('obj', target); shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
+        base = ['-target', triple, '-nostdlibinc', '-isystem', KIT + '/include']; jobs = json.load(open(f'{here}/{disc}.json'))
+        def one(j):
+            r = quiet(tool('clang'), *(['--driver-mode=g++'] if j['c++'] else []), *base, *j['flags'], '-w', j['file'], '-o', os.path.join(out, j['to']), cwd=self.work)
+            if r.returncode: print(j['file'], r.stderr[:2000], flush=True)
+            return r.returncode
+        with ThreadPoolExecutor(os.cpu_count() or 4) as pool: failed = sum(map(bool, pool.map(one, jobs)))
+        if failed: raise Trouble(f'{failed} of the game\'s files could not be compiled. The log says more.')
+        for o in glob.glob(f'{here}/{disc}/*.o'): shutil.copy(o, out)
+        env = dict(os.environ, MKD_KIT=KIT, MKD_KNOWN=here + '/system/known.txt', NM=tool('llvm-nm'), OBJDUMP=tool('llvm-objdump'), TARGET=target)
+        r = quiet(sys.executable, self.path('stubs.py'), out, env=env)
+        if r.returncode: print(r.stderr); raise Trouble('The game could not be put together. The log says more.')
+        with open(out + '/stubs.c', 'w') as f: f.write(r.stdout)
+        r = quiet(tool('clang'), *base, '-c', '-w', '-fno-builtin', out + '/stubs.c', '-o', out + '/stubs.o')
+        if not r.returncode:
+            r = quiet(tool('ld64.lld'), '-arch', 'arm64', '-platform_version', plat, low, open(here + '/sdk.txt').read(), '-exported_symbol', '_main', '-adhoc_codesign', '-stack_size', '0x800000', '-rpath', '@executable_path/../Frameworks' if target == 'mac' else '@executable_path/Frameworks',
+                      '-o', out + '/game', *sorted(glob.glob(out + '/*.o')), *glob.glob(here + '/system/*.tbd'), '-F' + here, '-framework', 'SDL3')
+        if r.returncode: print(r.stderr); raise Trouble('The game could not be put together. The log says more.')
+        beside = self.path('obj/Frameworks')       # so that the Mac's program runs here too
+        if target == 'mac':
+            if os.path.lexists(beside): os.remove(beside)
+            os.symlink(here, beside)
+        return out + '/game'
+
+    def info(self, target, more):
+        i = json.load(open(os.path.join(KIT, 'targets', target, 'info.json')))['MKDeception']
+        return dict(i, CFBundleExecutable=NAME, CFBundleIdentifier='local.mkdeception', CFBundleName=NAME, CFBundlePackageType='APPL', CFBundleVersion='1', CFBundleInfoDictionaryVersion='6.0', **more)
+
+    def data_to(self, to):
+        """The game's files: on a Mac's own disk a copy takes no room."""
+        if WINDOWS or quiet('/bin/cp', '-Rc', self.path('data'), to).returncode: shutil.copytree(self.path('data'), to, dirs_exist_ok=True)
+
+    def others(self, app):
+        try:
+            with open(app + '/Contents/Info.plist', 'rb') as f: return plistlib.load(f).get('CFBundleIdentifier') != 'local.mkdeception'
+        except OSError: return False
+
+    def mac(self, folder):
+        self.say('Compiling the game for the Mac'); game = self.on_mac()
+        app = os.path.join(folder, NAME + '.app')
+        if self.others(app): app = os.path.join(folder, NAME + ' (built).app')       # someone's own, signed app stays
+        new = app + '.new'; inside = new + '/Contents'
+        if not quiet('/usr/bin/pgrep', '-f', app + '/Contents/MacOS/').returncode: raise Trouble(f'{NAME} is running. Quit it and press Build again.')
+        shutil.rmtree(new, ignore_errors=True)
+        for d in 'MacOS', 'Resources', 'Frameworks', 'Helpers': os.makedirs(f'{inside}/{d}')
+        shutil.copy(game, f'{inside}/MacOS/{NAME}'); shutil.copytree(KIT + '/targets/mac/SDL3.framework', inside + '/Frameworks/SDL3.framework', symlinks=True); shutil.copy(self.path('icons/mkd.icns'), inside + '/Resources')
+        if os.path.exists(tool('mkdnet')): shutil.copy(tool('mkdnet'), inside + '/Helpers')
+        with open(inside + '/Info.plist', 'wb') as f: plistlib.dump(self.info('mac', {'LSMinimumSystemVersion': '14.0'}), f)
+        self.say('Putting the Mac app together'); self.data_to(inside + '/Resources/data')
+        for f in [inside + '/Frameworks/SDL3.framework', *glob.glob(inside + '/Helpers/*'), new]:
+            r = quiet('/usr/bin/codesign', '-f', '-s', '-', f)
+            if r.returncode: print(r.stderr); raise Trouble('The app could not be finished. The log says more.')
+        shutil.rmtree(app, ignore_errors=True); os.rename(new, app); return app
+
+    def ios(self, folder): return self.phone(folder, 'ios', 'iPhone and iPad', 'iPhoneOS', [1, 2])
+    def appletv(self, folder): return self.phone(folder, 'appletv', 'Apple TV', 'AppleTVOS', [3])
+
+    def phone(self, folder, target, what, system, family):
+        """An unsigned .ipa, which is a zip file: the player signs it with a tool of their choice."""
+        import zipfile
+        self.say(f'Compiling the game for the {what}'); game = self.program(target); here = os.path.join(KIT, 'targets', target); app = 'Payload/MKDeception.app/'
+        info = self.info(target, {'MinimumOSVersion': '17.0', 'CFBundleSupportedPlatforms': [system], 'UIDeviceFamily': family}); info['CFBundleExecutable'] = info['CFBundleName'] = 'MKDeception'; add = {}
+        if target == 'ios':
+            sizes = {'Icon60x60@2x': 120, 'Icon60x60@3x': 180, 'Icon76x76@2x~ipad': 152, 'Icon83.5x83.5@2x~ipad': 167}
+            for n, data in self.icons(sorted(set(sizes.values()))).items(): add.update({f'{k}.png': data for k, v in sizes.items() if v == n})
+            info['CFBundleIcons'] = {'CFBundlePrimaryIcon': {'CFBundleIconFiles': ['Icon60x60']}}; info['CFBundleIcons~ipad'] = {'CFBundlePrimaryIcon': {'CFBundleIconFiles': ['Icon60x60', 'Icon76x76', 'Icon83.5x83.5']}}
+        files = [(game, 'MKDeception')]; made = self.path('data')
+        if target == 'appletv':
+            with open(here + '/icon.plist', 'rb') as f: info.update(plistlib.load(f))
+            files.append((here + '/Assets.car', 'Assets.car')); shelf = 'PlugIns/TopShelf.appex/'; files.append((here + '/TopShelf', shelf + 'TopShelf'))
+            more = json.load(open(here + '/info.json'))['TopShelf']; add[shelf + 'Info.plist'] = plistlib.dumps(dict(more, CFBundleExecutable='TopShelf', CFBundleIdentifier=info['CFBundleIdentifier'] + '.shelf', CFBundleName='TopShelf', CFBundlePackageType='XPC!',
+                CFBundleVersion='1', CFBundleInfoDictionaryVersion='6.0', MinimumOSVersion='17.0', CFBundleSupportedPlatforms=[system], UIDeviceFamily=family), fmt=plistlib.FMT_BINARY)
+            files += [(f, shelf + os.path.basename(f)) for f in self.shelf()]
+        elif glob.glob(self.path('data/da_*.ssf')): self.on_mac()       # its pictures of the arenas
+        add['Info.plist'] = plistlib.dumps(info, fmt=plistlib.FMT_BINARY); add['PkgInfo'] = b'APPL????'
+        self.say(f'Putting the {what} app together')
+        for top, into in ((here + '/SDL3.framework', 'Frameworks/SDL3.framework/'), (made, 'data/')):
+            for r, dirs, names in os.walk(top):
+                dirs[:] = [d for d in dirs if d not in ('Headers', '_CodeSignature')]
+                files += [(os.path.join(r, n), into + os.path.relpath(os.path.join(r, n), top)) for n in names if n != '.DS_Store']
+        ipa = os.path.join(folder, f'{NAME} for {what}, unsigned.ipa'); need = sum(os.path.getsize(f) for f, _ in files); free = shutil.disk_usage(folder).free
+        if free < need + (200 << 20): raise Trouble(f'There is not enough free space for the {what} app: {need / (1 << 30):.1f} GB are needed, and {free / (1 << 30):.1f} GB are free.')
+        with zipfile.ZipFile(ipa + '.part', 'w', zipfile.ZIP_STORED) as z:       # its files hardly get smaller
+            for n, data in add.items(): i = zipfile.ZipInfo(app + n, (2026, 1, 1, 0, 0, 0)); i.external_attr = 0o100644 << 16; z.writestr(i, data)
+            for f, n in files:
+                i = zipfile.ZipInfo(app + n, (2026, 1, 1, 0, 0, 0)); i.external_attr = (0o100755 if os.path.basename(n) in ('MKDeception', 'SDL3', 'TopShelf') else 0o100644) << 16; i.file_size = os.path.getsize(f)
+                with open(f, 'rb') as a, z.open(i, 'w') as b: shutil.copyfileobj(a, b, 1 << 20)
+        os.replace(ipa + '.part', ipa); return ipa
+
+    def icons(self, sizes):
+        sys.path.insert(0, self.path('tools')); import icon
+        video = next(f for f in (self.path('data/movies', n + '.SFD') for n in ('TITLEW', 'TITLEN')) if os.path.exists(f)); return {k[1]: v for k, v in icon.draw(video, [('title', n, n) for n in sizes]).items()}
+
+    def on_mac(self):
+        """The Mac's program, which draws pictures for the others."""
+        if not self.drawer: self.drawer = self.program('mac'); self.pictures(self.drawer)
+        return self.drawer
+
+    def shelf(self):
+        to = self.path('shelf'); game = self.on_mac(); r = quiet(tool('shelf-pictures'), to, env=dict(os.environ, MKD_ROOT=self.work, MKD_GAME=game)); print(r.stdout, r.stderr[-500:])
+        return glob.glob(to + '/*.jpg')
+
+    def pictures(self, game):
+        """Those the game draws itself, for the arena choice; kept with what was read from the discs."""
+        if not glob.glob(self.path('data/da_*.ssf')): return
+        r = quiet(sys.executable, self.path('tools/stage_pictures.py'), game, cwd=self.work); print(r.stdout, r.stderr[-500:])
+
+    def all(self):
+        self.say('Preparing'); self.source(); self.say('Reading your discs'); os.environ['MKD_KIT'] = KIT; self.discs()
+        for m in self.a.make:
+            what, _, folder = m.partition('='); os.makedirs(folder, exist_ok=True); print('@=', getattr(self, what)(os.path.abspath(folder)), flush=True)
+
+def look(file):
+    """Which game a file is. An archive is only told by the names in it: the build opens it."""
+    sys.path.insert(0, KIT + '/source/tools'); sys.path.insert(1, KIT + '/source'); os.environ['MKD_KIT'] = KIT; sys.dont_write_bytecode = True; import discs, setup
+    if os.path.isfile(file) and not file.lower().endswith(discs.IMAGES):
+        listed = quiet('bsdtar' if not WINDOWS else 'tar', '-tf', file); inside = [n for n in listed.stdout.splitlines() if n.lower().endswith(discs.IMAGES)]
+        if listed.returncode or not inside: raise Trouble(f'{os.path.basename(file)} is not a disc image or an archive with one inside.')
+        name = (os.path.basename(file) + ' ' + inside[0]).lower(); cube = 'gamecube' in name or not inside[0].lower().endswith('.iso')
+        return 'deadly-alliance' if 'deadly' in name and not cube else 'armageddon' if 'armageddon' in name and not cube else ('gamecube' if cube else 'ps2') if 'deception' in name else 'archive'
+    try: kind, disc = discs.open_game(file, setup.DTK); discs.check(kind, disc, *setup.needs(kind)); return kind
+    except discs.Problem as e: raise Trouble(str(e)[:1].upper() + str(e)[1:] + '.')
+
+def main():
+    if sys.argv[1:2] == ['--look']:
+        try: print('@?', look(sys.argv[2]), os.path.basename(sys.argv[2]), flush=True); return
+        except Trouble as e: print('@!', e, flush=True); sys.exit(1)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--work', required=True); p.add_argument('--make', action='append', required=True)
+    for g in GAMES: p.add_argument('--' + g, required=g == 'gamecube')
+    try: Build(p.parse_args()).all()
+    except Trouble as e: print('@!', e, flush=True); sys.exit(1)
+    except Exception as e:
+        if getattr(e, 'errno', 0) == 28: print('@! The disk is full. Make some room and press Build again.', flush=True); sys.exit(1)
+        import traceback; traceback.print_exc(); print('@! Something unexpected went wrong. The log says more.', flush=True); sys.exit(1)
+
+if __name__ == '__main__': main()

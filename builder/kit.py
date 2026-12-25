@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Puts together what the builder brings to a player's computer, in builder/out/kit. Only we run this, on a Mac with Xcode or on GitHub.
+
+    builder/kit.py --llvm FOLDER --lld FILE --sdl SDL3.xcframework [--python FOLDER] [--targets mac,ios,appletv]
+
+The kit holds our own files for the machine, already compiled, a compiler and a linker for the rest, and our source. It holds nothing
+from a disc and none of the decompiled game: the player's computer fetches that itself and compiles it (builder/build.py)."""
+import argparse, glob, json, os, re, shutil, subprocess, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT)
+OUT = 'builder/out/kit'
+# name: SDK, name for the linker, target, oldest system, extra flags, frameworks beside SDL, folder in SDL3.xcframework, project
+APPLE = {
+    'mac': ('macosx', 'macos', 'arm64-apple-macos14.0', '14.0', [], [], 'macos-arm64_x86_64', 'mac-app/project.yml'),
+    'ios': ('iphoneos', 'ios', 'arm64-apple-ios17.0', '17.0', ['-DMKD_PHONE=1'], ['Foundation', 'CoreFoundation', 'Metal', 'CoreGraphics', 'CoreText'], 'ios-arm64', 'ios/project.yml'),
+    'appletv': ('appletvos', 'tvos', 'arm64-apple-tvos17.0', '17.0', [], ['Foundation', 'CoreFoundation', 'Security', 'TVServices', 'AVFoundation'], 'tvos-arm64', 'apple-tv/project.yml')}
+OWN_C = '__cxa_atexit memset_pattern4 memset_pattern8 memset_pattern16 bzero __bzero __stack_chk_fail __stack_chk_guard __memcpy_chk __memset_chk __strcpy_chk __sprintf_chk __snprintf_chk __vsnprintf_chk __strcat_chk __strncpy_chk __error dyld_stub_binder sincosf __sincosf_stret __sincos_stret __sincosf __sincos __exp10 __exp10f'
+
+def run(*c, **k): return subprocess.run([str(x) for x in c], check=True, **k)
+def text(*c, **k): return run(*c, capture_output=True, text=True, **k).stdout
+def nm(objects, tool):
+    have, want = set(), set()
+    for l in text(tool, '-g', *objects).splitlines():
+        p = l.split()
+        if len(p) == 2 and p[0] == 'U': want.add(p[1])
+        elif len(p) == 3: have.add(p[2])
+    return have, want - have
+
+def commands(target, disc):
+    """What build.sh would run for the files that need the game."""
+    said = subprocess.run(['./build.sh'], env=dict(os.environ, LIST=disc, TARGET=target, TVSDL='.', IOSSDL='.', MKD_ICLOUD=''), capture_output=True, text=True, check=True).stdout
+    out = []
+    for l in said.splitlines():
+        c = l.rstrip('\0').split('\0')
+        while c and not c[0].endswith(('clang', 'clang++')): c.pop(0)
+        if not c: continue
+        cpp = c[0].endswith('++'); c = [a for a in c[1:] if a != '-g']
+        if '-target' in c: i = c.index('-target'); del c[i:i + 2]
+        out.append({'c++': cpp, 'flags': c[:-2], 'file': c[-2], 'to': c[-1]})
+    if len(out) < 200: sys.exit(f'only {len(out)} files to compile for {target}')
+    return out
+
+def own_objects(target, disc, to, sdl):
+    """Our files that see the machine and not the game, as build.sh compiles them."""
+    sdk, _, triple, _, extra, _, _, _ = APPLE[target]; os.makedirs(to); cc = ['xcrun', '-sdk', sdk, 'clang', '-target', triple, '-c', '-O2', '-fstack-protector-strong', '-ffile-prefix-map=' + ROOT + '=.']
+    hosts = re.search(r'(?m)^HOST=\((.*?)\)', open('build.sh').read())[1].split() + ['src/snapshot.c'] + (['src/touch.c', 'src/touchart.c'] if target == 'ios' else [])
+    jobs = [[*cc, 'third_party/monocypher/monocypher.c', '-o', to + '/monocypher.o']]
+    for f in glob.glob('third_party/miniupnpc/src/*.c'): jobs.append([*cc, '-w', '-DMINIUPNP_STATICLIB', '-DMINIUPNPC_GET_SRC_ADDR', '-Ithird_party/miniupnpc/include', '-Ithird_party/miniupnpc/src', f, '-o', f'{to}/upnp_{os.path.basename(f)[:-2]}.o'])
+    for f in hosts: jobs.append([*cc, '-ffp-contract=off', '-Wall', *sdl, *extra, '-Isrc', '-Ithird_party', '-Ithird_party/miniupnpc/include', '-DMINIUPNP_STATICLIB', f'-DMKD_{disc.upper()}=1', f, '-o', f'{to}/src_{os.path.basename(f)[:-2]}.o'])
+    if target == 'appletv': jobs.append([*cc, '-fobjc-arc', '-Isrc', 'src/topshelf.m', '-o', to + '/src_topshelf.o'])
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(os.cpu_count()) as pool: list(pool.map(lambda j: run(*j, stderr=subprocess.DEVNULL), jobs))
+
+def libraries(target, to, want):
+    """Lists of the system's functions the game may use, by library: the linker needs no more of the system than their names."""
+    sdk, plat, _, _, _, frameworks, _, _ = APPLE[target]; S = text('xcrun', '-sdk', sdk, '--show-sdk-path').strip(); os.makedirs(to); libs = {}
+    c = set(OWN_C.split())
+    for f in glob.glob('builder/include/**/*.h', recursive=True): c |= set(re.findall(r'\b([a-z_]\w*)\s*\(', open(f).read())) | set(re.findall(r'__std\w+p', open(f).read()))
+    want = want | {'_' + n for n in c} | {'dyld_stub_binder', '_objc_msgSend'}
+    for f in [f'{S}/usr/lib/{n}.tbd' for n in ('libSystem', 'libobjc', 'libcompression')] + [f'{S}/System/Library/Frameworks/{x}.framework/{x}.tbd' for x in frameworks]:
+        if target == 'mac' and 'libSystem' not in f: continue
+        for doc in open(f).read().split('--- !tapi-tbd')[1:]:
+            n = re.search(r"install-name:\s*'?([^'\n]+)'?", doc)[1]; n = '/usr/lib/libSystem.B.dylib' if n.startswith('/usr/lib/system/') else n
+            for k, m in re.findall(r'(objc-classes|weak-symbols|symbols):\s*\[([^\]]*)\]', doc):
+                libs.setdefault(n, set()).update(('_OBJC_CLASS_$_' if k == 'objc-classes' else '') + s for s in re.findall(r"[^\s,']+", m))
+    names = set()
+    for n, has in libs.items():
+        mine = sorted((want & has) - names); names |= set(mine)
+        if not mine: continue
+        q = lambda a: ', '.join("'%s'" % x for x in a); cls = [m[14:] for m in mine if m.startswith('_OBJC_CLASS_$_')]
+        with open(f'{to}/{os.path.basename(n)}.tbd', 'w') as f:
+            f.write(f"--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-{plat} ]\ninstall-name: '{n}'\nexports:\n  - targets: [ arm64-{plat} ]\n    symbols: [ {q(m for m in mine if not m.startswith('_OBJC_CLASS'))} ]\n" + (f'    objc-classes: [ {q(cls)} ]\n' if cls else '') + '...\n')
+    with open(to + '/known.txt', 'w') as f: f.write('\n'.join(sorted(names)))
+
+def with_libraries(file, bin):
+    """A program and the libraries from Homebrew or LLVM's own folder that it needs, all next to each other."""
+    todo = [(file, os.path.join(bin, os.path.basename(file)))]; done = {}
+    while todo:
+        a, b = todo.pop(); real = os.path.realpath(a)
+        if b in done: continue
+        shutil.copyfile(real, b); os.chmod(b, 0o755); done[b] = 1; places = [os.path.dirname(real), os.path.join(os.path.dirname(os.path.dirname(real)), 'lib')]
+        for l in text('otool', '-L', real).splitlines()[1:]:
+            n = l.split(' (')[0].strip()
+            if n.startswith(('/usr/lib', '/System')): continue
+            found = n if n.startswith('/') else next((os.path.join(p, os.path.basename(n)) for p in places if os.path.exists(os.path.join(p, os.path.basename(n)))), None)
+            if not found or os.path.basename(n) == os.path.basename(b): continue
+            todo.append((found, os.path.join(bin, os.path.basename(n)))); run('install_name_tool', '-change', n, '@loader_path/' + os.path.basename(n), b, stderr=subprocess.DEVNULL)
+        run('codesign', '-f', '-s', '-', b, stderr=subprocess.DEVNULL)
+
+def apple_tv(here):
+    """What only Xcode can make: the icon, our own plain one as the disc's is not ours to give away, and the program for the shortcuts on the home screen."""
+    run('xcrun', 'actool', 'builder/apple-tv/Assets.xcassets', '--compile', here, '--platform', 'appletvos', '--minimum-deployment-target', '17.0', '--app-icon', 'Icon', '--target-device', 'tv', '--output-partial-info-plist', here + '/icon.plist', stdout=subprocess.DEVNULL)
+    run('xcrun', '-sdk', 'appletvos', 'clang', '-target', 'arm64-apple-tvos17.0', '-O2', '-fobjc-arc', '-fapplication-extension', 'apple-tv/shelf/ContentProvider.m', '-framework', 'Foundation', '-framework', 'TVServices', '-framework', 'Security', '-e', '_NSExtensionMain', '-o', here + '/TopShelf')
+    run('xcrun', 'swiftc', '-O', '-target', 'arm64-apple-macos14.0', '-file-prefix-map', ROOT + '=.', 'apple-tv/shelf/pictures.swift', '-o', OUT + '/bin/shelf-pictures')
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for n in 'llvm', 'lld', 'sdl', 'python', 'dtk', 'mkdnet': p.add_argument('--' + n)
+    p.add_argument('--targets', default='mac'); a = p.parse_args(); targets = a.targets.split(',')
+    if not os.path.exists('game/src'):       # on GitHub: only to know which of its files are compiled and how, none of it goes into the kit
+        sys.path[:0] = [ROOT, ROOT + '/tools']; import setup, sources; sources.fetch(ROOT, setup.SOURCES, print)
+    shutil.rmtree(OUT, ignore_errors=True); bin = OUT + '/bin'; os.makedirs(bin)
+    print('== the compiler'); L = os.path.realpath(a.llvm) + '/'
+    for f in L + 'bin/clang', L + 'bin/llvm-nm', L + 'bin/llvm-objdump', a.lld:
+        with_libraries(f, bin); name = {a.lld: 'ld64.lld'}.get(f, os.path.basename(f))
+        if name != os.path.basename(f): os.rename(os.path.join(bin, os.path.basename(f)), os.path.join(bin, name))
+    version, = glob.glob(L + 'lib/clang/*/include'); to = os.path.join(OUT, 'lib', *version.split('/')[-3:]); os.makedirs(to)
+    for f in 'stddef.h stdarg.h stdint.h stdbool.h float.h limits.h __stddef_*.h __float_*.h __stdarg_*.h arm_neon.h arm_vector_types.h arm_bf16.h'.split():
+        for g in glob.glob(f'{version}/{f}'): shutil.copy(g, to)
+    shutil.copytree('builder/include', OUT + '/include')
+    print('== small tools')
+    run('xcrun', 'clang', '-target', 'arm64-apple-macos14.0', '-O2', '-Wno-four-char-constants', 'tools/gamecube.c', '-o', bin + '/converter')
+    run('xcrun', 'clang', '-target', 'arm64-apple-macos14.0', '-O2', 'tools/icon.c', 'src/movie_file.c', '-o', bin + '/icon')
+    if a.dtk: shutil.copy(a.dtk, bin + '/dtk')
+    if a.mkdnet: shutil.copy(a.mkdnet, bin + '/mkdnet')
+    if a.python: shutil.copytree(a.python, OUT + '/python', symlinks=True)
+    print('== our source')
+    for f in text('git', 'ls-files', '-co', '--exclude-standard', 'src', 'tools', 'patches', 'compat', 'setup.py', 'stubs.py', 'LICENSE', 'NOTICE.md').splitlines():
+        if os.path.exists(f): os.makedirs(os.path.dirname(f'{OUT}/source/{f}') or '.', exist_ok=True); shutil.copy(f, f'{OUT}/source/{f}')
+    shutil.copy('builder/build.py', OUT)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as pool: lists = {(t, d): pool.submit(commands, t, d) for t in targets for d in ('ps2', 'gamecube')}
+    for t in targets:
+        print('== our files for', t); sdk, _, _, _, _, _, slice, project = APPLE[t]; here = f'{OUT}/targets/{t}'; fw = here + '/SDL3.framework'; os.makedirs(here)
+        shutil.copytree(f'{a.sdl}/{slice}/SDL3.framework', fw, symlinks=True)
+        want = set()
+        for disc in 'ps2', 'gamecube':
+            own_objects(t, disc, f'{here}/{disc}', ['-F' + os.path.abspath(here)]); want |= nm(glob.glob(f'{here}/{disc}/*.o'), bin + '/llvm-nm')[1]
+            json.dump(lists[t, disc].result(), open(f'{here}/{disc}.json', 'w'))
+        libraries(t, here + '/system', want)
+        for d in 'Headers', 'Versions/A/Headers', 'CMake':       # only compiling needed them
+            d = f'{fw}/{d}'
+            if os.path.islink(d): os.remove(d)
+            elif os.path.exists(d): shutil.rmtree(d)
+        with open(here + '/sdk.txt', 'w') as f: f.write(text('xcrun', '-sdk', sdk, '--show-sdk-version').strip())
+        if t == 'appletv': apple_tv(here)
+        info = json.loads(text('ruby', '-ryaml', '-rjson', '-e', 'puts JSON.generate(YAML.load_file(ARGV[0]))', project)); json.dump({n: x['info']['properties'] for n, x in info['targets'].items()}, open(here + '/info.json', 'w'))
+    print(text('du', '-sh', OUT).strip())
+
+if __name__ == '__main__': main()

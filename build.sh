@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Compile the game and RenderWare sources, for a Mac or for Windows. For an Apple TV, iPhone or iPad, apple-tv/build.sh and ios/build.sh call this.
 cd ${0:A:h}; DATA=${DATA:-data}; INC=(${=INC:-})
-if [[ -e $DATA/gamecube ]]; then export DISC=MKD_GAMECUBE OBJ=${OBJ:-obj}-gamecube; else export DISC=MKD_PS2 OBJ=${OBJ:-obj}; fi     # whose files setup.py found
+if [[ -e $DATA/gamecube || ${LIST:-} = gamecube ]]; then export DISC=MKD_GAMECUBE OBJ=${OBJ:-obj}-gamecube; else export DISC=MKD_PS2 OBJ=${OBJ:-obj}; fi     # whose files setup.py found
 [[ $OSTYPE = (msys|cygwin)* ]] && TARGET=${TARGET:-windows}
 export TARGET=${TARGET:-mac} CC=${CC:-clang} LIBS OBJDUMP
 if [[ $TARGET = windows ]]; then       # in MSYS2's CLANG64 shell, or from elsewhere with CC for Windows and SDL's MinGW folder in WINSDL
@@ -22,7 +22,7 @@ else SDLFLAGS=$(pkg-config --cflags sdl3); LIBS="$(pkg-config --libs sdl3) -Wl,-
 [[ $TARGET = appletv ]] && LIBS+=" -lcompression"
 if [[ -n ${MKD_ICLOUD:-} ]]; then OBJ+=-icloud; LIBS+=" -framework Foundation -framework CoreFoundation"; ICLOUD=(-DMKD_ICLOUD=1); else ICLOUD=(); fi     # saves are shared through iCloud; the app must be signed for it, see mac-app/
 if [[ -n ${MKD_GAMECENTER:-} ]]; then OBJ+=-gamecenter; LIBS+=" -framework GameKit -framework Foundation"; [[ $TARGET = mac ]] && LIBS+=" -framework AppKit" || LIBS+=" -framework UIKit"; ICLOUD+=(-DMKD_GAMECENTER=1); fi      # friends are invited through Game Center; the app must be signed for it and registered with Apple, see docs/DECISIONS.md
-mkdir -p $OBJ; SAN=${SAN:-}; SDL=$SDLFLAGS
+[[ -n ${LIST:-} ]] && OBJ=tmp/list; mkdir -p $OBJ; SAN=${SAN:-}; SDL=$SDLFLAGS
 SAME=(-ffp-contract=off); for f in sin cos tan atan atan2 asin acos pow; do SAME+=(-D$f=same_$f -D${f}f=same_${f}f); done      # the same numbers on every computer, see src/maths.c
 failed=$OBJ/failed; : > $failed   # a file that fails must not be linked from its old object
 F=(-c -g -O1 $=SAN $SAME -fcommon $WINFLAGS -std=gnu99 -fno-strict-aliasing -fms-extensions -fwrapv -Wno-everything -Wpointer-to-int-cast -Wvoid-pointer-to-int-cast -Wint-to-pointer-cast -Wint-to-void-pointer-cast -Wint-conversion -Wincompatible-pointer-types -Wimplicit-function-declaration -Wshorten-64-to-32 -Wno-error -Werror=fortify-source -ferror-limit=0 -Icompat $INC -Igeninclude/host -Isrc -Igame/include -Igame/extern/gameware/include -Igame/extern/sdk/include -Igeninclude -D$DISC=1 -DGW_RW_VERSION=0x36003 -DGW_PLATFORM_GCN -DVERSION_GQNE5D -DBUILD_VERSION=0 -DNDEBUG=1 -DMKD_NATIVE=1)
@@ -33,6 +33,7 @@ GAME=(game/src/runtime/{mk_proc,mk_pdata,mk_vtbl,mk_anim,mk_obj,mk_plugins,mk_st
 HOST=(src/main.c src/input.c src/haptics.c src/buttons.c src/maths.c src/rewind.c src/net.c src/udp.c src/center.c src/tailnet.c src/door.c src/online.c src/motornet.c src/cursor.c src/renderer.c src/msl.c src/savefile.c src/savesync.c src/cloud.c src/files.c src/movie_file.c src/movies.c src/windows_host.c)   # these see SDL and not the game headers
 SRC=($GW $GAME ${${(f)"$(print -l src/*.c src/*.cpp)"}:|HOST})
 SRC=(${SRC:#src/(snapshot|touch|touchart).c}); HOST+=(src/snapshot.c)
+if [[ -n ${LIST:-} ]]; then for f in $SRC; do ./compile.sh $f $F; done; exit; fi      # only says what to run: builder/kit.py keeps it for players' computers, which have no shell for this
 print -l $SRC | xargs -P 8 -I{} ./compile.sh {} $F
 
 $=CC -c -g -O2 -fstack-protector-strong $=SAN $WINFLAGS third_party/monocypher/monocypher.c -o $OBJ/monocypher.o || echo monocypher >> $failed

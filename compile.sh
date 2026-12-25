@@ -10,4 +10,5 @@ case $DISC:$f in MKD_GAMECUBE:*|*:game/src/game/sound.c|*:game/src/runtime/scrip
   for n in snd_req snd_req_vol snd_req_delay pan_snd_req pan_vol_snd_req pan_vol_pitch_snd_req set_snd_vol random_snd_req random_snd_req_delay pan_vol_pitch_random_snd_req; do set -- "$@" -D$n=source_$n; done;; esac
 CC=${CC:-clang}
 case $f in *.cpp) CC="$(echo "$CC" | sed "s/clang/clang++/") -fwritable-strings -fno-exceptions -fno-rtti -fno-threadsafe-statics -nostdinc++"; n=$#; for a in "$@"; do case $a in -std=*) a=-std=gnu++98;; esac; set -- "$@" "$a"; done; shift $n;; esac
+[ -z "$LIST" ] || { printf '%s\0' $CC "$@" "$f" "$(basename $o).o"; echo; exit; }        # see build.sh
 $CC "$@" $f -o $o.o 2>$o.log || { echo FAIL $f; grep error: $o.log | head -5; echo $f >> ${OBJ:-obj}/failed; }

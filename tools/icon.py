@@ -8,7 +8,8 @@ def draw(video, wanted):
     """The pictures of tools/icon.c as PNG files, by kind and size."""
     with tempfile.TemporaryDirectory(prefix='.setup-', dir=ROOT) as folder:
         tool, raw = os.path.join(folder, 'icon.exe'), os.path.join(folder, 'pictures')
-        subprocess.run(['clang', '-O2', '-D_USE_MATH_DEFINES', 'tools/icon.c', 'src/movie_file.c', '-o', tool, *([] if os.name == 'nt' else ['-lm'])], cwd=ROOT, check=True)
+        if os.environ.get('MKD_KIT'): tool = os.path.join(os.environ['MKD_KIT'], 'bin', 'icon' + ('.exe' if os.name == 'nt' else ''))        # the builder's
+        else: subprocess.run(['clang', '-O2', '-D_USE_MATH_DEFINES', 'tools/icon.c', 'src/movie_file.c', '-o', tool, *([] if os.name == 'nt' else ['-lm'])], cwd=ROOT, check=True)
         subprocess.run([tool, video, raw, *(str(x) for k in wanted for x in k)], check=True)
         made = {}
         with open(raw, 'rb') as f:

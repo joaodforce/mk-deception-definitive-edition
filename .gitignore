@@ -44,3 +44,6 @@ __pycache__/
 *.mobileprovision
 /mkdnet
 /mkdnet.exe
+
+# What the builder is made of
+/builder/out/

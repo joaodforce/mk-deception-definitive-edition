@@ -1163,3 +1163,12 @@ If the router does not open the port, the game asks a public STUN server (Google
 - `--texture-filter 0` or `1` starts without or with the filter, whatever the settings say. `MKD_TURN=60` switches it every 60 ticks.
 - `--draw-from N` draws every tick from N on, as in play. Use it for anything that changes over time: a test that draws only its last picture missed a fog colour that was never sent to the shader.
 - `MKD_SCRIPT=1`, `MKD_STATE=1`, `MKD_VERBOSE=1` and `MKD_SOUNDS=1` list script calls, arena parts, materials and sounds. The last one also names the sound files as they are read, and every sound that is asked for and not there.
+
+## The builder
+
+- The builder brings its own compiler (LLVM) and linker, so players install nothing. Apple's kit for programmers may not be passed on, so the files of ours that need it are compiled beforehand, on GitHub, and only the game itself is compiled on the player's computer, against a few small headers of our own (`builder/include`) and lists of names of the system's functions.
+- It does not contain the decompiled game or anything from a disc. The player's computer fetches the decompiled source at the exact version we tested, and reads the discs.
+- `builder/kit.py` puts these parts together, `builder/build.py` does the work at the player's, `builder/window.c` is the window and `builder/pack.py` makes the app. `builder/check.py` looks through the result for game files, signatures, certificates and paths of someone's home, and stops the build if it finds any.
+- With the same discs the game it makes draws a scripted fight exactly like one made with `build.sh`.
+- The builder and the iPhone and Apple TV apps it makes carry no developer's signature. Those apps have no iCloud saves, which need one, and the Apple TV app has a plain icon, because only Xcode can make one from the disc's picture.
+- An app of the same name that somebody else signed is left alone: the new one is then called "MK Deception (built)".

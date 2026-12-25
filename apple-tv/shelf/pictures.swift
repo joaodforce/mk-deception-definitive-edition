@@ -23,7 +23,7 @@ let plainPuzzle = Shot(name: "puzzle", tick: 1680, options: ["--screen", "9", "-
     "250:3,254:-,400:3,404:-,600:3,604:-,900:l,903:-,906:d,936:-,946:r,949:-,952:d,982:-,992:l,995:-,998:l,1001:-,1004:d,1034:-,1044:d,1074:-,1084:r,1087:-,1090:r,1093:-,1096:d,1126:-,1136:l,1139:-,1142:d,1172:-,1182:r,1185:-,1188:r,1191:-,1194:r,1197:-,1200:d,1230:-,1240:l,1243:-,1246:l,1249:-,1252:d,1282:-,1292:l,1295:-,1298:d,1328:-,1338:r,1341:-,1344:d,1374:-,1384:l,1387:-,1390:l,1393:-,1396:d,1426:-,1436:d,1466:-,1476:r,1479:-,1482:r,1485:-,1488:d,1518:-,1528:l,1531:-,1534:d,1564:-,1574:r,1577:-,1580:r,1583:-,1586:r,1589:-,1592:d,1622:-,1632:l,1635:-,1638:l,1641:-,1644:d,1674:-"], part: (0.03, 0.05, 0.94), stops: 1.0)
 let width = 1680.0, height = 945.0      // as large as the home screen shows them on a 4K television
 
-let here = URL(fileURLWithPath: #filePath).standardizedFileURL.absoluteURL.deletingLastPathComponent(), root = here.deletingLastPathComponent().deletingLastPathComponent()
+let here = URL(fileURLWithPath: #filePath).standardizedFileURL.absoluteURL.deletingLastPathComponent(), root = ProcessInfo.processInfo.environment["MKD_ROOT"].map { URL(fileURLWithPath: $0) } ?? here.deletingLastPathComponent().deletingLastPathComponent()      // the builder says where
 let to = CommandLine.arguments.count > 1 ? URL(fileURLWithPath: CommandLine.arguments[1]) : here.appendingPathComponent("pictures")
 let work = FileManager.default.temporaryDirectory.appendingPathComponent("mkd-shelf-\(ProcessInfo.processInfo.processIdentifier)")
 try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
@@ -32,7 +32,7 @@ defer { try? FileManager.default.removeItem(at: work) }
 
 func draw(_ s: Shot) throws -> Process {
     let p = Process()
-    p.executableURL = root.appendingPathComponent("scorpion"); p.currentDirectoryURL = root
+    p.executableURL = ProcessInfo.processInfo.environment["MKD_GAME"].map { URL(fileURLWithPath: $0) } ?? root.appendingPathComponent("scorpion"); p.currentDirectoryURL = root
     p.arguments = s.options + ["--size", "3840x2160", "--run", "\(s.tick)", "--draw-from", "\(s.tick - 30)", "--shot", work.appendingPathComponent(s.name + ".png").path]
     p.environment = ["SDL_AUDIODRIVER": "dummy", "PATH": "/usr/bin:/bin"]
     p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
