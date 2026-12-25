@@ -477,6 +477,7 @@ The rules, the computer's play, the spells and the camera are the game's own cod
 - Both consoles draw the results picture so low that its foot is cut off. We moved it up, and its texts with it.
 - Goro and Shao Kahn can be pieces with either disc. `tools/bosses.py` adds them to the PS2's list of pieces.
 - The board's music is named in the board's own table in the disc's script, so its number is the disc's own and is not translated (`CHESS_MUSIC` in `mk_chess.c`).
+- A fight for a square has the arena's own walls, as on the PS2: eight of them, 9.2 units from the middle, just before the raised floor. The game asks for them in Chess Kombat's own place in memory (`0x8003D` in `sections.c`).
 - The console keeps parts of the board's files in memory during a fight. Here every change of screen starts from a clean state, so those parts are loaded again, and `OUTLIVES` marks what the match has to remember.
 
 ### Puzzle Kombat

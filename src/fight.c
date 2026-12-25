@@ -269,7 +269,7 @@ void fight_step(void) {
     if (getenv("MKD_TRACE")) trace_for_tests();
     if (getenv("MKD_FINISH")) finish_for_tests();
     if (getenv("MKD_WIN")) win_for_tests();
-    if (getenv("MKD_PUSH")) push_for_tests();
+    if (getenv("MKD_PUSH") && g_game_info.plyr1.mirror_a && mode_of_play != 9) push_for_tests();
     if (getenv("MKD_PICK")) pick_for_tests();
     if (getenv("MKD_AT")) hold_for_tests();
     tell_scripts();

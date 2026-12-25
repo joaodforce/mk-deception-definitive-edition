@@ -288,7 +288,7 @@ static Section* by_id(int handle, unsigned int id) {
 
 void* load_named_binary_block(int handle, const char* name, int* size) {
     Section* s; int i = look(handle, name, &s);
-    if (i < 0) return handle == 0x2001E ? arena_block(name, size) : 0;     /* that slot is the arena's */
+    if (i < 0) return handle == 0x2001E || handle == 0x8003D ? arena_block(name, size) : 0;     /* those slots are the arena's, the second one in Chess Kombat */
     if (size) *size = s->members[i].size;
     return s->data + s->members[i].offset;
 }
