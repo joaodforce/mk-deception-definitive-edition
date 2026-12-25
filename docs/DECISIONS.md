@@ -480,10 +480,13 @@ The same disc adds fifteen stages to the arena choice, after Deception's own: Ho
 
 - **Ordinary arena files.** `tools/deadly_alliance.py` writes each as an arena of Deception, `data/da_*.ssf`, with its lamps, fog, walls and size from that game's program, and its sounds in a bank of its own. What the program did besides is in `src/stages.c`: ghosts, hail, lightning and thunder, flames, souls, a ship that rides the waves, snow, falling rocks and lava, beating wings, a crowd and its drummers, rowers, waterfalls, a tornado and blowing sand, wood and scraps that fly out of a portal, a boat that rocks, and walls that hide when the camera is behind them.
 - **The statues in the Lost Tomb** rock when a fighter walks into them and break when hit. They are breakable obstacles of Deception's own kind, so the computer's fighters know them too. The six spires of ice in the Lin Kuei Temple work the same way: hit one, or throw somebody into it, and its top falls and shatters. Obstacles have to be numbered from 61 on for that; the game does not report the lower ones.
-- **The columns in Moloch's Lair** break when somebody is thrown at them, and the skull on top falls off.
+- **The columns in Moloch's Lair** break when somebody is thrown at them, and the skull on top falls off and takes the foot with it.
 - **Its torchlight** needed a lamp that shines from one spot, which Deception's scenery does not have. The renderer now gives scenery one such lamp.
 - **People and things with bones** in the scenery, such as the drummers, stand in the scenery's lamps. Those with their light painted on them, such as the tornado and the Dragonfly's wings, keep it.
 - **The Acid Bath's statues** spit at whoever stands before them, and it costs life.
+- **No lamp for some parts.** Scenery whose models say so takes no lamps and no light all round, such as the sky and hills of the Palace Grounds and the trees of Wu Shi Academy. The ground of the Sarna Ruins and the Dragonfly takes none either, as that game's program turns them off there.
+- **Fog** also colours what lies behind everything, and the Dragonfly's sky fades into it.
+- **The pace of moving things** is that game's, which moves most of them every other tick: the small drummers and the rowers play at half the speed their animations suggest. The big drummer's beats follow the tune.
 - **A second texture layer** lies over many walls and floors, mostly shadows and reflections. It is drawn as that game does, in all of them. What the ice mirrors is drawn before the ice.
 - **The weather on the Nethership** is that game's: rain three times in four, and otherwise waves that break over the side.
 - **Music** is the stage's own: its tune during the rounds, one for the finishing move and one for the end.
@@ -499,6 +502,7 @@ One button on the character select, square or X, changes the outfit of the fight
 - **Limbs.** In Deception's models each part that can come off is a small skeleton of its own. Deadly Alliance's have one for the whole body, so the tool cuts it up in the same fifteen places, and the cut ends come from the fighter's own outfit.
 - **Loose cloth** hangs as that game's program sets it up. `src/outfits.c` has those steps as tables.
 - **Effects.** The fire on Scorpion's skull, the lightning about Raiden with its crackle, and the mist behind Sub-Zero's arms are that game's.
+- **The dark Raiden's lightning is red.** In this game's outfits he also has the lightning that Deadly Alliance puts about him, and it, his moves and his fatalities are red; in Deadly Alliance's outfits it stays blue. The pictures are turned red as they are read (`turn_red` in `src/assets.c`) and blue tints as particles are drawn. All of it hangs on `outfit_dark_raiden` in `src/outfits.c`: when that returns 0, he is as on the disc.
 - **Faces** move as that game moves them, since each head has bones of its own for it. With Deception's movements the burning skull's jaw hung open.
 - **The same outfit twice:** the second player gets its other colours, as in both games.
 - **The Monster** is in Deception itself: `freak.ssf`, a skin of Scorpion's that can otherwise not be chosen. It is there without the other disc. No disc has a picture of him for the character select, so `tools/stage_pictures.py` takes one with the game.
