@@ -147,13 +147,16 @@ static void begin(MainProcEntryFn entry) {
     turn_controllers_on();
 }
 
+/* The game keeps a copy of the settings in the file and writes it back with every profile, so what is written past it has to reach the copy too. */
+static void settings_written(void) { save_read(0, &storage_status[0].settings, sizeof(GameSettings)); }
+
 /* The texture filter on or off, at once and from now on: the settings in the file get it too, but nothing else that may have changed since. */
 void filter_turn(void) {
     enum { AT = offsetof(GameSettings, extras) };
     int on = !get_texture_filter(), saved;
     set_texture_filter(on);
     renderer_say(on ? "TEXTURE FILTER: ON" : "TEXTURE FILTER: OFF");
-    if (save_read(AT, &saved, sizeof saved)) { saved = (saved & ~EXTRA_FILTER) | (game_settings.extras & EXTRA_FILTER); save_write(AT, &saved, sizeof saved); }
+    if (save_read(AT, &saved, sizeof saved)) { saved = (saved & ~EXTRA_FILTER) | (game_settings.extras & EXTRA_FILTER); save_write(AT, &saved, sizeof saved); settings_written(); }
 }
 
 /* How this player's picture looks changes nothing in the game. */
@@ -169,6 +172,7 @@ void look_save(int rules) {
     save_write(offsetof(GameSettings, volume), game_settings.volume, sizeof game_settings.volume);
     save_write(offsetof(GameSettings, extras), &extras, sizeof extras);
     save_write(offsetof(GameSettings, more), &game_settings.more, sizeof(int));
+    settings_written();
 }
 
 /* ---- online ---- */
