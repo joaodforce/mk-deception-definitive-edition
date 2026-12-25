@@ -1836,30 +1836,55 @@ static int draw_film(SDL_GPUCommandBuffer* c) {
 }
 
 /* Some words in the lower left corner for a moment, whatever the game is showing. */
-static SDL_GPUTexture* notice;
-static int notice_w, notice_h;
-static Uint64 notice_until;
-void renderer_say(const char* words) {
+/* A line of plain letters, white on black. */
+typedef struct Line { SDL_GPUTexture* picture; int w, h; } Line;
+static void write_line(Line* to, const char* words) {
     SDL_Surface* s = SDL_CreateSurface((int)strlen(words) * 8 + 8, 16, SDL_PIXELFORMAT_RGBA32);
     SDL_Renderer* r = s ? SDL_CreateSoftwareRenderer(s) : 0;
     if (r == 0) { if (s) SDL_DestroySurface(s); return; }
     SDL_SetRenderDrawColor(r, 0, 0, 0, 255); SDL_RenderClear(r);
     SDL_SetRenderDrawColor(r, 255, 255, 255, 255); SDL_RenderDebugText(r, 4, 4, words); SDL_RenderPresent(r);
     for (int i = 0; i < s->w * s->h; i++) ((unsigned char*)s->pixels)[i * 4 + 3] = 0;       /* it is no light, see shaders.glsl */
-    if (notice) SDL_ReleaseGPUTexture(gpu, notice);
-    notice = empty_texture(notice_w = s->w, notice_h = s->h, 1); send_pixels(notice, s->pixels, s->w, s->h, 0);
-    notice_until = SDL_GetTicks() + 1500;
+    int again = to->picture && to->w == s->w;
+    if (!again) { if (to->picture) SDL_ReleaseGPUTexture(gpu, to->picture); to->picture = empty_texture(to->w = s->w, to->h = s->h, 1); }
+    if (to->picture) send_pixels(to->picture, s->pixels, s->w, s->h, again);
     SDL_DestroyRenderer(r); SDL_DestroySurface(s);
 }
-static void draw_notice(SDL_GPUCommandBuffer* c) {
+static void put_line(SDL_GPUCommandBuffer* c, const Line* l, int from_below) {
     SDL_GPUBlitInfo b = {0};
     int times = SDL_max(height / 360, 1);
-    if (notice == 0 || SDL_GetTicks() > notice_until || notice_w * times + 32 * times > width) return;
-    send_loaded();
-    b.source.texture = notice; b.source.w = notice_w; b.source.h = notice_h;
-    b.destination.texture = resolved; b.destination.x = 16 * times; b.destination.y = height - (16 + notice_h) * times; b.destination.w = notice_w * times; b.destination.h = notice_h * times;
+    if (l->picture == 0 || l->w * times + 32 * times > width) return;
+    b.source.texture = l->picture; b.source.w = l->w; b.source.h = l->h;
+    b.destination.texture = resolved; b.destination.x = 16 * times; b.destination.y = height - (from_below + l->h) * times; b.destination.w = l->w * times; b.destination.h = l->h * times;
     b.load_op = SDL_GPU_LOADOP_LOAD; b.filter = SDL_GPU_FILTER_NEAREST;
     SDL_BlitGPUTexture(c, &b);
+}
+static Line notice, meter;
+static Uint64 notice_until;
+static int metering;
+void renderer_say(const char* words) { write_line(&notice, words); notice_until = SDL_GetTicks() + 1500; }
+void renderer_meter(int on) { metering = on; }
+/* Written twice a second: the pictures of the last second, how long the slowest of them took to come, and the picture's lines, as src/ease.c may change them. */
+static void follow_meter(void) {
+    enum { KEPT = 256 }; static Uint64 at[KEPT], written; static unsigned int n; static int was;
+    Uint64 now = SDL_GetTicksNS(); char words[64]; int count = 0; float slowest = 0;
+    if (!metering) { was = 0; return; }
+    if (!was) { was = 1; n = 0; written = now; if (meter.picture) SDL_ReleaseGPUTexture(gpu, meter.picture); meter.picture = 0; }
+    at[n++ % KEPT] = now;
+    if (now - written < SDL_NS_PER_SECOND / 2) return;
+    written = now;
+    for (unsigned int k = n - 1; k > 0 && n - k < KEPT && now - at[(k - 1) % KEPT] < SDL_NS_PER_SECOND; k--) { count++; slowest = SDL_max(slowest, (at[k % KEPT] - at[(k - 1) % KEPT]) / 1e6f); }
+    if (count == 0) return;
+    SDL_snprintf(words, sizeof words, "%3.0f FPS  SLOWEST %3.0f MS  %d LINES", count * 1e9 / (now - at[(n - 1 - count) % KEPT]), slowest, height);
+    write_line(&meter, words);
+}
+static void draw_notice(SDL_GPUCommandBuffer* c) {
+    int says = notice.picture && SDL_GetTicks() <= notice_until;
+    follow_meter();
+    if (!says && !metering) return;
+    send_loaded();
+    if (metering) put_line(c, &meter, 8);
+    if (says) put_line(c, &notice, metering ? 28 : 16);
 }
 
 /* The buttons for playing on an iPhone's or iPad's screen. They are no part of the game's picture: they lie over it as sharp as the

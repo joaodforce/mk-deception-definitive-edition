@@ -811,7 +811,7 @@ public:
     }
 };
 enum { CRT_LOOK = 0x3725, CRT_STEPS = 0x37DE };
-static const struct { unsigned int number; const char *name, *text; } video_options[] = {{CRT_LOOK, "CRT_LOOK", "CRT LOOK"}, {0x3717, "TEXTURE_FILTER", "TEXTURE FILTER"}, {0x3724, "HDR", "HDR"}};
+static const struct { unsigned int number; const char *name, *text; } video_options[] = {{CRT_LOOK, "CRT_LOOK", "CRT LOOK"}, {0x3717, "TEXTURE_FILTER", "TEXTURE FILTER"}, {0x3724, "HDR", "HDR"}, {0x3728, "FRAME_RATE", "FRAME RATE"}};
 enum { VIDEO_OPTIONS = sizeof video_options / sizeof *video_options };
 
 /* A line of our own in Game Options, Gameplay: a copy of the DEATH TRAPS line, which is ON or OFF too, put below the last
