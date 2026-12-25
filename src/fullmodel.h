@@ -14,5 +14,6 @@ struct FighterRuntimeData* full_model_load(int place, int character, struct Plyr
 struct MkObj* full_model_make(int place, int pid);
 struct MkObj* full_model(int place, int character, struct PlyrInfo* wearer, struct FighterRuntimeData** data, int pid);
 void full_model_dress(int place, struct MkObj* object, struct AnimPdata* animation, struct FighterRuntimeData* data, struct PlyrInfo* info);      /* once he stands in his place and pose */
+void full_model_opponent(struct PlyrInfo* info);
 void full_model_hands(struct MkObj* object, int hand);
 #endif

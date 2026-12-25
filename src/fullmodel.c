@@ -20,8 +20,6 @@
 #include "runtime/mk_mem.h"
 #include "runtime/mk_obj.h"
 #include "runtime/mk_pdata.h"
-#define random game_random      /* the system has one too */
-#include "runtime/utils.h"
 #include "runtime/mk_proc.h"
 #include "runtime/section.h"
 #include "runtime/cstring.h"
@@ -88,6 +86,7 @@ static void hang_from_parent(MkBone* bone) {
 }
 
 extern AnimPdata* plyr_anim_pdata;
+extern void obj_set_color_for_all_materials(MkObj* obj, const RwRGBA* color);
 extern WeaponDefinition* gun_place(const char* name);
 
 /* A chess piece is hidden and fades, and so does what is on it. */
@@ -212,6 +211,18 @@ void full_model_dress(int place, MkObj* object, AnimPdata* animation, FighterRun
     plyr_anim_pdata = previous_animation;
     his_obj = previous_other_object;
     free_mem(wearer);
+}
+
+/* The next opponent on the tower is already the one of the fight, whose own script would give it to him only there. */
+void full_model_opponent(PlyrInfo* info) {
+    PlyrPdata* player = plyr_pdata;
+    MkObj* object = plyr_obj;
+    const char* what = deadly_worn(info, info->mirror_a);
+    WeaponDefinition* where;
+    plyr_pdata = info->pdata; plyr_obj = info->mirror_a;
+    where = what ? gun_place(what) : 0;
+    if (where && MK_HDR_LIVE(plyr_pdata->aux_weapon_latch.obj, plyr_pdata->aux_weapon_latch.instance) == 0) load_aux_weapon(where);
+    plyr_pdata = player; plyr_obj = object;
 }
 
 void full_model_hands(MkObj* object, int hand) {

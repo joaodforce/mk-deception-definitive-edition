@@ -20,6 +20,7 @@
 extern const MkFileEntry mkda_shang_file_table[];
 int deadly_here(void) {
     const MkFileEntry* e = mkda_shang_file_table + 1;
+    if (getenv("MKD_NO_DEADLY")) return 0;        /* for tests: as without that disc */
     while (e->info && (e->info->name == 0 || strcmp(e->info->name, "da_snake.mko"))) e++;
     return e->info != 0;
 }

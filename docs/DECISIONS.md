@@ -393,6 +393,7 @@ These lines are not in the original:
 | Waypoints | On | [Fast travel in Konquest](#konquest) |
 | Treasure on Map | On | [Treasure in Konquest](#konquest) |
 | Village Gate | On | [The way back to the village](#konquest) |
+| Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
 
@@ -451,6 +452,16 @@ The Krypt, its prices, its prizes and the Kontent pages are the game's own code 
 The rules, the computer's play, the spells and the camera are the game's own code. We compared the board, the menus and the way into a fight with the PS2 version.
 
 - The PS2 shows whose turn it is with a sign at the top of the board. The GameCube has the pictures but never shows them. We show the sign with either disc.
+- **The pieces are the playable fighters**, with their moving hair and clothes, instead of the small models from Konquest.
+  - The original had to use the small ones. A fighter's files are 2 to 2.7 MB and the board needs up to ten fighters, more than 20 MB in a console with 24 or 32 MB for everything. A small model is about 0.1 MB.
+  - Here a full board takes about 80 MB more on a PC, or 250 MB on a Mac (510 to 760), where the graphics share the memory. It needs 0.3 seconds more to load, and 0.7 ms of work per tick instead of 0.15 (2014 desktop processor). Drawing it at 1920x1080 takes 3.1 ms instead of 2.6 (GeForce GTX 960).
+  - The animations are the original's, made for the small models' skeleton, as on the arcade tower. `src/fullmodel.c` does what the two have in common. Goro's lower arms, which the small model lacks, are held folded by his own animation.
+  - Pieces are drawn 2.2 times as large as in a fight. The game's cloth would stretch at that size, so it is worked out at the fighter's own size (`cloth_resize` in `cloth.c`).
+  - A piece is solid except while a spell or the end fades it. Otherwise pictures with soft edges, such as hair, would show the board through the body.
+  - Detailed Chess in the options brings the small models back. Deadly Alliance's fighters have none and always stand there with the full one.
+- **Every fighter can be chosen**, those from Deadly Alliance too. The select screen has the fight's board of eleven by four, or nine by three without that disc. The PS2's has 24 places for 26 fighters and a random one, so Darrius, Kira and Liu Kang could never be chosen there.
+  - Their portraits beside the board and the large pictures on the select screen are cut from the pictures Deadly Alliance has of them (`src/deadlypage.c`).
+  - A fighter who is added to the fight's board is on the chess board too (`chess_fighters` in `mk_chess.c`). If he carries something besides his clothes, such as Kung Lao's hat, `deadly_worn` in `deadly_moves.c` has to name it. The tower uses the same line.
 - Seven texts are in the PS2's program and not in its text file, such as "TAKES THE SQUARE". We supply them for the PS2's files (`mk_chess_string` in `mk_chess.c`).
 - Both consoles draw the results picture so low that its foot is cut off. We moved it up, and its texts with it.
 - Goro and Shao Kahn can be pieces with either disc. `tools/bosses.py` adds them to the PS2's list of pieces.
@@ -733,7 +744,7 @@ If the router does not open the port, the game asks a public STUN server (Google
 - On an Apple TV, `xcrun devicectl device process launch --console` starts the app with the same options. Pictures from `--shot` go to the app's `tmp` folder. `--window-test` opens a real window there and says how many pictures came late.
 - After changing a file in `game/`, run `tools/save_patches.sh` to write the change back to `patches/`. New files belong in `src/`.
 - `./check.sh` builds and runs a version with memory checks.
-- `--screen 5` starts a chess match for two players, `6` one against the computer, `7` the game's demonstration, and `8` lets the computer play itself to the end. `MKD_WIN=0` or `1` decides every fight for that side.
+- `--screen 5` starts a chess match for two players, `6` one against the computer, `7` the game's demonstration, and `8` lets the computer play itself to the end. `MKD_WIN=0` or `1` decides every fight for that side and ends the match after three turns. `MKD_TEAMS=` and ten fighter numbers with commas choose both teams, `MKD_PIECES=0` or `1` the small or the full models, and `MKD_NO_DEADLY=1` acts as if Deadly Alliance's disc were missing.
 - `--every 100` with `--shot` saves a picture every 100 ticks, and `--draw-from` skips drawing before that tick.
 - `tools/pair.sh` and `tools/pair_menu.sh` start two muted copies that play each other, with made-up delay and loss. `MKD_ROUTER=none` keeps a test away from the router, and `MKD_CLIPBOARD=file` from the clipboard. `tools/router.py` is a made-up router.
 - Tests can run without a window or sound:
