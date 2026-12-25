@@ -5,6 +5,22 @@
 // With HDR on, the picture's alpha holds how much light of its own is at each dot, a sixteenth of it, so that strong lights and
 // several layers have room. The colours themselves stay as they are without HDR. What is added to the picture is light, and so is what goes
 // beyond white on a solid thing; anything else covers it.
+// Scenery comes in three sizes, since a graphics chip pays for what a shader could do too: plain ones, lit ones that street lanterns
+// reach, and those with all of it, wet ground and the glow of lava besides.
+#if defined(scenery_plain_fragment) || defined(scenery_glow_plain_fragment) || defined(solid_plain_fragment) || defined(solid_over_plain_fragment)
+#define PLAIN
+#elif defined(scenery_lit_fragment) || defined(scenery_glow_lit_fragment) || defined(solid_lit_fragment) || defined(solid_over_lit_fragment)
+#define LIT
+#endif
+#if defined(scenery_plain_fragment) || defined(scenery_lit_fragment)
+#define scenery_fragment
+#elif defined(scenery_glow_plain_fragment) || defined(scenery_glow_lit_fragment)
+#define scenery_glow_fragment
+#elif defined(solid_plain_fragment) || defined(solid_lit_fragment)
+#define solid_fragment
+#elif defined(solid_over_plain_fragment) || defined(solid_over_lit_fragment)
+#define solid_over_fragment
+#endif
 #if defined(skin_glow_fragment)
 #define skin_fragment
 #elif defined(clear_glow_fragment)
@@ -249,17 +265,19 @@ layout(location = 4) in vec2 spot;
 layout(location = 5) in vec3 at;
 layout(location = 0) out vec4 result;
 // the street lanterns of Konquest, dot by dot because the ground is made of large triangles
-vec3 lanterns() {
-    vec3 sum = vec3(0), n = cross(dFdy(at), dFdx(at));
-    if (f.lantern[0].w <= 0 || f.lantern_color[0].w > 0) return sum;
+vec3 lantern(int i, vec3 n) {
+    vec3 to = f.lantern[i].xyz - at; float d2 = max(dot(to, to), 1e-6), by = inversesqrt(d2), d = d2 * by;
+    float far = max(0.0, 1.0 - d / max(f.lantern[i].w, 1e-3));
+    float body = 1.0 - smoothstep(0.35, 0.8, d);      // the lantern itself glows from within
+    return f.lantern_color[i].rgb * (far * far * mix(0.25 + 0.75 * max(0.0, dot(n, to) * by), 1.6, body));
+}
+vec3 lanterns() {       // without a loop, which costs a graphics chip several times as much as the light itself
+    vec3 n = cross(dFdy(at), dFdx(at));
     n = f.window.z > 0 ? vec3(0, 1, 0) : n * inversesqrt(max(dot(n, n), 1e-20));
-    for (int i = 0; i < 6 && f.lantern[i].w > 0; i++) {
-        vec3 to = f.lantern[i].xyz - at; float d = dot(to, to), reach = f.lantern[i].w;
-        if (d >= reach * reach) continue;
-        d = sqrt(d); float far = 1.0 - d / reach;
-        float body = 1.0 - smoothstep(0.35, 0.8, d);      // the lantern itself glows from within
-        sum += f.lantern_color[i].rgb * far * far * mix(0.25 + 0.75 * max(0.0, dot(n, to) / max(d, 1e-3)), 1.6, body);
-    }
+    if (f.lantern[0].w <= 0 || f.lantern_color[0].w > 0) return vec3(0);
+    vec3 sum = lantern(0, n) + lantern(1, n);
+    if (f.lantern[2].w > 0) sum += lantern(2, n) + lantern(3, n);
+    if (f.lantern[4].w > 0) sum += lantern(4, n) + lantern(5, n);
     return sum;
 }
 // the glow of lava on what stands beside it. lava: how strong, a clock, how many of the map a metre is. The map, see lava.c: how much, and how high it lies
@@ -300,7 +318,8 @@ vec3 soaked(vec3 c, vec3 paint) {
     float low = 0.62 * hills(at.xz * 0.33) + 0.26 * hills(at.xz * 0.9 + 5.0) + 0.12 * hills(at.xz * 3.1) - 0.10 * smoothstep(0.1, 0.6, lum);      // stones stand out of the water between them
     float pool = smoothstep(0.42, 0.49, low + 0.12 * (much - 1.0)) * bare * much, slope = to.y / d;
     vec2 shake = vec2(0);
-    if (f.wet.z > 0.0) shake = rings(at.xz, f.wet.y) * f.wet.z * (1.0 - smoothstep(0.012, 0.05, wide)) * (1.0 - smoothstep(9.0, 20.0, d));
+    float seen = f.wet.z * (1.0 - smoothstep(0.012, 0.05, wide)) * (1.0 - smoothstep(9.0, 20.0, d));
+    if (seen > 0.0 && pool > 0.0) shake = rings(at.xz, f.wet.y) * seen;     // only puddles show them
     vec2 q = gl_FragCoord.xy / (2.0 * vec2(textureSize(mirrored, 0))); q.y = 1.0 - q.y;
     vec2 side = normalize(vec2(to.z, -to.x));
     q += vec2(dot(shake, side), dot(shake, normalize(to.xz)) * 0.6) * 0.02 * pool;
@@ -312,7 +331,14 @@ vec3 soaked(vec3 c, vec3 paint) {
     return c + (clean * (0.16 + 0.62 * glance) + max(dot(shake, vec2(0.5, 0.8)), 0.0) * 0.10 * peak(dull)) * pool;
 }
 void main() {
-    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + (f.window.z > 0 ? lanterns() * vec3(spot, uv2.x) : lanterns()) + (f.lava.x > 0 ? lava_light() : vec3(0)), vec3(1.6)), color.a), c = t * tint;
+    vec3 light = color.rgb;
+#ifndef PLAIN
+    light += lanterns() * (f.window.z > 0 ? vec3(spot, uv2.x) : vec3(1));
+#endif
+#if !defined(PLAIN) && !defined(LIT)
+    if (f.lava.x > 0) light += lava_light();
+#endif
+    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(light, vec3(1.6)), color.a), c = t * tint;
 #ifdef scenery_fragment
     if (f.second.y < 0 ? c.a > -f.second.y || c.a <= 0 : c.a <= f.second.y) discard;      // below 0: only the soft edges
     if (f.second.y > 0.7) c.a = 1.0;        // and here only the firm dots, FIRM in renderer.c
@@ -327,7 +353,9 @@ void main() {
         if (all(greaterThan(q, f.pane.xy)) && all(lessThan(q, f.pane.zw))) c.rgb = max(c.rgb, f.window.y * smoothstep(f.window.x - 0.12, f.window.x + 0.12, bright) * bright * mix(vec3(1.0, 0.68, 0.36), t.rgb / max(bright, 0.01), 0.18) * 0.62);
     }
     c.rgb = f.second.x > 1 ? c.rgb + over.rgb * tint.rgb * over.a : f.second.x > 0 ? mix(c.rgb, over.rgb * tint.rgb, over.a) : c.rgb * over.a;
+#if !defined(PLAIN) && !defined(LIT)
     if (f.wet.x > 0) c.rgb = soaked(c.rgb, t.rgb);
+#endif
     result = vec4(mix(f.fog.rgb, c.rgb, clamp(clear, 0.0, 1.0)), c.a);
 #ifdef scenery_glow_fragment
     result = light_added(result, f.second.z > 0 ? 1.0 : result.a, 1.0 + f.second.w);
@@ -389,11 +417,12 @@ void main() {
 #ifdef marks_fragment       // shadows drawn beforehand as the camera sees them
 layout(set = 3, binding = 0) uniform Feet { vec4 feet[24]; vec4 many; };
 void main() {
-    float dark = texelFetch(picture, ivec2(gl_FragCoord.xy), 0).r, far = 100;
+    vec2 size = vec2(textureSize(picture, 0)) / many.y;
+    float dark = textureLod(picture, gl_FragCoord.xy / size, 0).r, far = 100;
     vec2 x = dFdx(at.xz), y = dFdy(at.xz); float whole = x.x * y.y - x.y * y.x;
     for (int i = 0; i < int(many.x); i++) far = min(far, distance(at.xz, feet[i].xz));
     if (far < 5 && abs(whole) > 1e-9) {
-        vec2 size = vec2(textureSize(picture, 0)); float up = min(far, 2.0), wide = 0.01 + 0.075 * up; dark = 0;
+        float up = min(far, 2.0), wide = 0.01 + 0.075 * up; dark = 0;
         for (int i = 0; i < 20; i++) {
             vec2 p = place(i) * wide, dots = vec2(p.x * y.y - p.y * y.x, p.y * x.x - p.x * x.y) / whole;       // so many metres on the ground are so many dots
             dark += textureLod(picture, (gl_FragCoord.xy + dots) / size, 0).r / 20.0;

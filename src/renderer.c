@@ -46,7 +46,8 @@ static SDL_GPUSampler *sampler, *mirror_sampler;
 static SDL_GPUSampler* samplers[16];    /* by wrap mode */
 static SDL_GPUGraphicsPipeline* glow_pipelines[2];
 static SDL_GPUGraphicsPipeline* clear_pipelines[2][2][2];     /* see-through models lit like fighters: added or mixed, hiding what is behind or not */
-static SDL_GPUShader *scenery_vertex, *scenery_fragments[2], *solid_fragments[2];
+static SDL_GPUShader *scenery_vertex, *scenery_fragments[2][3], *solid_fragments[2][3];       /* without and with HDR; and how much they can do */
+enum { PLAIN, LIT, ALL };       /* see shaders.glsl */
 static float baked = 1;      /* for tests: how much of the painted light to keep */
 static int width, height, asked_w, asked_h;      /* the picture's size, and the one it was asked for at 16:9 */
 
@@ -111,12 +112,12 @@ static void glare(SDL_GPURenderPass* pass, float much) { SDL_SetGPUBlendConstant
 
 /* One pipeline for each combination of settings the scenery uses, made when first needed. */
 static int soft_turn;       /* only the soft edges of leaves and the like, which hide nothing: see cut_picture() */
-static SDL_GPUGraphicsPipeline* scenery_pipeline(const SceneModel* m, int solid) {
-    static struct { int key; SDL_GPUGraphicsPipeline* pipeline; } made[128];
+static SDL_GPUGraphicsPipeline* scenery_pipeline(const SceneModel* m, int solid, int does) {
+    static struct { int key; SDL_GPUGraphicsPipeline* pipeline; } made[256];
     static int count;
     int from = m->blend_from ? m->blend_from : 5, to = m->blend_to ? m->blend_to : 6;
     int both = m->two_sided || upside_down;       /* roofs have nothing below, and one must not see through them in a puddle */
-    int key = from | to << 4 | both << 8 | (m->no_depth_test != 0) << 9 | (m->no_depth_write != 0) << 10 | solid << 11 | (m->sky == 2) << 12 | hdr << 13 | soft_turn << 14;
+    int key = from | to << 4 | both << 8 | (m->no_depth_test != 0) << 9 | (m->no_depth_write != 0) << 10 | solid << 11 | (m->sky == 2) << 12 | hdr << 13 | soft_turn << 14 | does << 15;
     SDL_GPUGraphicsPipelineCreateInfo p = {0};
     SDL_GPUColorTargetDescription color = {0};
     SDL_GPUVertexBufferDescription buffer = {0, sizeof(NativeVertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
@@ -128,8 +129,8 @@ static SDL_GPUGraphicsPipeline* scenery_pipeline(const SceneModel* m, int solid)
         {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(NativeVertex, normal)},
     };
     for (int i = 0; i < count; i++) if (made[i].key == key) return made[i].pipeline;
-    if (count == 128) return made[0].pipeline;
-    p.vertex_shader = scenery_vertex; p.fragment_shader = solid ? solid_fragments[hdr] : scenery_fragments[hdr && blend_kind(from, to) != MIXED];
+    if (count == 256) return made[0].pipeline;
+    p.vertex_shader = scenery_vertex; p.fragment_shader = solid ? solid_fragments[hdr][does] : scenery_fragments[hdr && blend_kind(from, to) != MIXED][does];
     p.vertex_input_state.vertex_buffer_descriptions = &buffer;
     p.vertex_input_state.num_vertex_buffers = 1;
     p.vertex_input_state.vertex_attributes = attributes;
@@ -220,6 +221,8 @@ static SDL_GPUGraphicsPipelineCreateInfo like_fighter;
 static SDL_GPUVertexBufferDescription fighter_buffer;
 static SDL_GPUVertexAttribute fighter_attributes[8];
 
+static float marks_part = 1; static int marks_soft;     /* how large the picture of the shadows is next to the whole one */
+static void middle_part(SDL_GPURenderPass* pass, float part);
 static int start_marks(void) {
     SDL_GPUGraphicsPipelineCreateInfo p = like_fighter;
     SDL_GPUColorTargetDescription color = {SDL_GPU_TEXTUREFORMAT_R8_UNORM};
@@ -238,8 +241,12 @@ static int start_marks(void) {
     marks_pipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
 
 surfaces:
+    /* Soft shadows on a large picture need half its lines; hard ones need them all. */
+    marks_part = marks_soft && height > 1200 ? 0.5f : 1;
+    int w = width, h = height; width = (int)ceilf(w * marks_part); height = (int)ceilf(h * marks_part);
     marks_target = surface(SDL_GPU_TEXTUREFORMAT_R8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, 4);
     marks = surface(SDL_GPU_TEXTUREFORMAT_R8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, 1);
+    width = w; height = h;
     return marks_pipeline && marks_target && marks;
 }
 
@@ -362,12 +369,17 @@ int renderer_start(int w, int h, int show_window) {
     if (!start_shadows(&p)) return fail("shadows");
     scenery_vertex = shader("scenery_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     for (int i = 0; i < 2; i++) {
-        scenery_fragments[i] = shader(i ? "scenery_glow_fragment" : "scenery_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4);
-        solid_fragments[i] = shader(i ? "solid_over_fragment" : "solid_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4);
+        static const char* const sizes[3] = {"plain_", "lit_", ""};
+        for (int k = 0; k < 3; k++) {
+            char name[2][40];
+            SDL_snprintf(name[0], 40, "scenery_%s%sfragment", i ? "glow_" : "", sizes[k]); SDL_snprintf(name[1], 40, "solid_%s%sfragment", i ? "over_" : "", sizes[k]);
+            scenery_fragments[i][k] = shader(name[0], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4); solid_fragments[i][k] = shader(name[1], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4);
+            if (!scenery_fragments[i][k] || !solid_fragments[i][k]) return fail("scenery shaders");
+        }
     }
     static const unsigned char black[4] = {0, 0, 0, 255};
     if ((nothing = make_texture(black, 1, 1)) == 0) return fail("scenery");
-    if (!scenery_vertex || !scenery_fragments[0] || !scenery_fragments[1] || !solid_fragments[0] || !solid_fragments[1]) return fail("scenery shaders");
+    if (!scenery_vertex) return fail("scenery shaders");
     return 1;
 }
 
@@ -918,6 +930,13 @@ static void draw_outline(SDL_GPUCommandBuffer* c, SceneModel* model, const Scene
 }
 
 /* Before the scene: all of them as the camera sees them. Tells whether there are any. */
+static void follow_soft(int soft) {
+    if (soft == marks_soft) return;
+    marks_soft = soft;
+    if (marks_target) SDL_ReleaseGPUTexture(gpu, marks_target);
+    if (marks) SDL_ReleaseGPUTexture(gpu, marks);
+    marks_target = marks = 0;
+}
 static int draw_marks(SDL_GPUCommandBuffer* c, SceneModel** models, int count, const float vp[4][4]) {
     static VertexFrame frame;
     SDL_GPURenderPass* pass = 0;
@@ -931,7 +950,7 @@ static int draw_marks(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
             color.texture = marks_target; color.resolve_texture = marks;
             color.load_op = SDL_GPU_LOADOP_CLEAR; color.store_op = SDL_GPU_STOREOP_RESOLVE;
             pass = SDL_BeginGPURenderPass(c, &color, 1, 0);
-            middle(pass);
+            middle_part(pass, marks_part);
             SDL_BindGPUGraphicsPipeline(pass, marks_pipeline);
         }
         memcpy(frame.view_projection, vp, sizeof frame.view_projection); memcpy(frame.world, model->world, sizeof frame.world);
@@ -946,7 +965,7 @@ static int draw_marks(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
 }
 
 /* And on the ground, where nothing stands before it. */
-static struct { float feet[24][4], many[4]; } standing;
+static struct { float feet[24][4], many[4]; } standing;      /* many: how many, and marks_part */
 static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const float eye[3], const float vp[4][4]) {
     struct { float vp[4][4], corner[4][4]; } ground;
     SDL_GPUTextureSamplerBinding t = {marks, sampler_for(0x3300)};
@@ -954,7 +973,7 @@ static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const fl
     for (int i = 0; i < 4; i++) {
         ground.corner[i][0] = eye[0] + (i & 1 ? 60 : -60); ground.corner[i][1] = 0.02f; ground.corner[i][2] = eye[2] + (i & 2 ? 60 : -60); ground.corner[i][3] = 1;
     }
-    glare(pass, 0);
+    glare(pass, 0); standing.many[1] = marks_part;
     SDL_PushGPUFragmentUniformData(c, 0, &standing, sizeof standing);
     SDL_BindGPUGraphicsPipeline(pass, ground_pipelines[hdr]);
     SDL_PushGPUVertexUniformData(c, 0, &ground, sizeof ground);
@@ -1110,7 +1129,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     bind_mesh(pass, b);
     int usual = (model->blend_from == 0 || model->blend_from == 5) && (model->blend_to == 0 || model->blend_to == 6) && !(model->opening[3] > 0);
     enum { KEPT = 512 }; static struct { float at[6][4], color[6][4]; } kept[KEPT]; int kept_all = 0;     /* the lamps of each copy, for its other pictures */
-    int solid = -1;
+    int bound = -1;
     for (int i = 0; i < model->mesh->sub_count; i++) {
         NativeSubMesh* sub = &model->mesh->subs[i];
         SceneMaterial* m = &model->materials[sub->material];
@@ -1129,7 +1148,6 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         frame.second[0] = m->shadow_covers;
         frame.second[1] = !cut ? model->cutoff : soft_turn ? -FIRM : FIRM; frame.second[2] = model->blend_from == 2; frame.second[3] = m->glare;
         int hides = usual && !m->full_at_255 && m->color[3] == 1 && b->full[i] && b->full_pictures[sub->material];
-        if (hides != solid) SDL_BindGPUGraphicsPipeline(pass, scenery_pipeline(model, solid = hides));
         if (hdr) glare(pass, m->glare);
         frame.wet[0] = soaks && !m->upright && !m->burns ? lights->wet : 0; frame.wet[3] = m->grass ? 0.6f : 1;
         frame.lava[0] = heated && !m->lava && !m->burns ? lights->lava : 0;
@@ -1156,6 +1174,8 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
                 }
                 if (was_lit != frame.window[1] || memcmp(was_at, frame.lantern, sizeof was_at)) SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
             }
+            int does = frame.wet[0] > 0 || frame.lava[0] > 0 ? ALL : frame.lantern[0][3] > 0 && !m->burns ? LIT : PLAIN;
+            if (bound != (hides | does << 1)) { bound = hides | does << 1; SDL_BindGPUGraphicsPipeline(pass, scenery_pipeline(model, hides, does)); }
             SDL_PushGPUVertexUniformData(c, 0, &frame, offsetof(SceneryFrame, lantern));     /* the lamps are for the dots alone */
             if (m->unlit != 1) { SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0); continue; }
             for (unsigned from = 0, at = 0; at <= sub->index_count; at += 3) {
@@ -1334,10 +1354,12 @@ static float narrow; static int narrow_exact;
 void renderer_narrow(float widest, int exact) { narrow = widest; narrow_exact = exact; }
 static float shape_width(void) { return narrow && width > height * narrow ? height * narrow : width; }
 static float shape_height(void) { return narrow && narrow_exact && height > width / narrow * 1.005f ? width / narrow : height; }
-static void middle(SDL_GPURenderPass* pass) {
+static void middle(SDL_GPURenderPass* pass) { middle_part(pass, 1); }
+static void middle_part(SDL_GPURenderPass* pass, float part) {
     float wide = shape_width(), high = shape_height();
     int side = (int)((width - wide) / 2), above = (int)((height - high) / 2);
-    SDL_SetGPUViewport(pass, &(SDL_GPUViewport){side, above, wide, high, 0, 1});
+    SDL_SetGPUViewport(pass, &(SDL_GPUViewport){side * part, above * part, wide * part, high * part, 0, 1});
+    if (part != 1) return;
     SDL_SetGPUScissor(pass, &(SDL_Rect){side, above, (int)wide, (int)high});
 }
 float renderer_shape(void) { return shape_width() / shape_height(); }
@@ -1551,7 +1573,7 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
             casters[shadows++] = models[i];
         }
 
-    int marked_ground = draw_marks(c, models, count, vp);
+    int marked_ground = (follow_soft(lights->soft_shadows), draw_marks(c, models, count, vp));
     color = (SDL_GPUColorTargetInfo){0};
     color.texture = target; color.resolve_texture = resolved;
     color.load_op = SDL_GPU_LOADOP_CLEAR; color.store_op = SDL_GPU_STOREOP_RESOLVE;
