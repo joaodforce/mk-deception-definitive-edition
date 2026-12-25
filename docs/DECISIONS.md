@@ -203,6 +203,12 @@ Noob-Smoke is two fighters. The game loads and moves both, and hides the one who
 
 In 16 of the 22 arenas, the lamps that light the fighters turn with the camera, so a fighter never shows only their dark side. The angle is the one in the arena's file plus the camera's own turn. We checked it against the original's memory.
 
+## Soft edges of plants and fences
+
+In Konquest, leaves, flowers, lattices and rails are flat pictures with soft edges. The original draws them in one go, and even a dot that is almost invisible fills in the depth. What lies behind it and comes later is then missing, and a line of the wall or sky farther back shows around the plant. A television hid that; a sharp picture does not.
+
+So their firm dots, above 80%, are drawn as solid. The soft edges follow once everything solid is there, the farthest first, and do not fill in the depth. This holds for pictures that are mostly either clear or solid, so glows and light beams stay as they were. It also leaves out what lies flat on the ground, which has to stay under people's shadows.
+
 ## See-through clothing
 
 Some capes, veils, straps and fringes are marked in the model file as see-through. They are drawn after everything solid, lowest number first, and mixed with what is behind them by the alpha in their picture. As on the PS2, this takes two passes: first the sides that face away from the camera, from the lowest number up, then the sides that face it, from the highest down.

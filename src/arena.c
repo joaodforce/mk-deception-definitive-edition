@@ -1141,6 +1141,7 @@ void arena_update(const float eye[4][4]) {
         if (in_konquest && m->mesh->halved && owners[i]->oid == 0x1004 && g_game_info.sky && !m->sky) raise_colors(m->mesh);
         /* trees are drawn without blending; at today's resolutions the faint rim of their leaves would show as a black outline */
         m->cutoff = in_konquest && m->blend_from == 2 && m->blend_to == 1 ? 0.35f : 0;
+        m->edges = in_konquest && !m->sky && !m->no_depth_write && (m->blend_from == 0 || m->blend_from == 5) && (m->blend_to == 0 || m->blend_to == 6);
         to_columns(m->world, RwFrameGetLTM(atomic->object.parent));
         if (m->bones && !m->hidden && RpSkinGeometryGetSkin(atomic->geometry)) {
             RpHAnimHierarchy* skeleton = 0;

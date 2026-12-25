@@ -63,6 +63,7 @@ typedef struct SceneModel {
     int fades, scenery, hidden, put_away, two_sided, order, no_depth_test, no_depth_write;
     int sky;                        /* the backdrop: neither fog nor the arena's light reaches it. 2: further than the camera sees, and still drawn. 3: the fog reaches it */
     float cutoff;                   /* scenery: dots fainter than this are left out */
+    int edges;                      /* scenery: soft edges of cut-out pictures hide nothing */
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
