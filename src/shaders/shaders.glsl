@@ -47,6 +47,8 @@ vec3 posed(out mat4 m) {
     bool rounded = v_bone.w == 255u;
     vec3 w = vec3(v_weight.xy, rounded ? 1.0 - v_weight.x - v_weight.y : v_weight.z);
     m = a * w.x + b * w.y + c * w.z;
+    float left = rounded ? 0.0 : 1.0 - w.x - w.y - w.z;
+    if (left > 0.001) m += bone(v_bone.w) * left;       // a few of Deadly Alliance's models hang on four bones: the skeleton that Sub-Zero pulls out
     vec3 p = (m * vec4(v_pos, 1)).xyz;
     if (rounded) {
         vec3 d = v_off.xyz * 0.5, e = vec3(v_off.w, v_off2) * 0.5;
