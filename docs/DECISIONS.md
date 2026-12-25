@@ -567,6 +567,15 @@ Fifteen fighters whom Deception does not let you choose come from the same disc:
 - **Victory poses, winner's name and shells.** All have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
 - **Their own fatality.** Each has the one from Deadly Alliance, with its buttons, animations, camera and sounds. It runs like the third fatality below and is their only one. Shang Tsung's beam and souls and the pieces on the floor are drawn by `src/deadly_fatal.c` with that game's pictures. The large pools of blood are several of Deception's side by side, which makes them a little brighter than there. The time after Shang Tsung's is longer, because the souls keep coming.
 - **No hara-kiri**, as in that game. The computer does not try one with them.
+- **Quan Chi's second fatality** is the Leg Beat he had in Mortal Kombat 4, which João asked for: towards, down, towards and the fourth button. It has no files of its own. The first half is Havik's, who tears off a leg too, and the blows are Shao Kahn's with the hammer; both are on every Deception disc. The leg is the opponent's own. He beats on until the picture goes dark, as there. `leg_beat` in `src/deadly_fatal.c`.
+- **Changed on purpose, for a fair fight.** These are not as in Deadly Alliance:
+  - While a weapon is in the opponent, a combo ends in the second style and does not lead back to the first, or it would never end.
+  - Onaga cannot be impaled.
+  - When Hsu Hao flings somebody who is stopped by a wall, he slides back by the distance the other one did not fly. Otherwise he could throw again at once, without end.
+  - Two Drahmins share one sound of flies.
+- **Drahmin's club** is on his right arm only, so he is never mirrored. Deception mirrors a fighter who changes sides, and then the bare arm struck.
+- **Their portraits** are cut so that each head is centered and as large as Deception's own. When Select turns one over, the new picture pushes the old one out in half a second, to the left for Deadly Alliance's and back to the right.
+- **The announcer** says the winner's name half a second after it is on the screen.
 
 #### Another fighter from Deadly Alliance, step by step
 

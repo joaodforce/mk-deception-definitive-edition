@@ -25,6 +25,10 @@ static void scan_fatality(int button) {     /* the third fatality of those who a
     list[0] = 0x3FFFFFFE; list[1] = 0x01000000 | 50; list[2] = (unsigned int)(uintptr_t)do_my_3rd_fatality;
     for (int i = 0; i < 5; i++) list[3 + i] = i < 4 && way[i] ? 0x80000000 | way[i] : NONE;       /* three or four */
     scan_switch_sequences(list);
+    if (leg_beat_inputs(plyr_pdata->character_id, way, &to) != button - 1) return;
+    list[2] = (unsigned int)(uintptr_t)do_my_leg_beat;
+    for (int i = 0; i < 5; i++) list[3 + i] = i < 4 && way[i] ? 0x80000000 | way[i] : NONE;
+    scan_switch_sequences(list);
 }
 /* That game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
    scripts' functions follow those that Deception has for the same fighter: OF is how many. */
