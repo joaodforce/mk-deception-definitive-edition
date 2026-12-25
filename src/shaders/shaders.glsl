@@ -47,7 +47,7 @@ layout(set = 1, binding = 0)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_color[6]; } f;
+uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_color[6], pane, window; } f;
 #endif
 
 #if defined(skin_vertex) || defined(scenery_vertex)
@@ -207,9 +207,11 @@ void main() {
     gl_Position = f.vp * p; at = p.xyz; uv = v_uv + f.slide.xy; uv2 = v_uv2 + f.slide.zw;
     vec4 baked = v_color * (255.0 / 128.0);     // 128 is full strength, and the console stops there however much light is added
     vec3 n = (f.world * vec4(v_normal, 0)).xyz; if (dot(n, n) > 0) n = normalize(n);
+    if (f.fog_range.w > 0) n = vec3(0, 1, 0);       // a tuft of grass takes light as the ground below it, and has that one's colour in place of a direction
     spot = vec2(dot(n, f.half_right.xyz), dot(n, f.half_up.xyz));
     vec3 lit = glow(p.xyz, n) + max(0.0, -dot(n, f.lamp_dir.xyz)) * f.lamp_color.rgb + max(0.0, -dot(n, f.lamp2_dir.xyz)) * f.lamp2_color.rgb;
     color = vec4(min(baked.rgb * f.ambient.a + f.ambient.rgb + lit, vec3(1)), min(baked.a * f.ambient.a, 1.0)) * f.color;
+    if (f.fog_range.w > 0) { color.rgb *= v_normal; spot = v_normal.xy; uv2.x = v_normal.z; }      // it has no highlight and no second picture
     if (f.fog_range.z > 0) color.a = min(baked.a * f.ambient.a * f.color.a, 1.0);      // what fighters throw: faded first and stopped at full after that, so it stays strong for longer
     // distance fog; fighters, blood and pools do not get it, as on the PS2
     clear = f.fog.w > 0 ? (f.fog_range.y - gl_Position.w) * f.fog_range.x : 1.0;
@@ -231,7 +233,7 @@ layout(location = 0) out vec4 result;
 vec3 lanterns() {
     vec3 sum = vec3(0), n = cross(dFdy(at), dFdx(at));
     if (f.lantern[0].w <= 0 || f.lantern_color[0].w > 0) return sum;
-    n *= inversesqrt(max(dot(n, n), 1e-20));
+    n = f.window.z > 0 ? vec3(0, 1, 0) : n * inversesqrt(max(dot(n, n), 1e-20));
     for (int i = 0; i < 6 && f.lantern[i].w > 0; i++) {
         vec3 to = f.lantern[i].xyz - at; float d = dot(to, to), reach = f.lantern[i].w;
         if (d >= reach * reach) continue;
@@ -242,7 +244,7 @@ vec3 lanterns() {
     return sum;
 }
 void main() {
-    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + lanterns(), vec3(1.6)), color.a), c = t * tint;
+    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + (f.window.z > 0 ? lanterns() * vec3(spot, uv2.x) : lanterns()), vec3(1.6)), color.a), c = t * tint;
 #ifdef scenery_fragment
     if (c.a <= f.second.y) discard;
     if (f.opening.w > 0 && at.z < f.opening.z) {
@@ -251,6 +253,10 @@ void main() {
     }
 #endif
     if (f.shine.w > 0) c.rgb += f.shine.rgb * (t.a * pow(max(0.0, 1.0 - dot(spot, spot)), 0.5 * (2.0 + f.shine.w)));
+    if (f.window.y > 0) {       // somebody is at home: light behind the bright parts of the picture, inside the window's frame
+        vec2 q = fract(uv); float bright = max(t.r, max(t.g, t.b));
+        if (all(greaterThan(q, f.pane.xy)) && all(lessThan(q, f.pane.zw))) c.rgb = max(c.rgb, f.window.y * smoothstep(f.window.x - 0.12, f.window.x + 0.12, bright) * bright * mix(vec3(1.0, 0.68, 0.36), t.rgb / max(bright, 0.01), 0.18) * 0.62);
+    }
     c.rgb = f.second.x > 1 ? c.rgb + over.rgb * tint.rgb * over.a : f.second.x > 0 ? mix(c.rgb, over.rgb * tint.rgb, over.a) : c.rgb * over.a;
     result = vec4(mix(f.fog.rgb, c.rgb, clamp(clear, 0.0, 1.0)), c.a);
 #ifdef scenery_glow_fragment
@@ -277,7 +283,8 @@ void main() { result = vec4(1); }
 layout(set = 1, binding = 0) uniform Floor { mat4 vp; vec4 corner[4]; } f;
 #endif
 #ifdef marks_vertex         // Direct3D refuses a pair where the first gives something that the second never reads, so marks_fragment has its own
-void main() { gl_Position = f.vp * vec4(f.corner[gl_VertexIndex].xyz, 1); }
+layout(location = 0) out vec3 at;
+void main() { at = f.corner[gl_VertexIndex].xyz; gl_Position = f.vp * vec4(at, 1); }
 #endif
 #ifdef floor_vertex
 layout(location = 0) out vec2 uv;
@@ -285,7 +292,9 @@ void main() { gl_Position = f.vp * vec4(f.corner[gl_VertexIndex].xyz, 1); uv = v
 #endif
 #if defined(floor_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment)
 layout(set = 2, binding = 0) uniform sampler2D picture;
-#ifndef marks_fragment
+#ifdef marks_fragment
+layout(location = 0) in vec3 at;
+#else
 layout(location = 0) in vec2 uv;
 #endif
 layout(location = 0) out vec4 result;
@@ -293,11 +302,37 @@ layout(location = 0) out vec4 result;
 #if defined(floor_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)
 layout(set = 3, binding = 0) uniform Level { vec4 level, room, square, tube, soft; };
 #endif
+// a shadow is sharp at the feet, and softer and lighter the farther what casts it is from the ground. Twenty places in a spiral.
+#if defined(floor_fragment) || defined(marks_fragment)
+vec2 place(int i) { float a = 2.39996 * float(i); return vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 20.0); }
+#endif
 #ifdef floor_fragment
-void main() { result = vec4(0, 0, 0, level.x * texture(picture, uv).r); }
+void main() {
+    float dark = texture(picture, uv).r;
+    if (level.w > 0) {      // level.yz: the feet; level.w: how many of the picture's widths a metre is
+        float far = min(distance(uv, level.yz) / level.w, 2.0), wide = (0.01 + 0.075 * far) * level.w; dark = 0;
+        for (int i = 0; i < 20; i++) dark += textureLod(picture, uv + place(i) * wide, 0).r / 20.0;
+        dark *= 1.0 - 0.22 * far;
+    }
+    result = vec4(0, 0, 0, level.x * dark);
+}
 #endif
 #ifdef marks_fragment       // shadows drawn beforehand as the camera sees them
-void main() { result = vec4(0, 0, 0, texelFetch(picture, ivec2(gl_FragCoord.xy), 0).r); }
+layout(set = 3, binding = 0) uniform Feet { vec4 feet[24]; vec4 many; };
+void main() {
+    float dark = texelFetch(picture, ivec2(gl_FragCoord.xy), 0).r, far = 100;
+    vec2 x = dFdx(at.xz), y = dFdy(at.xz); float whole = x.x * y.y - x.y * y.x;
+    for (int i = 0; i < int(many.x); i++) far = min(far, distance(at.xz, feet[i].xz));
+    if (far < 5 && abs(whole) > 1e-9) {
+        vec2 size = vec2(textureSize(picture, 0)); float up = min(far, 2.0), wide = 0.01 + 0.075 * up; dark = 0;
+        for (int i = 0; i < 20; i++) {
+            vec2 p = place(i) * wide, dots = vec2(p.x * y.y - p.y * y.x, p.y * x.x - p.x * x.y) / whole;       // so many metres on the ground are so many dots
+            dark += textureLod(picture, (gl_FragCoord.xy + dots) / size, 0).r / 20.0;
+        }
+        dark *= 1.0 - 0.22 * up;
+    }
+    result = vec4(0, 0, 0, dark);
+}
 #endif
 #ifdef soft_vertex          // a triangle over the whole picture
 layout(location = 0) out vec2 uv;

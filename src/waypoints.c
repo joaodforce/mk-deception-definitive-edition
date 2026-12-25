@@ -22,6 +22,7 @@
 #include "scene.h"
 #include "native.h"
 #include "waypoints.h"
+#include "scene.h"
 #include "quests.h"
 #include "marks.h"
 #include <math.h>
@@ -229,6 +230,25 @@ static int before_him(void) {
         if (w->region == konquest_pdata->region_index && hypotf(w->x - hero->pos.value.x, w->z - hero->pos.value.z) < REACH) return i;
     }
     return -1;
+}
+
+/* What the woken ones shed on what is around them. They are there by day too, but the sun outshines them. */
+void waypoints_light(struct SceneLights* s) {
+    extern int native_waypoint_light(void); extern float konquest_hour(void); extern int exec_tick_ctr;
+    const unsigned char* c = realm_colour[konquest_pdata->region_index & 7];
+    float hour = konquest_hour(), day = (hour < 12 ? hour - 5.5f : 18.5f - hour) / 2, much;
+    day = day < 0 ? 0 : day > 1 ? 1 : day; much = 0.95f - 0.72f * day;
+    if (!waypoints_on() || !native_waypoint_light() || !alive(&pad[1]) || get_konquest_game_mode() != 0) return;
+    for (int i = 0; i < waypoint_count && s->lantern_count < 128; i++) {
+        const Waypoint* w = &waypoints[i]; Vec at = {w->x, w->y, w->z};
+        if (w->region != konquest_pdata->region_index || !waypoint_found(i)) continue;
+        KonquestTileRecord* tile = get_nth_tile_struct(get_tile_from_position(&at));
+        if (tile == 0 || !tile->visible) continue;
+        float* to = s->lantern[s->lantern_count]; float* color = s->lantern_color[s->lantern_count++];
+        float breath = 0.94f + 0.06f * sinf(exec_tick_ctr * 0.03f + i) + (i == flashing ? 0.8f * sinf(flash / 90.0f * 3.1415927f) : 0);
+        to[0] = w->x; to[1] = w->y + 1.1f; to[2] = w->z; to[3] = 7.5f;
+        for (int k = 0; k < 3; k++) color[k] = c[k] / 255.0f * much * breath;
+    }
 }
 
 void waypoints_tick(void) {

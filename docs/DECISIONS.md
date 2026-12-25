@@ -377,7 +377,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -399,6 +399,11 @@ These lines are not in the original:
 | Detailed People | On | [Rounder people who look at Shujinko](#konquest). Off is the original's |
 | Warm Lamps | On | [Lanterns, lamps and fires that give light](#konquest). Off is the original's |
 | Soft Picture | Off | [A picture as soft as a PS2 on a television](#konquest), in Konquest only |
+| Lit Windows | On | [Windows with light behind them in the evening](#konquest). Off is the original's |
+| Leaves and Embers | On | [What drifts through the air](#konquest): leaves, fireflies, embers |
+| Soft Shadows | On | [Shadows of people that get softer away from the feet](#konquest) |
+| Grass | On | [Tufts of grass on lawns and meadows](#konquest) |
+| Waypoint Light | On | [Unlocked waypoints light what is around them](#konquest) |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -666,6 +671,20 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - They light the scenery for each dot, because the ground is made of large triangles, and people for each corner. Each piece gets the six nearest to the camera that reach it.
   - They cost 0.6 ms a frame in Earthrealm's village and 1.5 ms in Chaosrealm, which has the most, at 1920 by 1080 on a MacBook Air with other work going on. An Apple TV was not measured.
   - For tests, `MKD_LANTERNS=0` turns them off, `MKD_HOUR=20` sets the clock, and `MKD_LAMPS=1` prints where they are. `MKD_STAND_AGAIN=900` puts Shujinko at the place of `MKD_STAND` once more after a scene of the story.
+- **Lit windows** (`window_kinds` in `src/arena.c`, `at_home` in `src/renderer.c`). Many houses are painted with paper or glass windows that turned grey-blue at night. Now the bright parts of those pictures shine warmly from within in the evening, and the wood in front of them stays dark.
+  - Each house goes by a clock of its own: it is lit between 17:15 and 18:50 and goes dark between 22:00 and 1:30. One in eight stays lit until morning. Windows the original already painted as lit stay as they were, for instance in Outworld and Chaosrealm.
+  - The windows light nothing around them. `MKD_WINDOWS=0` turns them off for tests.
+  - The number that holds our settings was full. The next ones are in the upper bits of the original's setting for red, which nothing could change (`MORE_…` in `game/settings.h`).
+- **Leaves and embers** (`src/air.c`). Leaves fall from the trees of Earthrealm, Edenia and Orderrealm in the colour of their branches. Fireflies glow around trees and bushes in Earthrealm and Edenia at night, but not in rain or snow. A few embers rise over warm fires, and everywhere in Netherrealm.
+  - They are few and small on purpose. They hide behind what is in front of them, and there are none inside houses or while the game is paused.
+  - Where each one is follows from the time alone, so nothing is kept and the game's own chance is not touched. Their two pictures are made by the program.
+  - Drawing them and the lit windows made no measurable difference at 1920 by 1080 on a MacBook Air. An Apple TV was not measured. `MKD_AIR=0` turns them off for tests, and `MKD_AIR_SAY=1` prints the trees and fires around.
+- **Soft shadows** (`marks_fragment` and `floor_fragment`). The original's shadows are sharp and equally dark all over. They keep their shape and place, but blur and fade a little the farther they are from the feet, up to 16 cm at 2 m. `MKD_SHADOWS=0` turns this off for tests. Fights keep the shadows they had.
+- **Grass** (`src/grass.c`). On the discs a lawn is a flat picture. Small tufts now stand on the lawns and meadows of Earthrealm and Edenia, within 21 m of the camera and lower towards the edge. Orderrealm's lawns stay trimmed.
+  - A place grows the same tuft every time. It takes the ground's colour there, and the hour, lamps and haze reach it as they reach the ground, so from afar it melts into the picture.
+  - None stand where the picture is not green, or where a path, a stone or a floor lies on the ground.
+  - They are worked out anew when the camera has moved 60 cm, in about 2 ms on a MacBook Air. `MKD_GRASS=0` turns them off for tests.
+- **Waypoint light** (`waypoints_light` in `src/waypoints.c`). An unlocked waypoint sheds its realm's colour on ground, walls and people within 7.5 m, weakly by day. It flares for a moment when it is unlocked. It uses the same lights as the lamps, but does not depend on Warm Lamps. `MKD_WAYLIGHT=0` turns it off for tests.
 - **Soft Picture.** The PS2 sent 448 lines, and a television mixed each with its neighbours. The setting does the same in the last step, so the texts get softer as well. `MKD_SOFT=1` turns it on for tests.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
 

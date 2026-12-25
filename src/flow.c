@@ -166,6 +166,7 @@ void look_save(int rules) {
     }
     save_write(offsetof(GameSettings, volume), game_settings.volume, sizeof game_settings.volume);
     save_write(offsetof(GameSettings, extras), &extras, sizeof extras);
+    save_write(offsetof(GameSettings, more), &game_settings.more, sizeof(int));
 }
 
 /* ---- online ---- */

@@ -8,6 +8,8 @@ typedef struct SceneMaterial {
     int width, height;
     const unsigned char* before; int before_width, before_height; float still;       /* a mouth of Konquest's people: the picture it had, and how much of that is still seen */
     int speaks, changed;
+    float pane[4], paned;           /* where in its picture a window is that light may come through, and how bright the picture is there */
+    int grass, upright;             /* ground where tufts may grow; and the tufts themselves, which take light as the ground does */
     int burns;                      /* a flame: no lamp shines on it */
     float color[4];                 /* material colour times its diffuse strength */
     float ambient[4];               /* light that reaches it from everywhere */
@@ -40,7 +42,7 @@ typedef struct SceneLights {
     float scenery_ambient[4], back[4], near_clip, far_clip;
     float point_at[2][4], point_color[2][4];    /* glows from hits and projectiles: w of the place is how far they reach, 0 for none */
     float lamp_at[4], lamp_color[4];        /* a lamp that hangs in the arena and shines on the scenery alone, kept as those are */
-    float lantern[128][4], lantern_color[128][4]; int lantern_count, soft;      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
+    float lantern[128][4], lantern_color[128][4]; int lantern_count, soft, soft_shadows; float evening;      /* evening: 0 to 24 while windows are lit, or -1 */      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
     float shadow_axes[3][4], shadow_strength, shadow_floor;
@@ -60,11 +62,14 @@ typedef struct SceneModel {
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
+    int grass;                      /* some of it is such ground */
+    int plant; float crown_at[3], crown_wide, crown_high;       /* a tree or bush: 1 more than its kind in air.c, the lowest and middle point of its leaves, and how far they go */
     int lantern; float lantern_at[3];       /* one hangs, stands or burns in it, there: 1 more than its kind */
     int copy_count;                 /* more than 0: drawn once at each of these places instead of at world */
     float (*copies)[4][4];
     float limb_worlds[15][4][4];    /* where the limbs that came off are */
     unsigned int limbs_off;         /* one bit for each */
+    float feet[3];                  /* of whom it is the shadow */
     int flat_shadow;                /* not seen itself: one of Konquest's people pressed flat, to darken the ground */
     int casts_shadow;               /* on the floor, from around the model's own place */
     float opening[4], seen_from[4]; /* seen only through an opening in a wall: from x, to x, the wall's z, 1 if so; and the camera's place */
@@ -87,6 +92,19 @@ int boards_in_front(void);         /* 3 and 4 go over the scene and not behind i
 void sprites_clear(int which);
 void sprite_pixels(int which, const unsigned char* pixels, int width, int height, int sampling, int from, int to, const SpriteVertex corners[4]);     /* from the bottom left round to the bottom right; pixels 0: plain */
 void sprites_gather(void);
+
+/* grass.c: tufts on Konquest's lawns */
+int grass_ground(const char* picture);
+void grass_begin(void);
+void grass_add(const SceneModel* m, const float right[3], const float up[3], const float at[3], const float pos[3]);
+void grass_end(const float eye[3]);
+SceneModel* grass_model(void);
+
+/* air.c: leaves, fireflies and embers in Konquest */
+int air_plant(const char* picture);
+void air_begin(void);
+void air_source(int kind, const float at[3], float wide, float high, const float eye[3]);
+void air_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3]);
 void sprites_behind(void);
 void screen_shape(float wide_over_high);
 enum { TOUCH_MENU, TOUCH_FIGHT, TOUCH_PUZZLE, TOUCH_KONQUEST, TOUCH_CHESS, TOUCH_TALK, TOUCH_WATCH, TOUCH_MIGHT, TOUCH_SIGHT };      /* TALK, WATCH: somebody speaks, a finishing move is shown */
