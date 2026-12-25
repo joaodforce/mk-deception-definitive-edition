@@ -594,10 +594,10 @@ For polishing one by one later.
 - **Kung Lao:** nothing else known.
 - **Johnny Cage:** the brain he tears out always looks human. In Deadly Alliance it has its own colours for Reptile and Cyrax.
 - **Sonya:** the pool of blood at the end of her fatality is larger than there.
-- **Kitana:** the pieces when he bursts, and the blood before, are Deception's own.
+- **Kitana:** the pieces when he bursts, and the blood before, are Deception's own. The head sinks into the swollen body, which was not compared side by side with the original.
 - **Frost:** the ice on the ground reaches a little further to the sides than there, because Deception's fighters stand wider. The upper body in her fatality breaks into Deception's own pieces of ice.
 - **Nitara:** nothing else known.
-- **Quan Chi:** nothing else known.
+- **Quan Chi:** the Leg Beat uses Deception's camera, blows and blood. In Mortal Kombat 4 he walks up to the body; here the picture cuts to it.
 - **Drahmin:** the pieces and the burst of blood when the head goes are Deception's own.
 - **Kano:** the handfuls that he tears out are Deception's own pieces, and the blood that runs from them is Deception's too.
 - **Mavado:** the pieces that stick to the hooks on his boots in the fatality are Deception's own, and so is the blood.
