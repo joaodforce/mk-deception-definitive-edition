@@ -10,7 +10,7 @@
 
 enum { HEAD = 10 };                                        /* in the game's own list of these figures' bones */
 static const float NEAR_M = 4.5f, LEAVES = 6.0f;           /* he is noticed at one distance and let go at another */
-static const float SIDE = 1.05f, UP = 0.3f, BEHIND = 1.9f; /* how far a neck turns, and from where nobody notices him */
+static const float SIDE = 0.95f, UP = 0.3f, BEHIND = 1.9f; /* how far a neck turns, and from where nobody notices him */
 static const float QUICK = 0.045f;                         /* at most, each 60th of a second */
 typedef struct Look { MkObj* who; unsigned int life; int tick, looks; float side, up; } Look;
 static Look looks[24];
@@ -51,7 +51,7 @@ void native_look_at_hero(MkObj* o, float (*bones)[4][4], int head) {
     } else l->looks = 0;
     for (int late = exec_tick_ctr - l->tick, i = 0; i < late && i < 30; i++) { l->side = towards(l->side, to_side); l->up = towards(l->up, to_up); }
     l->tick = exec_tick_ctr;
-    if (getenv("MKD_LOOK_SAY")) printf("look %p neck %.2f %.2f facing %.2f, head %.2f %.2f, looks %d, wants %.2f %.2f, is %.2f %.2f\n", (void*)o, neck[0], neck[2], o->ang.y, now_side, now_up, l->looks, to_side, to_up, l->side, l->up);
+    if (getenv("MKD_LOOK_SAY")) printf("look %p neck %.2f %.2f facing %.2f, head %.2f %.2f, away %.2f, looks %d, wants %.2f %.2f, is %.2f %.2f\n", (void*)o, neck[0], neck[2], o->ang.y, now_side, now_up, hero ? hypotf(hero->pos.value.x - o->pos.value.x, hero->pos.value.z - o->pos.value.z) : -1, l->looks, to_side, to_up, l->side, l->up);
     if (fabsf(l->side) + fabsf(l->up) < 0.002f) return;
     /* up or down about the line between the ears, then round */
     float a = now_side, su = sinf(l->up), cu = cosf(l->up), x = cosf(a), z = -sinf(a), ss = sinf(l->side), cs = cosf(l->side);
