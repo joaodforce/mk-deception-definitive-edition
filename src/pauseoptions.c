@@ -20,13 +20,14 @@ extern int pause_player, mode_of_play;
 
 enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
 enum { LIST = -1, KOMBAT, KONQUEST, AUDIO, VIDEO };       /* also their places in rows[] */
-enum { BLACKS = 12, CRT, FILTER, HDR, WAYPOINTS, TREASURE, GATE_ROW, ROWS, ROW = 22, TOP = 121, WIDE = 330 };
+enum { BLACKS = 12, CRT, FILTER, HDR, WAYPOINTS, TREASURE, GATE_ROW, HERO, PEOPLE, ROWS, ROW = 22, TOP = 121, WIDE = 330 };
 static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     {"KOMBAT", LIST, TOPIC, KOMBAT}, {"KONQUEST", LIST, TOPIC, KONQUEST}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
     {"BLOOD LEVEL", KOMBAT, BLOOD}, {"DARK FATALITIES", KOMBAT, RULE},
     {"GAME MUSIC", AUDIO, VOLUME, 0}, {"ENVIRONMENT", AUDIO, VOLUME, 1}, {"ANNOUNCER", AUDIO, VOLUME, 2}, {"EFFECTS", AUDIO, VOLUME, 3}, {"SPEECH", AUDIO, VOLUME, 4},
     [BLACKS] = {"DEEP BLACKS", VIDEO, SWITCH}, [CRT] = {"CRT LOOK", VIDEO, STEPS}, [FILTER] = {"TEXTURE FILTER", VIDEO, SWITCH}, [HDR] = {"HDR", VIDEO, SWITCH},
-    [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH}};
+    [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH},
+    [HERO] = {"PLAYABLE SHUJINKO", KONQUEST, SWITCH}, [PEOPLE] = {"DETAILED PEOPLE", KONQUEST, SWITCH}};
 static int open, topic, row, closing, changed, repeat;
 static unsigned int before;
 
@@ -55,6 +56,8 @@ static int value(int r) {
     case WAYPOINTS: return !(game_settings.extras & EXTRA_NO_WAYPOINTS);
     case TREASURE: return !(game_settings.extras & EXTRA_NO_TREASURE);
     case GATE_ROW: return !(game_settings.extras & EXTRA_NO_GATE);
+    case HERO: return !(game_settings.extras & EXTRA_SMALL_HERO);
+    case PEOPLE: return !(game_settings.extras & EXTRA_PLAIN_PEOPLE);
     default: return !game_settings.lit_finishers;
     }
 }
@@ -73,8 +76,8 @@ static void set(int r, int v) {
         game_settings.extras = v ? game_settings.extras | EXTRA_HDR : game_settings.extras & ~EXTRA_HDR;
         break;
     case BLACKS: game_settings.extras = v ? game_settings.extras | EXTRA_DEEP_BLACKS : game_settings.extras & ~EXTRA_DEEP_BLACKS; break;
-    case WAYPOINTS: case TREASURE: case GATE_ROW: {
-        int off = r == WAYPOINTS ? EXTRA_NO_WAYPOINTS : r == TREASURE ? EXTRA_NO_TREASURE : EXTRA_NO_GATE;
+    case WAYPOINTS: case TREASURE: case GATE_ROW: case HERO: case PEOPLE: {
+        int off = r == WAYPOINTS ? EXTRA_NO_WAYPOINTS : r == TREASURE ? EXTRA_NO_TREASURE : r == GATE_ROW ? EXTRA_NO_GATE : r == HERO ? EXTRA_SMALL_HERO : EXTRA_PLAIN_PEOPLE;
         game_settings.extras = v ? game_settings.extras & ~off : game_settings.extras | off;
         break;
     }

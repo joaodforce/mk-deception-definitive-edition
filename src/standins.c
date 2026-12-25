@@ -42,7 +42,7 @@ static int fighter_of_age(int age) { return age == 0 ? 26 : age == 4 ? 25 : -1; 
 static float height_of_age(int age) { return age == 0 ? 0.915f : 0.94f; }
 static int wanted(void) { return getenv("MKD_HERO") ? atoi(getenv("MKD_HERO")) : !(game_settings.extras & EXTRA_SMALL_HERO); }
 int native_detailed_people(void) { return getenv("MKD_PEOPLE_DETAIL") ? atoi(getenv("MKD_PEOPLE_DETAIL")) : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
-int native_people_look(void) { return getenv("MKD_LOOK") ? atoi(getenv("MKD_LOOK")) : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
+int native_people_look(void) { return getenv("MKD_LOOK_AT") ? atoi(getenv("MKD_LOOK_AT")) : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
 
 int native_replaced(const MkObj* small) {
     Standin* s = standin();
@@ -79,6 +79,17 @@ static void carry_cloth(MkObj* full, const Vec* from) {
         PSVECAdd(at, &way, at);
     }
 }
+/* As p_head_tracking in konquest.c turns the small one's, only a tick later. */
+static void turn_head(MkObj* full) {
+    extern float konquest_head_turn;
+    MkBone* head = full->bones[full_model_bones[10]];
+    float a = konquest_head_turn / 2;
+    if (!head || !head->transform_parent || a == 0) return;
+    const Quat* p = &head->transform_parent->rotation_90;
+    Quat back = {-p->x, -p->y, -p->z, p->w}, turn = {0, sinf(a), 0, cosf(a)}, there;
+    gxQuatMul(&there, &turn, &head->rotation_90);
+    gxQuatMul(&head->rotation, &back, &there);
+}
 static void follow(Standin* s) {
     static const int feet[] = {7, 8};
     MkObj *small = s->small, *full = s->full;
@@ -89,6 +100,7 @@ static void follow(Standin* s) {
     float up = lowest(small, feet, 2) - lowest(full, feet, 2);
     static int said; if (getenv("MKD_HERO_SAY") && said++ < 3) printf("standin: feet %.3f apart\n", up);
     full->pos.value.y += up;
+    turn_head(full);
     if (s->dressed) carry_cloth(full, &before);
     update_mkobj(as_mkhdr(&full->hdr));
     update_bone_hierarchy(&full->hdr);
@@ -128,6 +140,10 @@ static void put_on(Standin* s) {
     full_model_hands(full, HAND_FIST);
     follow(s);
     full_model_dress(place, full, 0, data, wearer);
+    for (unsigned i = 0; full->cloth_bones && i < full->cloth_bone_count; i++) {       /* he sits down, which no fighter does: the robe lies on the ground then */
+        ClothBone* c = &full->cloth_bones[i];
+        if (!c->flags_30_bits.use_ground_y) { c->flags_30_bits.use_ground_y = 1; c->ground_y = 0.03f; }
+    }
     s->dressed = 1;
 }
 
