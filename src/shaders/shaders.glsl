@@ -47,7 +47,7 @@ layout(set = 1, binding = 0)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_light; } f;
+uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_color[6]; } f;
 #endif
 
 #if defined(skin_vertex) || defined(scenery_vertex)
@@ -230,14 +230,14 @@ layout(location = 0) out vec4 result;
 // the street lanterns of Konquest, dot by dot because the ground is made of large triangles
 vec3 lanterns() {
     vec3 sum = vec3(0), n = cross(dFdy(at), dFdx(at)); float size = length(n);
-    if (f.lantern[0].w <= 0 || size <= 0) return sum;
+    if (f.lantern[0].w <= 0 || f.lantern_color[0].w > 0 || size <= 0) return sum;
     n /= size;
     for (int i = 0; i < 6 && f.lantern[i].w > 0; i++) {
         vec3 to = f.lantern[i].xyz - at; float d = length(to), far = max(0.0, 1.0 - d / f.lantern[i].w);
         float body = 1.0 - smoothstep(0.35, 0.8, d);      // the lantern itself glows from within
-        sum += far * far * mix(0.25 + 0.75 * max(0.0, dot(n, to) / max(d, 1e-3)), 1.6, body);
+        sum += f.lantern_color[i].rgb * far * far * mix(0.25 + 0.75 * max(0.0, dot(n, to) / max(d, 1e-3)), 1.6, body);
     }
-    return sum * f.lantern_light.rgb;
+    return sum;
 }
 void main() {
     vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + lanterns(), vec3(1.6)), color.a), c = t * tint;

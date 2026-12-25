@@ -8,6 +8,7 @@ typedef struct SceneMaterial {
     int width, height;
     const unsigned char* before; int before_width, before_height; float still;       /* a mouth of Konquest's people: the picture it had, and how much of that is still seen */
     int speaks, changed;
+    int burns;                      /* a flame: no lamp shines on it */
     float color[4];                 /* material colour times its diffuse strength */
     float ambient[4];               /* light that reaches it from everywhere */
     float boost;                    /* makes the light that reaches it stronger, up to full */
@@ -39,7 +40,7 @@ typedef struct SceneLights {
     float scenery_ambient[4], back[4], near_clip, far_clip;
     float point_at[2][4], point_color[2][4];    /* glows from hits and projectiles: w of the place is how far they reach, 0 for none */
     float lamp_at[4], lamp_color[4];        /* a lamp that hangs in the arena and shines on the scenery alone, kept as those are */
-    float lantern[48][4], lantern_light[4]; int lantern_count;      /* Konquest's street lanterns: place and reach; and their colour at this hour */
+    float lantern[128][4], lantern_color[128][4]; int lantern_count;      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
     float shadow_axes[3][4], shadow_strength, shadow_floor;
@@ -59,7 +60,7 @@ typedef struct SceneModel {
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
-    int lantern; float lantern_at[3];       /* one hangs or stands in it, there */
+    int lantern; float lantern_at[3];       /* one hangs, stands or burns in it, there: 1 more than its kind */
     int copy_count;                 /* more than 0: drawn once at each of these places instead of at world */
     float (*copies)[4][4];
     float limb_worlds[15][4][4];    /* where the limbs that came off are */

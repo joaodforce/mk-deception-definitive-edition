@@ -395,11 +395,12 @@ void tour_spots(void) {
 /* MKD_VISIT=ticks: to each of the realm's waypoints in turn, from further off, then before it, where it is woken. */
 #include "waypoints.h"
 static int only(int i) { char n[8]; snprintf(n, sizeof n, ",%d,", i); return strstr(getenv("MKD_ONLY"), n) != 0; }
-/* MKD_STAND=x,z,angle: puts him there once he may walk after tick 600 */
+/* MKD_STAND=x,z,angle: puts him there once he may walk after tick 600 (or MKD_STAND_AT) */
 static void stand(void) {
     static OUTLIVES int stood; float x, z, angle; const char* at = getenv("MKD_STAND");
-    if (stood || !at || exec_tick_ctr < 600 || mode_of_play != 7 || !konquest_pdata || !konquest_hero() || get_konquest_game_mode() || g_game_info.flag_bits.controllers_disabled) return;
-    stood = 1;
+    if (stood == 1 && getenv("MKD_STAND_AGAIN") && exec_tick_ctr >= atoi(getenv("MKD_STAND_AGAIN")) && !g_game_info.flag_bits.controllers_disabled) stood = -1;      /* after a scene that moved him */
+    if (stood > 0 || !at || exec_tick_ctr < (getenv("MKD_STAND_AT") ? atoi(getenv("MKD_STAND_AT")) : 600) || mode_of_play != 7 || !konquest_pdata || !konquest_hero() || get_konquest_game_mode() || g_game_info.flag_bits.controllers_disabled) return;
+    stood = stood < 0 ? 2 : 1;
     if (sscanf(at, "%f,%f,%f", &x, &z, &angle) == 3) set_monk_position(x, konquest_hero()->pos.value.y, z, angle);
 }
 /* MKD_PARADE=ticks: before one inhabitant of the realm after another, for a picture of every head (with --every the same number). */
