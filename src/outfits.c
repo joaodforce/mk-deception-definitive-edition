@@ -514,6 +514,28 @@ void outfit_faces(PlyrPdata* p) {
     }
 }
 
+/* Deadly Alliance's women have a much looser chest than Deception's, and it swings on after each move. It gets the settings of Deception's
+   Sindel, whose chest hangs on one joint like theirs, and Sonya's first outfit gets those of her second. The joints rest where that game's
+   weight had pulled them, so standing still they look the same. */
+static void calm_chest(int n) {
+    static const struct { int fighter, look; unsigned joints; float stiff, on, weight; } chests[] = {
+        {LIMEI, 0, 1u << 10, 0.36f, 0.29f, 0.005f}, {LIMEI, 1, 1u << 6, 0.36f, 0.29f, 0.005f}, {FROST, 0, 1u << 16, 0.36f, 0.29f, 0.005f}, {FROST, 1, 1u << 14, 0.36f, 0.29f, 0.005f},
+        {KITANA, -1, 1u << 18, 0.36f, 0.29f, 0.005f}, {NITARA, -1, 1u << 21, 0.36f, 0.29f, 0.005f}, {SONYA, 0, 0xFu << 16, 0.4225f, 0.25f, 0.001f}};
+    for (int i = 0; i < sizeof chests / sizeof chests[0]; i++) {
+        if (chests[i].fighter != deadly[n].fighter || chests[i].look >= 0 && chests[i].look != (n & 1)) continue;
+        for (unsigned int k = 0; k < plyr_obj->cloth_bone_count; k++) {
+            ClothBone* c = &plyr_obj->cloth_bones[k];
+            unsigned int joint = c->bone->tag & 0xFFF;
+            Vec* to = &c->local_cloth_position;
+            if (!c->active || joint > 31 || !(chests[i].joints >> joint & 1)) continue;
+            to->y += c->force_step / c->stiffness_squared + chests[i].weight / chests[i].stiff;
+            float longer = c->rest_length / sqrtf(to->x * to->x + to->y * to->y + to->z * to->z);
+            to->x *= longer; to->y *= longer; to->z *= longer;
+            c->stiffness_squared = chests[i].stiff; c->table_weight = chests[i].on; c->segment_length = sqrtf(chests[i].on); c->force_step = -chests[i].weight;
+        }
+    }
+}
+
 /* After the fighter's own script has started him. */
 void outfit_dress(void) {
     PlyrInfo* p = plyr_pdata->plyr_info;
@@ -550,6 +572,7 @@ void outfit_dress(void) {
         }
     }
     dressing = 0;
+    calm_chest(n);
     if (deadly[n].fighter == REPTILE && tower_place(p) >= 0)       /* his tail bends by his movements alone; where he stands still it has to be softer and
            curl round his feet, or it sticks out like a rod, through whoever is behind him */
         for (unsigned int i = 0; i < plyr_obj->cloth_bone_count; i++) {
