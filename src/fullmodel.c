@@ -20,7 +20,6 @@
 #include "runtime/mk_mem.h"
 #include "runtime/mk_obj.h"
 #include "runtime/mk_pdata.h"
-#include "runtime/utils.h"
 #include "runtime/mk_proc.h"
 #include "runtime/section.h"
 #include "runtime/cstring.h"
@@ -87,6 +86,7 @@ static void hang_from_parent(MkBone* bone) {
 }
 
 extern AnimPdata* plyr_anim_pdata;
+extern void obj_set_color_for_all_materials(MkObj* obj, const RwRGBA* color);
 extern WeaponDefinition* gun_place(const char* name);
 
 /* A chess piece is hidden and fades, and so does what is on it. */
