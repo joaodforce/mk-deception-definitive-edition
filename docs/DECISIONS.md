@@ -818,7 +818,7 @@ Moves and their timing are the original's. A fatality has to be entered within 5
   - After a move, or a hit that ends the match, all goes back to the dizzy opponent by itself. Select does so at once. This is the same snapshot as above, with a second one for this moment (`SNAPSHOT_FINISH`).
   - The style button keeps its meaning: it turns to the fatality stance, in which the buttons do not strike.
   - Without blood there are no fatalities, so with Blood Level at None the menu says that blood is turned off.
-  - Its mode number in the menu is 31. For tests, `--mode fatality` goes there through character select, and `--fatality` with `--fight` starts at once, but without the list's words, whose font comes with the menus.
+  - Its mode number in the menu is 32 (30 is Motor Kombat). For tests, `--mode fatality` goes there through character select, and `--fatality` with `--fight` starts at once, but without the list's words, whose font comes with the menus.
 - **Another window in front.** Controllers go on playing (SDL's `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`), so that a player can take notes beside the game. The keyboard and the mouse do not, also when the mouse passes over the game's window. Nothing pauses or goes silent. A window that is covered or minimized gets no pictures, and the game keeps its speed without them.
 - **The choices belong to the device**, in `profiles.mkd.controls`, and are not shared through iCloud: another device has other controllers.
 - **Everybody is player one** until somebody joins from another device. Two players on one keyboard are not supported: they would be cramped, and many keyboards miss keys when several are held.

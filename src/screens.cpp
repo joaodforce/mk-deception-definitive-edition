@@ -1224,7 +1224,7 @@ class OptionsMenu : LineCopy {
 public:
     /* FATALITY TRAINING, below PRACTICE in the same list, which hides that line behind KOMBAT (src/practice.c) */
     static void training(SEScreen_t* s) {
-        enum { KOMBAT = 1, FOURTH = 3, KOMBAT_FOURTH = 0x68, MODE_TRAINING = 31 };
+        enum { KOMBAT = 1, FOURTH = 3, KOMBAT_FOURTH = 0x68, MODE_TRAINING = 32 };
         static SEAction_t to_do[8];
         SEObject_t *all = list(s->objects), *line[LINES] = {0};
         SEText_t *t[3], *help;
