@@ -229,11 +229,13 @@ layout(location = 5) in vec3 at;
 layout(location = 0) out vec4 result;
 // the street lanterns of Konquest, dot by dot because the ground is made of large triangles
 vec3 lanterns() {
-    vec3 sum = vec3(0), n = cross(dFdy(at), dFdx(at)); float size = length(n);
-    if (f.lantern[0].w <= 0 || f.lantern_color[0].w > 0 || size <= 0) return sum;
-    n /= size;
+    vec3 sum = vec3(0), n = cross(dFdy(at), dFdx(at));
+    if (f.lantern[0].w <= 0 || f.lantern_color[0].w > 0) return sum;
+    n *= inversesqrt(max(dot(n, n), 1e-20));
     for (int i = 0; i < 6 && f.lantern[i].w > 0; i++) {
-        vec3 to = f.lantern[i].xyz - at; float d = length(to), far = max(0.0, 1.0 - d / f.lantern[i].w);
+        vec3 to = f.lantern[i].xyz - at; float d = dot(to, to), reach = f.lantern[i].w;
+        if (d >= reach * reach) continue;
+        d = sqrt(d); float far = 1.0 - d / reach;
         float body = 1.0 - smoothstep(0.35, 0.8, d);      // the lantern itself glows from within
         sum += f.lantern_color[i].rgb * far * far * mix(0.25 + 0.75 * max(0.0, dot(n, to) / max(d, 1e-3)), 1.6, body);
     }
@@ -289,7 +291,7 @@ layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 result;
 #endif
 #if defined(floor_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)
-layout(set = 3, binding = 0) uniform Level { vec4 level, room, square, tube; };
+layout(set = 3, binding = 0) uniform Level { vec4 level, room, square, tube, soft; };
 #endif
 #ifdef floor_fragment
 void main() { result = vec4(0, 0, 0, level.x * texture(picture, uv).r); }
@@ -365,19 +367,26 @@ void main() { result = vec4(max(0.5 * around(100.0) + 0.5 * around(34.0) - 1.5 *
 #endif
 #if defined(finish_fragment) || defined(bright_fragment)
 layout(set = 2, binding = 1) uniform sampler2D glow;
+// soft: the picture as the PS2 sent it, 448 lines that a television mixed with their neighbours. How far apart the dots taken lie, and how much of it
+vec4 seen() {
+    vec4 c = texture(picture, uv), sum = vec4(0);
+    if (soft.z <= 0) return c;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) sum += texture(picture, uv + vec2(x, y) * soft.xy) * float((2 - abs(x)) * (2 - abs(y)));
+    return mix(c, sum / 16.0, soft.z);
+}
 vec3 on_a_tube(vec3 light) { return level.w > 0 ? light + level.w * texture(glow, uv).rgb * max(1.0 - light, 0.0) : light; }
 #endif
 #ifdef finish_fragment      // the finished picture for a screen with 8 bits: rounding falls differently on neighbouring dots
 void main() {
     float dots = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) - 0.5;
-    vec3 v = shades(texture(picture, uv).rgb);
+    vec3 v = shades(seen().rgb);
     if (tube.w > 0) v = pow(min(on_a_tube(amount(v)), 1.0), vec3(1.0 / tube.z));
     result = vec4(v + dots / 255.0, 1);
 }
 #endif
 #ifdef bright_fragment      // for a screen with room above white, which wants amounts of light. What has no light of its own is as without HDR.
 void main() {
-    vec4 c = texture(picture, uv);
+    vec4 c = seen();
     vec3 light = on_a_tube(amount(shades(c.rgb)) * brighter(c));
     vec2 from_middle = abs(gl_FragCoord.xy - square.xy) / square.z;     // the setup's: 1 at the edge of the brightest white
     if (square.w > 0 && max(from_middle.x, from_middle.y) < 1.0) light = vec3(max(from_middle.x, from_middle.y) < 0.5 ? square.w : 50.0);

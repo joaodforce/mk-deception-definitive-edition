@@ -47,6 +47,8 @@ static int said_so(const char* what) { extern int exec_tick_ctr; int v = atoi(ge
 static int wanted(void) { return getenv("MKD_HERO") ? said_so("MKD_HERO") : !(game_settings.extras & EXTRA_SMALL_HERO); }
 int native_detailed_people(void) { return getenv("MKD_PEOPLE_DETAIL") ? said_so("MKD_PEOPLE_DETAIL") : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
 int native_people_look(void) { return getenv("MKD_LOOK_AT") ? said_so("MKD_LOOK_AT") : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
+int native_warm_lamps(void) { return getenv("MKD_LANTERNS") ? said_so("MKD_LANTERNS") : !(game_settings.extras & EXTRA_DARK_LAMPS); }
+int native_soft_picture(void) { return getenv("MKD_SOFT") ? said_so("MKD_SOFT") : (game_settings.extras & EXTRA_SOFT_PICTURE) != 0; }
 
 int native_replaced(const MkObj* small) {
     Standin* s = standin();

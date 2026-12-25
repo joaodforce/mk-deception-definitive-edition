@@ -268,8 +268,8 @@ static float lanterns_burn(int fire) {
 }
 static void light_lantern(const SceneModel* m, const RwMatrix* w) {
     extern int exec_tick_ctr; SceneLights* s = scene_lights; int n = s->lantern_count, kind = m->lantern - 1; const float* v = m->lantern_at; float* to = s->lantern[n];
-    const char* asked = getenv("MKD_LANTERNS"); float burn = asked ? atof(asked) : 1;
-    if (n == 128 || burn <= 0) return;
+    extern int native_warm_lamps(void); float burn = 1;
+    if (n == 128 || !native_warm_lamps()) return;
     to[0] = w->right.x * v[0] + w->up.x * v[1] + w->at.x * v[2] + w->pos.x; to[1] = w->right.y * v[0] + w->up.y * v[1] + w->at.y * v[2] + w->pos.y;
     to[2] = w->right.z * v[0] + w->up.z * v[1] + w->at.z * v[2] + w->pos.z; to[3] = lantern_kinds[kind].reach;
     if (getenv("MKD_LAMPS") && exec_tick_ctr == 750) printf("burns %s at %.0f %.1f %.0f\n", lantern_kinds[kind].picture, to[0], to[1], to[2]);
@@ -604,7 +604,8 @@ static void konquest_lights(void) {
         else if (l->type == 3 && !of_sky && n < 2) { lamp_direction(s->dir[n], &l->object->ang.x); memcpy(s->color[n++], color, 12); }
         else if (l->type == 2 && !of_sky && points < 2) { memcpy(s->point_at[points], &l->object->pos.value, 12); s->point_at[points][3] = l->reach; memcpy(s->point_color[points++], color, 12); }
     }
-    s->lantern_count = 0;
+    extern int native_soft_picture(void);
+    s->lantern_count = 0; s->soft = native_soft_picture();
     memcpy(s->scenery_ambient, s->ambient, 16); memcpy(s->scenery_dir, s->dir, sizeof s->dir); memcpy(s->scenery_color, s->color, sizeof s->color);
     memcpy(sky_lights.scenery_ambient, sky.scenery_ambient, 16); memcpy(sky_lights.ambient, sky.scenery_ambient, 16);
     if (Camera) { s->near_clip = Camera->nearPlane; s->far_clip = Camera->farPlane; }
@@ -780,7 +781,7 @@ static void load_arena_effects(MkObj* back) {
 /* No place at all, for menus that show a model of their own, evenly lit. */
 static float sight;     /* how far an arena is drawn */
 void arena_none(SceneLights* lights, float light) {
-    sight = 0; in_might = 0;
+    sight = 0; in_might = 0; lights->lantern_count = lights->soft = 0;
     scene_lights = lights;
     lights->near_clip = 0.25f; lights->far_clip = 125;     /* as init_camera sets them */
     memset(lights->scenery_shine_color, 0, 16);
@@ -826,7 +827,7 @@ void arena_sight(SceneLights* lights) {
 
 /* Lamps, fog, shadows and how far one sees, from the script's tables. */
 static void light_place(SceneLights* lights) {
-    scene_lights = lights; in_might = 0; memset(lights->lamp_at, 0, sizeof lights->lamp_at);
+    scene_lights = lights; in_might = 0; memset(lights->lamp_at, 0, sizeof lights->lamp_at); lights->lantern_count = lights->soft = 0;
     read_lights(level->lights_bgnd, lights->scenery_ambient, lights->scenery_dir, lights->scenery_color);
     /* get_bgnd_specular_light: the first lamp of the arena's own list, or a standard one */
     static const struct { float color[4], dir[4]; } standard = {{0.75f, 0.75f, 0.75f}, {0.2654f, -0.0998f, 0.959f}};
