@@ -375,7 +375,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -398,6 +398,7 @@ These lines are not in the original:
 | Warm Lamps | On | [Lanterns, lamps and fires that give light](#konquest). Off is the original's |
 | Soft Picture | Off | [A picture as soft as a PS2 on a television](#konquest), in Konquest only |
 | Lit Windows | On | [Windows with light behind them in the evening](#konquest). Off is the original's |
+| Leaves and Embers | On | [What drifts through the air](#konquest): leaves, fireflies, embers |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -651,6 +652,10 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - Each house goes by a clock of its own: it is lit between 17:15 and 18:50 and goes dark between 22:00 and 1:30. One in eight stays lit until morning. Windows the original already painted as lit stay as they were, for instance in Outworld and Chaosrealm.
   - The windows light nothing around them. `MKD_WINDOWS=0` turns them off for tests.
   - The number that holds our settings was full. The next ones are in the upper bits of the original's setting for red, which nothing could change (`MORE_…` in `game/settings.h`).
+- **Leaves and embers** (`src/air.c`). Leaves fall from the trees of Earthrealm, Edenia and Orderrealm in the colour of their branches. Fireflies glow around trees and bushes in Earthrealm and Edenia at night, but not in rain or snow. A few embers rise over warm fires, and everywhere in Netherrealm.
+  - They are few and small on purpose. They hide behind what is in front of them, and there are none inside houses or while the game is paused.
+  - Where each one is follows from the time alone, so nothing is kept and the game's own chance is not touched. Their two pictures are made by the program.
+  - Drawing them and the lit windows made no measurable difference at 1920 by 1080 on a MacBook Air. An Apple TV was not measured. `MKD_AIR=0` turns them off for tests, and `MKD_AIR_SAY=1` prints the trees and fires around.
 - **Soft Picture.** The PS2 sent 448 lines, and a television mixed each with its neighbours. The setting does the same in the last step, so the texts get softer as well. `MKD_SOFT=1` turns it on for tests.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
 

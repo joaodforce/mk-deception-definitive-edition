@@ -61,6 +61,7 @@ typedef struct SceneModel {
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
+    int plant; float crown_at[3], crown_wide, crown_high;       /* a tree or bush: 1 more than its kind in air.c, the lowest and middle point of its leaves, and how far they go */
     int lantern; float lantern_at[3];       /* one hangs, stands or burns in it, there: 1 more than its kind */
     int copy_count;                 /* more than 0: drawn once at each of these places instead of at world */
     float (*copies)[4][4];
@@ -88,6 +89,12 @@ int boards_in_front(void);         /* 3 and 4 go over the scene and not behind i
 void sprites_clear(int which);
 void sprite_pixels(int which, const unsigned char* pixels, int width, int height, int sampling, int from, int to, const SpriteVertex corners[4]);     /* from the bottom left round to the bottom right; pixels 0: plain */
 void sprites_gather(void);
+
+/* air.c: leaves, fireflies and embers in Konquest */
+int air_plant(const char* picture);
+void air_begin(void);
+void air_source(int kind, const float at[3], float wide, float high, const float eye[3]);
+void air_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3]);
 void sprites_behind(void);
 void screen_shape(float wide_over_high);
 enum { TOUCH_MENU, TOUCH_FIGHT, TOUCH_PUZZLE, TOUCH_KONQUEST, TOUCH_CHESS, TOUCH_TALK, TOUCH_WATCH, TOUCH_MIGHT, TOUCH_SIGHT };      /* TALK, WATCH: somebody speaks, a finishing move is shown */

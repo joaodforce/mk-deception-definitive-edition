@@ -278,6 +278,25 @@ static void find_windows(SceneModel* m, const RpGeometry* g) {
         memcpy(m->materials[k].pane, window_kinds[i].pane, 16); m->materials[k].paned = window_kinds[i].bright;
     }
 }
+/* ---- and its trees, for what falls from them (air.c) ---- */
+static void find_plant(SceneModel* m, const RpGeometry* g) {
+    float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
+    for (int k = 0; k < m->mesh->sub_count; k++) {
+        const RwTexture* t = g->matList.materials[m->mesh->subs[k].material]->texture; int is = t ? air_plant(t->name) : 0;
+        if (!is) continue;
+        m->plant = is;
+        for (unsigned v = m->mesh->subs[k].first_index, end = v + m->mesh->subs[k].index_count; v < end; v++) for (int c = 0; c < 3; c++) {
+            float at = m->mesh->vertices[m->mesh->indices[v]].pos[c]; low[c] = fminf(low[c], at); high[c] = fmaxf(high[c], at);
+        }
+    }
+    if (!m->plant) return;
+    m->crown_at[0] = (low[0] + high[0]) / 2; m->crown_at[1] = low[1]; m->crown_at[2] = (low[2] + high[2]) / 2;
+    m->crown_wide = fminf(high[0] - low[0], high[2] - low[2]) * 0.4f; m->crown_high = high[1] - low[1];
+}
+static void in_the_air(const SceneModel* m, const RwMatrix* w) {
+    const float* v = m->crown_at; float at[3] = {w->right.x * v[0] + w->up.x * v[1] + w->at.x * v[2] + w->pos.x, w->right.y * v[0] + w->up.y * v[1] + w->at.y * v[2] + w->pos.y, w->right.z * v[0] + w->up.z * v[1] + w->at.z * v[2] + w->pos.z};
+    air_source(m->plant, at, m->crown_wide, m->crown_high, scene_lights->eye_from);
+}
 /* How bright they are at this hour: lit at dusk, out in the morning. A fire always burns, and by day the sun outshines it. */
 static float lanterns_burn(int fire) {
     extern float konquest_hour(void); float h = konquest_hour(), up = (h - 16.5f) / 2.5f, down = (7.5f - h) / 2;
@@ -285,11 +304,12 @@ static float lanterns_burn(int fire) {
     return fire ? 0.5f + 0.4f * by : 0.25f + 0.75f * by;
 }
 static void light_lantern(const SceneModel* m, const RwMatrix* w) {
-    extern int exec_tick_ctr; SceneLights* s = scene_lights; int n = s->lantern_count, kind = m->lantern - 1; const float* v = m->lantern_at; float* to = s->lantern[n];
+    extern int exec_tick_ctr; SceneLights* s = scene_lights; int n = s->lantern_count, kind = m->lantern - 1; const float* v = m->lantern_at; float spare[4], *to = n < 128 ? s->lantern[n] : spare;
     extern int native_warm_lamps(void); float burn = 1;
-    if (n == 128 || !native_warm_lamps()) return;
     to[0] = w->right.x * v[0] + w->up.x * v[1] + w->at.x * v[2] + w->pos.x; to[1] = w->right.y * v[0] + w->up.y * v[1] + w->at.y * v[2] + w->pos.y;
     to[2] = w->right.z * v[0] + w->up.z * v[1] + w->at.z * v[2] + w->pos.z; to[3] = lantern_kinds[kind].reach;
+    if (lantern_kinds[kind].fire && lantern_kinds[kind].color[0] > 0.9f) air_source(0, to, 0, 0, s->eye_from);
+    if (n == 128 || !native_warm_lamps()) return;
     if (getenv("MKD_LAMPS") && exec_tick_ctr == 750) printf("burns %s at %.0f %.1f %.0f\n", lantern_kinds[kind].picture, to[0], to[1], to[2]);
     if (fabsf(to[0] - s->eye_from[0]) > 75 || fabsf(to[2] - s->eye_from[2]) > 75) return;      /* too far to be seen */
     burn *= lanterns_burn(lantern_kinds[kind].fire);
@@ -307,7 +327,7 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     memset(m, 0, sizeof *m);
     m->mesh = native_mesh(atomic->geometry);
     m->materials = read_materials(atomic->geometry, &m->material_count);
-    if (in_konquest) { find_lantern(m, atomic); find_windows(m, atomic->geometry); }
+    if (in_konquest) { find_lantern(m, atomic); find_windows(m, atomic->geometry); find_plant(m, atomic->geometry); }
     m->scenery = 1;
     m->two_sided = 1;   /* PS2 strips have no reliable winding: that console never hides back faces */
     RpSkin* skin = RpSkinGeometryGetSkin(atomic->geometry);
@@ -623,7 +643,7 @@ static void konquest_lights(void) {
         else if (l->type == 2 && !of_sky && points < 2) { memcpy(s->point_at[points], &l->object->pos.value, 12); s->point_at[points][3] = l->reach; memcpy(s->point_color[points++], color, 12); }
     }
     extern int native_soft_picture(void);
-    s->lantern_count = 0; s->soft = native_soft_picture();
+    air_begin(); s->lantern_count = 0; s->soft = native_soft_picture();
     extern int native_lit_windows(void); extern float konquest_hour(void); s->evening = native_lit_windows() ? konquest_hour() : -1;
     memcpy(s->scenery_ambient, s->ambient, 16); memcpy(s->scenery_dir, s->dir, sizeof s->dir); memcpy(s->scenery_color, s->color, sizeof s->color);
     memcpy(sky_lights.scenery_ambient, sky.scenery_ambient, 16); memcpy(sky_lights.ambient, sky.scenery_ambient, 16);
@@ -1048,11 +1068,13 @@ void arena_update(const float eye[4][4]) {
                     if (s->flags.bit09_3 && !p->flags[k].bits.visible) continue;        /* the game has put this one away; without that bit it only notes there which are in view */
                     RwMatrixMultiply(&at, RwFrameGetLTM(atomic->object.parent), &p->pebbles[k].matrix);
                     if (m->lantern) light_lantern(m, &at);
+                    if (m->plant) in_the_air(m, &at);
                     to_columns(m->copies[m->copy_count++], &at);
                 }
                 if (m->copy_count == 0) m->hidden = 1;
             }
         } else if (m->lantern && !m->hidden) light_lantern(m, RwFrameGetLTM(atomic->object.parent));
+        else if (m->plant && !m->hidden) in_the_air(m, RwFrameGetLTM(atomic->object.parent));
         if (eye && doorway(atomic)) {
             static const float opening[4] = {-3.5f, 1.51f, -13.1f, 1};
             memcpy(m->opening, opening, sizeof opening); memcpy(m->seen_from, eye[3], 12);
