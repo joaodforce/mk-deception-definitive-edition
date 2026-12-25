@@ -3102,7 +3102,7 @@ index 2e581f81..6c9ce06d 100644
  #endif
  
 diff --git a/src/game/konquest.c b/src/game/konquest.c
-index b1024b7f..eb21475e 100644
+index b1024b7f..070848fb 100644
 --- a/src/game/konquest.c
 +++ b/src/game/konquest.c
 @@ -1,3 +1,4 @@
@@ -4606,6 +4606,15 @@ index b1024b7f..eb21475e 100644
      object->pos.value.x = trigger->owned_data->position.x;
      object->pos.value.y = trigger->owned_data->position.y;
      object->pos.value.z = trigger->owned_data->position.z;
+@@ -11026,7 +11444,7 @@ void spawn_pui(
+ 
+                 tile_index = get_tile_from_position(&object->pos.value);
+                 tile = get_nth_tile_struct(tile_index);
+-                if (tile->visible != 0) {
++                if (tile_index >= 0 && tile != 0 && tile->visible != 0) {
+                     trigger_update_countdown = 0;
+                 }
+             }
 @@ -11143,6 +11561,15 @@ void pui_play_pfx_sequence(
      }
  }
