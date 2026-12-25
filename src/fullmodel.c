@@ -147,7 +147,7 @@ void full_model_dress(int place, MkObj* object, AnimPdata* animation, FighterRun
         if (create_mkproc_anim(0x5002, p_animate, &fold) != 0) {
             fold->obj = object;
             fold->obj_instance = object->hdr.instance;
-            set_anim_script(fold, goro_animations[PLYR_ANI_GORO_FOLD], 1);
+            set_anim_script_frame(fold, goro_animations[PLYR_ANI_GORO_FOLD], 3, (float)(goro_animations[PLYR_ANI_GORO_FOLD]->frame_count - 1));      /* it is the movement of folding them: 3 stays at its end, 1 would begin again and again */
             set_root_and_obj_movement_weights(fold, 0.0f, 1.0f);
         }
     }
