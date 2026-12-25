@@ -2059,7 +2059,7 @@ index c586c3ec..1db38d45 100644
          plyr_obj, bone_index_0, weight_0, bone_index_1, weight_1,
          bone_index_2, weight_2, bone_index_3, weight_3);
 diff --git a/src/game/collision.c b/src/game/collision.c
-index 1b4d642f..18e1d55f 100644
+index 1b4d642f..0313dfb5 100644
 --- a/src/game/collision.c
 +++ b/src/game/collision.c
 @@ -48,7 +48,11 @@ struct CollisionNodeDef {
@@ -2086,6 +2086,48 @@ index 1b4d642f..18e1d55f 100644
  };
  static const int forearm_l[] = {0x14, 0x16, 0x18, 0};
  static const int forearm_r[] = {0x15, 0x17, 0x19, 0};
+@@ -2830,6 +2837,41 @@ static int repel_a_from_b(
+     return 0;
+ }
+ 
++#ifdef MKD_NATIVE
++/* Whether somebody standing there touches it, for src/spear.c: a body as in repel_against_obstacle_list. */
++static int native_near(const Vec* at, const Vec* axis, float one, float other,
++    float room) {
++    float along = axis->x * at->x + axis->y * at->y + axis->z * at->z;
++
++    return along > (one < other ? one : other) - room && along < (one > other ? one : other) + room;
++}
++
++int native_touches(const Vec* feet, CollisionObj* thing) {
++    const CollisionCylinder* round = &thing->shape.cylinder;
++    const CollisionBox* box = &thing->shape.box;
++    Vec middle = {feet->x, feet->y + 0.25f, feet->z};
++
++    if ((thing->shape.type & 7) == 2) {
++        float dx = round->center.value.x - feet->x;
++        float dz = round->center.value.z - feet->z;
++        float radius = round->radius + 0.3f;
++
++        return dx * dx + dz * dz < radius * radius &&
++            feet->y + 1.5f > round->center.value.y &&
++            round->center.value.y + round->height > feet->y - 1.0f;
++    }
++    if ((thing->shape.type & 7) == 3) {
++        return native_near(&middle, &box->axis_0, box->axis_0_min,
++                   box->axis_0_max, 1.25f) &&
++            native_near(&middle, &box->axis_1, box->axis_1_min,
++                box->axis_1_max, 0.3f) &&
++            native_near(&middle, &box->axis_2, box->axis_2_min,
++                box->axis_2_max, 0.3f);
++    }
++    return 0;
++}
++#endif
++
+ CollisionObj* get_collision_obj(void) {
+     return allocate_collision_obj();
+ }
 diff --git a/src/game/controller.c b/src/game/controller.c
 index dcd8311d..a15166b0 100644
 --- a/src/game/controller.c
@@ -9080,7 +9122,7 @@ index 678b5d20..ab88454e 100644
 +}
 +#endif
 diff --git a/src/game/ncs.c b/src/game/ncs.c
-index 60f7c4e1..f1f00b4f 100644
+index 60f7c4e1..ec7e7d21 100644
 --- a/src/game/ncs.c
 +++ b/src/game/ncs.c
 @@ -1,3 +1,9 @@
@@ -9277,7 +9319,7 @@ index 60f7c4e1..f1f00b4f 100644
          }
      }
  }
-@@ -2783,6 +2812,12 @@ static float p_sc_spear2_victory(void) {
+@@ -2783,6 +2812,13 @@ static float p_sc_spear2_victory(void) {
      return 1.0f;
  }
  
@@ -9285,12 +9327,25 @@ index 60f7c4e1..f1f00b4f 100644
 +extern int deadly_spear;                /* src/deadly_fatal.c: this one is Deadly Alliance's */
 +extern MkObj* deadly_spear_through;
 +extern void deadly_spear_hits(void);
++extern void spear_meets(PlyrPdata* by, const Vec* at, const Vec* going);      /* src/spear.c */
 +#endif
 +
  static float p_sc_spear2(void) {
      Vec spear_rotation = {0.0f, 3.1415927f, 0.0f};
      MkObj* target;
-@@ -2835,11 +2870,28 @@ static float p_sc_spear2(void) {
+@@ -2798,6 +2834,11 @@ static float p_sc_spear2(void) {
+     pdata_sc_spear->owner->saved_position.x = sc_spear_obj->pos.value.x;
+     pdata_sc_spear->owner->saved_position.z = sc_spear_obj->pos.value.z;
+     pdata_sc_spear->owner->duck_reaction_active = 1;
++#ifdef MKD_NATIVE
++    if (!pdata_sc_spear->flag_bits.no_hit_reaction && mode_of_play != 6) {
++        spear_meets(pdata_sc_spear->owner, &sc_spear_obj->pos.value, &sc_spear_obj->pos_vel);
++    }
++#endif
+     collision = simple_3d_projectile_collision(
+         &target->pos.value, &pdata_sc_spear->opponent_object->pos.value,
+         &sc_spear_obj->pos.value, 0, 0.2f, 200.0f, 0.25f);
+@@ -2835,11 +2876,28 @@ static float p_sc_spear2(void) {
          if (pdata_sc_spear->owner->character_id == 0x19 ||
              pdata_sc_spear->owner->character_id == 0x1A) {
              snd_req(NCS_SND_SPEAR_HIT);
@@ -9320,7 +9375,7 @@ index 60f7c4e1..f1f00b4f 100644
          if (pdata_sc_spear->flag_bits.no_hit_reaction) {
              YXZ_angles_to_quat(
                  &spear_rotation, &sc_spear_obj->bones[0]->rotation);
-@@ -2863,7 +2915,7 @@ static float p_sc_spear2(void) {
+@@ -2863,7 +2921,7 @@ static float p_sc_spear2(void) {
          if (pdata_sc_spear->owner->character_id == 0x19 ||
              pdata_sc_spear->owner->character_id == 0x1A) {
              snd_req(NCS_SND_SPEAR_PULL);
@@ -9329,7 +9384,7 @@ index 60f7c4e1..f1f00b4f 100644
              snd_req(0x2CE);
          }
          sc_spear_obj->flags.gravity_enabled = 0;
-@@ -2949,7 +3001,7 @@ static float p_sc_spear1(void) {
+@@ -2949,7 +3007,7 @@ static float p_sc_spear1(void) {
      }
  
      art_section = get_shared_art_section_for_player(target);
@@ -9338,7 +9393,7 @@ index 60f7c4e1..f1f00b4f 100644
      pfx_set_texture(&effect->vm, texture);
      effect->vm.flag150_40 = 1;
      effect->vm.billboard_size = 0.1f;
-@@ -2962,7 +3014,7 @@ static float p_sc_spear1(void) {
+@@ -2962,7 +3020,7 @@ static float p_sc_spear1(void) {
      effect->effect_state = 5;
      effect->field_290 = 1;
      effect->depth_bias = -50.0f;
@@ -9347,7 +9402,7 @@ index 60f7c4e1..f1f00b4f 100644
  
      if (pdata_sc_spear->flag_bits.getup) {
          aproc->vtbl->jump_sleep(p_sc_spear2_getup, 1.0f);
-@@ -2989,16 +3041,19 @@ MkProc* fire_sc_spear(
+@@ -2989,16 +3047,19 @@ MkProc* fire_sc_spear(
          if (weapon->field_60 == 0) {
              weapon->field_60 = 1;
              if (player->character_id == 0) {
@@ -9371,7 +9426,7 @@ index 60f7c4e1..f1f00b4f 100644
              }
              plyr_aux_weapon_grab(player, weapon);
          }
-@@ -3058,16 +3113,19 @@ MkProc* fire_spear_at_camera(PlyrPdata* player, unsigned int ticks) {
+@@ -3058,16 +3119,19 @@ MkProc* fire_spear_at_camera(PlyrPdata* player, unsigned int ticks) {
              if (weapon->field_60 == 0) {
                  weapon->field_60 = 1;
                  if (player->character_id == 0) {
@@ -11417,7 +11472,7 @@ index 973c45d4..0c842a53 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
 diff --git a/src/game/reactions.c b/src/game/reactions.c
-index 8375705a..4e0d4b76 100644
+index 8375705a..4c91212b 100644
 --- a/src/game/reactions.c
 +++ b/src/game/reactions.c
 @@ -66,6 +66,10 @@ static float p_image_fader(void);
@@ -11558,6 +11613,44 @@ index 8375705a..4e0d4b76 100644
      ani_to_end();
      plyr_obj->ang.y += 3.14f;
      set_anim_script(plyr_anim_pdata, shared_ani[SHARED_ANI_BACK_GETUP_12], 3);
+@@ -2519,9 +2535,17 @@ float r_hit_wall(void) {
+     return 0.0f;
+ }
+ 
++#ifdef MKD_NATIVE   /* src/spear.c */
++extern int spear_pulls(int way);
++extern void spear_lets_go(void);
++#endif
++
+ static float r_scorpion_spear_2(void) {
+     MkVtableMkproc* vtable;
+     int ticks;
++#ifdef MKD_NATIVE
++    int way = 0;
++#endif
+ 
+     blend_to_ani(
+         his_pdata->animation_data[PLYR_ANI_SCORPION_SPEAR_PULL], 3, 0.1f);
+@@ -2533,11 +2557,19 @@ static float r_scorpion_spear_2(void) {
+     plyr_anim_pdata->step = 0.75f;
+     ticks = 0;
+     while (xz_distance_between_players() > 1.0f && ticks < 0x50) {
++#ifdef MKD_NATIVE
++        way = spear_pulls(way);
++#endif
+         _mkproc_sleep_ticks = 1.0f;
+         vtable = aproc->vtbl;
+         ticks++;
+         vtable->sleep();
+     }
++#ifdef MKD_NATIVE
++    if (ticks >= 0x50) {
++        spear_lets_go();
++    }
++#endif
+     init_ground_move();
+     stop_me();
+     set_my_state(0x4204);
 diff --git a/src/game/settings.c b/src/game/settings.c
 index c388376f..755fbedc 100644
 --- a/src/game/settings.c
