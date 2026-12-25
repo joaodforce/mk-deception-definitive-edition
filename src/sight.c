@@ -1,7 +1,6 @@
 /* Test Your Sight, from Deadly Alliance: a koin hides in one of three to six jars, they change places, and the player says where it is.
    Its room, jars, animations and sounds come from that game's disc (tools/deadly_alliance.py); the rules, the times and the places
-   are what its program does. What is shown over it is this game's own (src/minihud.c)
-   or Deadly Alliance's, as the player chose. */
+   are what its program does. What is shown over it is Deadly Alliance's too. */
 #include "runtime/outlive.h"
 #include "game/controller.h"
 #include "game/game_info.h"
@@ -119,10 +118,8 @@ static float part(void) { return randu0(10000) / 10000.0f; }
 static void music(int id) { if (m.music) mslSoundStop(m.music); m.music = id < 0 ? 0 : say(id); }
 static int found_it(const Side* s) { return s->in && s->choice >= 0 && m.koin[s->choice]; }
 
-/* ---- what is shown over it: this game's own, or Deadly Alliance's pictures at the places its program has ---- */
-enum { SIGN_LINE = 0, WORDS_Y = 84 };      /* below the jars */
+/* ---- what is shown over it: Deadly Alliance's own pictures, at the places its program has ---- */
 enum { OID = 0x7240, OID_SIGN, OID_RESULT /* and the next */ };
-static int original(void) { return getenv("MKD_SIGHT_ORIGINAL") || game_settings.extras & EXTRA_SIGHT_ORIGINAL; }
 static ScreenObj* picture(int oid, int art, int x, int y, int priority) { return load_2d_pfxobj_xy(ART, oid, PIC | art, 0, x, y, priority); }
 static void show_panel(void) {      /* how hard it is and what one wins */
     int x = screen_width / 2 - 190;
@@ -132,31 +129,19 @@ static void show_panel(void) {      /* how hard it is and what one wins */
     string_left_xy(OID, 1, text, x + 247, 97, 0x30);
     sprintf(text, "%d", now->points); string_left_xy(OID, 1, text, x + 247, 50, 0x30);
 }
-static int words_at(int i) { return m.people == 1 ? screen_width / 2 : i == 0 ? screen_width / 4 : screen_width * 3 / 4; }
-static void show_names(void) {
-    char name[16];
-    if (sight_level == 7) strcpy(name, "LEVEL MAX"); else sprintf(name, "LEVEL %d", sight_level + 1);
-    if (original()) { show_panel(); return; }
-    for (int i = 0; i < 2; i++) if (m.side[i].in) hud_player(i, m.side[i].plyr);
-    hud_ring();
-    hud_prize(name, now->points, m.people);
-}
 static float p_sign(void) {         /* a button puts it away */
-    int oid = original() ? OID_SIGN : HUD_WORDS + SIGN_LINE;
     m.sign = 1;
-    if (original()) picture(OID_SIGN, SIGN, screen_width / 2 - 238, 168, 0x20);
-    else hud_words(SIGN_LINE, "TEST YOUR SIGHT!", screen_width / 2, WORDS_Y, HUD_GOLD, 1.3f);
+    picture(OID_SIGN, SIGN, screen_width / 2 - 238, 168, 0x20);
     say(SND_SIGN);
-    hud_fade(oid, 0, 255, 30);
+    hud_fade(OID_SIGN, 0, 255, 30);
     for (int i = 0; i < 150 && m.sign == 1; i++) rest(1);
-    hud_fade(oid, 255, 0, 30);
-    if (original()) hide_or_show_2d_obj_by_id(OID_SIGN, 1); else del_string_obj_by_id(HUD_WORDS + SIGN_LINE);
+    hud_fade(OID_SIGN, 255, 0, 30);
+    hide_or_show_2d_obj_by_id(OID_SIGN, 1);
     m.sign = 0;
     return -1;
 }
 static void show_result(int i, int won) {
-    if (original()) picture(OID_RESULT + i, won ? SUCCEEDED : FAILED, m.people == 1 ? screen_width / 2 - 128 : i == 0 ? 64 : screen_width - 320, 386, 0x20);
-    else hud_words(1 + i, won ? "SUCCESS!" : "FAILURE", words_at(i), WORDS_Y, won ? HUD_GREEN : HUD_RED, 1.2f);
+    picture(OID_RESULT + i, won ? SUCCEEDED : FAILED, m.people == 1 ? screen_width / 2 - 128 : i == 0 ? 64 : screen_width - 320, 386, 0x20);
 }
 static int may_choose(void) { return m.side[0].may || m.side[1].may; }
 
@@ -177,7 +162,7 @@ static void show_buttons(void) {        /* one row when both hold the same, else
     if (m.people == 1 && native_style_y) {      /* that: by touch */ string_center_xy(HUD_JARS, 5, "TAP A JAR", screen_width / 2, 78, 0x1C); return; }
     int rows = m.people == 2 && input_look(0) != input_look(1) ? 2 : 1, first = m.side[0].in ? 0 : 1;
     for (int r = 0; r < rows; r++) {
-        int p = rows == 2 ? r : first, y = rows == 1 ? original() ? 65 : 60 : r ? 34 : 74;
+        int p = rows == 2 ? r : first, y = rows == 1 ? 65 : r ? 34 : 74;
         for (int i = 0; i < now->jars; i++) hud_button(HUD_JARS, p, button_of(i), screen_width / 2 + (int)(jar_x(i) / 0.3f * 100), y);
         if (rows == 2) string_right_xy(HUD_JARS, 5, global_player_data[m.side[p].plyr->player_index].name, screen_width / 2 - 50 * now->jars - 10, y - 6, 0x1C);
     }
@@ -447,10 +432,9 @@ float p_sight_mode(void) {
     music(SND_ROOM); m.running = 1;
     while (!m.intro_done) rest(1);
 
-    show_names();
+    show_panel();
     start(p_sign, 0x7102);
-    for (int i = 0; i <= 30; i++) { pfx_2d_obj_set_alpha_by_id(HUD, 255 * i / 30); pfx_2d_obj_set_alpha_by_id(HUD_PRIZE, 255 * i / 30); pfx_2d_obj_set_alpha_by_id(OID, 255 * i / 30); rest(1); }
-    m.sign = m.sign ? m.sign : 0;
+    hud_fade(OID, 0, 255, 30);
     rest(30);
     while (m.sign) rest(1);
     rest(20);
@@ -458,8 +442,7 @@ float p_sight_mode(void) {
     rest(150);
     for (int i = 0; i < now->jars; i++) { show_part(m.jar[i], IN_JAR_KOIN, 0); show_part(m.jar[i], IN_JAR_SKULL, 0); }
 
-    if (original()) { hud_fade(OID, 255, 0, 30); hide_or_show_2d_obj_by_id(OID, 1); }
-    else hud_fade(HUD_PRIZE, 255, 0, 20);
+    hud_fade(OID, 255, 0, 30); hide_or_show_2d_obj_by_id(OID, 1);
 
     m.mixing = 1;
     both_do(p_watch);
@@ -480,10 +463,10 @@ float p_sight_mode(void) {
     for (int left = 5 * 60; left > 0 && may_choose(); left--) {
         const char* pick = getenv("MKD_SIGHT_PICK");       /* for tests: 1 right or 0 wrong, for each player */
         for (int i = 0; pick && left == 200 && i < 2 && pick[i]; i++) for (int k = 0; k < now->jars; k++) if (m.side[i].in && m.koin[k] == pick[i] - '0') m.side[i].choice = k, m.side[i].may = 0;
-        if (left % 60 == 0) hud_clock(left / 60, original() ? (int)(0.88f * 480) : 0x196); rest(1); }
+        if (left % 60 == 0) hud_clock(left / 60); rest(1); }
     for (int i = 0; i < 2; i++) m.side[i].may = 0;
     if (getenv("MKD_SIGHT_SAY")) printf("koins %d%d%d%d%d%d, chosen %d and %d\n", m.koin[0], m.koin[1], m.koin[2], m.koin[3], m.koin[4], m.koin[5], m.side[0].choice, m.side[1].choice);
-    hud_clock(-1, 0);
+    hud_clock(-1);
     music(-1);
     m.see = SEE_FRONT;
     for (int i = 0; i < 2; i++) if (m.side[i].in && m.side[i].choice < 0 && m.side[i].plyr->idle_proc) xfer_proc(m.side[i].plyr->idle_proc, p_chose);
@@ -496,7 +479,7 @@ float p_sight_mode(void) {
     both_do(p_result);
     for (int i = 0; i < 300 && !((!m.side[0].in || m.side[0].anim_done) && (!m.side[1].in || m.side[1].anim_done)); i++) rest(1);
     rest(60);
-    for (int i = 1; i <= 20; i++) { for (int k = 0; k < 2; k++) { pfx_2d_obj_set_alpha_by_id(HUD_WORDS + 1 + k, 255 - 255 * i / 20); pfx_2d_obj_set_alpha_by_id(OID_RESULT + k, 255 - 255 * i / 20); } rest(1); }
+    for (int i = 1; i <= 20; i++) { for (int k = 0; k < 2; k++) pfx_2d_obj_set_alpha_by_id(OID_RESULT + k, 255 - 255 * i / 20); rest(1); }
     for (int i = 0; i < 2; i++) if (found_it(&m.side[i])) {
         award_koins_to_player(i, now->points, i ? 2 : 5);
         show_koin_award(i, now->points, i ? 2 : 5, 0x23);
