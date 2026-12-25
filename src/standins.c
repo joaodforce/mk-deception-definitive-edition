@@ -41,6 +41,8 @@ static int fighter_of_age(int age) { return age == 0 ? 26 : age == 4 ? 25 : -1; 
 /* The fighters are taller than Konquest's people and doors allow for: as tall as the small one of the same age. */
 static float height_of_age(int age) { return age == 0 ? 0.915f : 0.94f; }
 static int wanted(void) { return getenv("MKD_HERO") ? atoi(getenv("MKD_HERO")) : !(game_settings.extras & EXTRA_SMALL_HERO); }
+int native_detailed_people(void) { return getenv("MKD_PEOPLE_DETAIL") ? atoi(getenv("MKD_PEOPLE_DETAIL")) : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
+int native_people_look(void) { return getenv("MKD_LOOK") ? atoi(getenv("MKD_LOOK")) : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
 
 int native_replaced(const MkObj* small) {
     Standin* s = standin();

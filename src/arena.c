@@ -933,6 +933,10 @@ void arena_update(const float eye[4][4]) {
         m->hidden = m->put_away || (atomic->object.flags & 4) == 0 || owners[i]->flags.hidden || native_replaced(owners[i]) || owners[i]->oid == 0x900D || owners[i]->oid == 0x5013;     /* one only carries the moving camera, the other is a weapon's reflection in a wet floor, which is not done yet: nothing moves it */
         m->flat_shadow = owners[i]->oid == 0x7F00;
         m->sky = owners[i] == g_game_info.sky ? sky_in_haze ? 3 : 1 + in_konquest : 0;
+        if (in_konquest && m->bones && m->bone_count > 8 && !m->flat_shadow && !IS_FULL_MODEL(owners[i])) {      /* people and animals */
+            m->mesh = native_mesh(atomic->geometry);
+            if (!m->hidden && native_detailed_people()) m->mesh = native_smooth_mesh(m->mesh);
+        }
         if (hide_from >= 0 && i >= hide_from && i < hide_to) m->hidden = 1;
         m->copy_count = 0;
         if (s && s->flags.has_pebbles && !m->flat_shadow) {        /* one small model in many places: beetles, flying debris */
@@ -991,6 +995,11 @@ void arena_update(const float eye[4][4]) {
                 RwMatrix bone;
                 RwMatrixMultiply(&bone, &RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices[b], &skeleton->pMatrixArray[b]);
                 to_columns(m->bones[b], &bone);
+            }
+            if (getenv("MKD_LOOK_SAY") && owners[i]->oid == 0xA002) printf("person with %d bones, %d drawn\n", owners[i]->bone_count, m->bone_count);
+            if (in_konquest && owners[i]->oid == 0xA002 && owners[i]->bone_count == 16 && owners[i]->bones && owners[i]->bones[10] && skeleton && native_people_look()) {
+                int head = owners[i]->bones[10]->parent_matrix - skeleton->pMatrixArray;
+                if (head >= 0 && head < m->bone_count) native_look_at_hero(owners[i], m->bones, head);
             }
             if (owners[i]->oid == 0x3039 && owners[i]->light_flags == 0 && atomic->geometry->flags & 8) pose_painted(m);
         }

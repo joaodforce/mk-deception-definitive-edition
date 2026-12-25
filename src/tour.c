@@ -451,7 +451,13 @@ int tour_see(float eye[4][4], float* half) {
     if (!w || mode_of_play != 7 || !konquest_pdata) return 0;
     sscanf(w, "%f,%f,%f,%f,%d", &turn, &away, &h, &up, &who);
     MkObj* o = who < 0 ? konquest_hero() : konquest_person(who);
+    static MkObj* beside; float far, round;       /* MKD_BESIDE=how far,degrees: puts Shujinko there, seen from who is looked at, and stays with that person */
+    if (beside && beside->hdr.instance) o = beside;
     if (!o) return 0;
+    if (who >= 0 && !beside && getenv("MKD_BESIDE") && sscanf(getenv("MKD_BESIDE"), "%f,%f", &far, &round) == 2) {
+        MkObj* hero = konquest_hero(); float to = o->ang.y + round * 0.0174533f;
+        beside = o; set_monk_position(o->pos.value.x + far * sinf(to), hero->pos.value.y, o->pos.value.z + far * cosf(to), to + 3.1415927f);
+    }
     float a = o->ang.y + turn * 0.0174533f, f[3] = {-sinf(a), 0, -cosf(a)}, r[3] = {f[2], 0, -f[0]};
     memcpy(eye[0], r, 12); eye[1][0] = 0; eye[1][1] = 1; eye[1][2] = 0; memcpy(eye[2], f, 12);
     eye[3][0] = o->pos.value.x - f[0] * away; eye[3][1] = o->pos.value.y + up; eye[3][2] = o->pos.value.z - f[2] * away;
