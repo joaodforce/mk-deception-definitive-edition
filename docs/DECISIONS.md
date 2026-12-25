@@ -377,7 +377,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light, Glowing Chests, Wet Ground, Smoke, Lava Glow, Birds and Crickets |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light, Glowing Chests, Wet Ground, Smoke, Lava Glow, Birds and Crickets, Footprints |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -409,6 +409,7 @@ These lines are not in the original:
 | Smoke | On | [Smoke over roofs and fires in Konquest](#konquest) |
 | Lava Glow | On | [Lava that lights what is beside it, and air that shimmers](#konquest) |
 | Birds and Crickets | On | [A few birds by day, a cricket at night](#konquest) |
+| Footprints | On | [Faint prints, dust and splashes under his feet](#konquest) |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -699,6 +700,7 @@ It is the game's own code, with the scripts, people and realms of whichever disc
 - **Smoke** (`src/air.c`). The smith's chimney smokes while he works. Two in three of the round huts in Earthrealm and Edenia smoke through the top of their thatch when people cook: in the morning, at noon and in the evening. Open fires have a thin column, and coals steam a little. Torches do not smoke.
 - **Lava** (`src/lava.c`). Rocks, walls and people beside the lava of Netherrealm and Outworld take on its glow, and the air over it shimmers. When a realm loads, the port draws a map of its lava from above once, in about 20 ms; the light and the shimmering both read that map. The shimmering moves the finished picture by a dot or two, before the clock and the compass are drawn, and leaves Shujinko still.
 - **Birds and crickets** (`src/birds.c`). The original already has a bed of insects and random calls in the distance, by day and by night, and those are left alone. Ours are few. About one in three squares of 30 metres has three to six birds in the grass of Earthrealm and Edenia, by day and when it is dry. They peck and hop, and fly off when Shujinko comes within five metres; the square then stays empty for four minutes. Their wings are the disc's softest footsteps, played high and quick. At night one cricket at a time sings somewhere close by, a second or two of the disc's own night sound, and falls silent when he walks up to it.
+- **Footprints** (`src/steps.c`). Shujinko leaves faint prints in earth, sand and mud, which fade within 24 seconds, or 12 in the rain. Walking raises a little dust there. On wet ground a step throws a few drops and a small ring instead, and the original's puff under a running foot stays away; under a roof the ground is dry. Grass and stone take no prints. The sounds of his steps are the original's.
 - **Soft Picture.** The PS2 sent 448 lines, and a television mixed each with its neighbours. The setting does the same in the last step, so the texts get softer as well. `MKD_SOFT=1` turns it on for tests.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
 

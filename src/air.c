@@ -174,6 +174,7 @@ void air_draw(const float right[3], const float up[3], const float eye[3], const
     if (!leaf[16 * 128 + 66]) make_pictures();
     Frame f; memcpy(f.right, right, 12); memcpy(f.up, up, 12); memcpy(f.eye, eye, 12); memcpy(f.ahead, ahead, 12);
     float hour = konquest_hour(), day = hour < 12 ? smooth(5.5f, 7.5f, hour) : smooth(19.5f, 17.5f, hour), night = hour < 12 ? smooth(5, 4, hour) : smooth(19, 20, hour), ground = konquest_hero()->pos.value.y;
+    steps_draw(right, up, eye, ahead, passed, day);
     birds_draw(right, up, eye, ahead, passed, day, night);
     if (native_smoke()) for (int s = 0; s < smoke_count; s++) smoke(&f, s, t, hour, day);
     if (!native_full_air()) return;

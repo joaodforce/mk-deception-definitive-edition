@@ -11,6 +11,7 @@ typedef struct SceneMaterial {
     float pane[4], paned;           /* where in its picture a window is that light may come through, and how bright the picture is there */
     int grass, upright;             /* ground where tufts may grow; and the tufts themselves, which take light as the ground does */
     int lava;                       /* its picture is lava */
+    int soft;                       /* feet leave prints there */
     int burns;                      /* a flame: no lamp shines on it */
     float color[4];                 /* material colour times its diffuse strength */
     float ambient[4];               /* light that reaches it from everywhere */
@@ -114,6 +115,10 @@ int air_plant(const char* picture);
 int lava_picture(const char* name);
 void lava_begin(void), lava_end(SceneLights* s);
 void lava_piece(const SceneModel* m, const float right[3], const float up[3], const float at[3], const float pos[3]);
+int step_ground(const char* picture);
+void steps_settle(void);
+void steps_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3], float passed, float day);
+int grass_ground_at(float at[3], float up[3], float color[3], int* under);
 int grass_places(float (*out)[3], int most, float x, float z, float reach, float apart);
 void birds_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3], float passed, float day, float night);
 float lava_near(const float at[3], float from[3]);

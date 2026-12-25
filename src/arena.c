@@ -305,6 +305,7 @@ static void find_plant(SceneModel* m, const RpGeometry* g) {
     float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
     for (int k = 0; k < m->mesh->sub_count; k++) {
         const RwTexture* t = g->matList.materials[m->mesh->subs[k].material]->texture; int is = t ? air_plant(t->name) : 0;
+        if (t && step_ground(t->name)) m->materials[m->mesh->subs[k].material].soft = 1;
         if (t && lava_picture(t->name)) m->lava = m->materials[m->mesh->subs[k].material].lava = 1;
         if (t && grass_ground(t->name)) m->grass = m->materials[m->mesh->subs[k].material].grass = 1;
         if (!is) continue;
@@ -1119,8 +1120,8 @@ void arena_update(const float eye[4][4]) {
         if (m->smoke && !m->hidden && !m->copy_count) smoke_from(m, RwFrameGetLTM(atomic->object.parent));
         if (m->chest && !m->hidden && s && (s->id_flags & 0xFFF) == 1) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); chest_seen(scene_lights, owners[i], m->chest, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
         if (in_konquest && m->scenery && !m->sky && !m->copy_count && s && s->priority == 8) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); lava_piece(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
-        extern int native_tall_grass(void), native_birds(void);
-        if (in_konquest && m->scenery && !m->hidden && !m->sky && !m->copy_count && m->blend_to != 2 && (native_tall_grass() || native_birds())) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); grass_add(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
+        extern int native_tall_grass(void), native_birds(void), native_steps(void);
+        if (in_konquest && m->scenery && !m->hidden && !m->sky && !m->copy_count && m->blend_to != 2 && (native_tall_grass() || native_birds() || native_steps())) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); grass_add(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
         if (eye && doorway(atomic)) {
             static const float opening[4] = {-3.5f, 1.51f, -13.1f, 1};
             memcpy(m->opening, opening, sizeof opening); memcpy(m->seen_from, eye[3], 12);
@@ -1257,7 +1258,7 @@ void arena_update(const float eye[4][4]) {
         MkObj* hero = konquest_hero();
         for (int i = 0; i < count; i++) list[i].casts_shadow = hero && owners[i] == (native_standin(hero) ? native_standin(hero) : hero) && list[i].bones;
         if (hero) scene_lights->shadow_floor = hero->ground_colls_y;
-        grass_end(scene_lights->eye_from); lava_end(scene_lights);
+        grass_end(scene_lights->eye_from); steps_settle(); lava_end(scene_lights);
     }
     if (table && table->flags70 & 1) scene_lights->shadow_floor = level->ground;
     if (getenv("MKD_STATE") && listed++ == 0) list_state();

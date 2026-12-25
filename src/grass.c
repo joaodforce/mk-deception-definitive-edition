@@ -148,6 +148,42 @@ static void cover(const SceneModel* m, const float w[4][4], const float eye[3], 
     }
 }
 
+/* The ground under a foot, which is moved down to it: 0 none, 1 hard, 2 takes a print, 3 grown over. Its slope and colour, and is there a roof over it? steps.c */
+int grass_ground_at(float at[3], float up[3], float color[3], int* under) {
+    int is = 0; float best = -1e9f, foot = at[1]; *under = 0;
+    for (int i = 0; i < ground_count; i++) {
+        const SceneModel* m = grounds[i].model; const float (*w)[4] = (const float (*)[4])grounds[i].world;
+        if (m->mesh->size > 0) {
+            float d = 0, reach = m->mesh->size * 1.5f;
+            for (int c = 0; c < 3; c += 2) { float is_at = w[0][c] * m->mesh->middle[0] + w[1][c] * m->mesh->middle[1] + w[2][c] * m->mesh->middle[2] + w[3][c] - at[c]; d += is_at * is_at; }
+            if (d > reach * reach) continue;
+        }
+        for (int s = 0; s < m->mesh->sub_count; s++) {
+            const NativeSubMesh* part = &m->mesh->subs[s]; const SceneMaterial* a = &m->materials[part->material];
+            if (!a->hidden) for (unsigned t = 0; t + 2 < part->index_count; t += 3) {
+                const NativeVertex* v[3]; float p[3][3];
+                for (int k = 0; k < 3; k++) { v[k] = &m->mesh->vertices[m->mesh->indices[part->first_index + t + k]]; for (int c = 0; c < 3; c++) p[k][c] = w[0][c] * v[k]->pos[0] + w[1][c] * v[k]->pos[1] + w[2][c] * v[k]->pos[2] + w[3][c]; }
+                float whole = (p[1][0] - p[0][0]) * (p[2][2] - p[0][2]) - (p[2][0] - p[0][0]) * (p[1][2] - p[0][2]);
+                if (fabsf(whole) < 1e-5f) continue;
+                float b = ((at[0] - p[0][0]) * (p[2][2] - p[0][2]) - (p[2][0] - p[0][0]) * (at[2] - p[0][2])) / whole, c = ((p[1][0] - p[0][0]) * (at[2] - p[0][2]) - (at[0] - p[0][0]) * (p[1][2] - p[0][2])) / whole, k[3] = {1 - b - c, b, c};
+                if (b < 0 || c < 0 || k[0] < 0) continue;
+                float y = k[0] * p[0][1] + k[1] * p[1][1] + k[2] * p[2][1], uv[2] = {0}, shade[3] = {0.5f, 0.5f, 0.5f};
+                if (y > foot + 1.6f && y < foot + 14) *under = 1;
+                if (y > foot + 0.25f || y < foot - 0.45f || y < best) continue;
+                for (int i = 0; i < 3; i++) for (int j = 0; j < 2; j++) uv[j] += k[i] * v[i]->uv[j];
+                int grown_over = green(a, uv[0], uv[1], shade);
+                if (grown_over < 0 && a->pixels) continue;      /* a hole in the picture */
+                float x1 = p[1][0] - p[0][0], y1 = p[1][1] - p[0][1], z1 = p[1][2] - p[0][2], x2 = p[2][0] - p[0][0], y2 = p[2][1] - p[0][1], z2 = p[2][2] - p[0][2], n[3] = {y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2};
+                float l = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) * (n[1] < 0 ? -1 : 1);
+                for (int j = 0; j < 3; j++) up[j] = n[j] / l;
+                best = y; is = grown_over == 1 ? 3 : a->soft ? 2 : 1; memcpy(color, shade, 12);
+            }
+        }
+    }
+    if (is) at[1] = best;
+    return is;
+}
+
 /* Up to so many places near one under the open sky where grass grows, so far apart from each other: birds.c (0: not only under the sky) */
 int grass_places(float (*out)[3], int most, float x, float z, float reach, float apart) {
     int n = 0;
