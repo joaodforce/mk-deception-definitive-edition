@@ -275,6 +275,36 @@ void sound_forget(void) {
     leave();
 }
 
+/* A practice fight that starts again (practice.c). The game then knows its sounds by the numbers they had. */
+static struct { Playing playing[SOUNDS]; Levels everything, duck; double now; } then;
+void sound_remember(void) {
+    enter();
+    memcpy(then.playing, playing, sizeof playing); then.everything = everything; then.duck = duck; then.now = now;
+    leave();
+}
+static void later(Slide* s, double by) { s->from += by; s->to += by; }
+void sound_recall(void) {
+    enter();
+    for (Playing* p = playing; p < playing + SOUNDS; p++) if (p->handle) {
+        const Playing* t = 0;
+        for (int i = 0; i < SOUNDS && !t; i++) if (then.playing[i].handle == p->handle && !then.playing[i].dying) t = &then.playing[i];
+        if (t && !p->dying) { p->asked = t->asked; p->level = t->level; p->slide = t->slide; later(&p->slide, now - then.now); }
+        else p->dying = 1;
+        p->paused = 0;
+    }
+    for (const Playing* t = then.playing; t < then.playing + SOUNDS; t++) if (t->handle && !t->dying && lasts(t->commands, t->count) == FOREVER) {
+        Playing *to = 0, *p;
+        for (p = playing; p < playing + SOUNDS; p++) if (p->handle == t->handle && !p->dying) break;
+        if (p < playing + SOUNDS) continue;
+        for (p = playing; p < playing + SOUNDS; p++) if (p->handle == 0) { to = p; break; } else if (p->dying) to = p;
+        if (to == 0) break;
+        *to = *t; to->next += now - then.now; later(&to->slide, now - then.now);
+        for (int i = 0; i < to->count; i++) later(&to->voice[i].slide, now - then.now);
+    }
+    everything = then.everything; duck = then.duck; slide_duck.on = slide_everything.on = 0;
+    leave();
+}
+
 /* --- banks --- */
 static Bank* load(const char* name) {
     char path[128];

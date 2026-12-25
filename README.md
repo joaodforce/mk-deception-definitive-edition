@@ -71,7 +71,7 @@ With both, everything you see and hear comes from the PS2 disc, except Goro and 
 
 After updating with `git pull`, run steps 3 and 4 again.
 
-The game starts as the original does, with its logos and title. In Versus, a second player joins on the character select screen by pressing Start on another controller, or Enter on the keyboard.
+The game starts as the original does, with its logos and title. In Versus, a second player joins on the character select screen by pressing Start on another controller, or Enter on the keyboard. In Practice, Select (View on an Xbox controller, C on the keyboard) puts the match back to its beginning.
 
 | Option | What it does |
 |---|---|

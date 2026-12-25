@@ -213,6 +213,7 @@ static unsigned int key_meaning(int k, int menu) {
     }
     for (int i = 0; i < KEY_DOES; i++) if (chosen.bound[SET_KEYS][i] == k) return bits[i];
     if (is_enter(k) || k == SDL_SCANCODE_ESCAPE) return PAD_START;
+    if (k == SDL_SCANCODE_C) return PAD_SELECT;       /* as in the menus, unless it was chosen for something else */
     return k == SDL_SCANCODE_UP ? PAD_UP : k == SDL_SCANCODE_DOWN ? PAD_DOWN : k == SDL_SCANCODE_LEFT ? PAD_LEFT : k == SDL_SCANCODE_RIGHT ? PAD_RIGHT : 0;
 }
 static unsigned int pad_meaning(int player, int look, int control, int menu) {
@@ -220,7 +221,7 @@ static unsigned int pad_meaning(int player, int look, int control, int menu) {
     if (control == CONTROL_START) return PAD_START;
     if (control >= CONTROL_UP && control <= CONTROL_RIGHT) return bits[DO_UP + control - CONTROL_UP];
     for (int i = 0; i < PAD_DOES; i++) if (chosen.bound[player][i] == control) return bits[i];
-    return 0;
+    return control == CONTROL_SELECT ? PAD_SELECT : 0;
 }
 
 /* The button that was pressed goes to whoever listens, and to nobody else. */
@@ -320,7 +321,7 @@ void input_step(int together) {
         if (!taken) now[0] |= touched;
     }
     touched_before = touched;
-    for (int p = 0; p < 2; p++) if (now[p] & PAD_SELECT && !(menu && pointer_can_turn(online_on() ? online_me() + 1 : p + 1))) now[p] &= ~PAD_SELECT;       /* nothing else knows this button */
+    for (int p = 0; p < 2; p++) if (now[p] & PAD_SELECT && !practice_can_reset() && !(menu && pointer_can_turn(online_on() ? online_me() + 1 : p + 1))) now[p] &= ~PAD_SELECT;       /* nothing else knows this button */
     if (SDL_getenv("MKD_INPUT")) { static unsigned int before[2]; for (int p = 0; p < 2; p++) { if (now[p] & ~before[p]) fprintf(stderr, "step %d: player %d presses %x\n", (int)steps, p + 1, now[p] & ~before[p]); before[p] = now[p]; } }
     for (int p = 0; p < 2; p++) {           /* of several gamepads, the stick that is pushed furthest */
         float best[2][2] = {{0}};
