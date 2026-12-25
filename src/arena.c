@@ -1143,7 +1143,7 @@ void arena_update(const float eye[4][4]) {
         m->cutoff = in_konquest && m->blend_from == 2 && m->blend_to == 1 ? 0.35f : 0;
         m->edges = in_konquest && !m->sky && !m->no_depth_write && (m->blend_from == 0 || m->blend_from == 5) && (m->blend_to == 0 || m->blend_to == 6);
         to_columns(m->world, RwFrameGetLTM(atomic->object.parent));
-        if (m->bones && !m->hidden && RpSkinGeometryGetSkin(atomic->geometry)) {
+        if (m->bones && (!m->hidden || native_replaced(owners[i])) && RpSkinGeometryGetSkin(atomic->geometry)) {      /* who is replaced still says where he looks */
             RpHAnimHierarchy* skeleton = 0;
             find_skeleton(owners[i]->clumps[0]->object.parent, &skeleton);
             MkObj* wearer = owners[i]->oid == 0x500D ? outfit_lightning_on(owners[i]) : 0;      /* Raiden's lightning lies on him, bone on bone */
