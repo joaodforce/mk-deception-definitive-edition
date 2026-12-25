@@ -506,7 +506,9 @@ void tour_houses(void) {
     extern int get_game_state(void); extern MkProc* find_mkproc_pid(int); extern void interior_exit_button_script(void);
     static OUTLIVES unsigned id[256], fn[256]; static int n, at = -1, t, in, listed; int all = atoi(getenv("MKD_HOUSES"));
     if (mode_of_play != 7 || !konquest_pdata || !konquest_hero() || exec_tick_ctr < 700) return;
+    if (getenv("MKD_HOUR") && exec_tick_ctr == 700) konquest_pdata->time_of_day = atof(getenv("MKD_HOUR"));
     if (!listed) {
+        if (exec_tick_ctr < 800) return;
         if (get_konquest_game_mode() || g_game_info.flag_bits.controllers_disabled) return;
         listed = 1;
         MkPtr* lists[] = {konquest_pdata->temporary_triggers, konquest_pdata->triggers};
@@ -529,5 +531,6 @@ void tour_houses(void) {
     }
     t++;
     if (inside && !in && !g_game_info.flag_bits.controllers_disabled) { in = exec_tick_ctr; printf("house fn %u in at %d\n", fn[at], in); fflush(stdout); }
+    if (in > 0 && exec_tick_ctr == in + 20 && getenv("MKD_TALK")) { extern void homes_talk(void); homes_talk(); }
     if (in > 0 && exec_tick_ctr == in + all) { interior_exit_button_script(); t = all; in = -1; }
 }
