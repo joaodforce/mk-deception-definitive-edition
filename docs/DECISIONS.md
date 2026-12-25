@@ -108,6 +108,8 @@ The game assumes that an address fits in 32 bits, and its scripts and tables sto
 
 Instead, all of the game's memory sits in the same 4 GB region as the program. The upper half of every address is then the same, and `WIDE()` in `compat/runtime/wide.h` puts it back. Structures that scripts share with C get 32-bit twins.
 
+This can fail silently: a field that is a number in one place and an address in another keeps only half of the address. That is how everybody in Konquest lost the gestures they make while they talk, such as the runner who sulks after losing his race. We then went through every script on the disc for tables that are passed as numbers, and found no other case.
+
 Byte order matters too. Scripts set an object's flags by number, and the GameCube counts them from the other end of the word than a Mac or PS2 does.
 
 Two more pieces depend on the machine:

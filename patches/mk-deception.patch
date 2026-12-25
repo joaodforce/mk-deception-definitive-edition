@@ -5584,7 +5584,7 @@ index 600e0ba5..5bf01a4b 100644
          if (is_point_in_this_area(area, position)) {
              return areaIndex;
 diff --git a/src/game/konquest_npc.c b/src/game/konquest_npc.c
-index 8f00a25e..c49a6515 100644
+index 8f00a25e..61597d07 100644
 --- a/src/game/konquest_npc.c
 +++ b/src/game/konquest_npc.c
 @@ -55,6 +55,11 @@
@@ -5802,6 +5802,15 @@ index 8f00a25e..c49a6515 100644
                  if (npc_manager_pdata->models[index].age > oldest_age &&
                      npc_manager_pdata->models[index].available != 0) {
                      oldest_age = npc_manager_pdata->models[index].age;
+@@ -1241,7 +1265,7 @@ void npc_make_visible(KonquestNpc* npc) {
+             animation->proc = 0;
+             animation->object = 0;
+             animation->editor_object = 0;
+-            animation->dialog_anim = 0;
++            animation->dialog_sequence = 0;
+             animation->alpha = 0;
+         }
+     }
 @@ -1288,7 +1312,7 @@ static void npc_manager_release_npc_model(KonquestNpc* npc) {
          return;
      }
@@ -5968,6 +5977,24 @@ index 8f00a25e..c49a6515 100644
  
          if (art_id != 0) {
              npc->art_id = art_id;
+@@ -5037,7 +5065,7 @@ void hero_handle_conversation(void) {
+ 
+ void npc_set_dialog_anim(int animation) {
+     if (g_active_npc->animation != 0) {
+-        g_active_npc->animation->dialog_anim = animation;
++        g_active_npc->animation->dialog_sequence = WIDE(animation);      /* a table of gestures, given as a number */
+     }
+ }
+ 
+@@ -5393,7 +5421,7 @@ KonquestNpc* konquest_make_monk_an_npc(void) {
+             animation->proc = 0;
+             animation->object = monk;
+             animation->editor_object = 0;
+-            animation->dialog_anim = 0;
++            animation->dialog_sequence = 0;
+             animation->proc = MK_LIVE(
+                 konquest_pdata->hero_anim->proc, konquest_pdata->hero_anim->proc_instance);
+         }
 @@ -5443,7 +5471,7 @@ static int npc_dialog_wait_for_widescreen_bars(void) {
  
  void npc_play_dialog_and_anim_sequence(int dialog_id, int animation_id) {
@@ -6023,6 +6050,15 @@ index 8f00a25e..c49a6515 100644
          trigger->owned_data->source_type = 3;
          execute_trigger(trigger);
      }
+@@ -5954,7 +5982,7 @@ void make_damashi_npc(MkObj* object) {
+             animation->proc = 0;
+             animation->object = object;
+             animation->editor_object = 0;
+-            animation->dialog_anim = 0;
++            animation->dialog_sequence = 0;
+             animation->proc = create_mkproc_anim(
+                 0x5002, p_anim_idle, &animation_pdata);
+             animation_pdata->obj = object;
 @@ -5983,3 +6011,58 @@ void npc_sleep_until_model_loaded(void) {
          npc_suspend_cmdscript();
      }
