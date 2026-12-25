@@ -30,6 +30,7 @@ typedef struct NativeMesh {
     int shape[2]; float between;
     NativeVertex* rest;         /* what its bones move, when that is done here (pose_painted) */
     struct NativeMesh* smooth;  /* the same with rounder shapes, see smooth.c */
+    float middle[3], size;      /* a ball around it, once somebody asked; 0 before */
     unsigned long long parts;   /* and there: which parts it has */
 } NativeMesh;
 

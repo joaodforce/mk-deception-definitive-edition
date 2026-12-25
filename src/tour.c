@@ -432,7 +432,9 @@ static void parade(void) {
     if (t == each - 14) printf("parade %d %s %p look %llx\n", at, who ? who->name : "-", (void*)parade_of, parade_look);
     parade_look = 0;
 }
+float konquest_hour(void) { return konquest_pdata ? konquest_pdata->time_of_day : 12; }
 void tour_visit(void) {
+    static OUTLIVES int set; if (getenv("MKD_HOUR") && !set && mode_of_play == 7 && konquest_pdata && exec_tick_ctr >= 500) { set = 1; konquest_pdata->time_of_day = atof(getenv("MKD_HOUR")); }     /* for tests */
     stand();
     if (getenv("MKD_PARADE")) { parade(); return; }
     if (!getenv("MKD_VISIT")) return;

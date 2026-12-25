@@ -24,7 +24,7 @@ typedef struct VertexFrame {
     float half_right[4], half_up[4], ambient[4], point_at[2][4], point_color[2][4], eye[4];
 } VertexFrame;
 
-typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4]; } SceneryFrame;
+typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4], lantern[6][4], lantern_light[4]; } SceneryFrame;
 
 typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], face[4], lamp_at[2][4], lamp_shade[2][4]; } Surface;
 
@@ -701,6 +701,15 @@ static SceneLights* scene;      /* the glows are the same for everyone they reac
 static void place_glows(const SceneModel* model, float at[2][4], float color[2][4]) {
     memcpy(at, scene->point_at, sizeof scene->point_at); memcpy(color, scene->point_color, sizeof scene->point_color);
     if (!model->glowed_on) at[0][3] = at[1][3] = 0;
+    if (scene->lantern_count && !model->scenery && !model->flat_shadow) {       /* people in the light of the nearest street lanterns */
+        float far[2] = {1e9f, 1e9f}; int free_ones[2], n = 0; const float* l[2] = {0};
+        for (int i = 0; i < 2; i++) if (at[i][3] == 0) free_ones[n++] = i;
+        for (int i = 0; n && i < scene->lantern_count; i++) {
+            float d = 0; for (int k = 0; k < 3; k++) d += (scene->lantern[i][k] - model->world[3][k]) * (scene->lantern[i][k] - model->world[3][k]);
+            if (d < far[0]) { far[1] = far[0]; l[1] = l[0]; far[0] = d; l[0] = scene->lantern[i]; } else if (d < far[1]) { far[1] = d; l[1] = scene->lantern[i]; }
+        }
+        for (int i = 0; i < n; i++) if (l[i] && far[i] < 100) { memcpy(at[free_ones[i]], l[i], 16); for (int k = 0; k < 3; k++) color[free_ones[i]][k] = scene->lantern_light[k] * 0.55f; }
+    }
 }
 
 /* SpecularMaterialCalcMatrix: a highlight sits halfway between lamp and camera; a camera facing the light is folded back */
@@ -927,6 +936,28 @@ static int ps2_draws(const NativeMesh* mesh, unsigned first, const float world[4
     return 1;
 }
 
+/* The lanterns that reach this piece, the nearest to the eye first. Far away they fade, so that none goes out at once when a nearer one takes its place. */
+static int near_lanterns(const SceneLights* lights, NativeMesh* mesh, const float world[4][4], float out[6][4]) {
+    float at[3], low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f}, far[6]; int n = 0;
+    if (lights->lantern_count == 0) return 0;
+    if (mesh->size == 0) {
+        for (unsigned i = 0; i < mesh->vertex_count; i++) for (int k = 0; k < 3; k++) { low[k] = fminf(low[k], mesh->vertices[i].pos[k]); high[k] = fmaxf(high[k], mesh->vertices[i].pos[k]); }
+        for (int k = 0; k < 3; k++) { mesh->middle[k] = (low[k] + high[k]) / 2; mesh->size += (high[k] - low[k]) * (high[k] - low[k]) / 4; }
+        mesh->size = sqrtf(mesh->size) + 0.01f;
+    }
+    float big = sqrtf(fmaxf(world[0][0] * world[0][0] + world[0][1] * world[0][1] + world[0][2] * world[0][2], fmaxf(world[1][0] * world[1][0] + world[1][1] * world[1][1] + world[1][2] * world[1][2], world[2][0] * world[2][0] + world[2][1] * world[2][1] + world[2][2] * world[2][2])));
+    for (int k = 0; k < 3; k++) at[k] = world[0][k] * mesh->middle[0] + world[1][k] * mesh->middle[1] + world[2][k] * mesh->middle[2] + world[3][k];
+    for (int i = 0; i < lights->lantern_count; i++) {
+        const float* l = lights->lantern[i]; float d = 0, e = 0, reach = l[3] + mesh->size * big;
+        for (int k = 0; k < 3; k++) { d += (l[k] - at[k]) * (l[k] - at[k]); e += (l[k] - lights->eye_from[k]) * (l[k] - lights->eye_from[k]); }
+        if (d > reach * reach || e > 70 * 70) continue;
+        int to = n < 6 ? n++ : 6;
+        while (to > 0 && far[to - 1] > e) { if (to < 6) { far[to] = far[to - 1]; memcpy(out[to], out[to - 1], 16); } to--; }
+        if (to < 6) { far[to] = e; memcpy(out[to], l, 16); out[to][3] = l[3] * fminf(1, (70 - sqrtf(e)) / 20); }
+    }
+    return n;
+}
+
 static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, SceneModel* model, SceneLights* lights, const float vp[4][4]) {
     SceneryFrame frame;
     ModelBuffers* b = model->mesh->gpu;
@@ -946,6 +977,8 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         memcpy(frame.lamp_dir, lights->scenery_dir[0], 16); memcpy(frame.lamp_color, lights->scenery_color[0], 16);
         memcpy(frame.lamp2_dir, lights->scenery_dir[1], 16); memcpy(frame.lamp2_color, lights->scenery_color[1], 16);
     }
+    memset(frame.lantern, 0, sizeof frame.lantern); memcpy(frame.lantern_light, lights->lantern_light, 16);
+    int lit = !model->sky && !model->painted && near_lanterns(lights, model->mesh, model->world, frame.lantern) > 0;      /* of copies, each asks for itself below */
     static const float none[4]; float lamps[2][4], points[2][4];
     memcpy(points, frame.point_color, sizeof points);
     memcpy(lamps[0], frame.lamp_color, 16); memcpy(lamps[1], frame.lamp2_color, 16);
@@ -976,7 +1009,14 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
                                              {pick(b->shadows[sub->material]), sampler_for(m->shadow_sampling)}};
         SDL_BindGPUFragmentSamplers(pass, 0, t, 2);
         for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) {
-            if (model->copy_count) memcpy(frame.world, model->copies[k], sizeof frame.world);
+            if (model->copy_count) {
+                int was = lit;
+                memcpy(frame.world, model->copies[k], sizeof frame.world);
+                if (lights->lantern_count && !model->sky) {
+                    memset(frame.lantern, 0, sizeof frame.lantern); lit = near_lanterns(lights, model->mesh, frame.world, frame.lantern) > 0;
+                    if (lit || was) SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
+                }
+            }
             SDL_PushGPUVertexUniformData(c, 0, &frame, sizeof frame);
             if (m->unlit != 1) { SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0); continue; }
             for (unsigned from = 0, at = 0; at <= sub->index_count; at += 3) {

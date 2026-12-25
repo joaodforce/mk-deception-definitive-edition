@@ -24,6 +24,7 @@
 #include "rw/rpmatfx.h"
 #include "rw/rphanim.h"
 #include "rw/rpskin.h"
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -225,6 +226,39 @@ static int painted(const RpAtomic* atomic, const NativeMesh* mesh) {
 }
 
 int fighters_light;     /* the next model is a fighter's: lit with them, not with the arena */
+/* ---- Konquest's lanterns ----
+   On the discs they are bright pictures and give no light. Where one of these pictures is in a model, a lamp burns. */
+static void find_lantern(SceneModel* m, RpAtomic* atomic) {
+    static const struct { const char *picture, *beside; float most; } kinds[] = {{"KON_lantern", 0, 2}, {"KON_dragon_lantern", 0, 2}, {"KON_windows", "KON_moonwall", 1.2f}};      /* of paper, on a wall, of stone */
+    const RpGeometry* g = atomic->geometry; const NativeMesh* mesh = m->mesh;
+    for (int k = 0; k < mesh->sub_count; k++) for (size_t i = 0; i < sizeof kinds / sizeof *kinds; i++) {
+        const RwTexture* t = g->matList.materials[mesh->subs[k].material]->texture;
+        float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f}; int with = kinds[i].beside == 0;
+        if (!t || strcasecmp(t->name, kinds[i].picture)) continue;
+        for (int j = 0; j < g->matList.numMaterials; j++) with |= g->matList.materials[j]->texture && kinds[i].beside && !strcasecmp(g->matList.materials[j]->texture->name, kinds[i].beside);
+        for (unsigned v = mesh->subs[k].first_index, end = v + mesh->subs[k].index_count; v < end; v++) for (int c = 0; c < 3; c++) {
+            float at = mesh->vertices[mesh->indices[v]].pos[c]; low[c] = fminf(low[c], at); high[c] = fmaxf(high[c], at);
+        }
+        if (!with || high[0] - low[0] > kinds[i].most || high[2] - low[2] > kinds[i].most) continue;
+        m->lantern = 1; for (int c = 0; c < 3; c++) m->lantern_at[c] = (low[c] + high[c]) / 2;
+        return;
+    }
+}
+/* How bright they are at this hour: lit at dusk, out in the morning. */
+static float lanterns_burn(void) {
+    extern float konquest_hour(void); float h = konquest_hour(), up = (h - 16.5f) / 2.5f, down = (7.5f - h) / 2;
+    float by = h > 12 ? up : down; by = by < 0 ? 0 : by > 1 ? 1 : by;
+    return 0.25f + 0.75f * by * by * (3 - 2 * by);
+}
+static void light_lanterns(const SceneModel* m, const RwMatrix* places, int stride, int n) {
+    SceneLights* s = scene_lights;
+    for (int k = 0; k < n && s->lantern_count < 48; k++) {
+        const RwMatrix* w = (const RwMatrix*)((const char*)places + (size_t)stride * k); const float* v = m->lantern_at; float* to = s->lantern[s->lantern_count++];
+        to[0] = w->right.x * v[0] + w->up.x * v[1] + w->at.x * v[2] + w->pos.x; to[1] = w->right.y * v[0] + w->up.y * v[1] + w->at.y * v[2] + w->pos.y;
+        to[2] = w->right.z * v[0] + w->up.z * v[1] + w->at.z * v[2] + w->pos.z; to[3] = 9;
+    }
+}
+
 static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     SceneModel* m;
     list = realloc(list, (count + 1) * sizeof *list);
@@ -234,6 +268,7 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     memset(m, 0, sizeof *m);
     m->mesh = native_mesh(atomic->geometry);
     m->materials = read_materials(atomic->geometry, &m->material_count);
+    if (in_konquest) find_lantern(m, atomic);
     m->scenery = 1;
     m->two_sided = 1;   /* PS2 strips have no reliable winding: that console never hides back faces */
     RpSkin* skin = RpSkinGeometryGetSkin(atomic->geometry);
@@ -548,6 +583,8 @@ static void konquest_lights(void) {
         else if (l->type == 3 && !of_sky && n < 2) { lamp_direction(s->dir[n], &l->object->ang.x); memcpy(s->color[n++], color, 12); }
         else if (l->type == 2 && !of_sky && points < 2) { memcpy(s->point_at[points], &l->object->pos.value, 12); s->point_at[points][3] = l->reach; memcpy(s->point_color[points++], color, 12); }
     }
+    static const float warm[3] = {1.0f, 0.62f, 0.30f}; float burn = getenv("MKD_LANTERNS") ? atof(getenv("MKD_LANTERNS")) : 1; burn *= lanterns_burn();
+    s->lantern_count = 0; for (int c = 0; c < 3; c++) s->lantern_light[c] = warm[c] * burn;
     memcpy(s->scenery_ambient, s->ambient, 16); memcpy(s->scenery_dir, s->dir, sizeof s->dir); memcpy(s->scenery_color, s->color, sizeof s->color);
     memcpy(sky_lights.scenery_ambient, sky.scenery_ambient, 16); memcpy(sky_lights.ambient, sky.scenery_ambient, 16);
     if (Camera) { s->near_clip = Camera->nearPlane; s->far_clip = Camera->farPlane; }
@@ -964,7 +1001,8 @@ void arena_update(const float eye[4][4]) {
         if (s && s->flags.has_pebbles && !m->flat_shadow) {        /* one small model in many places: beetles, flying debris */
             PebbleData* p = MK_HDR_LIVE((PebbleData*)s->bound_hdr, s->bound_instance);
             if (p == 0 || p->pebbles == 0 || p->count == 0) m->hidden = 1;
-            else if (!m->hidden) {
+            else if (m->lantern) light_lanterns(m, &p->pebbles[0].matrix, sizeof p->pebbles[0], p->count);
+            if (!m->hidden) {
                 free(m->copies); m->copies = game_alloc_in(15, p->capacity * sizeof *m->copies);        /* a pool of its own: how often this is drawn must not decide where the game's things go */
                 for (int k = 0; k < p->count; k++) {
                     RwMatrix at;

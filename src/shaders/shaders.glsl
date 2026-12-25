@@ -47,7 +47,7 @@ layout(set = 1, binding = 0)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color; } f;
+uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_light; } f;
 #endif
 
 #if defined(skin_vertex) || defined(scenery_vertex)
@@ -227,8 +227,20 @@ layout(location = 3) in float clear;
 layout(location = 4) in vec2 spot;
 layout(location = 5) in vec3 at;
 layout(location = 0) out vec4 result;
+// the street lanterns of Konquest, dot by dot because the ground is made of large triangles
+vec3 lanterns() {
+    vec3 sum = vec3(0), n = cross(dFdy(at), dFdx(at)); float size = length(n);
+    if (f.lantern[0].w <= 0 || size <= 0) return sum;
+    n /= size;
+    for (int i = 0; i < 6 && f.lantern[i].w > 0; i++) {
+        vec3 to = f.lantern[i].xyz - at; float d = length(to), far = max(0.0, 1.0 - d / f.lantern[i].w);
+        float body = 1.0 - smoothstep(0.35, 0.8, d);      // the lantern itself glows from within
+        sum += far * far * mix(0.25 + 0.75 * max(0.0, dot(n, to) / max(d, 1e-3)), 1.6, body);
+    }
+    return sum * f.lantern_light.rgb;
+}
 void main() {
-    vec4 t = texture(base, uv), over = texture(shadow, uv2), c = t * color;
+    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + lanterns(), vec3(1.6)), color.a), c = t * tint;
 #ifdef scenery_fragment
     if (c.a <= f.second.y) discard;
     if (f.opening.w > 0 && at.z < f.opening.z) {
@@ -237,7 +249,7 @@ void main() {
     }
 #endif
     if (f.shine.w > 0) c.rgb += f.shine.rgb * (t.a * pow(max(0.0, 1.0 - dot(spot, spot)), 0.5 * (2.0 + f.shine.w)));
-    c.rgb = f.second.x > 1 ? c.rgb + over.rgb * color.rgb * over.a : f.second.x > 0 ? mix(c.rgb, over.rgb * color.rgb, over.a) : c.rgb * over.a;
+    c.rgb = f.second.x > 1 ? c.rgb + over.rgb * tint.rgb * over.a : f.second.x > 0 ? mix(c.rgb, over.rgb * tint.rgb, over.a) : c.rgb * over.a;
     result = vec4(mix(f.fog.rgb, c.rgb, clamp(clear, 0.0, 1.0)), c.a);
 #ifdef scenery_glow_fragment
     result = light_added(result, f.second.z > 0 ? 1.0 : result.a, 1.0 + f.second.w);

@@ -39,6 +39,7 @@ typedef struct SceneLights {
     float scenery_ambient[4], back[4], near_clip, far_clip;
     float point_at[2][4], point_color[2][4];    /* glows from hits and projectiles: w of the place is how far they reach, 0 for none */
     float lamp_at[4], lamp_color[4];        /* a lamp that hangs in the arena and shines on the scenery alone, kept as those are */
+    float lantern[48][4], lantern_light[4]; int lantern_count;      /* Konquest's street lanterns: place and reach; and their colour at this hour */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
     float shadow_axes[3][4], shadow_strength, shadow_floor;
@@ -58,6 +59,7 @@ typedef struct SceneModel {
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
+    int lantern; float lantern_at[3];       /* one hangs or stands in it, there */
     int copy_count;                 /* more than 0: drawn once at each of these places instead of at world */
     float (*copies)[4][4];
     float limb_worlds[15][4][4];    /* where the limbs that came off are */
