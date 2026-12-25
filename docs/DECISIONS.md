@@ -577,7 +577,9 @@ For polishing one by one later.
 - **Drahmin:** the pieces and the burst of blood when the head goes are Deception's own.
 - **Kano:** the handfuls that he tears out are Deception's own pieces, and the blood that runs from them is Deception's too.
 - **Mavado:** the pieces that stick to the hooks on his boots in the fatality are Deception's own, and so is the blood.
-- **Reptile:** his blood is green as there, but the flesh that flies when a finishing move tears him apart is red. How fast his acid's steam and splashes fade in the fatality is set by eye.
+- **Reptile:** his blood is green as there, but the flesh that flies when a finishing move tears him apart is red. How fast his acid's steam and splashes fade in the fatality is set by eye. On the chess board and the tower his tail is softer than in a fight and curls to one side, because it would stand straight out behind him there.
+- **Cyrax:** the computer is not warned that one of his bombs is about to go off, as it is in Deadly Alliance, so it does not step away. The blood and the pieces in the fatality are Deception's own.
+- **Hsu Hao:** the heart that beats in his chest is missing on the chess board, where only its red frame shows. The blood of the fatality is Deception's own.
 
 ### A third fatality
 

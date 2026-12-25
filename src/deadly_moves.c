@@ -644,11 +644,14 @@ int deadly_moves(int n) {
         {KUNG_LAO, 200 + 14, hat_throw}, {CAGE, 22, cage_zap}, {CAGE, 37, cage_taunt}, {CAGE, 200 + 15, cage_shadow}, {CAGE, 200 + 16, cage_uppercut}, {SONYA, 24, sonya_kiss}, {SONYA, 200 + 21, sonya_kick},
         {KITANA, 27, fans_throw}, {KITANA, 28, wind_lifts}, {FROST, 3, slide_leaves_ice}, {FROST, 26, hill}, {FROST, 102, computer_slide}, {NITARA, 18, blood_ball}, {NITARA, 200 + 5, blood_ball}, {QUAN_CHI, 200 + 13, skull},
         {DRAHMIN, 16, swarm_ball}, {DRAHMIN, 109, quake}, {KANO, 103, computer_ball}, {KANO, 104, computer_ray},
-        {MAVADO, 6, rope_out_l}, {MAVADO, 7, rope_out_r}, {MAVADO, 8, rope_in_l}, {MAVADO, 9, rope_in_r}, {MAVADO, 107, computer_switch}, {REPTILE, 11, reptile_roll}, {REPTILE, 19, reptile_spit}};
+        {MAVADO, 6, rope_out_l}, {MAVADO, 7, rope_out_r}, {MAVADO, 8, rope_in_l}, {MAVADO, 9, rope_in_r}, {MAVADO, 107, computer_switch}, {REPTILE, 11, reptile_roll}, {REPTILE, 19, reptile_spit},
+        {CYRAX, 200 + 6, bomb_far}, {CYRAX, 200 + 7, bomb_near}, {CYRAX, 45, door}, {CYRAX, 46, door}, {CYRAX, 105, computer_spin}, {CYRAX, 106, computer_saw}, {HSU_HAO, 21, hao_claps}, {HSU_HAO, 108, computer_stomp}};
     int who = plyr_pdata->character_id;
     if (n == STARTS && who == KUNG_LAO) { holds(hat_place(plyr_pdata)); hair(plyr_obj, outfit_look(plyr_pdata->plyr_info) == LOOK_DEADLY_2); return 1; }
     if (n == STARTS && who == FROST) { mist(); return 1; }
     if (n == STARTS && who == DRAHMIN) { holds("mask_desc"); swarm(); return 1; }
+    if (n == STARTS && who == CYRAX) { holds(arm_place(plyr_pdata->plyr_info)); chest(); return 1; }
+    if (n == STARTS && who == HSU_HAO) { heart(); return 1; }
     if (n == STARTS && who == KANO) { eye(); return 1; }
     for (int i = 0; i < (int)(sizeof calls / sizeof *calls); i++) if (calls[i].fighter == who && calls[i].number == n) { calls[i].what(); return 1; }
     return 0;

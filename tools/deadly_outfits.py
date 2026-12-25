@@ -156,6 +156,7 @@ def convert(tool, load, program):       # -> what goes into outfits.ssf: for eac
                 return struct.pack('<2I', at[0], at[-1]) + x[8:] if at else struct.pack('<2i', 0, -1) + x[8:]
             inside = [(1, 'FACEDAM', items[0][1]), (4, 'COSTUME', ranged(body)), (4, 'REFLECT', ranged(whole(models[1]))), (1, 'FACE', faces[colors].encode() + b'\0'), (1, 'DEPTH', depth),
                       (1, 'CLOTH', program.b[table - 0xFFF00:table - 0xFFF00 + 40 * rows])] + [(1, 'FACE_ANI_%d' % i, tool.animation(x)) for i, x in enumerate(looks)]
+            if len(items) > 1 and items[1][0] == 1: inside.append((1, 'LIGHTS', items[1][1]))     # the flip book of Cyrax's lamps
             if 'rayden' in file:        # the lightning about him: a skin of its own, and its flip book
                 count, at, _ = struct.unpack('<3I', shared[1][1]); frames = [x for kind, x in shared if kind == 3][at:at + count]; assert len(frames) == count and len(models) == 3
                 inside += [(4, 'ENERGY', ranged(whole(models[2]))), (1, 'ENERGY_BOOK', struct.pack('<3I', count, len(textures), 0))]; textures += [tool.picture(x) for x in frames]

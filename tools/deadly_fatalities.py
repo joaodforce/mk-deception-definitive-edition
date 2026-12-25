@@ -6,7 +6,7 @@ FATALITIES = [('rayden', 1, 1, (), ((23, 'DA_ARC'), (20, 'DA_SPARK'), (24, 'DA_B
               ('blind', 5, 13, ((5, 'DA_EYE'), (6, 'DA_MIND')), ((18, 'DA_AURA'),)), ('drunkenfighter', 3, 1, (), ()), ('shangtsung', 1, 1, ((2, 'DA_BEAM'),), ((21, 'DA_SOUL'), (22, 'DA_SOUL_TAIL'), ('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x70, 'DA_SKINS'))),
               ('jax', 1, 0, (), (('gameart', 0x70, 'DA_SKINS'),)),
               # of these every animation from 33 to 42, and their own pictures and models are with their moves
-              *((name, 10, 0, (), (('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x70, 'DA_SKINS'))) for name in ('kunglao', 'cage', 'sonya', 'kitana', 'subzerette', 'vamp_f', 'quanchi', 'drahmin', 'kano', 'reptile', 'mavado'))]
+              *((name, 10, 0, (), (('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x70, 'DA_SKINS'))) for name in ('kunglao', 'cage', 'sonya', 'kitana', 'subzerette', 'vamp_f', 'quanchi', 'drahmin', 'kano', 'reptile', 'mavado', 'cyrax', 'khan'))]
 NUMBERS = 0x7E00
 # their sounds, as (bank, number) in MSLASSET.MS2 and in the order of src/deadly_fatal.c: Raiden's, Sub-Zero's, Scorpion's, Li Mei's, Kenshi's, Bo' Rai Cho's, Shang Tsung's, Jax's
 SOUNDS = [(66, 55), (37, 14), (37, 0), *((37, i) for i in range(15, 20)), (37, 13), *((42, i) for i in range(30, 37)), (39, 0), (39, 30), (39, 31), *((39, i) for i in range(34, 38)),

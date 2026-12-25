@@ -28,7 +28,7 @@ static void scan_fatality(int button) {     /* the third fatality of those who a
 /* That game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
    scripts' functions follow those that Deception has for the same fighter: OF is how many. */
 static float x_gun(void);
-float frost_slide(void), kano_ball(void), kano_eye_laser(void), mavado_switch(void);
+float frost_slide(void), kano_ball(void), kano_eye_laser(void), mavado_switch(void), cyrax_spin(void), cyrax_slice_and_dice(void), hao_stomp(void);
 #define OWN(state, pause, function) state, OWN_SCRIPT | pause, function
 #define CODE(state, pause, function) state, 0x01000000 | pause, (unsigned int)(uintptr_t)function
 void deadly_scan(int button) {
@@ -50,6 +50,8 @@ void deadly_scan(int button) {
     SCAN(KANO, 1, CODE(0, 25, kano_ball), AWAY, TOWARDS); SCAN(KANO, 2, CODE(0, 25, kano_eye_laser), TOWARDS, TOWARDS);
     SCAN(MAVADO, 2, CODE(0x420E, 30, mavado_switch), DOWN, UP); SCAN(MAVADO, 3, OWN(0, 25, LATE), TOWARDS, TOWARDS);
     SCAN(REPTILE, 1, OWN(0, 30, LATE + 1), AWAY, TOWARDS); SCAN(REPTILE, 4, OWN(0, 30, LATE + 2), TOWARDS, DOWN);
+    SCAN(CYRAX, 1, OWN(0x1206, 30, LATE + 2), AWAY, TOWARDS, OWN(0x1206, 30, LATE + 3), TOWARDS, AWAY); SCAN(CYRAX, 3, CODE(0, 25, cyrax_spin), DOWN, AWAY); SCAN(CYRAX, 4, CODE(0x120F, 25, cyrax_slice_and_dice), AWAY, TOWARDS);
+    SCAN(HSU_HAO, 1, OWN(0x1213, 25, LATE), AWAY, DOWN); SCAN(HSU_HAO, 3, CODE(0, 25, hao_stomp), AWAY, TOWARDS);
     if (list[0] != NONE) scan_switch_sequences(list);
 }
 
@@ -405,7 +407,7 @@ void flames_start(MkHdr* owner, Cloud* c, Flame* flame, int most, int slot, cons
     c->flame = flame; c->most = most; c->count = 0; c->pfx = 0;
     if (t == 0 || create_pfx(0xA035, 0xA035, p_cloud, &fx, &d, "deadly") == 0 || fx == 0) return;
     pfx_set_texture(&fx->vm, t);
-    if (frames > 1) { pfx_texture_animate(&fx->vm, wide, one, one, frames, ticks); fx->vm.texture_anim.mode = 0; }
+    if (frames > 1) { pfx_texture_animate(&fx->vm, wide, one & 255, one >> 8 ? one >> 8 : one, frames, ticks); fx->vm.texture_anim.mode = 0; }
     fx->depth_bias = depth; fx->tracked_object = (MkObj*)owner; fx->tracked_object_instance = owner->instance; fx->effect_state = (int)((char*)c - (char*)owner);
     c->pfx = fx; c->life = fx->hdr.instance;
 }

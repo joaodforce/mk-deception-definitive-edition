@@ -362,14 +362,14 @@ static void ice_around(void) {
 static void ice_breaks(MkObj* obj, int bone, float up) {
     spew(plyr_pdata, obj, bone, (Spew){"DA_21", 12, 45, 1, 2, 0.05f, 0, 255, 2, -0.002f, 2, 180, 0.08f, {0, 0, 0}, {0, up, 0}});
 }
-static MkObj* second_body(void) {           /* another of him, to stand there without what is above the waist */
+static MkObj* second_body(int icy) {           /* another of him, to stand there without what is above the waist */
     int slot = his_obj->oid == 0x1001 ? 0x3000A : 0x4000A; FighterRuntimeData* r = his_pdata->runtime_data;
     MkObj* o = load_named_model_from_slot(slot, "COSTUME", 0x6005, 1);
     if (o == 0) return 0;
     o->flags.bit0A_6 = his_obj->flags.bit0A_6; o->flipped_bone_map = &flipped_human_bones;
     obj_create_sobjs(o); specskin_initialize_clump(o->clumps[0]);
     if (build_bones_tbl(o, r->primary_bone_tags) == 0) { hide_obj(o); return 0; }
-    insert_fgnd_mkobj(o); pull_bone_hierarchy_mkobj(o); hide_obj(o); limb_sever_hide_z_meat_chunks_all(o); mk_insert(&o->hdr, &his_obj->child_list); native_ice_model(o);
+    insert_fgnd_mkobj(o); pull_bone_hierarchy_mkobj(o); hide_obj(o); limb_sever_hide_z_meat_chunks_all(o); mk_insert(&o->hdr, &his_obj->child_list); if (icy) native_ice_model(o); else o->light_flags = his_obj->light_flags;
     return o;
 }
 /* Deception's fighters have some bones twice, where they can be cut; what hangs on another (cloth, a face) goes with that. */
@@ -390,7 +390,7 @@ static void legs_stand(MkObj* o) {
 }
 static void frost(void) {
     static const float stages[] = {25, 58, 94, 136, 179, 186, 193, 201};
-    MkObj* legs = second_body(); Gather* g = 0; Ray* r = 0; Vec a, b;
+    MkObj* legs = second_body(1); Gather* g = 0; Ray* r = 0; Vec a, b;
     ice_stage = -1; ray_on = 1;
     plyr_anim_pdata->step = 0.5f; old(216);
     if (_create_mkproc_generic_nostack(0x6014, 0x1F, p_gather, sizeof *g, &g) && g) {
@@ -727,4 +727,157 @@ static void mavado(void) {
     ani_to_frame_x(397); ma_steps(10);
     ani_to_frame_x(444); ma_steps(11);
     ani_to_end(); rest(60);
+}
+
+/* ---- Cyrax: the arm out of his chest takes the head, beats him on the floor, pulls him in, and what is left comes out again ---- */
+
+static void cy_shrinks(int a, int b) {
+    Stretch* s = stretch(his_obj, 10);
+    if (s) { s->bones[0] = a; s->bones[1] = b; s->bones[2] = -1; s->by[0] = s->by[1] = (Vec){-0.02f, -0.1f, -0.02f}; }
+}
+typedef struct Sized { MkHdr hdr; Held* it; unsigned int life; float to, by; MkObj* obj; } Sized;
+static float p_sized(void) {
+    Sized* s = (Sized*)pdata_of_proc(aproc);
+    if (s->it->hdr.instance != s->life) return -1;
+    s->it->size += s->by * game_speed;
+    if (s->by > 0 ? s->it->size < s->to : s->it->size > s->to) return 1;
+    s->it->size = s->to; if (s->to < 0.005f) hide_obj(s->obj);
+    return -1;
+}
+static void cy_arm_grows(Held* h, MkObj* arm, float to, float by) {
+    Sized* s = 0;
+    if (h && _create_mkproc_generic_tinystack(0x601D, 0x1B, p_sized, sizeof *s, &s) && s) { s->it = h; s->life = h->hdr.instance; s->to = to; s->by = by; s->obj = arm; }
+}
+static void cy_gore(void) { spray(LARGE, plyr_obj, CHEST, his_pdata); spray(BURST, plyr_obj, CHEST, his_pdata); shards(plyr_obj, CHUNKS, (Shards){CHEST, 20, 0, {0, 0.02f, 0}, 0.03f, 2}); }
+static void cy_slammed(float wide) {
+    Vec at; his_obj->flags.launched = 1; old(231); random_voice_him(7); random_hit(1); plyr_bleed_small_cycle_ext(his_pdata, NECK, his_pdata);
+    get_bone_world_pos(his_obj, NECK, &at); big_pool(at, wide, 8); shake_camera(2, 0.02f);
+}
+static void cy_lifted(void) { his_obj->flags.launched = 0; plyr_bleed_small_cycle_ext(his_pdata, NECK, his_pdata); old(229); }
+static void cyrax(void) {
+    static const int bones[] = {0x1000, 0x1001, 0x1002, 0x1004, 0x1005, 0x1006, 0x1007, 0x1008, 0x1009, 0x100A, 0x100B, 0};
+    int second = outfit_look(plyr_pdata->plyr_info) == LOOK_DEADLY_2, from = second ? 6 : CHEST; const Vec heart = {0, 0.1f, 0.25f}; Vec at, way;
+    MkObj* arm = own_model("DA_6", 0x6005); AnimPdata* moves = 0; Held* h = 0;
+    if (arm && !build_bones_tbl(arm, bones)) { hide_obj(arm); arm = 0; }
+    if (arm && create_mkproc_anim(0x5002, p_animate, &moves) && moves) {
+        moves->obj = arm; moves->obj_instance = arm->hdr.instance; set_anim_script(moves, OWN(34), 3); moves->step = 1; moves->obj_movement_weight = 1; moves->field_60 = 0;
+        arm->light_flags = plyr_obj->light_flags; hide_obj(arm);
+        h = held(arm, plyr_obj, from, second ? (Vec){0, -0.02f, 0.13f} : (Vec){0, -0.036f, 0.1228f}, 0); if (h) h->size = 0.001f;
+    }
+    ani_to_frame_x(50); random_foot(1); old(217); if (arm) { unhide_obj(arm); cy_arm_grows(h, arm, 1, 0.05f); }
+    ani_to_frame_x(71); old(227);
+    ani_to_frame_x(82);
+    set_anim_script(victim_anim, OWN(38), 3); victim_anim->frame = 82; his_obj->ang.y = plyr_obj->ang.y;
+    BoneMatcherState* hold = arm ? start_bone_matcher(arm, 4, his_obj, HEAD, 5) : 0; unsigned int life = hold ? hold->hdr.instance : 0;
+    if (hold) hold->parent_offset = (Vec){0, 0.2f, 0.2f};
+    static const Vec ways[] = {{0, 0.1f, 0.25f}, {0, 0.1f, -0.25f}, {0.25f, 0.1f, 0}, {-0.25f, 0.1f, 0}};
+    for (int i = 0; i < 4; i++) stream(i, his_pdata, his_obj, NECK, none, ways[i]);
+    old(228); random_voice_him(3);
+    ani_to_frame_x(100); old(229);
+    ani_to_frame_x(110); his_obj->flags.launched = 0; for (int i = 0; i < 4; i++) stream_stops(i); old(230);
+    ani_to_frame_x(187); cy_slammed(0.6f);
+    ani_to_frame_x(193); cy_lifted();
+    ani_to_frame_x(200); plyr_bleed_small_cycle_ext(his_pdata, NECK, his_pdata); old(230);
+    ani_to_frame_x(293); cy_slammed(0.7f);
+    ani_to_frame_x(299); cy_lifted();
+    ani_to_frame_x(307); plyr_bleed_small_cycle_ext(his_pdata, NECK, his_pdata); old(230);
+    ani_to_frame_x(401); cy_slammed(0.8f); get_bone_world_pos(his_obj, 3, &at); big_pool(at, 0.6f, 6);
+    ani_to_frame_x(407); if (hold && hold->hdr.instance == life) hold->hdr.typed_vtbl->destroy(&hold->hdr);
+    cy_lifted();
+    ani_to_frame_x(426); plyr_bleed_small_cycle_ext(his_pdata, NECK, his_pdata);
+    ani_to_frame_x(490); old(232); cy_arm_grows(h, arm, 0.001f, -0.03f);
+    ani_to_frame_x(519); cy_gore(); old(428);
+    ani_to_frame_x(522); obj_set_bone_collapse_flag(his_obj, HEAD); cy_gore();
+    ani_to_frame_x(525); obj_set_bone_collapse_flag(his_obj, CHEST); old(429);
+    ani_to_frame_x(529); obj_set_bone_collapse_flag(his_obj, 6);
+    ani_to_frame_x(531); random_foot(1); cy_gore(); old(429);
+    ani_to_frame_x(532); obj_set_bone_collapse_flag(his_obj, 3);
+    ani_to_frame_x(536); start_bone_matcher(plyr_obj, 6, his_obj, 0, 5); cy_shrinks(1, 2); old(428);
+    ani_to_frame_x(545); cy_shrinks(4, 5);
+    ani_to_frame_x(555); old(217); random_foot(1); cy_gore();
+    ani_to_frame_x(557); cy_shrinks(7, 8);
+    ani_to_frame_x(560); xfer_player_proc(victim, player_sleep_forever); hide_player(his_pdata, 1); if (arm) hide_obj(arm); if (h) h->to_life = 0;
+    ani_to_frame_x(573); random_foot(1); old(233);
+    stream(0, his_pdata, plyr_obj, 6, none, heart);
+    ani_x_more_frames(30); stream_stops(0);
+    for (int i = 0; i < 3; i++) { plyr_bleed_small_cycle_ext(plyr_pdata, 6, his_pdata); ani_x_more_frames(30); }
+    stream(0, his_pdata, plyr_obj, 6, none, heart);
+    ani_to_frame_x(742); f_fatality_finished = 1; stream_stops(0);
+    ani_to_frame_x(761); random_foot(1);
+    ani_to_frame_x(773); old(217);
+    stream(0, his_pdata, plyr_obj, 6, none, (Vec){0, 0, 1}); stream(1, his_pdata, plyr_obj, 6, none, (Vec){-0.2f, 0.5f, 1}); stream(2, his_pdata, plyr_obj, 6, none, (Vec){0.2f, 0.5f, 1});
+    ani_to_frame_x(781); old(234); random_foot(1); cy_gore();
+    way = (Vec){0.2f * gxMathSin(plyr_obj->ang.y), 0.05f, 0.2f * gxMathCos(plyr_obj->ang.y)};
+    shards(plyr_obj, SKINS, (Shards){CHEST, 120, 1, way, 0.05f, 3}); piece(RIBS, plyr_obj, CHEST, 0.03f); piece(GUTS, plyr_obj, CHEST, 0.03f);
+    ani_x_more_frames(20); shards(plyr_obj, CHUNKS, (Shards){CHEST, 120, 1, way, 0.05f, 3});
+    ani_to_frame_x(840); old(222); for (int i = 0; i < 3; i++) stream_stops(i);
+    ani_to_frame_x(878); random_foot(1);
+    ani_to_end(); rest(60);
+}
+
+/* ---- Hsu Hao: a red ray out of his heart burns through the victim's waist, and the legs stay where they are ---- */
+
+enum { RAY = 100, REEK = 250, SEARED = 25 };
+static int hh_on;                       /* 1 the ray, 2 the smoke */
+typedef struct Laser { MkHdr hdr; MkObj *obj, *to; unsigned int life, to_life; Cloud ray, reek, seared; Flame a[RAY], b[REEK], c[SEARED]; } Laser;
+static float p_laser(void) {
+    Laser* l = (Laser*)pdata_of_proc(aproc); MkObj *me = MK_HDR_LIVE(l->obj, l->life), *to = MK_HDR_LIVE(l->to, l->to_life); Vec at, way;
+    if (me == 0 || to == 0) return -1;
+    l->ray.count = 0;
+    get_bone_world_pos(me, CHEST, &at); at.y -= 0.08f;
+    if (hh_on & 1) {
+        way = to->pos.value; way.y = at.y; v3_sub_v3(&way, &way, &at); float far = normalize_v3_length(&way);
+        for (float d = 0.05f; d <= far && l->ray.count < RAY; d += 0.05f) { Vec p = at; v3_x_v_add_v3(&p, &way, d); Flame* f = flame(&l->ray, p, 0.4f, 1000); f->alpha = 100; f->angle = 0; }
+        Vec hit = at; v3_x_v_add_v3(&hit, &way, far - 0.15f);
+        Flame* f = flame(&l->seared, near_to(hit, 0.1f, 0.05f, 0.1f), 0.08f, 16); f->speed = (Vec){sfrand(0.02f), frand(0.03f), sfrand(0.02f)};
+    }
+    if (hh_on & 2) for (int i = 0; i < 2; i++) {
+        Flame* f = flame(&l->reek, near_to(to->pos.value, 0.3f, 0.1f, 0.2f), 0.4f, 125); f->speed = (Vec){sfrand(0.015f), frand(0.02f), sfrand(0.015f)};
+    }
+    for (int i = 0; i < l->reek.count; i++) { Flame* f = &l->reek.flame[i]; f->speed.y += 0.0005f * game_speed; f->alpha = f->age < 16 ? 250 * f->age / 16 : 250 * (1 - (f->age - 16) / 110); }
+    cloud_tick(&l->reek); cloud_tick(&l->seared);
+    return hh_on || l->reek.count || l->seared.count ? 1 : -1;
+}
+static void hh_laser(void) {
+    Laser* l = 0; int art = art_of(plyr_pdata); hh_on = 1;
+    if (_create_mkproc_generic_nostack(0xA054, 0x1F, p_laser, sizeof *l, &l) == 0 || l == 0) return;
+    l->obj = plyr_obj; l->life = plyr_obj->hdr.instance; l->to = his_obj; l->to_life = his_obj->hdr.instance;
+    flames_start(&l->hdr, &l->ray, l->a, RAY, art, "DA_8", 0, 0, 1, 1, -2000);
+    flames_start(&l->hdr, &l->reek, l->b, REEK, art, "DA_SMOKE", 64, 16, 16, 8, -2000);
+    flames_start(&l->hdr, &l->seared, l->c, SEARED, art, "DA_9", 64, 16, 16, 1, -2000);
+}
+static MkObj* hh_torso;
+static float hh_burns(void) {
+    ani_to_frame_x(20); random_voice(16); hh_on |= 2;
+    ani_to_end(); reacting = 0;
+    blend_to_ani(OWN(39), 0, 0.1f); ani_to_blend_frame(10);
+    for (;;) ani_to_end();
+}
+static void hh_pool(float wide, int many) { big_pool(plyr_obj->pos.value, wide, many); }
+static float hh_falls(void) {
+    old(239); reacting = 1;
+    if (hh_torso) { unhide_obj(hh_torso); held(hh_torso, plyr_obj, 0, (Vec){0, -0.1f, 0}, 0); }
+    blend_to_ani(OWN(40), 3, 0.1f); plyr_obj->flags.launched = 0; plyr_anim_pdata->step = 0.4f;
+    for (int i = 1; i <= 11; i++) if (0xDB6 >> i & 1) obj_set_bone_collapse_flag(plyr_obj, i);      /* both legs, all the way down */
+    ani_to_frame_x(18); f_fatality_finished = 1; shake_hit_voice(2, 0.02f, 9, 10); hh_on = 0; plyr_anim_pdata->step = 0.7f; hh_pool(0.5f, 6);
+    ani_to_frame_x(37); shake_hit_voice(2, 0.02f, 9, 10);
+    ani_to_frame_x(40); hh_pool(0.5f, 6); plyr_obj->flags.launched = 1;
+    ani_to_end(); set_anim_script(plyr_anim_pdata, OWN(41), 3);
+    for (float at = 30; at < plyr_anim_pdata->high_frame; at += 30) { hh_pool(0.1f, 2); ani_to_frame_x(at); }
+    ani_to_end(); set_anim_script(plyr_anim_pdata, OWN(42), 3); ani_to_end();
+    return ends_still();
+}
+static void hsuhao(void) {
+    MkObj* legs = second_body(0); hh_torso = own_model("DA_7", 0x600D); if (hh_torso) hide_obj(hh_torso);
+    transition_to_anim_script(victim_anim, OWN(38), 3, 0.1f); he_does(hh_burns);
+    plyr_anim_pdata->step = 0.5f; victim_anim->step = 0.25f; ani_to_end(); victim_anim->step = 0.75f;
+    set_anim_script(plyr_anim_pdata, OWN(34), 0); MslSoundHandle hum = heard(1170 + 238, 3, 1); hh_laser();
+    do { plyr_anim_pdata->frame = 0; ani_to_end(); } while (reacting);
+    if (legs) { legs_stand(legs); stream(0, his_pdata, legs, 1, none, (Vec){0.3f, 0.5f, 0}); }
+    hh_on &= ~1; he_does(hh_falls); if (hum) snd_stop(hum);
+    set_anim_script(plyr_anim_pdata, OWN(35), 3); ani_x_more_frames(10);
+    if (legs) stream(1, his_pdata, legs, 2, none, (Vec){-0.3f, 0.5f, 0});
+    ani_to_end();
+    while (reacting) rest(10);
+    stream_stops(0); stream_stops(1); rest(60);
 }

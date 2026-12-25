@@ -198,3 +198,303 @@ static void reptile_spit(void) {
     flames_start(&c->hdr, &c->steam, c->a, VAPOUR, art_slot(), "DA_SMOKE", 64, 16, 16, 4, -1000);
     flames_start(&c->hdr, &c->stains, c->b, STAINS, art_slot(), "DA_22", 0, 0, 1, 1, -500); cloud_flat(&c->stains);
 }
+
+/* ---- Cyrax: bombs out of his chest, an arm with a saw, and a spin ---- */
+
+enum { ARM_OUT = 0x120F, ARM_BACK = 0x420F, DOOR = 0x3A, OPENS = 3, STAYS_OPEN, SHUTS, BLADE = 4 };
+typedef struct Chest { MkHdr hdr; MkObj* obj; unsigned int life; PlyrPdata* me; AnimPdata* anim; unsigned int anim_life; Quat shut[2]; int open, out; float size, spin; } Chest;
+static MkObj* arm_of(const PlyrPdata* me) { return MK_HDR_LIVE(me->aux_weapon_latch.obj, me->aux_weapon_latch.instance); }
+static MkBone* bone_of(MkObj* obj, int number) { for (int i = 0; i < (int)obj->bone_count; i++) if ((obj->bones[i]->tag & 0xFFFF) == (0x1000 | number)) return obj->bones[i]; return 0; }
+static float p_chest(void) {                        /* what happens to the arm and the doors, whatever he does meanwhile */
+    Chest* c = (Chest*)pdata_of_proc(aproc); MkObj* arm = arm_of(c->me);
+    if (MK_HDR_LIVE(c->obj, c->life) == 0) return -1;
+    AnimPdata* anim = MK_HDR_LIVE(c->anim, c->anim_life); const AnimScript* now = anim ? anim->script : 0; int at_door = 0;
+    for (int i = OPENS; i <= SHUTS; i++) at_door |= now == c->me->animation_data[i];
+    if (at_door || (c->me->state & 0xF000) == 0xD000) c->open = 1;
+    else if (c->open) {                             /* something stopped him: they shut by themselves */
+        if (c->open++ == 1) noise(222);
+        for (int i = 0; i < 2; i++) { MkBone* b = bone_of(c->obj, DOOR + i); if (b) interp_quat(&b->rotation_90, &b->rotation_90, &c->shut[i], c->open > 12 ? 1 : 0.25f); }
+        if (c->open > 14) c->open = 0;
+    }
+    if (arm == 0) return 1;
+    int state = c->me->state;
+    if (c->out && state != ARM_OUT && c->out != 2) { noise(226); c->out = 2; }
+    if (c->out == 1 && (c->size += along(0.1f)) > 1) c->size = 1;
+    if (c->out == 2 && (c->size -= along(state == ARM_BACK ? 0.1f : 0.05f)) <= 0.001f) { c->out = 0; c->size = 0.001f; }
+    arm->flags.hidden = c->out == 0 || c->obj->flags.hidden; arm->flags.scale_active = 1; arm->scale = (Vec){c->size, c->size, c->size};
+    if (c->out) {
+        if ((c->spin += along(c->out == 1 ? 0.02f : -0.2f)) > 0.71f) c->spin = 0.71f;
+        if (c->spin < 0) c->spin = 0;
+        if ((int)arm->bone_count > BLADE && arm->bones[BLADE]->parent_matrix) {
+            RwMatrix *m = arm->bones[BLADE]->parent_matrix, was = *m; float s = gxMathSin(c->spin), k = gxMathCos(c->spin);
+            m->up = (RwV3d){was.up.x * k + was.at.x * s, was.up.y * k + was.at.y * s, was.up.z * k + was.at.z * s};
+            m->at = (RwV3d){was.at.x * k - was.up.x * s, was.at.y * k - was.up.y * s, was.at.z * k - was.up.z * s};
+        }
+    } else c->spin = 0;
+    return 1;
+}
+static Chest* chest_of(const PlyrPdata* me) {
+    for (MkPtr* p = active_proc_list; p; p = p->next) {
+        MkProc* proc = p->instance == p->hdr->instance ? (MkProc*)p->hdr : 0;
+        if (proc && proc->pid == 0xA051) { Chest* c = (Chest*)pdata_of_proc(proc); if (c && c->me == me) return c; }
+    }
+    return 0;
+}
+static void chest(void) {
+    Chest* c = 0;
+    if (_create_mkproc_generic_nostack(0xA051, 0x1D, p_chest, sizeof *c, &c) == 0 || c == 0) return;
+    memset(&c->obj, 0, sizeof *c - offsetof(Chest, obj));
+    c->obj = plyr_obj; c->life = plyr_obj->hdr.instance; c->me = plyr_pdata; c->anim = plyr_anim_pdata; c->anim_life = plyr_anim_pdata->hdr.instance; c->size = 0.001f;
+    for (int i = 0; i < 2; i++) { MkBone* b = bone_of(plyr_obj, DOOR + i); if (b) c->shut[i] = b->rotation_90; }
+    if (arm_of(plyr_pdata)) arm_of(plyr_pdata)->flags.hidden = 1;
+    int slot = plyr_obj->oid == 0x1001 ? 0x3000A : 0x4000A; unsigned int book = get_artid_of_named_item_in_slot(slot, "LIGHTS", 0);        /* small lamps on his first outfit */
+    AniTextureControl* lamps = book ? append_wiff_to_clump_material(slot, book, plyr_obj->clumps[0], "cyrax_anim_01") : 0;
+    if (book && lamps == 0) lamps = append_wiff_to_clump_material(slot, book, plyr_obj->clumps[0], "ap_cyrax_anim_01");
+    if (lamps) set_ani_texture_framerate(lamps, 0.25f);
+}
+static void door(void) {}                          /* that it is open shows in what he does */
+static const char* arm_place(const PlyrInfo* who) { return outfit_look(who) == LOOK_DEADLY_2 ? "cutter_back_desc" : "cutter_chest_desc"; }
+static void saws(void) {
+    Chest* c = chest_of(plyr_pdata); MkObj* arm = arm_of(plyr_pdata); float reach = 0;
+    if (c == 0 || arm == 0) return;
+    plyr_pdata->block_requirement = 0;
+    noise(223); c->out = 1; c->size = 0.001f; c->spin = 0;
+    rest(5);
+    plyr_pdata->collision_result = 0;
+    for (float t = 0; t < 90; t += game_speed) {
+        if ((reach += 0.3f) > 2.2f) reach = 2.2f;
+        if (plyr_pdata->collision_result == 0 && collide_cylinder_vs_plyr(him(), &arm->pos.value, &plyr_obj->ang, 0.2f, reach)) {
+            trial_state_collision_check(1, him()->pdata->plyr_num);
+            plyr_pdata->collision_result = 1;
+            if (!reaction_xfer_him(CUT_BY_SAW, 0.13f * HIT, 0)) noise(224);
+        }
+        if (c->out == 1 && t > 80) { set_my_state(ARM_BACK); noise(226); c->out = 2; }
+        rest(1);
+    }
+    if (plyr_pdata->collision_result == 0) trial_state_collision_check(0, him()->pdata->plyr_num);
+    for (int i = 0; i < 30 && c->out; i++) rest(1);
+}
+float cyrax_slice_and_dice(void) {
+    trial_register_attack(plyr_pdata->plyr_num, 3, 0x3C);
+    set_my_state(ARM_OUT); set_my_secondary_state(0x10D);
+    blend_to_ani(plyr_pdata->animation_data[OPENS], 3, 0.1f);
+    noise(217);
+    ani_to_blend_frame(10);
+    blend_to_ani(plyr_pdata->animation_data[STAYS_OPEN], 0, 0.1f);
+    saws();
+    plyr_pdata->state = 0x4206;
+    blend_to_ani(plyr_pdata->animation_data[SHUTS], 3, 0.1f);
+    noise(222);
+    ani_to_end();
+    disable_this_move_exec(ARM_OUT, 90);
+    blend_to_stance(0.1f);
+    return go(j_exit);
+}
+static void computer_saw(void) { go(cyrax_slice_and_dice); }
+
+float cyrax_spin(void) {
+    trial_increment_state_value(plyr_pdata->plyr_num, 7, 0);
+    plyr_pdata->block_requirement = 0;
+    set_my_secondary_state(0x100);
+    trial_register_attack(plyr_pdata->plyr_num, 3, 0x33);
+    trial_increment_state_value(plyr_pdata->plyr_num, 27, 0);
+    blend_to_ani(plyr_pdata->animation_data[0], 3, 0.1f);
+    plyr_anim_pdata->step = 1.1f;
+    ani_to_frame_x(5);
+    set_my_secondary_state(0x112);
+    random_voice(4);
+    force_away(-0.08f, 40, 0.8f, 8);
+    ani_to_end();
+    for (int turn = 0; turn < 3; turn++) {
+        if (turn) trial_register_attack(plyr_pdata->plyr_num, 3, 0x33);
+        random_hit(8);
+        glitch_to_ani(plyr_pdata->animation_data[1], 3);
+        if (turn == 2) set_ani_speed(0.7f);
+        plyr_pdata->collision_result = -1;
+        ani_col_abort(2, 9, 1, 0.1f, turn < 2 ? SPUN : 8, 0.07f * HIT, 0);
+        if (plyr_pdata->collision_result > 0) {
+            his_obj->flags.face_opponent = 1; plyr_obj->flags.face_opponent = 1;
+            if (turn < 2) force_away(-0.08f, 40, 0.8f, 8);
+            else if (plyr_pdata->collision_result == 1) force_away(0.08f, 20, 0.8f, 8);
+        }
+        if (turn == 2) { set_my_state(0x4206); set_my_secondary_state(0); }
+        ani_to_frame_x(20);
+    }
+    glitch_to_ani(plyr_pdata->animation_data[2], 3);
+    ani_to_frame_x(10);
+    plyr_pdata->script_exit_value_int = 0;
+    set_my_state(0);
+    return to_stance(10);
+}
+static void computer_spin(void) { go(cyrax_spin); }
+
+enum { FIRE = 75, FIRE_UP = 50, WAVE = 180, SHARDS = 30, LIES = 3 };
+typedef struct Blast { MkHdr hdr; Vec at; int ticks; Cloud fire, up, wave, shards; Flame a[FIRE], b[FIRE_UP], c[WAVE], d[SHARDS]; } Blast;
+static Vec above(Vec at, float x, float y, float z) { return (Vec){at.x + sfrand(x), at.y + frand(y), at.z + sfrand(z)}; }
+static float wide(float a, float b) { return sfrand(a) + sfrand(b); }
+static float p_blast(void) {
+    Blast* b = (Blast*)pdata_of_proc(aproc); float floor = g_game_info.ground_height;
+    if (b->ticks < 5) {
+        for (int i = 0; i < 15; i++) flame(&b->fire, above(b->at, 0.1f, 0.3f, 0.1f), 0.2f, 1000)->speed = (Vec){wide(0.0595f, 0.255f), 0.03f + frand(0.187f), wide(0.0595f, 0.255f)};
+        for (int i = 0; i < 10; i++) { Flame* f = flame(&b->up, above(b->at, 0.2f, 0.3f, 0.3f), 0.4f, 1000); f->speed = (Vec){wide(0.02f, 0.015f), frand(0.02f) + frand(0.015f), wide(0.02f, 0.015f)}; f->grow = 0.02f; }
+    }
+    if (b->ticks < 9) for (int i = 0; i < 20; i++) {
+        float a = frand(6.2831853f); Vec way = {0.3f * gxMathCos(a), 0, 0.3f * gxMathSin(a)};
+        Flame* f = flame(&b->wave, (Vec){b->at.x + way.x, floor, b->at.z + way.z}, 0.2f, 1000); f->speed = way; f->alpha = 250; f->grow = 0.05f;
+    }
+    if (b->ticks < 3) for (int i = 0; i < 10; i++) flame(&b->shards, above(b->at, 0.2f, 0.3f, 0.3f), 0.3f + sfrand(0.1f), 1000)->speed = (Vec){wide(0.05f, 0.1f), 0.1f + frand(0.05f), wide(0.05f, 0.1f)};
+    b->ticks++;
+    for (int i = 0; i < b->fire.count; i++) {       /* they fall, slide to a stop and burn out */
+        Flame* f = &b->fire.flame[i];
+        f->speed.y -= along(0.004f);
+        if (f->speed.y < 0) { f->speed.x *= 0.7f; f->speed.z *= 0.7f; f->speed.y = -0.02f; if (f->at.y <= floor + 0.02f && over_floor(&f->at)) { f->at.y = floor + 0.02f; f->speed.y = 0; } }
+        if (f->age >= 31) { f->age = 31; if (f->speed.y == 0 || f->at.y < floor - 1) f->alpha -= along(5); if (f->alpha < 15) b->fire.flame[i--] = b->fire.flame[--b->fire.count]; }
+    }
+    for (int i = 0; i < b->up.count; i++) {
+        Flame* f = &b->up.flame[i];
+        if (f->size >= 1.2f) f->grow = 0;
+        if (f->age >= 31) { f->age = 31; if ((f->alpha -= along(5)) < 15) b->up.flame[i--] = b->up.flame[--b->up.count]; }
+    }
+    for (int i = 0; i < b->wave.count; i++) { Flame* f = &b->wave.flame[i]; scale_v3(&f->speed, &f->speed, 0.99f); f->at.y += 0.001f; if (f->size >= 2) f->grow = 0; }
+    cloud_fades(&b->wave, 2, 12);
+    for (int i = 0; i < b->shards.count; i++) {     /* `falls` counts how often one has jumped */
+        Flame* f = &b->shards.flame[i];
+        if (f->falls < LIES && f->at.y < floor + 0.05f && over_floor(&f->at)) { f->at.y = floor + 0.05f; f->speed = (Vec){0.5f * f->speed.x, -0.5f * f->speed.y, 0.5f * f->speed.z}; f->falls++; }
+        f->speed.y -= along(0.00675f);
+        if (f->falls >= LIES) { f->at.y = floor + 0.05f; f->speed = (Vec){0, 0, 0}; }
+        if ((f->falls >= LIES || f->at.y < floor - 1) && (f->alpha -= along(3)) < 13) b->shards.flame[i--] = b->shards.flame[--b->shards.count];
+    }
+    cloud_tick(&b->fire); cloud_tick(&b->up); cloud_tick(&b->wave); cloud_tick(&b->shards);
+    return b->ticks < 9 || b->fire.count || b->up.count || b->wave.count || b->shards.count ? 1 : -1;
+}
+static void blast(Vec at, int slot) {
+    Blast* b = 0;
+    if (_create_mkproc_generic_nostack(0xA052, 0x20, p_blast, sizeof *b, &b) == 0 || b == 0) return;
+    b->at = at; b->ticks = 0;
+    flames_start(&b->hdr, &b->fire, b->a, FIRE, slot, "DA_8", 64, 16, 16, 2, -1000);
+    flames_start(&b->hdr, &b->up, b->b, FIRE_UP, slot, "DA_8", 64, 16, 16, 2, -1000);
+    flames_start(&b->hdr, &b->wave, b->c, WAVE, slot, "DA_SMOKE", 64, 16, 16, 2, -1000);
+    flames_start(&b->hdr, &b->shards, b->d, SHARDS, slot, "DA_SHARDS", 64, 16 | 21 << 8, 12, 10, -1000);
+    noise(221); shake_camera(5, 0.01f);
+}
+
+typedef struct Bomb {
+    MkHdr hdr; MkProc* his_proc; unsigned int his_proc_life; PlyrPdata* him; MkObj* his_obj;       /* as a Tra */
+    PlyrPdata* me; MkObj *obj, *model; unsigned int life, model_life; float left; int jumps, near_him, touches, last; Vec speed, turn;
+} Bomb;
+static PlyrInfo* side_of(const PlyrPdata* p) { return p == g_game_info.plyr0.pdata ? &g_game_info.plyr0 : &g_game_info.plyr1; }
+static void bomb_meets(Bomb* b, int him) {          /* it rolls off whoever it meets, and lies there only until somebody kicks it */
+    if (b->jumps < LIES && b->last == him) { b->speed = (Vec){-0.3f * b->speed.x, 0.6f * b->speed.y, -0.3f * b->speed.z}; }
+    else if (b->jumps >= LIES) {
+        Vec way, up = {0, 1, 0}; v3_sub_v3(&way, &(him ? b->obj : b->his_obj)->pos.value, &(him ? b->his_obj : b->obj)->pos.value); way.y = 0; normalize_v3(&way);
+        b->speed = (Vec){0.04f * way.x, 0.03f, 0.04f * way.z}; b->jumps = 1;
+        v3_cross_v3(&b->turn, &up, &b->speed); scale_v3(&b->turn, &b->turn, 2);
+    }
+    else return;
+    b->touches = 1; b->last = !him;
+}
+static float p_bomb(void) {
+    static const short knocks[] = {218, 219, 220};
+    Bomb* b = (Bomb*)pdata_of_proc(aproc); MkObj* m = MK_HDR_LIVE(b->model, b->model_life); float low = g_game_info.ground_height + 0.16f;
+    if (m == 0) return -1;
+    if (MK_HDR_LIVE(b->obj, b->life) == 0) { thing_gone(m); return -1; }
+    v3_x_v_add_v3(&m->pos.value, &b->speed, game_speed); v3_x_v_add_v3(&m->ang, &b->turn, game_speed);
+    if (b->jumps < LIES) {
+        b->speed.y -= along(0.005f);
+        if (m->pos.value.y < low) {
+            m->pos.value.y = low; noise(knocks[randu0(3)]);
+            if (++b->jumps == LIES) b->speed = b->turn = (Vec){0, 0, 0};
+            else { b->speed = (Vec){0.5f * b->speed.x, -0.6f * b->speed.y, 0.5f * b->speed.z}; scale_v3(&b->turn, &b->turn, -0.6f); }
+        }
+    }
+    m->flags.transform_dirty = 1; update_mkobj(m);
+    if ((b->left -= game_speed) <= 0) {
+        if (!b->him->state_flags.projectile_invulnerable && collide_sphere_vs_plyr(side_of(b->him), &m->pos.value, 1)) {
+            trial_register_attack(b->me->plyr_num, 3, 0x34); trial_state_collision_check(1, b->him->plyr_num);
+            reaction_xfer_him(102, 0.16f * HIT, 2);
+        }
+        blast(m->pos.value, get_shared_art_section_for_plyr_pdata(b->me));
+        thing_gone(m); return -1;
+    }
+    if (b->near_him) {
+        int him = collide_sphere_vs_plyr(side_of(b->him), &m->pos.value, 0.15f), me = !him && collide_sphere_vs_plyr(side_of(b->me), &m->pos.value, 0.15f);
+        if (!him && !me) b->touches = 0; else if (!b->touches) bomb_meets(b, him);
+    }
+    return 1;
+}
+static void bomb(float fast) {
+    Bomb* b = 0; MkObj* m = own_thing(plyr_pdata, "DA_5", 0x600B, 1.5f);
+    if (m == 0) return;
+    MkProc* p = _create_mkproc_generic_nostack(TRA, 0x20, p_bomb, sizeof *b, &b);
+    if (p == 0 || b == 0) { thing_gone(m); return; }
+    memset(&b->his_proc, 0, sizeof *b - offsetof(Bomb, his_proc));
+    b->his_proc = plyr_pdata->player_proc_latch.proc; b->his_proc_life = plyr_pdata->player_proc_latch.instance; b->him = plyr_pdata->his_plyr_pdata; b->his_obj = plyr_pdata->his_obj;
+    b->me = plyr_pdata; b->obj = plyr_obj; b->life = plyr_obj->hdr.instance; b->model = m; b->model_life = m->hdr.instance; b->left = 100; b->near_him = fast < 0.1f; b->last = 1;
+    RwMatrix breast = bone_frame(plyr_obj, 9); Vec up = {0, 1, 0};
+    m->pos.value = *(Vec*)&breast.pos; v3_cross_v3(&b->turn, (Vec*)&breast.at, &up); normalize_v3(&b->turn); scale_v3(&b->turn, &b->turn, 0.2f);
+    b->speed = facing(plyr_obj, fast); mk_insert(&m->hdr, &p->pdata_list_b);
+}
+static void bomb_far(void) { bomb(0.12f); }
+static void bomb_near(void) { bomb(0.045f); }
+
+/* ---- Hsu Hao: he claps so hard that it hurts from afar, and stamps on who lies ---- */
+
+enum { WIND = 750, SPLINTERS = 49 };
+typedef struct Clap { MkHdr hdr; MkObj* obj; unsigned int life; int ticks; Cloud wind, flash, bits; Flame a[WIND], b[1], c[SPLINTERS]; } Clap;
+static float p_clap(void) {
+    Clap* c = (Clap*)pdata_of_proc(aproc); MkObj* mine = MK_HDR_LIVE(c->obj, c->life); Vec at;
+    if (mine == 0) return -1;
+    RwMatrix head = bone_frame(mine, 16); const RwMatrix* m = &head; get_bone_world_pos(mine, 38, &at);
+    if (c->ticks < 50) {
+        for (int i = 0; i < 15; i++) { Flame* f = flame(&c->wind, around(at, 0.1f), 0.2f, 1000); f->alpha = 160; f->grow = 0.02f; f->speed = (Vec){0.3f * m->at.x, sfrand(0.08f), 0.3f * m->at.z}; }
+        if (c->ticks % 2 == 0) { Flame* f = flame(&c->bits, around(at, 0.1f), 0.4f, 1000); f->speed = (Vec){0.15f * m->at.x, sfrand(0.07f), 0.15f * m->at.z}; f->age = frand(20); }
+    }
+    if (c->ticks >= 3 && c->ticks < 30 && c->flash.count == 0) flame(&c->flash, at, 6, 1000);
+    c->ticks++;
+    for (int i = 0; i < c->wind.count; i++) if (c->wind.flame[i].size >= 0.5f) c->wind.flame[i].grow = 0;
+    if (c->ticks > 30) cloud_fades(&c->wind, 2, 12);
+    if (c->ticks > 50) cloud_fades(&c->bits, 10, 20);
+    cloud_fades(&c->flash, 15, 25);
+    cloud_tick(&c->wind); cloud_tick(&c->flash); cloud_tick(&c->bits);
+    return c->ticks < 50 || c->wind.count || c->bits.count ? 1 : -1;
+}
+static void hao_claps(void) {
+    Clap* c = 0;
+    if (_create_mkproc_generic_nostack(0xA053, 0x20, p_clap, sizeof *c, &c) && c) {
+        c->obj = plyr_obj; c->life = plyr_obj->hdr.instance; c->ticks = 0;
+        flames_start(&c->hdr, &c->wind, c->a, WIND, art_slot(), "DA_SMOKE", 64, 16, 16, 4, -1000);
+        flames_start(&c->hdr, &c->flash, c->b, 1, art_slot(), "DA_SPARK", 64, 16, 16, 4, -1000);
+        flames_start(&c->hdr, &c->bits, c->c, SPLINTERS, art_slot(), "DA_25", 64, 16, 16, 2, -1000);
+    }
+    int near_him = collide_cylinder_vs_plyr(him(), &plyr_obj->pos.value, &plyr_obj->ang, 0.1f, 3), far = near_him || collide_cylinder_vs_plyr(him(), &plyr_obj->pos.value, &plyr_obj->ang, 0.1f, 4.5f);
+    trial_state_collision_check(far, him()->pdata->plyr_num);
+    if (far) { plyr_pdata->collision_result = 0; reaction_xfer_him(near_him ? 8 : CLAP_SOFT, (near_him ? 0.14f : 0.1f) * HIT, 0); if (plyr_pdata->collision_result == 0) plyr_pdata->collision_result = 1; }
+    set_my_state(0x4206); set_my_secondary_state(0);
+}
+float hao_stomp(void) {
+    trial_register_attack(plyr_pdata->plyr_num, 3, 0x32);
+    set_my_state(0x3202); set_my_secondary_state(0x111);
+    init_air_move();
+    myvel_my_angle_y(0, 0.1f, 0.1f);
+    attack_to_frame_x(plyr_pdata->animation_data[2], 22, 0.1f, 0.8f, 1.2f, 0x10001, 0x30008, 3);
+    ani_to_frame_x_col(28, 13, 1, 0, STAMPED, 0.13f * HIT, 0);
+    set_my_state(0x4206);
+    if (plyr_pdata->collision_result) { if (plyr_pdata->collision_result == 2) set_my_secondary_state(0); stop_me(); ani_to_frame_x(84); }
+    else {
+        set_my_secondary_state(0); init_ground_move();
+        shake_hit_voice(2, 0.02f, 9, 9);
+        ani_to_frame_x(50);
+    }
+    return go(p_blend_to_stance_in_10);
+}
+static void computer_stomp(void) { go(hao_stomp); }
+/* his heart beats in the middle of his chest, where all can see it */
+static void heart(void) {
+    static const int bones[] = {0x1000, 0}; AnimPdata* beats = 0;
+    MkObj* m = load_named_model_for_player("DA_5", plyr_pdata->plyr_num, 0x5007, 0);
+    if (m == 0) return;
+    if (build_bones_tbl(m, bones) == 0) { thing_gone(m); return; }
+    m->light_flags = 16; insert_fgnd_mkobj(m); mk_insert(&m->hdr, &plyr_obj->child_list); obj_create_sobjs(m);
+    start_bone_matcher(plyr_obj, 9, m, 0, 0);
+    if (create_mkproc_anim(0x5002, p_animate, &beats) && beats) { beats->obj = m; beats->obj_instance = m->hdr.instance; set_anim_script(beats, plyr_pdata->animation_data[0], 0); beats->step = 1; }
+}

@@ -120,7 +120,7 @@ class Convert:
     def call(self, name, *args): self.s.code += struct.pack('<2I%dI' % len(args), NUMBER[name], 1 << 16 | len(args), *(a & 0xFFFFFFFF for a in args))
     def add(self, name, calls, target):
         """target(offset) is the number that a function gets here."""
-        self.s.functions.append([self.s.add_string(self.s.names, name.encode()), len(self.s.code) // 4, 0]); hits = 0
+        self.s.functions.append([self.s.add_string(self.s.names, name.encode()), len(self.s.code) // 4, 0]); hits = 0; fresh = True      # a blow there forgets the one before it, which may have been in the function that went on to this one
         for n, a in calls:
             f = CALLS.get(n); a = list(a)
             if f is None or f == '_print': continue
@@ -132,11 +132,11 @@ class Convert:
             elif f == '_ani_to_frame_x_col': a[4] = self.reactions(a[4]); a[5] = real(whole(a[5]) * HARM)
             elif f == '_ani_to_frame_x_col2':       # the last argument is whether this blow counts even if one before it did
                 if a.pop(): hits += 1
-                else: hits = 0
+                else: hits = 0; fresh = False
                 f = '_ani_to_frame_x_col'; a[4] = self.reactions(a[4]); a[5] = real(whole(a[5]) * HARM)
             elif f == '_ani_col_abort':
-                if hits: self.call('_clear_collision_result')
-                a[4] = self.reactions(a[4]); a[5] = real(whole(a[5]) * HARM); hits = 0; self.call('_set_attackers_attack_region', a[1]); self.call(f, *a); self.call('_wait_for_collision_result'); hits = 1; continue
+                if hits or fresh: self.call('_clear_collision_result')
+                a[4] = self.reactions(a[4]); a[5] = real(whole(a[5]) * HARM); hits = 0; fresh = False; self.call('_set_attackers_attack_region', a[1]); self.call(f, *a); self.call('_wait_for_collision_result'); hits = 1; continue
             elif f in ('_damage_me', '_damage_him'): a = [real(whole(a[0]) * HARM)]
             elif f == '_chin3_max_air_hit_check': f = '_popup_reaction_max_hit_rules'
             elif f == '_bulvan_function': f, a = '_ejb_call', [200 + a[0]]
@@ -156,6 +156,8 @@ class Convert:
             if f == '_ani_to_frame_x_col':
                 hits += 1
                 if hits > 1: self.call('_collision_result_dont_care')         # so that the next blow counts too
+                elif fresh: self.call('_clear_collision_result')
+                fresh = False
                 self.call('_set_attackers_attack_region', a[1])
             self.call(f, *a)
             if name == 'shang_forward_zap' and f == '_blend_to_ani': self.call('_set_ani_speed', real(0.65))      # as after a step to the side there, which is slower than here
@@ -404,7 +406,7 @@ def make(fighter, common_pictures, styles):
         if first:
             for i in range(11): s.find(b'BLOOD%d' % (i + 1))[2] = s.find(b'DA_%d' % (first + i))[2]
             s.items = [i for i in s.items if i[1] not in [b'DA_%d' % n for n in range(first, first + 11)]]
-        s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C), *[(b'DA_MIST', 0x83)] * (f.who == 'subzerette'))]
+        s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C), *[(b'DA_MIST', 0x83)] * (f.who == 'subzerette'), *[(b'DA_SHARDS', 0x12)] * (f.who == 'cyrax'))]
         if f.face: lil = s.find(b'LILHEAD'); lil[2] = small_face(lil[2], *f.face)
         return s.bytes()
     def poses(d):

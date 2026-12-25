@@ -68,7 +68,7 @@ void laser_burns(MkObj* mine, MkObj* his);
 #define HIT (0.75f / 0.8f)                          /* a hit takes 0.75 of its number there and 0.8 here */
 
 /* What a hit does, by the number that tools/deadly_fighters.py gives it: SCRIPTED + n for the nth of its SCRIPTS. */
-enum { SCRIPTED = OWN_REACTIONS + 20, FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 331, PROJECTILE_HIT = 221, KISSED = 210, LIFTED = 218, FROZEN = 160, SLID_INTO = 176, SKULL_BITES = OWN_REACTIONS + 40, IN_THE_FACE, FLIES_BITE, CLAP_SOFT, SPUN, QUAKE, EYE_LASER, FLOWN_HIGH, KANO_BALL = 174 };
+enum { SCRIPTED = OWN_REACTIONS + 20, FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 331, PROJECTILE_HIT = 221, KISSED = 210, LIFTED = 218, FROZEN = 160, SLID_INTO = 176, SKULL_BITES = OWN_REACTIONS + 40, IN_THE_FACE, FLIES_BITE, CLAP_SOFT, SPUN, QUAKE, EYE_LASER, FLOWN_HIGH, KANO_BALL = 174, CUT_BY_SAW = 216, STAMPED = 187 };
 
 /* ---- something that flies at the opponent, as Deadly Alliance's tra_projectile ---- */
 enum { TRA = 0x501D, SPARKS = 200, WAITS = 1, FLIES, PASSED, SPENT, HAND_R = 0x19, HAND_L = 0x18 };

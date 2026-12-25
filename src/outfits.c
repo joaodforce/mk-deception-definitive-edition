@@ -548,6 +548,14 @@ void outfit_dress(void) {
         }
     }
     dressing = 0;
+    if (deadly[n].fighter == REPTILE && tower_place(p) >= 0)       /* his tail bends by his movements alone; where he stands still it has to be softer and
+           curl round his feet, or it sticks out like a rod, through whoever is behind him */
+        for (unsigned int i = 0; i < plyr_obj->cloth_bone_count; i++) {
+            ClothBone* c = &plyr_obj->cloth_bones[i]; int n = c->bone->tag & 0xFFF; Vec* to = &c->local_cloth_position; float z = to->z;
+            if (n > 12) continue;
+            c->stiffness_squared *= 0.35f;
+            if (n > 3) { to->x += 0.4f * z; to->z = 0.92f * z; }
+        }
     if (deadly[n].fighter == RAIDEN) start_lightning(slot, 0);
     if (deadly[n].fighter == SUBZERO) start_mist(side, slot);
     if (n == 3) start_fire(side, slot);
