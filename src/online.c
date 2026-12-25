@@ -46,11 +46,13 @@ static void put32(uint8_t** p, uint32_t v) { for (int i = 0; i < 4; i++) *(*p)++
 static uint32_t get32(const uint8_t** p) { uint32_t v = 0; for (int i = 0; i < 4; i++) v |= (uint32_t)*(*p)++ << 8 * i; return v; }
 
 /* ---- before a match ---- */
-/* The names and sizes of the files that a fight is made of: both need the same ones. */
+/* The names and sizes of the files that a fight is made of: both need the same ones. Motor Kombat's, motor*.ssf, are not among them,
+   so those who have Armageddon's disc and those who do not can fight each other. */
 static SDL_EnumerationResult SDLCALL add_file(void* to, const char* folder, const char* file) {
     size_t n = strlen(file); SDL_PathInfo info; char path[1536]; uint32_t h = 2166136261u;
     if (n < 4 || (strcmp(file + n - 4, ".ssf") && strcmp(file + n - 4, ".SSF"))) return SDL_ENUM_CONTINUE;
     SDL_snprintf(path, sizeof path, "%s/%s", folder, file);
+    if (!SDL_strncasecmp(file, "motor", 5)) return SDL_ENUM_CONTINUE;
     if (!SDL_GetPathInfo(path, &info)) return SDL_ENUM_CONTINUE;
     for (const char* c = file; *c; c++) h = (h ^ (uint8_t)SDL_tolower(*c)) * 16777619u;
     *(uint32_t*)to += (h ^ (uint32_t)info.size) * 16777619u;        /* in any order */
