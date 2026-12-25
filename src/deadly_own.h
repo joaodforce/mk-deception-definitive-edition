@@ -63,6 +63,7 @@ static inline int art_slot(void) { return get_shared_art_section_for_plyr_pdata(
 void noise(int old);                                /* a sound by its number in Deadly Alliance */
 void noise_later(int old, int ticks);
 unsigned int heard(int id, int setting, float volume);      /* one of data/sound/da_fighters.bank */
+int mslSoundIsValid(unsigned int handle);
 enum { OF_FIGHTS = 10 * 117 };                      /* the bank has what ten voices shout, then every sound by its number in Deadly Alliance */
 void laser_burns(MkObj* mine, MkObj* his);
 #define HIT (0.75f / 0.8f)                          /* a hit takes 0.75 of its number there and 0.8 here */

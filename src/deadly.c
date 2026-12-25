@@ -848,11 +848,23 @@ static float p_reversal(void) {
     s->x += w->right ? -by : by;
     return 1;
 }
-static void show_reversal(void) {
-    Word* w = 0; RwTexture* t = load_named_tga_from_slot(get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_REVERSAL");
+static void show_word(const char* name) {
+    Word* w = 0; RwTexture* t = load_named_tga_from_slot(get_shared_art_section_for_plyr_pdata(plyr_pdata), (char*)name);
     if (t == 0 || _create_mkproc_generic_tinystack(0x2048, 0x1B, p_reversal, sizeof *w, &w) == 0 || w == 0) return;
     w->tick = 0; w->right = plyr_pdata->plyr_num != 0;
     w->text = load_2d_pfxobj_with_texture(0x2063, t, 0, 0);
     if (w->text) { w->life = w->text->instance; w->text->x = w->right ? screen_width : -174; w->text->y = 300; }
 }
-void deadly_caught(void) { if (deadly_style(plyr_pdata)) { show_reversal(); deadly_says(REVERSAL); } }
+/* Charging up: in Deadly Alliance each of the nine who can has a strength and a time of their own, a sound and the word POWER UP. */
+void deadly_powers_up(void) {
+    static const struct { int who, ticks; float boost; } charge[] = {{KUNG_LAO, 180, 2.4f}, {DA_KENSHI, 360, 1.5f}, {SONYA, 360, 1.3f}, {FROST, 360, 1.6f}, {QUAN_CHI, 300, 1.5f}, {NITARA, 300, 2.4f}, {DRAHMIN, 180, 2.9f}, {DA_SUBZERO, 300, 1.4f}, {KANO, 180, 2.6f}};
+    if (!deadly_style(plyr_pdata)) return;
+    for (unsigned int i = 0; i < sizeof charge / sizeof *charge; i++) if (charge[i].who == plyr_pdata->character_id) {
+        plyr_pdata->damage_boost = charge[i].boost;
+        plyr_pdata->damage_boost_until = game_tick_ctr + (int)(charge[i].ticks * inverse_game_speed + 0.5f);
+        plyr_pdata->charge_up_disabled_until = game_tick_ctr + (int)((charge[i].ticks + 600) * inverse_game_speed + 0.5f);
+    }
+    show_word("DA_POWERUP"); noise(457);
+}
+int deadly_powerless(void) { if (!deadly_style(plyr_pdata)) return 0; noise(435); return 1; }       /* not yet again */
+void deadly_caught(void) { if (deadly_style(plyr_pdata)) { show_word("DA_REVERSAL"); deadly_says(REVERSAL); } }

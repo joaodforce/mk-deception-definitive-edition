@@ -411,7 +411,7 @@ def make(fighter, common_pictures, styles):
         if first:
             for i in range(11): s.find(b'BLOOD%d' % (i + 1))[2] = s.find(b'DA_%d' % (first + i))[2]
             s.items = [i for i in s.items if i[1] not in [b'DA_%d' % n for n in range(first, first + 11)]]
-        s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C), *[(b'DA_MIST', 0x83)] * (f.who == 'subzerette'), *[(b'DA_SHARDS', 0x12)] * (f.who == 'cyrax'))]
+        s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_POWERUP', 0x86), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C), *[(b'DA_MIST', 0x83)] * (f.who == 'subzerette'), *[(b'DA_SHARDS', 0x12)] * (f.who == 'cyrax'))]
         if f.face: lil = s.find(b'LILHEAD'); lil[2] = small_face(lil[2], *f.face)
         return s.bytes()
     def poses(d):

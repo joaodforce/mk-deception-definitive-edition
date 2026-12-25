@@ -376,7 +376,7 @@ int outfit_section(int slot) {
 
 /* What the game knows about the fighter, with what is different in the outfit. */
 FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
-    static int tags[MONSTER + 1][60];
+    static int tags[MONSTER + 1][62];
     static const struct { const char *face, *other; } faces[MONSTER + 1] = {{"rd_bruise", "rd_bruise"}, {"rd_bruise", "rd_bruise"}, {"sc_face", "sc_face"}, {"alt_face", "alt_face"}, {"SZ_HEAD", "SZ_HEAD"},
         {"altSZ_face", "altSZ_face"}, {"lm_face", "APLM_face"}, {"lmface_256", "APALTLM_face"}, {"HI-FACE", "HI-FACE"}, {"blindALT_face", "blindALT_face"}, {"BRC_head", "APBRC_head"}, {"AltBRC_head", "APAltBRC_head"},
         {"jx_face", "jx_face"}, {"jx_face", "jx_face"}, {"ShangTsungTexture3", "ShangTsungTexture3AP"}, {"AltSTface", "APAltSTface"},
@@ -391,6 +391,7 @@ FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
     for (int i = 0; i <= 0x2D; i++) *t++ = 0x1000 + i;
     *t++ = 0x1036; *t++ = 0x1037;
     for (int i = 0; i < 10; i++) *t++ = deadly[n].face >> i & 1 ? i + 1 : -1;
+    if (deadly[n].fighter == CYRAX) { *t++ = 51; *t++ = 52; }       /* the two doors in his chest, which his animations count as bones 58 and 59 */
     *t++ = 0x2001; *t = 0;
     d->primary_bone_tags = tags[n];
     d->primary_face_texture = faces[n].face; d->palette_face_texture = faces[n].other;
