@@ -477,6 +477,7 @@ The rules, the computer's play, the spells and the camera are the game's own cod
 - Both consoles draw the results picture so low that its foot is cut off. We moved it up, and its texts with it.
 - Goro and Shao Kahn can be pieces with either disc. `tools/bosses.py` adds them to the PS2's list of pieces.
 - The board's music is named in the board's own table in the disc's script, so its number is the disc's own and is not translated (`CHESS_MUSIC` in `mk_chess.c`).
+- A fight for a square has the arena's own walls, as on the PS2: eight of them, 9.2 units from the middle, just before the raised floor. The game asks for them in Chess Kombat's own place in memory (`0x8003D` in `sections.c`).
 - The console keeps parts of the board's files in memory during a fight. Here every change of screen starts from a clean state, so those parts are loaded again, and `OUTLIVES` marks what the match has to remember.
 
 ### Puzzle Kombat
@@ -560,6 +561,7 @@ Fifteen fighters whom Deception does not let you choose come from the same disc:
   - Each player can stand on or choose either version, also in Chess Kombat, practice and online.
   - Whenever the game chooses somebody, it is Deception's: at random, on the tower, on the computer's chess board, in Konquest and in the menus. `deadly_usual` gives Deception's number for one of them.
   - Deception's versions keep their Deadly Alliance outfits and the third fatality.
+  - Raiden's lightning hits whoever touches him, and misses only when the other stands against a wall, as in Deadly Alliance on the PS2 (seen in PCSX2). There, a step into the other throws him back faster than Deception does, so `bolt_meets` in `src/deadly_moves_both.h` counts his place beside the hand.
 - **Started and left in Deception.** Its disc has unfinished versions of some of them, with styles changed or missing. Nothing of those is used, except the small face under the life bar of Jax, Shang Tsung, Kung Lao, Cage and Quan Chi. For the others, setup cuts that face from their large picture in Deadly Alliance (`small_face` in `tools/deadly_fighters.py`).
 - **Victory poses, winner's name and shells.** All have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
 - **Their own fatality.** Each has the one from Deadly Alliance, with its buttons, animations, camera and sounds. It runs like the third fatality below and is their only one. Shang Tsung's beam and souls and the pieces on the floor are drawn by `src/deadly_fatal.c` with that game's pictures. The large pools of blood are several of Deception's side by side, which makes them a little brighter than there. The time after Shang Tsung's is longer, because the souls keep coming.
@@ -592,7 +594,6 @@ For polishing one by one later.
 - **Reptile:** his blood is green as there, but the flesh that flies when a finishing move tears him apart is red. How fast his acid's steam and splashes fade in the fatality is set by eye. On the chess board and the tower his tail is softer than in a fight and curls to one side, because it would stand straight out behind him there.
 - **Cyrax:** the computer is not warned that one of his bombs is about to go off, as it is in Deadly Alliance, so it does not step away. The blood and the pieces in the fatality are Deception's own.
 - **Scorpion, Sub-Zero, Raiden, Kenshi, Li Mei and Bo' Rai Cho** (their Deadly Alliance versions): the blood and pieces of their fatalities are Deception's own, as in the third fatality below. How fast the smoke, dust, ice and sparks of their special moves fade was set from that game's program and not compared side by side with the running game.
-- **Raiden:** when he touches his opponent, his lightning starts in his outstretched hand behind them and misses. The rule and the distances are Deadly Alliance's, but we have not seen it there.
 - **Kenshi:** the computer uses his slam seldom, because that game allows it at one distance only.
 - **Hsu Hao:** the heart that beats in his chest is missing on the chess board, where only its red frame shows. The blood of the fatality is Deception's own.
 
