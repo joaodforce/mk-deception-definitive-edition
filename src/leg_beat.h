@@ -213,19 +213,20 @@ static void until(float frame) {
     }
 }
 static void struck(int hard) {
-    beat.stop = hard ? 5 : 3; beat.going = 0.085f;
+    beat.stop = hard ? 3 : 2; beat.going = 0.085f;
     random_hit(hard ? 13 : 4); snd_req(SOUND_RIP + 1); shake_camera(hard ? 4 : 3, hard ? 0.045f : 0.03f);
-    meat(his_obj, CHEST); start_blood_particles(SPRAY | LARGE, CHEST, his_pdata, his_obj); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
+    if (hard) meat(his_obj, CHEST);         /* two blows a second: more would hide them */
+    start_blood_particles(SPRAY | LARGE, CHEST, his_pdata, his_obj); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
 }
 
 void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, AnimScript* limp) {
-    enum { HITS = 268, BLOW = 30, BLOWS = 30, ENOUGH = 4 };
+    enum { HITS = 268, BLOW = 30, BLOWS = 60, ENOUGH = 5 };
     victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0;
     memset(streams, 0, sizeof streams); memset(&beat, 0, sizeof beat);
     xfer_player_proc(victim, player_sleep_forever);
     /* he faces his victim, and they stand as far apart as that game had them */
     Vec way; xz_unit_vector(&way, &plyr_obj->pos.value, &his_obj->pos.value);
-    beat.heading = gxMathArcTanYX(-way.x, -way.z);          /* the victim is at the back of those axes */ beat.face = about((Vec){0, 1, 0}, beat.heading); beat.rate = 0.35f;
+    beat.heading = gxMathArcTanYX(-way.x, -way.z);          /* the victim is at the back of those axes */ beat.face = about((Vec){0, 1, 0}, beat.heading); beat.rate = 1;         /* a frame a tick, as there */
     begin(&beat.he, plyr_obj); begin(&beat.his, his_obj);
     /* fingers that go round an ankle: the even bones are the left hand's; knuckles, then the thumb, then the joints after them */
     for (int i = 0; i < 22; i++) {
@@ -245,7 +246,7 @@ void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, Plyr
     for (int i = 0; i < 3; i++) { until(86 + i * 10); snd_req(SOUND_GRIP); start_blood_particles(SPRAY, THIGH, his_pdata, his_obj); }
     until(SEVERED);
 
-    random_voice_him(14); snd_req(SOUND_RIP); shake_camera(4, 0.04f); beat.stop = 4;
+    random_voice_him(14); snd_req(SOUND_RIP); shake_camera(4, 0.04f); beat.stop = 3;
     meat(his_obj, THIGH); start_blood_particles(24, THIGH, his_pdata, his_obj);
     const Vec hip = his_obj->bones[THIGH]->translation.value;
     MkProc* moves = plyr_spawn_his_anim_limb(victim_info, LEG, 1, limp, 35, p_animate, 0);
@@ -261,9 +262,9 @@ void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, Plyr
     until(241.4f); struck(1); pool(joint(his_obj, CHEST));
     for (int blow = 0; blow < BLOWS; blow++) {
         const int hard = blow % 3 == 2;                 /* he never strikes twice alike: he gathers himself longer for every third */
-        beat.rate = 0.42f; until(HITS - 11 + blow * BLOW);
-        beat.rate = (hard ? 0.26f : 0.38f) + sfrand(0.05f); until(HITS - 4 + blow * BLOW);
-        beat.rate = hard ? 0.50f : 0.43f; until(HITS + 1.4f + blow * BLOW); struck(hard);
+        beat.rate = 1; until(HITS - 11 + blow * BLOW);
+        beat.rate = (hard ? 0.7f : 1) + sfrand(0.1f); until(HITS - 4 + blow * BLOW);
+        beat.rate = hard ? 1.15f : 1; until(HITS + 1.4f + blow * BLOW); struck(hard);
         if (blow % 2 == 0) pool(plus(joint(his_obj, CHEST), (Vec){sfrand(0.3f), 0, sfrand(0.3f)}, 1));
         if (blow == ENOUGH) f_fatality_finished = 1;
     }
