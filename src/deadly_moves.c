@@ -626,6 +626,14 @@ static void skull(void) {
 
 /* ---- which number is which ---- */
 
+/* What a fighter has on him when nobody plays him, on the tower and the chess board. */
+const char* deadly_worn(const PlyrInfo* who, MkObj* body) {
+    int on_head = outfit_look(who) == LOOK_DEADLY_2;
+    if (who->player_index == JAX) return "mkda_jax_gun_back_desc";
+    if (who->player_index != KUNG_LAO) return 0;
+    if (body) hair(body, on_head);
+    return on_head ? "hat_head_desc" : "hat_chest_desc";
+}
 static void holds(const char* place) { WeaponDefinition* d = gun_place(place); if (d) load_aux_weapon(d); }
 int deadly_moves(int n) {
     static const struct { int fighter, number; void (*what)(void); } calls[] = {

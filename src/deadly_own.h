@@ -92,5 +92,6 @@ void cloud_fades(Cloud* c, float by, float least);
 enum { STARTS = 100, HIS_GUN };
 const char* hat_place(const PlyrPdata* me); void hat_to(PlyrPdata* me, MkObj* hat, const char* place), hair(MkObj* obj, int covered);     /* Kung Lao's hat */
 int deadly_moves(int n);                            /* src/deadly_moves.c: whether that call is one of theirs */
+const char* deadly_worn(const PlyrInfo* who, MkObj* body);
 WeaponDefinition* gun_place(const char* name);      /* where something is held, by the name that the fighter's script has for it */
 #endif

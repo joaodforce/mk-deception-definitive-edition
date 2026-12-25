@@ -393,6 +393,11 @@ void native_say_ladder(int* e, int* looks) {
     if (getenv("MKD_LADDER")) for (int i = 0; i < 8; i++) fprintf(stderr, "tower %d: fighter %d, outfit %d, arena %d\n", i, e[4 * i + 2], looks[i], e[4 * i]);
 }
 void native_ladder_for_tests(int* list, int* beaten) { if (getenv("MKD_LADDER")) sscanf(getenv("MKD_LADDER"), "%d,%d", list, beaten); if (*list < 0) { *list = 0; game_settings.extras |= EXTRA_RANDOM_TOWER; } }      /* -1: a random one */
+void native_chess_teams_for_tests(int* first, int* second) {      /* MKD_TEAMS: ten fighters */
+    const char* s = getenv("MKD_TEAMS");
+    for (int i = 0; s && i < 10; i++) { (i < 5 ? first : second)[i % 5] = atoi(s); s = strchr(s, ','); if (s) s++; }
+}
+int native_plain_chess(void) { return getenv("MKD_PIECES") ? !atoi(getenv("MKD_PIECES")) : !flow_together() && game_settings.extras & EXTRA_PLAIN_CHESS; }      /* the original's small models as pieces; online both players have to have the same */
 int native_chess_winner(void) { static int turns; return getenv("MKD_WIN") && ++turns % 4 == 0 ? atoi(getenv("MKD_WIN")) : -1; }      /* after three turns */
 int native_puzzle_winner(int tick) { return getenv("MKD_WIN") && tick == 60 ? atoi(getenv("MKD_WIN")) : -1; }
 

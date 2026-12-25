@@ -20,6 +20,7 @@
 extern const MkFileEntry mkda_shang_file_table[];
 int deadly_here(void) {
     const MkFileEntry* e = mkda_shang_file_table + 1;
+    if (getenv("MKD_NO_DEADLY")) return 0;        /* for tests: as without that disc */
     while (e->info && (e->info->name == 0 || strcmp(e->info->name, "da_snake.mko"))) e++;
     return e->info != 0;
 }
@@ -41,9 +42,9 @@ static void paste(unsigned char* to, const RwTexture* t, int top) {
    from this corner on and so wide. Those in the last row are taken from a little further away, so that no hair, hat or chin is cut.
    In the order of game/src/game/pselect.c, from its place 27 on: the fighter, and column and row on a board of eleven by four. */
 static const struct { const char* name; short left, top, wide; signed char fighter, column, row, ready; } heads[DEADLY_FIGHTERS] = {
-    {"JAX", 73, 4, SMALL, 33, 0, 1, 1}, {"SHANG_TSUNG", 67, 32, SMALL, 40, 10, 1, 1}, {"SONYA", 88, 10, SMALL, 38, 0, 0, 1}, {"KITANA", 88, 8, SMALL, 42, 10, 0}, {"CAGE", 46, 11, SMALL, 37, 0, 2, 1},
-    {"QUAN_CHI", 56, 10, SMALL, 35, 10, 2}, {"KANO", 78, 12, 144, 45, 0, 3}, {"CYRAX", 77, 12, 150, 46, 1, 3}, {"HSU_HAO", 45, 14, 150, 49, 2, 3}, {"FROST", 73, 29, 150, 41, 3, 3}, {"REPTILE", 26, 12, 144, 47, 4, 3},
-    {"NITARA", 41, 27, 144, 39, 6, 3}, {"KUNG_LAO", 70, 14, 160, 36, 7, 3, 1}, {"MAVADO", 62, 0, 144, 48, 8, 3}, {"DRAHMIN", 72, 6, 144, 43, 9, 3}};
+    {"JAX", 73, 4, SMALL, 33, 0, 1, 1}, {"SHANG_TSUNG", 67, 32, SMALL, 40, 10, 1, 1}, {"SONYA", 88, 10, SMALL, 38, 0, 0, 1}, {"KITANA", 88, 8, SMALL, 42, 10, 0, 1}, {"CAGE", 46, 11, SMALL, 37, 0, 2, 1},
+    {"QUAN_CHI", 56, 10, SMALL, 35, 10, 2, 1}, {"KANO", 78, 12, 144, 45, 0, 3}, {"CYRAX", 77, 12, 150, 46, 1, 3}, {"HSU_HAO", 45, 14, 150, 49, 2, 3}, {"FROST", 73, 29, 150, 41, 3, 3, 1}, {"REPTILE", 26, 12, 144, 47, 4, 3},
+    {"NITARA", 41, 27, 144, 39, 6, 3, 1}, {"KUNG_LAO", 70, 14, 160, 36, 7, 3, 1}, {"MAVADO", 62, 0, 144, 48, 8, 3}, {"DRAHMIN", 72, 6, 144, 43, 9, 3}};
 int deadly_ready(int which) { return heads[which].ready ? heads[which].fighter : -1; }
 void deadly_place(int place, int* column, int* row) {
     if (place < DECEPTIONS) { *column = 1 + place % 9; *row = place / 9; } else { *column = heads[place - DECEPTIONS].column; *row = heads[place - DECEPTIONS].row; }
@@ -100,9 +101,9 @@ static void face(unsigned char* to, const RwTexture* small, const RwTexture* top
     }
 }
 extern void* picture_room(size_t size);
-static RwTexture* texture(unsigned char* pixels, int side) {
-    RwRaster* r = RwRasterCreate(side, side, 32, 0x504 | 0x80);
-    r->unk04 = pixels; r->unk18 = side * 4; r->unk28 = r->unk2C = side;
+static RwTexture* texture(unsigned char* pixels, int wide, int high) {
+    RwRaster* r = RwRasterCreate(wide, high, 32, 0x504 | 0x80);
+    r->unk04 = pixels; r->unk18 = wide * 4; r->unk28 = wide; r->unk2C = high;
     RwTexture* t = RwTextureCreate(r);
     t->filter_flags = 0x1102;
     return t;
@@ -133,12 +134,54 @@ RwTexture* deadly_picture(int slot, const char* name) {
         made[n] = picture_room(SIDE * SIDE * 4);
         paste(made[n], part(slot, "BODY", who, "_TOP"), DOWN); paste(made[n], own, DOWN + 128);
     }
-    return made[n] ? texture(made[n], large ? SIDE : SMALL) : 0;
+    return made[n] ? texture(made[n], large ? SIDE : SMALL, large ? SIDE : SMALL) : 0;
 }
 /* Who is not in the game yet stands on the board all the same, dark and without colour, as Deception shows who is still locked. */
 RwTexture* deadly_to_come(int slot, int which) {
     static OUTLIVES unsigned char* made[DEADLY_FIGHTERS];
     if (made[which] == 0 && (made[which] = head(slot, which)) != 0)
         for (unsigned char *p = made[which], *end = p + SMALL * SMALL * 4; p < end; p += 4) p[0] = p[1] = p[2] = (unsigned char)((p[0] * 3 + p[1] * 6 + p[2]) / 38);
-    return made[which] ? texture(made[which], SMALL) : 0;
+    return made[which] ? texture(made[which], SMALL, SMALL) : 0;
+}
+/* Part of the large picture, from this corner on, with this many of its dots for each of ours. The sides fade away where it is cut. */
+static unsigned char* cut(int slot, int who, int left, int top, float dots, int wide, int high) {
+    const RwTexture *upper = part(slot, "BODY", who, "_TOP"), *body = part(slot, "BODY", who, "");
+    if (!seen(upper) || !seen(body)) return 0;
+    unsigned char* to = picture_room(wide * high * 4);
+    memset(to, 0, wide * high * 4);
+    for (int y = 0; y < high; y++) for (int x = 0; x < wide; x++) {
+        float q[4], u = left + x * dots, v = top + y * dots, edge = x < wide - 1 - x ? x : wide - 1 - x;
+        if (u < 0 || v < 0 || u > 255 || v > 382) continue;
+        if (u < edge) edge = u;
+        if (255 - u < edge) edge = 255 - u;
+        large(upper, body, u, v, q);
+        if (q[3] <= 0) continue;
+        for (int c = 0; c < 3; c++) to[(y * wide + x) * 4 + c] = (unsigned char)(q[c] / q[3] + 0.5f);
+        to[(y * wide + x) * 4 + 3] = (unsigned char)(255 * q[3] * (edge < 14 ? edge / 14 : 1));
+    }
+    return to;
+}
+/* Chess Kombat's own: on its select screen, whose place for the large picture is twice as high as wide, and beside its board */
+RwTexture* deadly_standing(int slot, const char* name) {
+    static OUTLIVES unsigned char* made[DEADLY_FIGHTERS];
+    for (int who = 0; who < DEADLY_FIGHTERS; who++) if (!strncmp(name, "BODY_", 5) && !strcmp(name + 5, heads[who].name)) {
+        if (made[who] == 0) made[who] = cut(slot, who, 0, -112, 1, 256, 512);
+        return made[who] ? texture(made[who], 256, 512) : 0;
+    }
+    return 0;
+}
+RwTexture* deadly_portrait(int fighter) {
+    static OUTLIVES unsigned char* made[DEADLY_FIGHTERS];
+    enum { ROOM = 0x7E0040, WIDE_CUT = 192 };
+    extern const MkFileEntry pselect_file_table[];
+    int who = 0;
+    while (who < DEADLY_FIGHTERS && heads[who].fighter != fighter) who++;
+    if (who == DEADLY_FIGHTERS) return 0;
+    if (made[who] == 0) {
+        load_ssf(pselect_file_table);
+        load_art_section_by_name(ROOM, "pselect_art.sec");
+        made[who] = cut(ROOM, who, heads[who].left + heads[who].wide / 2 - WIDE_CUT / 2, heads[who].top - 12, WIDE_CUT / 128.0f, 128, 128);
+        unload_section_slot(ROOM);
+    }
+    return made[who] ? texture(made[who], 128, 128) : 0;
 }
