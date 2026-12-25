@@ -261,11 +261,11 @@ void trader_draw(void) {
     float y = LINES + 3 * HIGH + 22;
     if (done_left) snprintf(text, sizeof text, "Done. You gave %d and got %d.", done_give, done_get);
     else if (amount == 0) snprintf(text, sizeof text, "You have no %s koins to give.", names[give]);
-    else snprintf(text, sizeof text, "%d %s koins for %d %s koins", amount, names[give], worth(), names[get]);
+    else snprintf(text, sizeof text, "%d %s for %d %s", amount, names[give], worth(), names[get]);
     window_words(small, text, middle, y, 1, done_left ? gold : white);
     snprintf(text, sizeof text, "He keeps %d of each 100.", FEE);
     window_words(small, text, middle, y + 24, 1, grey);
-    snprintf(text, sizeof text, "Today he takes %s without a fee.", names[free_today()]);
+    snprintf(text, sizeof text, "No fee for %s today.", names[free_today()]);
     window_words(small, text, middle, y + 44, 1, give == free_today() ? gold : grey);
     window_line(LEFT + 6, RIGHT - 6, BOTTOM - 28, 60);
 #ifdef MKD_PS2
