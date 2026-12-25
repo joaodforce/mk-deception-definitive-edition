@@ -305,6 +305,7 @@ static void find_plant(SceneModel* m, const RpGeometry* g) {
     float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
     for (int k = 0; k < m->mesh->sub_count; k++) {
         const RwTexture* t = g->matList.materials[m->mesh->subs[k].material]->texture; int is = t ? air_plant(t->name) : 0;
+        if (t && lava_picture(t->name)) m->lava = m->materials[m->mesh->subs[k].material].lava = 1;
         if (t && grass_ground(t->name)) m->grass = m->materials[m->mesh->subs[k].material].grass = 1;
         if (!is) continue;
         m->plant = is;
@@ -666,7 +667,7 @@ static void konquest_lights(void) {
         else if (l->type == 2 && !of_sky && points < 2) { memcpy(s->point_at[points], &l->object->pos.value, 12); s->point_at[points][3] = l->reach; memcpy(s->point_color[points++], color, 12); }
     }
     extern int native_soft_picture(void);
-    air_begin(s); grass_begin(); s->lantern_count = 0; { extern void waypoints_light(SceneLights*); waypoints_light(s); } chests_begin(); s->soft = native_soft_picture(); extern int native_soft_shadows(void); s->soft_shadows = native_soft_shadows();
+    air_begin(s); lava_begin(); grass_begin(); s->lantern_count = 0; { extern void waypoints_light(SceneLights*); waypoints_light(s); } chests_begin(); s->soft = native_soft_picture(); extern int native_soft_shadows(void); s->soft_shadows = native_soft_shadows();
     extern int native_lit_windows(void); extern float konquest_hour(void); s->evening = native_lit_windows() ? konquest_hour() : -1; extern void rain_look(SceneLights*); rain_look(s);
     memcpy(s->scenery_ambient, s->ambient, 16); memcpy(s->scenery_dir, s->dir, sizeof s->dir); memcpy(s->scenery_color, s->color, sizeof s->color);
     memcpy(sky_lights.scenery_ambient, sky.scenery_ambient, 16); memcpy(sky_lights.ambient, sky.scenery_ambient, 16);
@@ -843,7 +844,7 @@ static void load_arena_effects(MkObj* back) {
 /* No place at all, for menus that show a model of their own, evenly lit. */
 static float sight;     /* how far an arena is drawn */
 void arena_none(SceneLights* lights, float light) {
-    sight = 0; in_might = 0; grass_begin(); lights->lantern_count = lights->soft = lights->soft_shadows = 0; lights->evening = -1; lights->wet = 0;
+    sight = 0; in_might = 0; grass_begin(); lights->lantern_count = lights->soft = lights->soft_shadows = 0; lights->evening = -1; lights->wet = lights->lava = 0;
     scene_lights = lights;
     lights->near_clip = 0.25f; lights->far_clip = 125;     /* as init_camera sets them */
     memset(lights->scenery_shine_color, 0, 16);
@@ -889,7 +890,7 @@ void arena_sight(SceneLights* lights) {
 
 /* Lamps, fog, shadows and how far one sees, from the script's tables. */
 static void light_place(SceneLights* lights) {
-    scene_lights = lights; in_might = 0; memset(lights->lamp_at, 0, sizeof lights->lamp_at); grass_begin(); lights->lantern_count = lights->soft = lights->soft_shadows = 0; lights->evening = -1; lights->wet = 0;
+    scene_lights = lights; in_might = 0; memset(lights->lamp_at, 0, sizeof lights->lamp_at); grass_begin(); lights->lantern_count = lights->soft = lights->soft_shadows = 0; lights->evening = -1; lights->wet = lights->lava = 0;
     read_lights(level->lights_bgnd, lights->scenery_ambient, lights->scenery_dir, lights->scenery_color);
     /* get_bgnd_specular_light: the first lamp of the arena's own list, or a standard one */
     static const struct { float color[4], dir[4]; } standard = {{0.75f, 0.75f, 0.75f}, {0.2654f, -0.0998f, 0.959f}};
@@ -1117,6 +1118,7 @@ void arena_update(const float eye[4][4]) {
         else if (m->plant && !m->hidden) in_the_air(m, RwFrameGetLTM(atomic->object.parent));
         if (m->smoke && !m->hidden && !m->copy_count) smoke_from(m, RwFrameGetLTM(atomic->object.parent));
         if (m->chest && !m->hidden && s && (s->id_flags & 0xFFF) == 1) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); chest_seen(scene_lights, owners[i], m->chest, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
+        if (in_konquest && m->scenery && !m->sky && !m->copy_count && s && s->priority == 8) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); lava_piece(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
         extern int native_tall_grass(void);
         if (in_konquest && m->scenery && !m->hidden && !m->sky && !m->copy_count && m->blend_to != 2 && native_tall_grass()) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); grass_add(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
         if (eye && doorway(atomic)) {
@@ -1255,7 +1257,7 @@ void arena_update(const float eye[4][4]) {
         MkObj* hero = konquest_hero();
         for (int i = 0; i < count; i++) list[i].casts_shadow = hero && owners[i] == (native_standin(hero) ? native_standin(hero) : hero) && list[i].bones;
         if (hero) scene_lights->shadow_floor = hero->ground_colls_y;
-        grass_end(scene_lights->eye_from);
+        grass_end(scene_lights->eye_from); lava_end(scene_lights);
     }
     if (table && table->flags70 & 1) scene_lights->shadow_floor = level->ground;
     if (getenv("MKD_STATE") && listed++ == 0) list_state();

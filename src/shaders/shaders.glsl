@@ -47,7 +47,7 @@ layout(set = 1, binding = 0)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_color[6], pane, window, wet, eye; } f;
+uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_color[6], pane, window, wet, eye, lava; } f;
 #endif
 
 #if defined(skin_vertex) || defined(scenery_vertex)
@@ -223,6 +223,7 @@ void main() {
 layout(set = 2, binding = 0) uniform sampler2D base;
 layout(set = 2, binding = 1) uniform sampler2D shadow;
 layout(set = 2, binding = 2) uniform sampler2D mirrored;
+layout(set = 2, binding = 3) uniform sampler2D lava_map;
 layout(location = 0) in vec2 uv;
 layout(location = 1) in vec2 uv2;
 layout(location = 2) in vec4 color;
@@ -243,6 +244,19 @@ vec3 lanterns() {
         sum += f.lantern_color[i].rgb * far * far * mix(0.25 + 0.75 * max(0.0, dot(n, to) / max(d, 1e-3)), 1.6, body);
     }
     return sum;
+}
+// the glow of lava on what stands beside it. lava: how strong, a clock, how many of the map a metre is. The map, see lava.c: how much, and how high it lies
+vec3 lava_light() {
+    vec2 uv = at.xz * f.lava.z + 0.5, one = 1.5 / vec2(textureSize(lava_map, 0)), m = textureLod(lava_map, uv, 0.0).rg;
+    vec3 n = cross(dFdy(at), dFdx(at));
+    if (m.x < 0.01) return vec3(0);
+    n *= inversesqrt(max(dot(n, n), 1e-20));
+    float above = at.y - (m.y * 63.75 - 56.0);
+    vec2 to = vec2(textureLod(lava_map, uv + vec2(one.x, 0), 0.0).r - textureLod(lava_map, uv - vec2(one.x, 0), 0.0).r, textureLod(lava_map, uv + vec2(0, one.y), 0.0).r - textureLod(lava_map, uv - vec2(0, one.y), 0.0).r);
+    vec3 from = normalize(vec3(to * 6.0, -0.25 - 0.12 * max(above, 0.0)));
+    from = from.xzy;
+    float slow = 0.9 + 0.1 * sin(f.lava.y * 1.7 + at.x * 0.35 + 2.0 * sin(at.z * 0.27 + f.lava.y * 0.6));
+    return vec3(1.0, 0.40, 0.10) * f.lava.x * slow * m.x * exp(-max(above - 0.5, 0.0) * 0.24) * (0.8 + 1.7 * max(0.0, dot(n, from)));
 }
 // Konquest's ground in the rain: darker, with a dull shine all over and puddles in the low places. wet: how wet, a clock, how much falls, how bare the ground is.
 // The world is reflected at the height that every realm's ground has, 0; it was drawn before, upside down.
@@ -281,7 +295,7 @@ vec3 soaked(vec3 c, vec3 paint) {
     return c + (clean * (0.16 + 0.62 * glance) + max(dot(shake, vec2(0.5, 0.8)), 0.0) * 0.10 * peak(dull)) * pool;
 }
 void main() {
-    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + (f.window.z > 0 ? lanterns() * vec3(spot, uv2.x) : lanterns()), vec3(1.6)), color.a), c = t * tint;
+    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + (f.window.z > 0 ? lanterns() * vec3(spot, uv2.x) : lanterns()) + (f.lava.x > 0 ? lava_light() : vec3(0)), vec3(1.6)), color.a), c = t * tint;
 #ifdef scenery_fragment
     if (c.a <= f.second.y) discard;
     if (f.opening.w > 0 && at.z < f.opening.z) {
@@ -328,7 +342,7 @@ void main() { at = f.corner[gl_VertexIndex].xyz; gl_Position = f.vp * vec4(at, 1
 layout(location = 0) out vec2 uv;
 void main() { gl_Position = f.vp * vec4(f.corner[gl_VertexIndex].xyz, 1); uv = vec2(gl_VertexIndex & 1, 1 - (gl_VertexIndex >> 1)); }
 #endif
-#if defined(floor_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment)
+#if defined(floor_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment) || defined(haze_fragment)
 layout(set = 2, binding = 0) uniform sampler2D picture;
 #ifdef marks_fragment
 layout(location = 0) in vec3 at;
@@ -400,6 +414,24 @@ void main() {
         sum += w * textureLod(picture, uv + vec2(x, y) / 256.0, 0).r;
     }
     result = vec4(sum / all);
+}
+#endif
+#ifdef haze_fragment        // the picture through the hot air over lava. The way of each dot's sight; what is before the air, the hero, stays still
+layout(set = 2, binding = 1) uniform sampler2D lava_map;
+layout(set = 3, binding = 0) uniform Haze { vec4 eye, ahead, right, up, hero; } h;       // eye.w: a clock; ahead.w: how many of the map a metre is; right.w: height for width
+void main() {
+    vec3 way = h.ahead.xyz + (uv.x * 2.0 - 1.0) * h.right.xyz + (1.0 - uv.y * 2.0) * h.up.xyz;
+    float much = 0.0;
+    for (int i = 0; i < 6; i++) {
+        vec3 p = h.eye.xyz + way * (9.0 + 5.5 * float(i) + 1.2 * float(i * i));
+        vec2 m = textureLod(lava_map, p.xz * h.ahead.w + 0.5, 0.0).rg; float above = p.y - (m.y * 63.75 - 56.0);
+        much += smoothstep(0.15, 0.6, m.x) * smoothstep(-0.4, 0.1, above) * (1.0 - smoothstep(0.8, 4.0, above));
+    }
+    vec2 q = vec2(uv.x / h.right.w, uv.y), from = (uv - h.hero.xy) / max(h.hero.zw, vec2(1e-3));
+    much = min(much * 0.55, 1.0) * smoothstep(0.8, 1.3, length(from));
+    float t = h.eye.w;
+    vec2 wave = vec2(sin(q.y * 95.0 + t * 6.1 + 2.5 * sin(q.x * 21.0 + t * 1.3)) + 0.6 * sin(q.y * 171.0 + t * 9.7 + q.x * 60.0), 0.7 * sin(q.y * 70.0 + t * 7.3 + q.x * 48.0));
+    result = textureLod(picture, uv + wave * vec2(h.right.w, 1.0) * 0.00065 * much, 0.0);
 }
 #endif
 #if defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)

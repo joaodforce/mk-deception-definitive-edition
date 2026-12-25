@@ -10,6 +10,7 @@ typedef struct SceneMaterial {
     int speaks, changed;
     float pane[4], paned;           /* where in its picture a window is that light may come through, and how bright the picture is there */
     int grass, upright;             /* ground where tufts may grow; and the tufts themselves, which take light as the ground does */
+    int lava;                       /* its picture is lava */
     int burns;                      /* a flame: no lamp shines on it */
     float color[4];                 /* material colour times its diffuse strength */
     float ambient[4];               /* light that reaches it from everywhere */
@@ -43,6 +44,7 @@ typedef struct SceneLights {
     float point_at[2][4], point_color[2][4];    /* glows from hits and projectiles: w of the place is how far they reach, 0 for none */
     float lamp_at[4], lamp_color[4];        /* a lamp that hangs in the arena and shines on the scenery alone, kept as those are */
     float lantern[128][4], lantern_color[128][4]; int lantern_count, soft, soft_shadows; float evening;      /* evening: 0 to 24 while windows are lit, or -1 */      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
+    const unsigned char* lava_map; int lava_version; float lava, lava_clock;       /* Konquest's lava from above, see lava.c, whether some is near, and a clock */
     float wet, drops, rain_clock;           /* Konquest's ground after rain: how wet, how much falls now, and a clock for the rings in the puddles */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
@@ -64,6 +66,7 @@ typedef struct SceneModel {
     float depth_bias;
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
     int grass;                      /* some of it is such ground */
+    int lava;                       /* some of it is lava */
     int smoke; float smoke_at[3];   /* smoke rises from there: 1 more than its kind in air.c */
     int chest;                      /* 1 a common chest, 2 a golden one */
     int plant; float crown_at[3], crown_wide, crown_high;       /* a tree or bush: 1 more than its kind in air.c, the lowest and middle point of its leaves, and how far they go */
@@ -108,6 +111,10 @@ SceneModel* grass_model(void);
 
 /* air.c: leaves, fireflies and embers in Konquest */
 int air_plant(const char* picture);
+int lava_picture(const char* name);
+void lava_begin(void), lava_end(SceneLights* s);
+void lava_piece(const SceneModel* m, const float right[3], const float up[3], const float at[3], const float pos[3]);
+float lava_near(const float at[3], float from[3]);
 void air_begin(const SceneLights* s);
 int air_smokes(const char* picture, float wide, float deep);
 void air_smoke(int kind, const float at[3], const float eye[3]);
