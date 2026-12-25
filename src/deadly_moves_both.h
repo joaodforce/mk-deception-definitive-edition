@@ -296,10 +296,24 @@ static void propels(void) {
 
 /* ---- Raiden: lightning from his hand, and all over whom he holds ---- */
 
+/* Deadly Alliance sees two bodies in each other a tick later than Deception, so his step in throws the other a good step back before the lightning leaves the hand,
+   and it hits. Here he is still beside the hand then, and it would begin behind him: if he is on his way back, what counts is the hand itself.
+   Against a wall he can't go back, and there it misses in Deadly Alliance as well. */
+static int goes_back(Tra* t) {
+    if (MK_HDR_LIVE(t->his_obj, t->his_life) == 0) return 0;
+    Vec to = t->his_obj->pos.value, from = t->obj->pos.value; float x = to.x - t->there.x, z = to.z - t->there.z, ax = to.x - from.x, az = to.z - from.z, moved = sqrtf(x * x + z * z);
+    return moved > 0.008f * game_speed && x * ax + z * az > 0.95f * moved * sqrtf(ax * ax + az * az);
+}
+static int bolt_meets(Tra* t) {
+    Vec *mine = &t->obj->pos.value, *his = &t->his_obj->pos.value; int way = simple_3d_projectile_collision(mine, his, &t->at, 0, t->radius, 225, 0);
+    if (way != 0 && t->left && simple_3d_projectile_collision(mine, his, &t->base, 0, t->radius, 225, 0) == 0) { t->at = t->base; way = 0; }
+    t->left = 0; return way;
+}
 static void bolt_moves(Tra* t) {
     MkObj* m = thing_of(t);
     if (t->state == WAITS) {
-        if (t->ticks < 2) return;
+        if (t->ticks < 2) { if (MK_HDR_LIVE(t->his_obj, t->his_life)) t->there = t->his_obj->pos.value; return; }
+        t->base = t->at; t->left = goes_back(t);
         t->state = FLIES; t->life = 120; t->speed = facing(t->obj, 0.2f);
         m = own_thing(t->me, "DA_7", 0x600B, 1.4f);
         if (m) carries(t, m);
@@ -324,7 +338,7 @@ static void bolt_lands(Tra* t) {
 static void bolt(void) {
     Tra* t = throws(am_i_flipped() ? HAND_R : HAND_L, PROJECTILE_HIT, 0.13f, 0.12f, 120, 0, bolt_moves);
     if (t == 0) return;
-    t->offset = (Vec){0, 0, 0}; t->duckable = 1; t->bursts = bolt_lands;
+    t->offset = (Vec){0, 0, 0}; t->duckable = 1; t->bursts = bolt_lands; t->meets = bolt_meets;
     tra_flames(t, "DA_SPARK", 64, 16, 16, 4, 0);
 }
 static void lit_both(float ticks) { body(plyr_obj, SPARKLES, 3, ticks); body(plyr_pdata->his_obj, SPARKLES, 3, ticks); }

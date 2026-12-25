@@ -339,7 +339,7 @@ def clip_name(x, big): return re.sub(r'\.M?K?A?$', '', x[4:24].split(b'\0')[0].d
 
 OWN = {155: 0, 100: 1, 196: 2, 197: 2, 198: 3, 175: 4, 176: 5, 44: 6, 45: 7, 76: 8, 77: 9, 109: 10, 10: 11, 12: 12, 32: 13, 33: 14, 52: 15, 149: 17, 193: 47}       # those that Deception lacks or changed and src/deadly.c has
 OWN_REACTIONS = 315                  # what Deception has; src/deadly.c numbers its own after them
-SCRIPTS = (34, 35, 37, 71, 75, 78, 87, 98, 105, 106, 138, 142, 143, 156, 158, 162, 163, 164, 165, 168, 154, 169, 177, 199, 129, 190)      # those that are scripts there and missing or over sooner or later here: brought over
+SCRIPTS = (34, 35, 37, 71, 75, 78, 87, 98, 105, 106, 138, 142, 143, 156, 158, 162, 163, 164, 165, 168, 154, 169, 177, 199, 129, 190, 157)      # those that are scripts there and missing or over sooner or later here: brought over
 MORE = {101: 18, 94: 19, **{n: 20 + i if i < 20 else 22 + i if i < 24 else 24 + i for i, n in enumerate(SCRIPTS)}}
 def reaction_scripts(program, common, files, shared):
     """Deadly Alliance's own scripts of what a hit does, at the end of the one that all fighters share."""
