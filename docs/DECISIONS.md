@@ -452,7 +452,7 @@ The rules, the computer's play, the spells and the camera are the game's own cod
 - The PS2 shows whose turn it is with a sign at the top of the board. The GameCube has the pictures but never shows them. We show the sign with either disc.
 - **The pieces are the playable fighters**, with their moving hair and clothes, instead of the small models from Konquest.
   - The original had to use the small ones. A fighter's files are 2 to 2.7 MB and the board needs up to ten fighters, more than 20 MB in a console with 24 or 32 MB for everything. A small model is about 0.1 MB.
-  - Here a full board takes about 80 MB more, 0.3 seconds more to load, and 0.7 ms of work per tick instead of 0.15 (2014 desktop processor). Drawing it at 1920x1080 takes 3.1 ms instead of 2.6 (GeForce GTX 960).
+  - Here a full board takes about 80 MB more on a PC, or 250 MB on a Mac (510 to 760), where the graphics share the memory. It needs 0.3 seconds more to load, and 0.7 ms of work per tick instead of 0.15 (2014 desktop processor). Drawing it at 1920x1080 takes 3.1 ms instead of 2.6 (GeForce GTX 960).
   - The animations are the original's, made for the small models' skeleton, as on the arcade tower. `src/fullmodel.c` does what the two have in common. Goro's lower arms, which the small model lacks, are held folded by his own animation.
   - Pieces are drawn 2.2 times as large as in a fight. The game's cloth would stretch at that size, so it is worked out at the fighter's own size (`cloth_resize` in `cloth.c`).
   - A piece is solid except while a spell or the end fades it. Otherwise pictures with soft edges, such as hair, would show the board through the body.
