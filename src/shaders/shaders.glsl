@@ -207,9 +207,11 @@ void main() {
     gl_Position = f.vp * p; at = p.xyz; uv = v_uv + f.slide.xy; uv2 = v_uv2 + f.slide.zw;
     vec4 baked = v_color * (255.0 / 128.0);     // 128 is full strength, and the console stops there however much light is added
     vec3 n = (f.world * vec4(v_normal, 0)).xyz; if (dot(n, n) > 0) n = normalize(n);
+    if (f.fog_range.w > 0) n = vec3(0, 1, 0);       // a tuft of grass takes light as the ground below it, and has that one's colour in place of a direction
     spot = vec2(dot(n, f.half_right.xyz), dot(n, f.half_up.xyz));
     vec3 lit = glow(p.xyz, n) + max(0.0, -dot(n, f.lamp_dir.xyz)) * f.lamp_color.rgb + max(0.0, -dot(n, f.lamp2_dir.xyz)) * f.lamp2_color.rgb;
     color = vec4(min(baked.rgb * f.ambient.a + f.ambient.rgb + lit, vec3(1)), min(baked.a * f.ambient.a, 1.0)) * f.color;
+    if (f.fog_range.w > 0) { color.rgb *= v_normal; spot = v_normal.xy; uv2.x = v_normal.z; }      // it has no highlight and no second picture
     if (f.fog_range.z > 0) color.a = min(baked.a * f.ambient.a * f.color.a, 1.0);      // what fighters throw: faded first and stopped at full after that, so it stays strong for longer
     // distance fog; fighters, blood and pools do not get it, as on the PS2
     clear = f.fog.w > 0 ? (f.fog_range.y - gl_Position.w) * f.fog_range.x : 1.0;
@@ -231,7 +233,7 @@ layout(location = 0) out vec4 result;
 vec3 lanterns() {
     vec3 sum = vec3(0), n = cross(dFdy(at), dFdx(at));
     if (f.lantern[0].w <= 0 || f.lantern_color[0].w > 0) return sum;
-    n *= inversesqrt(max(dot(n, n), 1e-20));
+    n = f.window.z > 0 ? vec3(0, 1, 0) : n * inversesqrt(max(dot(n, n), 1e-20));
     for (int i = 0; i < 6 && f.lantern[i].w > 0; i++) {
         vec3 to = f.lantern[i].xyz - at; float d = dot(to, to), reach = f.lantern[i].w;
         if (d >= reach * reach) continue;
@@ -242,7 +244,7 @@ vec3 lanterns() {
     return sum;
 }
 void main() {
-    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + lanterns(), vec3(1.6)), color.a), c = t * tint;
+    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + (f.window.z > 0 ? lanterns() * vec3(spot, uv2.x) : lanterns()), vec3(1.6)), color.a), c = t * tint;
 #ifdef scenery_fragment
     if (c.a <= f.second.y) discard;
     if (f.opening.w > 0 && at.z < f.opening.z) {

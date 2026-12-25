@@ -985,6 +985,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     memcpy(frame.opening, model->opening, sizeof frame.opening); memcpy(frame.seen_from, model->seen_from, sizeof frame.seen_from);
     float depth = lights->fog_to - lights->fog_from;
     frame.fog_range[0] = depth > 0 ? 1 / depth : 1; frame.fog_range[1] = lights->fog_to;
+    frame.fog_range[3] = model->materials[0].upright;
     frame.fog_range[2] = model->painted;        /* the waves of Sindel's scream fade later than an arena's shadows and windows with the same numbers do */
     place_glows(model, frame.point_at, frame.point_color);
     if (!model->lights && !model->sky && lights->lamp_at[3] > 0) { memcpy(frame.point_at[1], lights->lamp_at, 16); memcpy(frame.point_color[1], lights->lamp_color, 16); }
@@ -1023,7 +1024,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         if (hides != solid) SDL_BindGPUGraphicsPipeline(pass, scenery_pipeline(model, solid = hides));
         if (hdr) glare(pass, m->glare);
         frame.lantern_color[0][3] = m->burns;
-        memcpy(frame.pane, m->pane, 16); frame.window[0] = m->paned; frame.window[1] = m->paned > 0 && !model->copy_count ? at_home(lights->evening, model->world) : 0;
+        memcpy(frame.pane, m->pane, 16); frame.window[0] = m->paned; frame.window[2] = m->upright; frame.window[1] = m->paned > 0 && !model->copy_count ? at_home(lights->evening, model->world) : 0;
         SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
         SDL_GPUTextureSamplerBinding t[2] = {{pick(b->textures[sub->material]), sampler_for(m->sampling)},
                                              {pick(b->shadows[sub->material]), sampler_for(m->shadow_sampling)}};

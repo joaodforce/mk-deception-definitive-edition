@@ -9,6 +9,7 @@ typedef struct SceneMaterial {
     const unsigned char* before; int before_width, before_height; float still;       /* a mouth of Konquest's people: the picture it had, and how much of that is still seen */
     int speaks, changed;
     float pane[4], paned;           /* where in its picture a window is that light may come through, and how bright the picture is there */
+    int grass, upright;             /* ground where tufts may grow; and the tufts themselves, which take light as the ground does */
     int burns;                      /* a flame: no lamp shines on it */
     float color[4];                 /* material colour times its diffuse strength */
     float ambient[4];               /* light that reaches it from everywhere */
@@ -61,6 +62,7 @@ typedef struct SceneModel {
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
+    int grass;                      /* some of it is such ground */
     int plant; float crown_at[3], crown_wide, crown_high;       /* a tree or bush: 1 more than its kind in air.c, the lowest and middle point of its leaves, and how far they go */
     int lantern; float lantern_at[3];       /* one hangs, stands or burns in it, there: 1 more than its kind */
     int copy_count;                 /* more than 0: drawn once at each of these places instead of at world */
@@ -90,6 +92,13 @@ int boards_in_front(void);         /* 3 and 4 go over the scene and not behind i
 void sprites_clear(int which);
 void sprite_pixels(int which, const unsigned char* pixels, int width, int height, int sampling, int from, int to, const SpriteVertex corners[4]);     /* from the bottom left round to the bottom right; pixels 0: plain */
 void sprites_gather(void);
+
+/* grass.c: tufts on Konquest's lawns */
+int grass_ground(const char* picture);
+void grass_begin(void);
+void grass_add(const SceneModel* m, const float right[3], const float up[3], const float at[3], const float pos[3]);
+void grass_end(const float eye[3]);
+SceneModel* grass_model(void);
 
 /* air.c: leaves, fireflies and embers in Konquest */
 int air_plant(const char* picture);
