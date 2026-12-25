@@ -203,6 +203,12 @@ Noob-Smoke is two fighters. The game loads and moves both, and hides the one who
 
 In 16 of the 22 arenas, the lamps that light the fighters turn with the camera, so a fighter never shows only their dark side. The angle is the one in the arena's file plus the camera's own turn. We checked it against the original's memory.
 
+## Soft edges of plants and fences
+
+In Konquest, leaves, flowers, lattices and rails are flat pictures with soft edges. The original draws them in one go, and even a dot that is almost invisible fills in the depth. What lies behind it and comes later is then missing, and a line of the wall or sky farther back shows around the plant. A television hid that; a sharp picture does not.
+
+So their firm dots, above 80%, are drawn as solid. The soft edges follow once everything solid is there, the farthest first, and do not fill in the depth. This holds for pictures that are mostly either clear or solid, so glows and light beams stay as they were. It also leaves out what lies flat on the ground, which has to stay under people's shadows.
+
 ## See-through clothing
 
 Some capes, veils, straps and fringes are marked in the model file as see-through. They are drawn after everything solid, lowest number first, and mixed with what is behind them by the alpha in their picture. As on the PS2, this takes two passes: first the sides that face away from the camera, from the lowest number up, then the sides that face it, from the highest down.
@@ -682,7 +688,7 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - Spears, swords and shields stay as they are. The curve made loaves of them.
   - A mouth is often a separate layer just above the face, and a robe just above a chest. A curve stops halfway to the next layer, and does not sink at all where one lies close below; otherwise lips vanished and shirts came through.
   - The models carry clothes and heads for many people, most of them hidden. Only what shows is made rounder, which is made anew when a figure becomes somebody else. It takes a few milliseconds.
-  - People turn their heads to Shujinko within 4.5 m and let go beyond 6 m, as far as a neck goes. This is only in the picture; the game does not know of it. Story scenes keep their own movements.
+  - People turn their heads to Shujinko within 4.5 m and let go beyond 6 m, as far as a neck goes. This is only in the picture; the game does not know of it. Whoever is talking to him, was hit, or plays a part in a story scene does not: some gestures turn the whole body away, and the two together twisted the neck.
   - On a Mac this showed no difference in speed in the village, and about 30 MB more memory. It is not measured on a phone or an Apple TV.
   - We left out real shadows for them: they already have the original's flat ones.
   - Faces and clothes of the rounder people get a fine relief in the shader, made from their own painted pictures. It fades with distance and ends where a picture ends. It is weak on purpose: stronger, it made women, scarves and masks look wrinkled.

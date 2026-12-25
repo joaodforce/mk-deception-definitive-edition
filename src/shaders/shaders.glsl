@@ -311,7 +311,8 @@ vec3 soaked(vec3 c, vec3 paint) {
 void main() {
     vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + (f.window.z > 0 ? lanterns() * vec3(spot, uv2.x) : lanterns()) + (f.lava.x > 0 ? lava_light() : vec3(0)), vec3(1.6)), color.a), c = t * tint;
 #ifdef scenery_fragment
-    if (c.a <= f.second.y) discard;
+    if (f.second.y < 0 ? c.a > -f.second.y || c.a <= 0 : c.a <= f.second.y) discard;      // below 0: only the soft edges
+    if (f.second.y > 0.7) c.a = 1.0;        // and here only the firm dots, FIRM in renderer.c
     if (f.opening.w > 0 && at.z < f.opening.z) {
         float x = mix(f.seen_from.x, at.x, (f.opening.z - f.seen_from.z) / (at.z - f.seen_from.z));
         if (x < f.opening.x || x > f.opening.y) discard;

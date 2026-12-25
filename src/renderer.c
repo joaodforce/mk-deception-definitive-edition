@@ -29,7 +29,7 @@ typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4]
 
 typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], face[4], lamp_at[2][4], lamp_shade[2][4]; } Surface;
 
-typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, resent /* since it was made */, *full, *full_pictures; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
+typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, resent /* since it was made */, *full, *full_pictures, *lies; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; pieces that lie flat; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
 
 static SDL_GPUTexture* make_texture(const unsigned char* pixels, int w, int h);
 static SDL_Window* window;
@@ -110,12 +110,13 @@ static void set_blend(SDL_GPUColorTargetBlendState* b, int from, int to) {
 static void glare(SDL_GPURenderPass* pass, float much) { SDL_SetGPUBlendConstants(pass, (SDL_FColor){0, 0, 0, much / 16}); }
 
 /* One pipeline for each combination of settings the scenery uses, made when first needed. */
+static int soft_turn;       /* only the soft edges of leaves and the like, which hide nothing: see cut_picture() */
 static SDL_GPUGraphicsPipeline* scenery_pipeline(const SceneModel* m, int solid) {
     static struct { int key; SDL_GPUGraphicsPipeline* pipeline; } made[128];
     static int count;
     int from = m->blend_from ? m->blend_from : 5, to = m->blend_to ? m->blend_to : 6;
     int both = m->two_sided || upside_down;       /* roofs have nothing below, and one must not see through them in a puddle */
-    int key = from | to << 4 | both << 8 | (m->no_depth_test != 0) << 9 | (m->no_depth_write != 0) << 10 | solid << 11 | (m->sky == 2) << 12 | hdr << 13;
+    int key = from | to << 4 | both << 8 | (m->no_depth_test != 0) << 9 | (m->no_depth_write != 0) << 10 | solid << 11 | (m->sky == 2) << 12 | hdr << 13 | soft_turn << 14;
     SDL_GPUGraphicsPipelineCreateInfo p = {0};
     SDL_GPUColorTargetDescription color = {0};
     SDL_GPUVertexBufferDescription buffer = {0, sizeof(NativeVertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
@@ -136,7 +137,7 @@ static SDL_GPUGraphicsPipeline* scenery_pipeline(const SceneModel* m, int solid)
     p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_4;
     p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     p.depth_stencil_state.enable_depth_test = !m->no_depth_test;
-    p.depth_stencil_state.enable_depth_write = !m->no_depth_write;
+    p.depth_stencil_state.enable_depth_write = !m->no_depth_write && !soft_turn;
     p.rasterizer_state.enable_depth_clip = m->sky != 2;
     p.rasterizer_state.cull_mode = both ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
     p.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
@@ -448,7 +449,7 @@ static SDL_GPUTexture* make_texture(const unsigned char* pixels, int w, int h) {
 typedef struct Known {
     const unsigned char* pixels; SDL_GPUTexture *texture, *finer;
     int w, h, sampling;
-    char changed, full, moving;     /* full: no dot lets anything through; moving: a video */
+    char changed, full, moving, cut;     /* full: no dot lets anything through; moving: a video; cut: a shape with nothing around it, such as leaves */
 } Known;
 static Known* known;
 static int known_count, filtering;
@@ -549,6 +550,9 @@ static int shared_texture(const unsigned char* pixels, int w, int h, int samplin
     if (at == known_count) known = realloc(known, ++known_count * sizeof *known);
     Known* k = &known[at];
     *k = (Known){pixels, 0, 0, w, h, sampling, 0, 1};
+    int none = 0, whole = 0;
+    for (int i = 0; pixels && i < w * h; i++) { none += pixels[i * 4 + 3] < 8; whole += pixels[i * 4 + 3] > 247; }
+    k->cut = none > w * h / 50 && whole > w * h / 10 && (none + whole) * 20 > w * h * 13;     /* a glow or a beam is mostly in between */
     for (int i = 0; pixels && i < w * h; i++) if (pixels[i * 4 + 3] != 255) { k->full = 0; break; }
     unsigned char* clean = cut_out && pixels && !k->full ? clean_edges(pixels, w, h) : 0;
     k->texture = make_texture(clean ? clean : pixels, w, h);
@@ -557,7 +561,7 @@ static int shared_texture(const unsigned char* pixels, int w, int h, int samplin
 }
 
 /* What a changed picture lets through is not looked at again, so it no longer counts as full. */
-void renderer_changed(const unsigned char* pixels) { for (int i = 0; i < known_count; i++) if (known[i].pixels == pixels) known[i].changed = known[i].moving = 1, known[i].full = 0; }
+void renderer_changed(const unsigned char* pixels) { for (int i = 0; i < known_count; i++) if (known[i].pixels == pixels) known[i].changed = known[i].moving = 1, known[i].full = known[i].cut = 0; }
 
 static int wraps(const SceneModel* model, const SceneMaterial* m) { return model->scenery || model->order >= 0x12 ? m->sampling : 0; }      /* as they are drawn below */
 
@@ -624,11 +628,20 @@ static ModelBuffers* upload(SceneModel* model) {
         b->textures[i] = shared_texture(m->pixels, m->width, m->height, wraps(model, m)); b->full_pictures[i] = known[b->textures[i]].full;
         b->shadows[i] = shared_texture(m->shadow, m->shadow_width, m->shadow_height, m->shadow_sampling);
     }
-    b->full = malloc(model->mesh->sub_count + 1);
+    b->full = malloc(model->mesh->sub_count + 1); b->lies = malloc(model->mesh->sub_count + 1);
     for (int i = 0; i < model->mesh->sub_count; i++) {
         const NativeSubMesh* sub = &model->mesh->subs[i];
         b->full[i] = 1;      /* 128 is full strength */
         for (unsigned k = 0; k < sub->index_count && b->full[i]; k++) b->full[i] = model->mesh->vertices[model->mesh->indices[sub->first_index + k]].color[3] >= 128;
+        float flat = 0, all = 0;
+        for (unsigned k = 0; k + 2 < sub->index_count; k += 3) {
+            const float *p[3]; float u[3], v[3];
+            for (int c = 0; c < 3; c++) p[c] = model->mesh->vertices[model->mesh->indices[sub->first_index + k + c]].pos;
+            for (int c = 0; c < 3; c++) { u[c] = p[1][c] - p[0][c]; v[c] = p[2][c] - p[0][c]; }
+            float x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0];
+            flat += fabsf(y); all += sqrtf(x * x + y * y + z * z);
+        }
+        b->lies[i] = flat > 0.7f * all;
     }
     b->chin = find_chin(model);
     return b;
@@ -650,7 +663,7 @@ static void resend(ModelBuffers* b, NativeMesh* mesh) {
 
 static void release(ModelBuffers* b) {
     SDL_ReleaseGPUBuffer(gpu, b->vertices); SDL_ReleaseGPUBuffer(gpu, b->indices);
-    free(b->textures); free(b->shadows); free(b->pictures); free(b->shadow_pictures); free(b->full); free(b->full_pictures); free(b);
+    free(b->textures); free(b->shadows); free(b->pictures); free(b->shadow_pictures); free(b->full); free(b->lies); free(b->full_pictures); free(b);
 }
 void renderer_let_go(const NativeMesh* mesh) { for (int i = sent_count - 1; i >= 0; i--) if (sent[i]->of == mesh) { release(sent[i]); sent[i] = sent[--sent_count]; } }
 
@@ -1053,6 +1066,13 @@ static int reflected(const NativeMesh* mesh, const float world[4][4]) {
     return at[1] + big >= ABOVE && away < 45 * 45 * big * big && away < (90 + big) * (90 + big);
 }
 
+/* Leaves and flowers have soft edges. Where such an edge fills in the depth, it keeps the leaves behind it from being drawn, and a line of
+   whatever is farther back shows around it. So their firm dots go first, and the edges after everything solid, without filling in the depth. */
+#define FIRM 0.8f
+static int cut_picture(const SceneModel* model, int piece) {       /* paths and grass that lie on the ground stay below people's shadows */
+    const ModelBuffers* b = model->mesh->gpu; int material = model->mesh->subs[piece].material;
+    return model->edges && !b->lies[piece] && known[b->textures[material]].cut && model->materials[material].color[3] == 1;
+}
 static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, SceneModel* model, SceneLights* lights, const float vp[4][4]) {
     SceneryFrame frame;
     int soaks = lights->wet > 0 && !upside_down && mirrored && !model->sky && !model->painted && (model->blend_to == 0 || model->blend_to == 6);
@@ -1092,6 +1112,8 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         NativeSubMesh* sub = &model->mesh->subs[i];
         SceneMaterial* m = &model->materials[sub->material];
         if (m->hidden || sub->index_count == 0 || m->color[3] <= 0 || (upside_down && m->grass)) continue;       /* the third: nothing of it would be seen */
+        int cut = cut_picture(model, i);
+        if (soft_turn && !cut) continue;
         memcpy(frame.color, m->color, sizeof frame.color); memcpy(frame.slide, m->slide, sizeof frame.slide);
         for (int k = 0; k < 4; k++) frame.ambient[k] = (model->lights ? lights->ambient : lights->scenery_ambient)[k] * m->ambient[k];
         if (model->sky && model->lights == 0) memset(frame.ambient, 0, 12);
@@ -1102,7 +1124,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         for (int k = 0; k < 3; k++) frame.shine[k] = m->shine[k] * m->shine_limit * lights->scenery_shine_color[k];
         frame.shine[3] = m->shine[0] > 0 ? m->shine[3] : 0;
         frame.second[0] = m->shadow_covers;
-        frame.second[1] = model->cutoff; frame.second[2] = model->blend_from == 2; frame.second[3] = m->glare;
+        frame.second[1] = !cut ? model->cutoff : soft_turn ? -FIRM : FIRM; frame.second[2] = model->blend_from == 2; frame.second[3] = m->glare;
         int hides = usual && !m->full_at_255 && m->color[3] == 1 && b->full[i] && b->full_pictures[sub->material];
         if (hides != solid) SDL_BindGPUGraphicsPipeline(pass, scenery_pipeline(model, solid = hides));
         if (hdr) glare(pass, m->glare);
@@ -1264,6 +1286,10 @@ static void draw_sprites(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, int w
 }
 
 typedef struct Sorted { SceneModel* model; float depth; int at; } Sorted;
+static int by_depth(const void* a, const void* b) {
+    const Sorted *x = a, *y = b;
+    return x->depth != y->depth ? (x->depth > y->depth ? -1 : 1) : x->model != y->model ? (x->model > y->model ? 1 : -1) : x->at - y->at;
+}
 /* By the game's priority number, then far to near, then as listed. */
 static int by_order(const void* a, const void* b) {
     const Sorted *x = a, *y = b;
@@ -1271,6 +1297,32 @@ static int by_order(const void* a, const void* b) {
     if (x->model->order != y->model->order) return x->model->order - y->model->order;
     if (x->depth != y->depth) return x->depth > y->depth ? -1 : 1;
     return x->at - y->at;
+}
+
+/* The soft edges of all that, the farthest first, so that none hides another. Copies are sorted one by one. */
+static void draw_edges(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const Sorted* sorted, int n, SceneLights* lights, const float vp[4][4]) {
+    static Sorted* edges; static int room; int count = 0;       /* at: which copy */
+    for (int i = 0; i < n; i++) {
+        SceneModel* m = sorted[i].model; int piece = 0, copies = m->copy_count ? m->copy_count : 1;
+        if (!m->edges || !m->scenery) continue;
+        while (piece < m->mesh->sub_count && (m->mesh->subs[piece].index_count == 0 || !cut_picture(m, piece))) piece++;
+        if (piece == m->mesh->sub_count) continue;
+        if (count + copies > room) edges = realloc(edges, (room = (count + copies) * 2) * sizeof *edges);
+        const float* p = m->mesh->vertices[m->mesh->indices[m->mesh->subs[piece].first_index]].pos;
+        for (int k = 0; k < copies; k++) {
+            const float (*w)[4] = m->copy_count ? m->copies[k] : m->world; float d = vp[3][3];
+            for (int a = 0; a < 3; a++) d += vp[a][3] * (w[0][a] * p[0] + w[1][a] * p[1] + w[2][a] * p[2] + w[3][a]);
+            edges[count++] = (Sorted){m, d, k};
+        }
+    }
+    if (count > 1) qsort(edges, count, sizeof *edges, by_depth);
+    soft_turn = 1;
+    for (int i = 0; i < count; i++) {
+        SceneModel one = *edges[i].model;
+        if (one.copy_count) { one.copies += edges[i].at; one.copy_count = 1; }
+        draw_scenery(c, pass, &one, one.lights ? one.lights : lights, vp);
+    }
+    soft_turn = 0;
 }
 
 /* Menus are made for one shape: they stand in the middle of a wider window. Online, both players see the same picture whatever their
@@ -1459,7 +1511,7 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
     int over = boards_in_front();
     draw_sprites(c, pass, 2, flat);
     for (int i = 3; i <= 4 && !over; i++) draw_sprites(c, pass, i, flat);
-    int marked = -1, left = 0;
+    int marked = -1, left = 0, edged = 0;
     for (int i = 0; i <= n; i++) {
         /* A fighter's marked pieces go after the see-through scenery behind them: they fill in the depth too, and would keep it from being drawn. */
         if (i == n || (sorted[i].model->order >= 0x12 && !sorted[i].model->sky)) {
@@ -1477,6 +1529,10 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
                 sorted[far].at = -1; left--;
             }
             marked_turn = 0;
+        }
+        if (i == n || (sorted[i].model->order > 0x12 && !sorted[i].model->sky)) {       /* 0x12 has solid buildings too */
+            if (!edged) draw_edges(c, pass, sorted, i, lights, vp);
+            edged = 1;
         }
         if (i == n) break;
         if (sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) while (laid < shadows) { draw_shadow(c, pass, casters[laid], lights, shadow_maps[laid], vp); laid++; }
