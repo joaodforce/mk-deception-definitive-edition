@@ -34,6 +34,8 @@
 
 enum { PID = 0x5EE1, HERO_BONES = 16 };
 #define CARRIED 0.8f
+#define LOWER 0.5f
+enum { BARAKA = 1, GHOST = 17, REPTILE = 47 };
 extern MkFlippedBoneMap flipped_human_bones;
 #include "runtime/anim_api_ext.h"
 extern int mode_of_play;
@@ -121,7 +123,7 @@ static void turn_head(Standin* s) {
     if (!head || !head->transform_parent || (side == 0 && up == 0)) return;
     const Quat* p = &head->transform_parent->rotation_90;
     Quat back = {-p->x, -p->y, -p->z, p->w}, turn = {0, sinf(side / 2), 0, cosf(side / 2)}, there;
-    if (up != 0) { float l = -sinf(up / 2), h = s->small->ang.y + way; Quat nod = {cosf(h) * l, 0, -sinf(h) * l, cosf(up / 2)}, both; gxQuatMul(&both, &turn, &nod); turn = both; }
+    if (up != 0) { float l = -sinf(up / 2), h = way; Quat nod = {cosf(h) * l, 0, -sinf(h) * l, cosf(up / 2)}, both; gxQuatMul(&both, &turn, &nod); turn = both; }
     gxQuatMul(&there, &turn, &head->rotation_90);
     gxQuatMul(&head->rotation, &back, &there);
 }
@@ -137,6 +139,12 @@ static void follow(Standin* s) {
     MkObj *small = s->small, *full = s->full;
     Vec before = full->pos.value;
     copy_pose(small, full);
+    MkBone* head = full->bones[full_model_bones[10]];
+    if (s->who == REPTILE && head) {        /* the lizard's head is made looking up, the masked man's straight on */
+        float down = LOWER;
+        Quat nod = {sinf(down / 2), 0, 0, cosf(down / 2)}, was = head->rotation;
+        gxQuatMul(&head->rotation, &was, &nod);
+    }
     update_mkobj(as_mkhdr(&full->hdr));
     update_bone_hierarchy(&full->hdr);
     float up = lowest(small, feet, 2) - lowest(full, feet, 2);
@@ -302,7 +310,6 @@ static void take_off(Standin* s) {
     s->full = 0; s->full_life = 0; s->dressed = 0;
 }
 /* Liu Kang's ghost is far thinner in fights, where he only comes for a moment, than the small one who stands here to be found and talked to. */
-enum { BARAKA = 1, GHOST = 17 };
 typedef struct Thicker { float by; int count; const RwRaster* done[32]; } Thicker;
 static RpAtomic* thicker(RpAtomic* a, void* with) {       /* how thin he is is in his pictures, which are read anew each time he is put on */
     Thicker* k = with;
