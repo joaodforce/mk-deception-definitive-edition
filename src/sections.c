@@ -166,6 +166,20 @@ int fatality_load(int which, AnimScript** clips, int most, const unsigned int** 
     *camera = words;
     return head[2][2] / 16;
 }
+/* One of Shao Kahn's animations with the hammer, beside what is loaded for a fatality */
+int leg_beat_load(AnimScript** clip) {
+    extern const MkFileEntry shaokahn_file_table[];
+    static MkFileInfo info = {"shk_ham_anims.sec", shaokahn_file_table, MK_FILE_TYPE_SECTION};
+    enum { OVERHEAD = 32 };
+    const MkFileEntry* was = get_current_ssf_file();
+    unload_section_slot(FATALITY_SLOT);
+    load_ssf(shaokahn_file_table);
+    Section* s = add(FATALITY_SLOT, &info);
+    if (was) load_ssf(was);
+    if (s == 0 || s->count <= OVERHEAD) return 0;
+    *clip = (AnimScript*)(s->data + s->members[OVERHEAD].offset);
+    return 1;
+}
 static int outfit_right(int handle) {
     int n = outfit_section(handle);
     Slot* slot = get_slot(handle);

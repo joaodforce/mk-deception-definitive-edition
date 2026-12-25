@@ -4,14 +4,14 @@
 
 enum { SWARM = 40 };
 typedef struct Swarm { MkHdr hdr; MkObj* obj; unsigned int life; int side, left; Vec at; float far[SWARM], turn[SWARM], step[SWARM]; Cloud cloud; Flame flames[SWARM]; } Swarm;
-extern int mslSoundIsValid(unsigned int handle);
 static unsigned int buzz[2];                        /* which sound it is does not belong to the game's own data: the same tick may be played again */
 static float p_swarm(void) {
     Swarm* s = (Swarm*)pdata_of_proc(aproc); Vec to;
     if (MK_HDR_LIVE(s->obj, s->life) == 0) return -1;
     get_bone_world_pos(s->obj, 9, &to);
     if (s->left == 0) { s->left = 1; s->at = to; }
-    if (buzz[s->side] == 0 || !mslSoundIsValid(buzz[s->side])) buzz[s->side] = heard(OF_FIGHTS + 277, 3, 1);
+    if (s->side && g_game_info.plyr0.pdata && g_game_info.plyr0.pdata->character_id == DRAHMIN);        /* two of them: one sound for both, or it is twice as loud */
+    else if (buzz[s->side] == 0 || !mslSoundIsValid(buzz[s->side])) buzz[s->side] = heard(OF_FIGHTS + 277, 3, 1);
     Vec way = {to.x - s->at.x, 0, to.z - s->at.z}; float far = sqrtf(way.x * way.x + way.z * way.z), fast = far > 0.03f ? 0.03f : far;      /* they follow him slowly, and spread while he moves */
     if (far > 0) { s->at.x += way.x / far * along(fast); s->at.z += way.z / far * along(fast); }
     for (int i = 0; i < SWARM; i++) {
@@ -119,10 +119,9 @@ float kano_ball(void) {
 enum { RAY_DOTS = 120 };
 typedef struct Beam { MkHdr hdr; PlyrPdata* me; MkObj *obj, *his; AnimPdata* anim; unsigned int life, anim_life; int ticks, over; Vec to; Cloud cloud; Flame flames[RAY_DOTS]; } Beam;
 static unsigned int ray_sound[2];
-extern int mslSoundIsPlaying(unsigned int handle);
 static void ray_quiet(const PlyrPdata* me) {
     unsigned int* s = &ray_sound[me->plyr_num != 0];
-    if (*s && mslSoundIsPlaying(*s)) snd_stop(*s);
+    if (*s && mslSoundIsValid(*s)) snd_stop(*s);
     *s = 0;
 }
 static float p_beam(void) {

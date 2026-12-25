@@ -326,11 +326,13 @@ static void fans_throw(void) {
 }
 
 enum { WAVES = 10 };
-typedef struct Wind { MkHdr hdr; MkObj *obj, *wave[WAVES]; AnimPdata* anim; AnimScript* script; unsigned int life, anim_life, waves_life[WAVES], sound; Vec from, speed; float size[WAVES], next; int over; } Wind;
+typedef struct Wind { MkHdr hdr; MkObj *obj, *wave[WAVES]; AnimPdata* anim; AnimScript* script; unsigned int life, anim_life, waves_life[WAVES]; int side; Vec from, speed; float size[WAVES], next; int over; } Wind;
+static unsigned int wind_sound[2];                  /* it goes round until it is stopped; not among the game's own data, as the same tick may be played again */
+static float wind_ends(int side) { if (wind_sound[side] && mslSoundIsValid(wind_sound[side])) snd_stop(wind_sound[side]); wind_sound[side] = 0; return -1; }
 static float p_wind(void) {
     Wind* w = (Wind*)pdata_of_proc(aproc); int left = 0;
     AnimPdata* anim = MK_HDR_LIVE(w->anim, w->anim_life);
-    if (MK_HDR_LIVE(w->obj, w->life) == 0) return -1;
+    if (MK_HDR_LIVE(w->obj, w->life) == 0) return wind_ends(w->side);
     if (anim == 0 || (anim->script != w->script && anim->frame >= 12)) w->over = 1;
     w->next += game_speed;
     for (int i = 0; i < WAVES; i++) {
@@ -341,7 +343,7 @@ static float p_wind(void) {
         else { w->size[i] += along(0.02f); m->pos.value = plus(m->pos.value, (Vec){w->speed.x * game_speed, 0, w->speed.z * game_speed}); }
         m->scale = (Vec){w->size[i], w->size[i], w->size[i]}; left++;
     }
-    return left ? 1 : -1;
+    return left ? 1 : wind_ends(w->side);
 }
 static void wind(void) {
     Wind* w = 0; MkProc* p = _create_mkproc_generic_nostack(0xA044, 0x1C, p_wind, sizeof *w, &w);
@@ -357,7 +359,7 @@ static void wind(void) {
         else { w->size[i] = 1 + 0.16f * i; m->scale = (Vec){w->size[i], w->size[i], w->size[i]}; m->pos.value = (Vec){w->from.x + 8 * i * w->speed.x, w->from.y, w->from.z + 8 * i * w->speed.z}; }
         mk_insert(&m->hdr, &p->pdata_list_b);
     }
-    noise(262);
+    wind_ends(w->side = plyr_pdata->plyr_num != 0); wind_sound[w->side] = heard(OF_FIGHTS + 262, 3, 1);
 }
 static void wind_lifts(void) {
     plyr_pdata->collision_result = 0;
@@ -447,7 +449,7 @@ static float p_slide(void) {
         if (s->ticks < 30) for (int i = 0; i < 8; i++) { Flame* f = flame(&s->cold, around(at, 0.12f), 0.28f, 60); f->speed = around((Vec){0, 0, 0}, 0.012f); }
     }
     s->ticks++;
-    for (int i = 0; i < s->ice.count; i++) { Flame* f = &s->ice.flame[i]; float a = f->age; f->speed.y -= along(0.008f); f->size = 0.75f - 0.375f * a / 60; f->alpha = a < 24 ? 76 * (1 - a / 24) : 2; }
+    for (int i = 0; i < s->ice.count; i++) { Flame* f = &s->ice.flame[i]; float a = f->age; f->size = 0.75f - 0.375f * a / 60; f->alpha = a < 24 ? 76 * (1 - a / 24) : 2; }
     for (int i = 0; i < s->cold.count; i++) {
         Flame* f = &s->cold.flame[i]; float a = f->age; f->speed.y += along(0.0003f);
         f->size = a < 18 ? 0.28f : 0.28f * (61 - a) / 43; f->alpha = a < 18 ? 30 : a < 30 ? 30 * (30 - a) / 12 : 2;
@@ -459,7 +461,7 @@ static void slide_leaves_ice(void) {
     Slide* s = 0;
     if (_create_mkproc_generic_nostack(0xA046, 0x1F, p_slide, sizeof *s, &s) == 0 || s == 0) return;
     s->obj = plyr_obj; s->life = plyr_obj->hdr.instance; s->ticks = 0;
-    flames_start(&s->hdr, &s->ice, s->a, FROZEN_FLOOR, art_slot(), "DA_19", 0, 0, 1, 1, -2000);
+    flames_start(&s->hdr, &s->ice, s->a, FROZEN_FLOOR, art_slot(), "DA_19", 0, 0, 1, 1, -2000); cloud_flat(&s->ice);
     flames_start(&s->hdr, &s->cold, s->b, COLD, art_slot(), "DA_20", 0, 0, 1, 1, -2000);
 }
 float frost_slide(void) {
@@ -650,7 +652,7 @@ int deadly_moves(int n) {
         {KITANA, 27, fans_throw}, {KITANA, 28, wind_lifts}, {FROST, 3, slide_leaves_ice}, {FROST, 26, hill}, {FROST, 102, computer_slide}, {NITARA, 18, blood_ball}, {NITARA, 200 + 5, blood_ball}, {QUAN_CHI, 200 + 13, skull},
         {DRAHMIN, 16, swarm_ball}, {DRAHMIN, 109, quake}, {KANO, 103, computer_ball}, {KANO, 104, computer_ray},
         {MAVADO, 6, rope_out_l}, {MAVADO, 7, rope_out_r}, {MAVADO, 8, rope_in_l}, {MAVADO, 9, rope_in_r}, {MAVADO, 107, computer_switch}, {REPTILE, 11, reptile_roll}, {REPTILE, 19, reptile_spit},
-        {CYRAX, 200 + 6, bomb_far}, {CYRAX, 200 + 7, bomb_near}, {CYRAX, 45, door}, {CYRAX, 46, door}, {CYRAX, 105, computer_spin}, {CYRAX, 106, computer_saw}, {HSU_HAO, 21, hao_claps}, {HSU_HAO, 108, computer_stomp},
+        {CYRAX, 200 + 6, bomb_far}, {CYRAX, 200 + 7, bomb_near}, {CYRAX, 45, door}, {CYRAX, 46, door}, {CYRAX, 105, computer_spin}, {CYRAX, 106, computer_saw}, {HSU_HAO, 21, hao_claps}, {HSU_HAO, 5000, hao_flings}, {HSU_HAO, 108, computer_stomp},
         {DA_SCORPION, 2, summoned_hits}, {DA_SCORPION, 48, scorpion_says}, {DA_SCORPION, 110, computer_spear}, {DA_SCORPION, 200 + 8, flame_kick}, {DA_SCORPION, 4000 + 4, summoned_fire},
         {DA_SUBZERO, 34, propels}, {DA_SUBZERO, 111, computer_ice}, {DA_SUBZERO, 112, computer_shaker}, {DA_SUBZERO, 200 + 3, surfs}, {DA_SUBZERO, 3000 + 12, slides_on_ice},
         {DA_RAIDEN, 200 + 9, lit_touch}, {DA_RAIDEN, 200 + 10, bolt}, {DA_RAIDEN, 200 + 11, lit_self}, {DA_RAIDEN, 200 + 12, lit_throw},

@@ -66,7 +66,11 @@ enum { KENSHI = 12 };       /* in global_player_data */
 
 static int file_there = -1;
 int sight_there(void) {
-    if (file_there < 0) file_there = disc_file(sight_file.name) != 0;
+    if (file_there < 0) {
+        const DiscFile* f = disc_file(sight_file.name);
+        file_there = f != 0 && f->size >= 2000000;        /* smaller: from before tools/deadly_alliance.py kept all the pictures */
+        if (f && !file_there) fprintf(stderr, "run tools/deadly_alliance.py again for the minigames\n");
+    }
     return file_there;
 }
 static int read_table(void) {

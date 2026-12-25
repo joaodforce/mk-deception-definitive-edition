@@ -325,7 +325,6 @@ On a screen with room above white, HDR in Game Options, Video lets fire, sparks,
 - Only at the end does each dot get brighter, by that amount and by how bright it already is. So thin haze stays as it is, and the brightest dots approach the screen's limit without reaching it.
 - Added light alone left fire and weapon trails too modest, so flames, embers, lava, lightning and weapon trails shine several times stronger, Scorpion's flaming sword trail most of all. They are found by the names of their pictures (`glare_of` in `src/assets.c`).
 - The eyes of Scorpion, Sub-Zero, Smoke, Sindel, Tanya, Hotaru, Havik and Shao Kahn glow, in all of their costumes, Raiden's red in this game's outfits and blue-white in Deadly Alliance's, and Noob's as a shadow but not as a man. Only the part of the head's picture that the eyes are painted on does (`give_eyes`), so nothing shows from behind or on the rest of the head. Shao Kahn's mask has no eyes, only sockets, so light fills those. The hood of Havik's other outfit hides his eyes from most angles, so they light his face too. Without HDR all are as in the original.
-- **Dark Raiden, a trial.** In this game's outfits he also has the lightning Deadly Alliance puts about him, and it, his moves and his fatalities are red. The pictures are turned red as they are read (`turn_red` in `src/assets.c`) and blue tints as particles are drawn. All of it hangs on `outfit_dark_raiden` in `src/outfits.c`: when that returns 0, he is as before.
 - Videos stay as they are. With HDR off, or on a screen without room above white, nothing here applies.
 - It takes 1.2 to 1.5 ms more per picture at 1920x1080 on a GTX 960. 
 - SDL does not tell an Apple TV's HDR, and tvOS gives no usable brightness for the television. The port asks tvOS whether the television has HDR, and the setup asks the player to raise a square until it no longer stands out from the brightest white. The picture itself goes out the same way as on a Mac.
@@ -565,6 +564,7 @@ One button on the character select, square or X, changes the outfit of the fight
   - One exception: the chests of Sonya, Kitana, Frost, Nitara and Li Mei. Deadly Alliance hangs them much looser than Deception does its own fighters', most of all Nitara's, and they swing on after each move. Side by side that looked exaggerated. They now use the settings of Deception's Sindel, and Sonya's first outfit those of her second (`calm_chest`). Deception's own fighters are untouched: Mileena's movement was compared with the PS2 game tick by tick and is the same.
 - **Cloth on a body that comes apart.** Skirts and robes that hang from the hips go with the upper body, or an empty bell of cloth would stay behind. When a part comes off, its cloth keeps the folds it had. Deception's own outfits stiffen into their first shape there, as in the original.
 - **Effects.** The fire on Scorpion's skull, the lightning about Raiden with its crackle, and the mist behind Sub-Zero's arms are that game's.
+- **The dark Raiden's lightning is red.** In this game's outfits he also has the lightning that Deadly Alliance puts about him, and it, his moves and his fatalities are red; in Deadly Alliance's outfits it stays blue. The pictures are turned red as they are read (`turn_red` in `src/assets.c`) and blue tints as particles are drawn. All of it hangs on `outfit_dark_raiden` in `src/outfits.c`: when that returns 0, he is as on the disc.
 - **Faces** move as that game moves them, since each head has bones of its own for it. With Deception's movements the burning skull's jaw hung open.
 - **The same outfit twice:** the second player gets its other colours, as in both games.
 - **Remembered.** Each player's last choice for each fighter is kept in a small file beside the profiles, also after closing the game. It counts once the fighter is chosen. Online it is left out.
@@ -593,6 +593,15 @@ Fifteen fighters whom Deception does not let you choose come from the same disc:
 - **Victory poses, winner's name and shells.** All have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
 - **Their own fatality.** Each has the one from Deadly Alliance, with its buttons, animations, camera and sounds. It runs like the third fatality below and is their only one. Shang Tsung's beam and souls and the pieces on the floor are drawn by `src/deadly_fatal.c` with that game's pictures. The large pools of blood are several of Deception's side by side, which makes them a little brighter than there. The time after Shang Tsung's is longer, because the souls keep coming.
 - **No hara-kiri**, as in that game. The computer does not try one with them.
+- **Quan Chi's second fatality** is the Leg Beat he had in Mortal Kombat 4, which João asked for: towards, down, towards and the fourth button. It has no files of its own. The first half is Havik's, who tears off a leg too, and the blows are Shao Kahn's with the hammer; both are on every Deception disc. The leg is the opponent's own. He beats on until the picture goes dark, as there. `leg_beat` in `src/deadly_fatal.c`.
+- **Changed on purpose, for a fair fight.** These are not as in Deadly Alliance:
+  - While a weapon is in the opponent, a combo ends in the second style and does not lead back to the first, or it would never end.
+  - Onaga cannot be impaled.
+  - When Hsu Hao flings somebody who is stopped by a wall, he slides back by the distance the other one did not fly. Otherwise he could throw again at once, without end.
+  - Two Drahmins share one sound of flies.
+- **Drahmin's club** is on his right arm only, so he is never mirrored. Deception mirrors a fighter who changes sides, and then the bare arm struck.
+- **Their portraits** are cut so that each head is centered and as large as Deception's own. When Select turns one over, the new picture pushes the old one out in half a second, to the left for Deadly Alliance's and back to the right.
+- **The announcer** says the winner's name half a second after it is on the screen.
 
 #### Another fighter from Deadly Alliance, step by step
 
@@ -611,10 +620,10 @@ For polishing one by one later.
 - **Kung Lao:** nothing else known.
 - **Johnny Cage:** the brain he tears out always looks human. In Deadly Alliance it has its own colours for Reptile and Cyrax.
 - **Sonya:** the pool of blood at the end of her fatality is larger than there.
-- **Kitana:** the pieces when he bursts, and the blood before, are Deception's own.
+- **Kitana:** the pieces when he bursts, and the blood before, are Deception's own. The head sinks into the swollen body, which was not compared side by side with the original.
 - **Frost:** the ice on the ground reaches a little further to the sides than there, because Deception's fighters stand wider. The upper body in her fatality breaks into Deception's own pieces of ice.
 - **Nitara:** nothing else known.
-- **Quan Chi:** nothing else known.
+- **Quan Chi:** the Leg Beat uses Deception's camera, blows and blood. In Mortal Kombat 4 he walks up to the body; here the picture cuts to it.
 - **Drahmin:** the pieces and the burst of blood when the head goes are Deception's own.
 - **Kano:** the handfuls that he tears out are Deception's own pieces, and the blood that runs from them is Deception's too.
 - **Mavado:** the pieces that stick to the hooks on his boots in the fatality are Deception's own, and so is the blood.

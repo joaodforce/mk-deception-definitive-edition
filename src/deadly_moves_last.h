@@ -201,10 +201,10 @@ static void reptile_spit(void) {
 
 /* ---- Cyrax: bombs out of his chest, an arm with a saw, and a spin ---- */
 
-enum { ARM_OUT = 0x120F, ARM_BACK = 0x420F, DOOR = 0x3A, OPENS = 3, STAYS_OPEN, SHUTS, BLADE = 4 };
+enum { ARM_OUT = 0x120F, ARM_BACK = 0x420F, DOOR = 58, OPENS = 3, STAYS_OPEN, SHUTS, BLADE = 4 };
 typedef struct Chest { MkHdr hdr; MkObj* obj; unsigned int life; PlyrPdata* me; AnimPdata* anim; unsigned int anim_life; Quat shut[2]; int open, out; float size, spin; } Chest;
 static MkObj* arm_of(const PlyrPdata* me) { return MK_HDR_LIVE(me->aux_weapon_latch.obj, me->aux_weapon_latch.instance); }
-static MkBone* bone_of(MkObj* obj, int number) { for (int i = 0; i < (int)obj->bone_count; i++) if ((obj->bones[i]->tag & 0xFFFF) == (0x1000 | number)) return obj->bones[i]; return 0; }
+static MkBone* door_of(MkObj* obj, int which) { MkBone* b = DOOR + which < (int)obj->bone_count ? obj->bones[DOOR + which] : 0; return b && b->tag == 51 + which ? b : 0; }        /* outfits.c puts them there */
 static float p_chest(void) {                        /* what happens to the arm and the doors, whatever he does meanwhile */
     Chest* c = (Chest*)pdata_of_proc(aproc); MkObj* arm = arm_of(c->me);
     if (MK_HDR_LIVE(c->obj, c->life) == 0) return -1;
@@ -213,7 +213,7 @@ static float p_chest(void) {                        /* what happens to the arm a
     if (at_door || (c->me->state & 0xF000) == 0xD000) c->open = 1;
     else if (c->open) {                             /* something stopped him: they shut by themselves */
         if (c->open++ == 1) noise(222);
-        for (int i = 0; i < 2; i++) { MkBone* b = bone_of(c->obj, DOOR + i); if (b) interp_quat(&b->rotation_90, &b->rotation_90, &c->shut[i], c->open > 12 ? 1 : 0.25f); }
+        for (int i = 0; i < 2; i++) { MkBone* b = door_of(c->obj, i); if (b) interp_quat(&b->rotation_90, &b->rotation_90, &c->shut[i], c->open > 12 ? 1 : 0.25f); }
         if (c->open > 14) c->open = 0;
     }
     if (arm == 0) return 1;
@@ -245,7 +245,7 @@ static void chest(void) {
     if (_create_mkproc_generic_nostack(0xA051, 0x1D, p_chest, sizeof *c, &c) == 0 || c == 0) return;
     memset(&c->obj, 0, sizeof *c - offsetof(Chest, obj));
     c->obj = plyr_obj; c->life = plyr_obj->hdr.instance; c->me = plyr_pdata; c->anim = plyr_anim_pdata; c->anim_life = plyr_anim_pdata->hdr.instance; c->size = 0.001f;
-    for (int i = 0; i < 2; i++) { MkBone* b = bone_of(plyr_obj, DOOR + i); if (b) c->shut[i] = b->rotation_90; }
+    for (int i = 0; i < 2; i++) { MkBone* b = door_of(plyr_obj, i); if (b) c->shut[i] = b->rotation_90; }
     if (arm_of(plyr_pdata)) arm_of(plyr_pdata)->flags.hidden = 1;
     int slot = plyr_obj->oid == 0x1001 ? 0x3000A : 0x4000A; unsigned int book = get_artid_of_named_item_in_slot(slot, "LIGHTS", 0);        /* small lamps on his first outfit */
     AniTextureControl* lamps = book ? append_wiff_to_clump_material(slot, book, plyr_obj->clumps[0], "cyrax_anim_01") : 0;
@@ -457,6 +457,25 @@ static float p_clap(void) {
     cloud_fades(&c->flash, 15, 25);
     cloud_tick(&c->wind); cloud_tick(&c->flash); cloud_tick(&c->bits);
     return c->ticks < 50 || c->wind.count || c->bits.count ? 1 : -1;
+}
+/* His throw flings the opponent three metres off. A wall used to keep them within reach, and he could go on throwing for ever:
+   now whatever way they cannot go, he goes back himself, so that he ends as far away as anywhere else. */
+typedef struct Fling { MkHdr hdr; int side; MkObj *me, *him; unsigned int my_life, his_life; Vec was; float owed; int ticks; } Fling;
+static float p_fling(void) {
+    Fling* f = pdata_of_proc(aproc); MkObj *me = MK_HDR_LIVE(f->me, f->my_life), *him = MK_HDR_LIVE(f->him, f->his_life);
+    if (me == 0 || him == 0 || ++f->ticks > 120) return -1;
+    float x = him->pos.value.x - f->was.x, z = him->pos.value.z - f->was.z, far = g_game_info.players[!f->side].pdata->state == 0x605 ? along(0.05f) : 0, went = sqrtf(x * x + z * z);
+    f->was = him->pos.value;
+    if (f->ticks > 3 && went < far * 0.5f) f->owed += far - went;
+    float step = f->owed < along(0.1f) ? f->owed : along(0.1f), d;
+    x = me->pos.value.x - him->pos.value.x; z = me->pos.value.z - him->pos.value.z; d = sqrtf(x * x + z * z);
+    if (step > 0 && d > 0.01f) { me->pos.value.x += x / d * step; me->pos.value.z += z / d * step; f->owed -= step; }
+    return 1;
+}
+static void hao_flings(void) {
+    Fling* f = 0;
+    if (_create_mkproc_generic_nostack(0xA05E, 0x20, p_fling, sizeof *f, &f) == 0 || f == 0) return;
+    f->side = plyr_pdata->plyr_num; f->me = plyr_obj; f->my_life = plyr_obj->hdr.instance; f->him = him()->mirror_a; f->his_life = f->him->hdr.instance; f->was = f->him->pos.value; f->owed = 0; f->ticks = 0;
 }
 static void hao_claps(void) {
     Clap* c = 0;

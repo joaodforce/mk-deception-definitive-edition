@@ -41,6 +41,7 @@ void SDL_free(void* what);
 
 extern PlyrPdata* plyr_pdata;
 extern MkObj* plyr_obj;
+extern struct MkFlippedBoneMap flipped_human_bones;
 extern int limb_meat_chunk_list[];
 extern void hide_material(RpMaterial* material);
 extern void mks_cloth_bones_init_by_tbl(struct ClothInitEntry* table, int count), mks_mat_id_set_zbias(int id, float bias), mks_cb1_eq_cloth_bone(int id), mks_cb2_eq_cloth_bone(int id),
@@ -376,7 +377,7 @@ int outfit_section(int slot) {
 
 /* What the game knows about the fighter, with what is different in the outfit. */
 FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
-    static int tags[MONSTER + 1][60];
+    static int tags[MONSTER + 1][62];
     static const struct { const char *face, *other; } faces[MONSTER + 1] = {{"rd_bruise", "rd_bruise"}, {"rd_bruise", "rd_bruise"}, {"sc_face", "sc_face"}, {"alt_face", "alt_face"}, {"SZ_HEAD", "SZ_HEAD"},
         {"altSZ_face", "altSZ_face"}, {"lm_face", "APLM_face"}, {"lmface_256", "APALTLM_face"}, {"HI-FACE", "HI-FACE"}, {"blindALT_face", "blindALT_face"}, {"BRC_head", "APBRC_head"}, {"AltBRC_head", "APAltBRC_head"},
         {"jx_face", "jx_face"}, {"jx_face", "jx_face"}, {"ShangTsungTexture3", "ShangTsungTexture3AP"}, {"AltSTface", "APAltSTface"},
@@ -391,6 +392,7 @@ FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
     for (int i = 0; i <= 0x2D; i++) *t++ = 0x1000 + i;
     *t++ = 0x1036; *t++ = 0x1037;
     for (int i = 0; i < 10; i++) *t++ = deadly[n].face >> i & 1 ? i + 1 : -1;
+    if (deadly[n].fighter == CYRAX) { *t++ = 51; *t++ = 52; }       /* the two doors in his chest, which his animations count as bones 58 and 59 */
     *t++ = 0x2001; *t = 0;
     d->primary_bone_tags = tags[n];
     d->primary_face_texture = faces[n].face; d->palette_face_texture = faces[n].other;
@@ -580,6 +582,12 @@ void outfit_dress(void) {
             c->stiffness_squared *= 0.35f;
             if (n > 3) { to->x += 0.4f * z; to->z = 0.92f * z; }
         }
+    if (deadly[n].fighter == REPTILE) {      /* the bones of his face lie in another order than a person's: with a person's list his jaw went to a cheek whenever he stood the other way round */
+        static int turned[58]; static MkFlippedBoneMap map = {58, turned};
+        for (int i = 0; i < 58; i++) turned[i] = flipped_human_bones.bone_indices[i];
+        turned[48] = 49; turned[49] = 48; turned[50] = 50; turned[54] = 54; turned[55] = 56; turned[56] = 55; turned[57] = 57;
+        plyr_obj->flipped_bone_map = &map;
+    }
     if (deadly[n].fighter == RAIDEN) start_lightning(slot, 0);
     if (deadly[n].fighter == SUBZERO) start_mist(side, slot);
     if (n == 3) start_fire(side, slot);
