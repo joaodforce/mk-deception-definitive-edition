@@ -377,7 +377,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -397,6 +397,8 @@ These lines are not in the original:
 | Village Gate | On | [The way back to the village](#konquest) |
 | Playable Shujinko | On | [Shujinko's fighter model in Konquest](#konquest). Off is the original's small one |
 | Detailed People | On | [Rounder people who look at Shujinko](#konquest). Off is the original's |
+| Warm Lamps | On | [Lanterns, lamps and fires that give light](#konquest). Off is the original's |
+| Soft Picture | Off | [A picture as soft as a PS2 on a television](#konquest), in Konquest only |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -638,7 +640,6 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - For tests, `MKD_QUESTS=1` prints each page and `2` makes up a state for every quest. `MKD_STAND=x,z,angle` puts Shujinko somewhere, for instance in the way of who gives a quest.
 - **Playable Shujinko** (`src/standins.c`). The boy and the old man are drawn with the model they have in fights. The discs have no such model for his three ages in between; those get the rounder shapes below.
   - The small figure stays what the game moves, and is only not drawn. The full model takes over its joints each tick, and the turn of its head when he looks around, so walking, talking and story scenes are unchanged. Its clothes and hair move by themselves.
-  - Its mouth does not move in conversations, which the small model's does.
   - Meditating speeds up the game's clock. The clothes stay at normal speed then, or hair and robe would fly up.
 - **Detailed people** (`src/smooth.c`, `src/people.c`). Two things for everybody who walks about in Konquest, animals included.
   - Rounder shapes: each triangle becomes nine that follow a curve through the same corners (curved PN triangles), made when a figure is first drawn. Pictures, joints and corners stay. Corners at the same place share one direction, so no gaps open.
@@ -647,7 +648,17 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - People turn their heads to Shujinko within 4.5 m and let go beyond 6 m, as far as a neck goes. This is only in the picture; the game does not know of it. Story scenes keep their own movements.
   - On a Mac this showed no difference in speed in the village, and about 30 MB more memory. It is not measured on a phone or an Apple TV.
   - We left out real shadows for them: they already have the original's flat ones.
+  - Faces and clothes of the rounder people get a fine relief in the shader, made from their own painted pictures. It fades with distance and ends where a picture ends. It is weak on purpose: stronger, it made women, scarves and masks look wrinkled.
+  - The mouths of townspeople go over from one picture to the next in 5 ticks. On the disc some men's mouths lack the mark that says they are see-through, which showed a square around them, or a mouth through a mask; every picture named `kon_mouth…` now has it.
+  - Shujinko's fighter model speaks: his face takes the pose that belongs to the mouth picture the game gives the small model. He blinks while he is silent.
   - For tests, `MKD_HERO`, `MKD_PEOPLE_DETAIL` and `MKD_LOOK_AT` set to `0` or `1` turn each part off or on, and `2` switches it every 200 ticks. `MKD_SEE=turn,away,half height,height` points the camera at Shujinko, and with a fifth number at that one of the people around. `MKD_BESIDE=distance,degrees` puts him beside them. `MKD_SMOOTH_SAY=1` and `MKD_LOOK_SAY=1` print what happens. Heads turn only in ticks that are drawn.
+  - `MKD_PARADE=90` puts everybody in the realm before Shujinko, one after the other, `MKD_PARADE_ONE=name` only one, and `MKD_PARADE_TALK=1` lets him talk to them.
+- **Warm lamps** (`lantern_kinds` in `src/arena.c`, `lanterns()` in the shaders). On the discs, Earthrealm's lanterns, Edenia's street lamps, Chaosrealm's lit huts and all torches and fires are bright pictures that light nothing.
+  - Where a model carries one of these pictures, there is now a light, with a colour and a reach for each kind. Lanterns and lamps are lit at dusk and go out in the morning. Fires always burn and flicker a little.
+  - They light the scenery for each dot, because the ground is made of large triangles, and people for each corner. Each piece gets the six nearest to the camera that reach it.
+  - They cost 0.6 ms a frame in Earthrealm's village and 1.5 ms in Chaosrealm, which has the most, at 1920 by 1080 on a MacBook Air with other work going on. An Apple TV was not measured.
+  - For tests, `MKD_LANTERNS=0` turns them off, `MKD_HOUR=20` sets the clock, and `MKD_LAMPS=1` prints where they are. `MKD_STAND_AGAIN=900` puts Shujinko at the place of `MKD_STAND` once more after a scene of the story.
+- **Soft Picture.** The PS2 sent 448 lines, and a television mixed each with its neighbours. The setting does the same in the last step, so the texts get softer as well. `MKD_SOFT=1` turns it on for tests.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
 
 ### Saving

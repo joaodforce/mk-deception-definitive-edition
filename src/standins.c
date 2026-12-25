@@ -7,6 +7,8 @@
 #include "game/game_info.h"
 #include "game/konquest.h"
 #include "game/konquest_pdata.h"
+#include "game/konquest_npc.h"
+#include "runtime/image.h"
 #include "game/konquest_save.h"
 #include "game/plyr_globals.h"
 #include "game/settings.h"
@@ -45,6 +47,8 @@ static int said_so(const char* what) { extern int exec_tick_ctr; int v = atoi(ge
 static int wanted(void) { return getenv("MKD_HERO") ? said_so("MKD_HERO") : !(game_settings.extras & EXTRA_SMALL_HERO); }
 int native_detailed_people(void) { return getenv("MKD_PEOPLE_DETAIL") ? said_so("MKD_PEOPLE_DETAIL") : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
 int native_people_look(void) { return getenv("MKD_LOOK_AT") ? said_so("MKD_LOOK_AT") : !(game_settings.extras & EXTRA_PLAIN_PEOPLE); }
+int native_warm_lamps(void) { return getenv("MKD_LANTERNS") ? said_so("MKD_LANTERNS") : !(game_settings.extras & EXTRA_DARK_LAMPS); }
+int native_soft_picture(void) { return getenv("MKD_SOFT") ? said_so("MKD_SOFT") : (game_settings.extras & EXTRA_SOFT_PICTURE) != 0; }
 
 int native_replaced(const MkObj* small) {
     Standin* s = standin();
@@ -108,8 +112,61 @@ static void follow(Standin* s) {
     update_bone_hierarchy(&full->hdr);
 }
 
+#include "runtime/anim_transition.h"
+#include "runtime/mk_fileinfo.h"
+#include "runtime/section.h"
+float p_animate(void);
+/* His face moves too. The disc has poses of it for a blink and for the sounds of speech, which only his training used. In
+   Konquest the small one speaks by ten pictures of a mouth; the pose that looks like the picture he shows now is put on here. */
+enum { FACE_SLOT = 0x7E0070, REST = 0, BLINK = 1, POSES = 40 };
+static const signed char pose_of_picture[] = {6, 10, 9, 16, 11, 12, 15, 17, 18, 19};    /* closed, ah, ee, eh, oo, oo, f, s, m, ee */
+static AnimScript* moves[PLYR_ANI_COUNT + POSES]; static AnimPdata* face; static MkProc* face_proc; static unsigned int face_life;
+static int posed, blinks_in, blinking;
+static unsigned int chance = 1;     /* not the game's own: what it draws next must not depend on a face */
+static AnimPdata* his_face(void) { return MK_LIVE(face_proc, face_life) ? face : 0; }
+
+static void give_face(MkObj* full, struct FighterRuntimeData* data, PlyrInfo* wearer) {
+    int other = wearer->flags_14_bits.alternate_costume;
+    load_ssf(other ? global_player_data[wearer->player_index].alternate_model_files : global_player_data[wearer->player_index].model_files);     /* sections are looked for in the file read last */
+    MkFileInfo* f = find_section_by_name(other ? data->alternate_animation_section : data->animation_section);
+    face = 0; face_proc = 0; face_life = 0;
+    unload_section_slot(FACE_SLOT); memset(moves, 0, sizeof moves);
+    if (f) add_anim_section_async(FACE_SLOT, f, moves, 0, 0);
+    if (!moves[PLYR_ANI_COUNT + REST]) return;
+    face_proc = create_mkproc_face_anim(0x5002, p_animate, &face);
+    if (!face_proc) return;
+    face_life = face_proc->instance;
+    face->obj = full; face->obj_instance = full->hdr.instance;
+    set_anim_script(face, moves[PLYR_ANI_COUNT + REST], 3); face->step = 1; face->transition_step = 0.2f; face->hand_transition = 1;
+    posed = REST; blinks_in = 120; blinking = 0;
+}
+static void lose_face(void) {
+    if (his_face()) face_proc->vtbl->destroy(face_proc);
+    if (face) unload_section_slot(FACE_SLOT);
+    face = 0; face_proc = 0; face_life = 0;
+}
+static int shown_picture(void) {
+    struct KonquestNpc* npc = MK_HDR_LIVE(konquest_pdata->hero_grounding, konquest_pdata->grounding_instance);
+    AniTextureControl* a = npc && npc->animation ? MK_LIVE(npc->animation->texture_latch.atc, npc->animation->texture_latch.instance) : 0;
+    return a ? a->frame : 0;
+}
+static void move_face(void) {
+    AnimPdata* f = his_face();
+    if (!f) return;
+    int picture = shown_picture(), want = picture > 0 && picture < (int)sizeof pose_of_picture ? pose_of_picture[picture] : REST;
+    if (getenv("MKD_LIPS")) { extern int exec_tick_ctr; want = atoi(getenv("MKD_LIPS")); if (want < 0) want = pose_of_picture[exec_tick_ctr / -want % 10]; }     /* for tests */
+    if (blinking > 0) blinking--;
+    else if (--blinks_in <= 0) { chance = chance * 1103515245 + 12345; blinks_in = 130 + (chance >> 16) % 220; blinking = 7; }
+    if (blinking && want == REST) want = BLINK;         /* the eyes and the mouth are one pose, so he blinks between his words */
+    if (want == posed || !moves[PLYR_ANI_COUNT + want]) return;
+    transition_to_anim_script(f, moves[PLYR_ANI_COUNT + want], 3, want == BLINK || posed == BLINK ? 0.34f : 0.2f);
+    posed = want;
+    if (getenv("MKD_LIPS_SAY")) printf("face: picture %d, pose %d\n", picture, want);
+}
+
 static void take_off(Standin* s) {
     MkObj* full = MK_HDR_LIVE(s->full, s->full_life);
+    lose_face();
     if (full) full->hdr.typed_vtbl->destroy(&full->hdr);
     s->full = 0; s->full_life = 0; s->dressed = 0;
 }
@@ -146,6 +203,7 @@ static void put_on(Standin* s) {
         ClothBone* c = &full->cloth_bones[i];
         if (!c->flags_30_bits.use_ground_y) { c->flags_30_bits.use_ground_y = 1; c->ground_y = 0.03f; }
     }
+    give_face(full, data, wearer);
     s->dressed = 1;
 }
 
@@ -155,7 +213,7 @@ static float p_standin(void) {
     if (small == 0) { take_off(s); return -1; }
     if (!wanted() && s->full) take_off(s);
     if (wanted() && !MK_HDR_LIVE(s->full, s->full_life)) { take_off(s); put_on(s); }
-    if (s->full) { s->full->flags.hidden = small->flags.hidden; follow(s); }
+    if (s->full) { s->full->flags.hidden = small->flags.hidden; move_face(); follow(s); }
     return 1;
 }
 

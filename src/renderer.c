@@ -24,9 +24,9 @@ typedef struct VertexFrame {
     float half_right[4], half_up[4], ambient[4], point_at[2][4], point_color[2][4], eye[4];
 } VertexFrame;
 
-typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4]; } SceneryFrame;
+typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4], lantern[6][4], lantern_color[6][4]; } SceneryFrame;
 
-typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4]; } Surface;
+typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], face[4], lamp_at[2][4], lamp_shade[2][4]; } Surface;
 
 typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, *full, *full_pictures; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
 
@@ -701,6 +701,15 @@ static SceneLights* scene;      /* the glows are the same for everyone they reac
 static void place_glows(const SceneModel* model, float at[2][4], float color[2][4]) {
     memcpy(at, scene->point_at, sizeof scene->point_at); memcpy(color, scene->point_color, sizeof scene->point_color);
     if (!model->glowed_on) at[0][3] = at[1][3] = 0;
+    if (scene->lantern_count && !model->scenery && !model->flat_shadow) {       /* people in the light of the nearest street lanterns */
+        float far[2] = {1e9f, 1e9f}; int free_ones[2], n = 0, l[2] = {-1, -1};
+        for (int i = 0; i < 2; i++) if (at[i][3] == 0) free_ones[n++] = i;
+        for (int i = 0; n && i < scene->lantern_count; i++) {
+            float d = 0; for (int k = 0; k < 3; k++) d += (scene->lantern[i][k] - model->world[3][k]) * (scene->lantern[i][k] - model->world[3][k]);
+            if (d < far[0]) { far[1] = far[0]; l[1] = l[0]; far[0] = d; l[0] = i; } else if (d < far[1]) { far[1] = d; l[1] = i; }
+        }
+        for (int i = 0; i < n; i++) if (l[i] >= 0 && far[i] < 150) { memcpy(at[free_ones[i]], scene->lantern[l[i]], 16); for (int k = 0; k < 3; k++) color[free_ones[i]][k] = scene->lantern_color[l[i]][k] * 0.55f; }
+    }
 }
 
 /* SpecularMaterialCalcMatrix: a highlight sits halfway between lamp and camera; a camera facing the light is folded back */
@@ -792,10 +801,16 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         if (hdr) glare(pass, 0);
         SDL_PushGPUVertexUniformData(c, 1, &s, sizeof s);
         s.mirrors[2] = !marked_turn ? 0 : j < pieces ? -1 : 1;      /* here: which side to draw */
+        memset(s.face, 0, sizeof s.face); memcpy(s.lamp_at, frame.light_dir, sizeof s.lamp_at); memcpy(s.lamp_shade, frame.light_color, sizeof s.lamp_shade); s.lamp_at[0][3] = 0;
+        if (model->mesh->parts) {      /* Konquest's people, in their rounder shapes */
+            static float deep = -1; if (deep < 0) deep = getenv("MKD_RELIEF") ? atof(getenv("MKD_RELIEF")) : 0.0065f;
+            if (m->still > 0) s.lamp_at[0][3] = m->still;
+            s.face[0] = deep; s.face[1] = 0.0003f; s.face[2] = 0.12f; s.face[3] = m->boost;
+        }
         SDL_PushGPUFragmentUniformData(c, 0, &s, sizeof s);
-        int mirror = shared_texture(m->mirror, m->mirror_width, m->mirror_height, 0x3300);      /* first: it can move the list */
+        int mirror = s.lamp_at[0][3] > 0 ? shared_texture(m->before, m->before_width, m->before_height, m->sampling) : shared_texture(m->mirror, m->mirror_width, m->mirror_height, 0x3300);      /* first: it can move the list */
         SDL_GPUTextureSamplerBinding t[2] = {{pick(b->textures[sub->material]), model->order >= 0x12 ? sampler_for(m->sampling) : sampler},
-                                             {known[mirror].texture, mirror_sampler}};
+                                             {s.lamp_at[0][3] > 0 ? pick(mirror) : known[mirror].texture, s.lamp_at[0][3] > 0 ? sampler : mirror_sampler}};
         /* marked pieces come last and let what is behind them through, by their picture's alpha */
         if (m->blended && !through && !glows && model->order < 0x12) { through = 1; SDL_BindGPUGraphicsPipeline(pass, clear_pipelines[hdr][1][1]); }
         SDL_BindGPUFragmentSamplers(pass, 0, t, 2);
@@ -921,6 +936,30 @@ static int ps2_draws(const NativeMesh* mesh, unsigned first, const float world[4
     return 1;
 }
 
+/* The lanterns that reach this piece, the nearest to the eye first. Far away they fade, so that none goes out at once when a nearer one takes its place. */
+static int near_lanterns(const SceneLights* lights, NativeMesh* mesh, const float world[4][4], float out[6][4], float color[6][4]) {
+    float at[3], low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f}, far[6]; int n = 0;
+    if (lights->lantern_count == 0) return 0;
+    if (mesh->size == 0) {
+        for (unsigned i = 0; i < mesh->vertex_count; i++) for (int k = 0; k < 3; k++) { low[k] = fminf(low[k], mesh->vertices[i].pos[k]); high[k] = fmaxf(high[k], mesh->vertices[i].pos[k]); }
+        for (int k = 0; k < 3; k++) { mesh->middle[k] = (low[k] + high[k]) / 2; mesh->size += (high[k] - low[k]) * (high[k] - low[k]) / 4; }
+        mesh->size = sqrtf(mesh->size) + 0.01f;
+    }
+    float big = sqrtf(fmaxf(world[0][0] * world[0][0] + world[0][1] * world[0][1] + world[0][2] * world[0][2], fmaxf(world[1][0] * world[1][0] + world[1][1] * world[1][1] + world[1][2] * world[1][2], world[2][0] * world[2][0] + world[2][1] * world[2][1] + world[2][2] * world[2][2])));
+    for (int k = 0; k < 3; k++) at[k] = world[0][k] * mesh->middle[0] + world[1][k] * mesh->middle[1] + world[2][k] * mesh->middle[2] + world[3][k];
+    float away = 0; for (int k = 0; k < 3; k++) away += (at[k] - lights->eye_from[k]) * (at[k] - lights->eye_from[k]);
+    if (away > (85 + mesh->size * big) * (85 + mesh->size * big)) return 0;
+    for (int i = 0; i < lights->lantern_count; i++) {
+        const float* l = lights->lantern[i]; float d = 0, e = 0, reach = l[3] + mesh->size * big;
+        for (int k = 0; k < 3; k++) { d += (l[k] - at[k]) * (l[k] - at[k]); e += (l[k] - lights->eye_from[k]) * (l[k] - lights->eye_from[k]); }
+        if (d > reach * reach || e > 70 * 70) continue;
+        int to = n < 6 ? n++ : 6;
+        while (to > 0 && far[to - 1] > e) { if (to < 6) { far[to] = far[to - 1]; memcpy(out[to], out[to - 1], 16); memcpy(color[to], color[to - 1], 16); } to--; }
+        if (to < 6) { far[to] = e; memcpy(out[to], l, 16); memcpy(color[to], lights->lantern_color[i], 16); out[to][3] = l[3] * fminf(1, (70 - sqrtf(e)) / 20); }
+    }
+    return n;
+}
+
 static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, SceneModel* model, SceneLights* lights, const float vp[4][4]) {
     SceneryFrame frame;
     ModelBuffers* b = model->mesh->gpu;
@@ -940,12 +979,15 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         memcpy(frame.lamp_dir, lights->scenery_dir[0], 16); memcpy(frame.lamp_color, lights->scenery_color[0], 16);
         memcpy(frame.lamp2_dir, lights->scenery_dir[1], 16); memcpy(frame.lamp2_color, lights->scenery_color[1], 16);
     }
+    memset(frame.lantern, 0, sizeof frame.lantern);
+    if (!model->sky && !model->painted) near_lanterns(lights, model->mesh, model->world, frame.lantern, frame.lantern_color);      /* of copies, each asks for itself below */
     static const float none[4]; float lamps[2][4], points[2][4];
     memcpy(points, frame.point_color, sizeof points);
     memcpy(lamps[0], frame.lamp_color, 16); memcpy(lamps[1], frame.lamp2_color, 16);
     aim_highlight(lights->eye_at, lights->scenery_shine_dir, frame.half_right, frame.half_up);
     bind_mesh(pass, b);
     int usual = (model->blend_from == 0 || model->blend_from == 5) && (model->blend_to == 0 || model->blend_to == 6) && !(model->opening[3] > 0);
+    enum { KEPT = 512 }; static struct { float at[6][4], color[6][4]; } kept[KEPT]; int kept_all = 0;     /* the lamps of each copy, for its other pictures */
     int solid = -1;
     for (int i = 0; i < model->mesh->sub_count; i++) {
         NativeSubMesh* sub = &model->mesh->subs[i];
@@ -965,13 +1007,26 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         int hides = usual && !m->full_at_255 && m->color[3] == 1 && b->full[i] && b->full_pictures[sub->material];
         if (hides != solid) SDL_BindGPUGraphicsPipeline(pass, scenery_pipeline(model, solid = hides));
         if (hdr) glare(pass, m->glare);
+        frame.lantern_color[0][3] = m->burns;
         SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
         SDL_GPUTextureSamplerBinding t[2] = {{pick(b->textures[sub->material]), sampler_for(m->sampling)},
                                              {pick(b->shadows[sub->material]), sampler_for(m->shadow_sampling)}};
         SDL_BindGPUFragmentSamplers(pass, 0, t, 2);
         for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) {
-            if (model->copy_count) memcpy(frame.world, model->copies[k], sizeof frame.world);
-            SDL_PushGPUVertexUniformData(c, 0, &frame, sizeof frame);
+            if (model->copy_count) {
+                float was_at[6][4]; memcpy(was_at, frame.lantern, sizeof was_at);
+                memcpy(frame.world, model->copies[k], sizeof frame.world);
+                if (lights->lantern_count && !model->sky) {
+                    if (k < KEPT && kept_all) { memcpy(frame.lantern, kept[k].at, sizeof frame.lantern); memcpy(frame.lantern_color, kept[k].color, sizeof frame.lantern_color); }
+                    else {
+                        memset(frame.lantern, 0, sizeof frame.lantern); near_lanterns(lights, model->mesh, frame.world, frame.lantern, frame.lantern_color);
+                        if (k < KEPT) { memcpy(kept[k].at, frame.lantern, sizeof frame.lantern); memcpy(kept[k].color, frame.lantern_color, sizeof frame.lantern_color); }
+                    }
+                    frame.lantern_color[0][3] = m->burns;
+                    if (memcmp(was_at, frame.lantern, sizeof was_at)) SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
+                }
+            }
+            SDL_PushGPUVertexUniformData(c, 0, &frame, offsetof(SceneryFrame, lantern));     /* the lamps are for the dots alone */
             if (m->unlit != 1) { SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0); continue; }
             for (unsigned from = 0, at = 0; at <= sub->index_count; at += 3) {
                 if (at < sub->index_count && ps2_draws(model->mesh, sub->first_index + at, frame.world, vp)) continue;
@@ -979,6 +1034,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
                 from = at + 3;
             }
         }
+        kept_all = 1;
     }
 }
 
@@ -1334,7 +1390,7 @@ static SDL_GPUTexture* tube_glow(SDL_GPUCommandBuffer* c, SDL_GPUSampler* edge, 
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(c, &to, 1, 0);
         SDL_BindGPUGraphicsPipeline(pass, pipelines[i]);
         SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
-        if (i == 0) SDL_PushGPUFragmentUniformData(c, 0, how, 16 * sizeof *how);
+        if (i == 0) SDL_PushGPUFragmentUniformData(c, 0, how, 20 * sizeof *how);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL_EndGPURenderPass(pass);
         if (i == 0) SDL_GenerateMipmapsForGPUTexture(c, small[0]);
@@ -1342,6 +1398,7 @@ static SDL_GPUTexture* tube_glow(SDL_GPUCommandBuffer* c, SDL_GPUSampler* edge, 
     return small[1];
 }
 
+static int soft_picture;        /* Konquest's setting */
 /* Puts the picture on a screen or into a file, as large as fits. */
 static void finish(SDL_GPUCommandBuffer* c, SDL_GPUTexture* to, SDL_GPUTextureFormat format, Uint32 w, Uint32 h, int bright) {
     static SDL_GPUGraphicsPipeline* made[4];
@@ -1366,8 +1423,9 @@ static void finish(SDL_GPUCommandBuffer* c, SDL_GPUTexture* to, SDL_GPUTextureFo
     float k = SDL_min((float)w / width, (float)h / height);
     SDL_GPUViewport view = {(w - width * k) / 2, (h - height * k) / 2, width * k, height * k, 0, 1};
     if (view.w > w * 0.995f && view.h > h * 0.995f) { view.x = view.y = 0; view.w = w; view.h = h; }      /* no line at an edge from rounding */
-    float how[16] = {level[0], level[1], level[2], level[3], film_on || !bright ? 0 : hdr_strength, screen_room, window ? SDL_GetFloatProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1) : 1, bright && format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-        view.x + view.w * 0.5f, view.y + view.h * 0.48f, view.h * 0.15f, square, tube[0], tube[1], bright ? 0 : SCREEN_POWER, tube[3]};
+    float how[20] = {level[0], level[1], level[2], level[3], film_on || !bright ? 0 : hdr_strength, screen_room, window ? SDL_GetFloatProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1) : 1, bright && format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+        view.x + view.w * 0.5f, view.y + view.h * 0.48f, view.h * 0.15f, square, tube[0], tube[1], bright ? 0 : SCREEN_POWER, tube[3],
+        soft_picture ? 0.75f / 448 * height / width : 0, soft_picture ? 0.75f / 448 : 0, soft_picture && !film_on ? 0.8f : 0, 0};
     SDL_GPUTexture* glow = tube[3] > 0 ? tube_glow(c, edge, how) : 0;
     if (glow == 0) how[3] = how[15] = 0;
     SDL_GPUTextureSamplerBinding t[2] = {{resolved, edge}, {glow ? glow : resolved, edge}};
@@ -1495,6 +1553,7 @@ void renderer_draw(SceneModel** models, int count, SceneLights* lights, const fl
         dark = *lights; memset(dark.back, 0, sizeof dark.back); lights = &dark;
         count = 0; for (int i = 0; i < 3; i++) sprites_clear(i);
     }
+    soft_picture = lights && lights->soft;
     if (!(film_on = draw_film(c))) draw_scene(c, models, count, lights, vp);
     draw_notice(c);
     if (window) {

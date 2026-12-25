@@ -395,15 +395,49 @@ void tour_spots(void) {
 /* MKD_VISIT=ticks: to each of the realm's waypoints in turn, from further off, then before it, where it is woken. */
 #include "waypoints.h"
 static int only(int i) { char n[8]; snprintf(n, sizeof n, ",%d,", i); return strstr(getenv("MKD_ONLY"), n) != 0; }
-/* MKD_STAND=x,z,angle: puts him there once he may walk after tick 600 */
+/* MKD_STAND=x,z,angle: puts him there once he may walk after tick 600 (or MKD_STAND_AT) */
 static void stand(void) {
     static OUTLIVES int stood; float x, z, angle; const char* at = getenv("MKD_STAND");
-    if (stood || !at || exec_tick_ctr < 600 || mode_of_play != 7 || !konquest_pdata || !konquest_hero() || get_konquest_game_mode() || g_game_info.flag_bits.controllers_disabled) return;
-    stood = 1;
+    if (stood == 1 && getenv("MKD_STAND_AGAIN") && exec_tick_ctr >= atoi(getenv("MKD_STAND_AGAIN")) && !g_game_info.flag_bits.controllers_disabled) stood = -1;      /* after a scene that moved him */
+    if (stood > 0 || !at || exec_tick_ctr < (getenv("MKD_STAND_AT") ? atoi(getenv("MKD_STAND_AT")) : 600) || mode_of_play != 7 || !konquest_pdata || !konquest_hero() || get_konquest_game_mode() || g_game_info.flag_bits.controllers_disabled) return;
+    stood = stood < 0 ? 2 : 1;
     if (sscanf(at, "%f,%f,%f", &x, &z, &angle) == 3) set_monk_position(x, konquest_hero()->pos.value.y, z, angle);
 }
+/* MKD_PARADE=ticks: before one inhabitant of the realm after another, for a picture of every head (with --every the same number). */
+MkObj* parade_of; unsigned long long parade_look;
+static void parade(void) {
+    static int at = -1; int each = atoi(getenv("MKD_PARADE")), n = 0;
+    static KonquestNpc* who; static int first = -1;
+    if (mode_of_play != 7 || !konquest_pdata) return;
+    MkPtr** lists[] = {&konquest_pdata->temporary_triggers, &konquest_pdata->triggers};      /* no story on the way */
+    for (int i = 0; i < 2; i++) for (MkPtr* p = *lists[i]; p; p = p->next) if (p->instance == p->hdr->instance) { struct KonquestTriggerStruct* t = (struct KonquestTriggerStruct*)p->hdr; if (t->owned_data) { t->owned_data->radius = 0; t->owned_data->position.x = 9999; } }
+    if (exec_tick_ctr < 600 || mode_of_play != 7 || !konquest_pdata || !konquest_hero()) return;
+    if (first < 0) { if (exec_tick_ctr % (each < 70 ? each : 70) != 12 || g_game_info.flag_bits.controllers_disabled) return; first = exec_tick_ctr; }
+    int t = (exec_tick_ctr - first) % each;
+    if (t == 0) {
+        at++; who = 0; parade_of = 0;
+        const char* one = getenv("MKD_PARADE_ONE"); static int listed;
+        for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) if (p->instance == p->hdr->instance) {
+            KonquestNpc* k = (KonquestNpc*)p->hdr; int own = k->data->events[7].script_function == 1;
+            if (k == MK_HDR_LIVE(konquest_pdata->hero_grounding, konquest_pdata->grounding_instance)) continue;
+            if (!listed) printf("lives here: %s %s %d\n", k->name, (char*)AT(k->data->model_name), own);
+            if (one ? !strcmp(k->name, one) && n++ == at : !own && n++ == at + (getenv("MKD_PARADE_FROM") ? atoi(getenv("MKD_PARADE_FROM")) : 0)) who = k;
+        }
+        listed = 1;
+        if (!who) { printf("parade over: %d\n", at); fflush(stdout); exit(0); }
+    }
+    MkObj* hero = konquest_hero(); float a = getenv("MKD_PARADE_AT") ? atof(getenv("MKD_PARADE_AT")) : hero->ang.y; float off = getenv("MKD_PARADE_TALK") ? 1.2f : 3; Vec v = {hero->pos.value.x + off * sinf(hero->ang.y), hero->ground_colls_y, hero->pos.value.z + off * cosf(hero->ang.y)};
+    extern MkObj* konquest_bring(KonquestNpc*, Vec*, float);
+    if (getenv("MKD_PARADE_TALK") && t > 40) return;
+    if (who) parade_of = konquest_bring(t < 16 ? 0 : who, &v, a);
+    if (t == each - 14) printf("parade %d %s %p look %llx\n", at, who ? who->name : "-", (void*)parade_of, parade_look);
+    parade_look = 0;
+}
+float konquest_hour(void) { return konquest_pdata ? konquest_pdata->time_of_day : 12; }
 void tour_visit(void) {
+    static OUTLIVES int set; if (getenv("MKD_HOUR") && !set && mode_of_play == 7 && konquest_pdata && exec_tick_ctr >= 500) { set = 1; konquest_pdata->time_of_day = atof(getenv("MKD_HOUR")); }     /* for tests */
     stand();
+    if (getenv("MKD_PARADE")) { parade(); return; }
     if (!getenv("MKD_VISIT")) return;
     static int at, t, settled; float near = getenv("MKD_NEAR") ? atof(getenv("MKD_NEAR")) : 2.8f; int all = atoi(getenv("MKD_VISIT"));
     if (exec_tick_ctr < 600 && !settled) return;
@@ -448,9 +482,10 @@ MkObj* konquest_person(int n);
 int tour_see(float eye[4][4], float* half) {
     float turn = 0, away = 6, h = 1.2f, up = 1; int who = -1;
     const char* w = getenv("MKD_SEE");
-    if (!w || mode_of_play != 7 || !konquest_pdata) return 0;
+    if (!w || mode_of_play != 7 || !konquest_pdata || getenv("MKD_PARADE") && !parade_of || getenv("MKD_SEE_FROM") && exec_tick_ctr < atoi(getenv("MKD_SEE_FROM"))) return 0;
     sscanf(w, "%f,%f,%f,%f,%d", &turn, &away, &h, &up, &who);
     MkObj* o = who < 0 ? konquest_hero() : konquest_person(who);
+    if (parade_of && (!getenv("MKD_PARADE_TALK") || getenv("MKD_SEE_THEM"))) o = parade_of;
     static MkObj* beside; float far, round;       /* MKD_BESIDE=how far,degrees: puts Shujinko there, seen from who is looked at, and stays with that person */
     if (beside && beside->hdr.instance) o = beside;
     if (!o) return 0;
@@ -461,6 +496,7 @@ int tour_see(float eye[4][4], float* half) {
     float a = o->ang.y + turn * 0.0174533f, f[3] = {-sinf(a), 0, -cosf(a)}, r[3] = {f[2], 0, -f[0]};
     memcpy(eye[0], r, 12); eye[1][0] = 0; eye[1][1] = 1; eye[1][2] = 0; memcpy(eye[2], f, 12);
     eye[3][0] = o->pos.value.x - f[0] * away; eye[3][1] = o->pos.value.y + up; eye[3][2] = o->pos.value.z - f[2] * away;
+    if (getenv("MKD_PARADE") && o->bones && o->bone_count > 10 && o->bones[10]) { Vec v; get_bone_world_pos(o, 10, &v); eye[3][0] = v.x - f[0] * away; eye[3][1] = v.y + up; eye[3][2] = v.z - f[2] * away; }
     *half = h / away;
     return 1;
 }

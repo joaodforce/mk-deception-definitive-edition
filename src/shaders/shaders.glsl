@@ -47,7 +47,7 @@ layout(set = 1, binding = 0)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color; } f;
+uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_color[6]; } f;
 #endif
 
 #if defined(skin_vertex) || defined(scenery_vertex)
@@ -72,7 +72,7 @@ layout(set = 1, binding = 1)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform Surface { vec4 color, ambient, shine, mirrors, eyes, gaze, glare, slide, around; } s;       // glare: added light's strength, its colour's, how the eyes are painted, see give_eyes in assets.c; how high the head begins
+uniform Surface { vec4 color, ambient, shine, mirrors, eyes, gaze, glare, slide, around, face, lamp_at[2], lamp_shade[2]; } s;       // glare: added light's strength, its colour's, how the eyes are painted, see give_eyes in assets.c; how high the head begins
 #endif
 
 #ifdef skin_vertex
@@ -80,6 +80,8 @@ layout(location = 0) out vec2 uv;
 layout(location = 1) out vec3 lighting;
 layout(location = 2) out vec2 spot;
 layout(location = 3) out float facing;
+layout(location = 4) out vec3 way;
+layout(location = 5) out vec3 place;
 void main() {
     mat4 m = bone(v_bone.x) * v_weight.x + bone(v_bone.y) * v_weight.y + bone(v_bone.z) * v_weight.z;
     vec4 p = f.world * (m * vec4(v_pos, 1));
@@ -91,6 +93,7 @@ void main() {
     gl_Position = f.vp * p; gl_Position.z += s.mirrors.w * mix(1.0, 0.15, smoothstep(s.glare.w - 0.06, s.glare.w + 0.02, v_pos.y)) * gl_Position.w;
     uv = v_uv + s.slide.xy; lighting = min(lit * s.mirrors.z, vec3(1)) * s.color.rgb;
     spot = vec2(dot(n, f.half_right.xyz), dot(n, f.half_up.xyz)); facing = dot(n, f.eye.xyz - p.xyz);
+    way = n; place = p.xyz;
 }
 #endif
 
@@ -101,7 +104,33 @@ layout(location = 0) in vec2 uv;
 layout(location = 1) in vec3 lighting;
 layout(location = 2) in vec2 spot;
 layout(location = 3) in float facing;
+layout(location = 4) in vec3 way;
+layout(location = 5) in vec3 place;
 layout(location = 0) out vec4 result;
+// Konquest's people have small pictures, half a face each, on round heads. What is painted there gets a relief for the lamps to fall on, and skin a fine
+// grain; both only from near enough. face: how deep, how rough, how speckled
+float grey(vec2 at, float level) { return dot(textureLod(base, at, level).rgb, vec3(0.3, 0.6, 0.1)); }
+float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float noise(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(chance(i), chance(i + vec2(1, 0)), f.x), mix(chance(i + vec2(0, 1)), chance(i + vec2(1, 1)), f.x), f.y); }
+vec3 worked(vec3 lit, inout vec3 paint) {
+    vec2 size = vec2(textureSize(base, 0)), one = 1.0 / size, ux = dFdx(uv), uy = dFdy(uv);
+    vec3 n = normalize(way), dx = dFdx(place), dy = dFdy(place), a = cross(dy, n), b = cross(n, dx);
+    float det = dot(dx, a), dots = max(length(ux * size), length(uy * size)), close = 1.0 - smoothstep(0.8, 2.0, dots);     // dots of the picture to one of the screen
+    if (abs(det) < 1e-12 || close <= 0.0) return lit;
+    vec3 gu = (ux.x * a + uy.x * b) / det, gv = (ux.y * a + uy.y * b) / det;
+    // the other half is a mirror image, so nothing slopes where they meet, and the picture must not be read across its edge
+    vec2 tile = floor(uv), low = tile + one, high = tile + 1.0 - one, l = clamp(uv - one, low, high), h = clamp(uv + one, low, high), c = clamp(uv, low, high);
+    vec2 edge = smoothstep(vec2(0.5), vec2(4.0), min(uv - tile, tile + 1.0 - uv) * size);
+    const float level = 1.0;      // a little blurred: the pictures are packed in blocks, and those are no wrinkles
+    vec3 slope = (grey(vec2(h.x, c.y), level) - grey(vec2(l.x, c.y), level)) * 0.5 * size.x * edge.x * gu + (grey(vec2(c.x, h.y), level) - grey(vec2(c.x, l.y), level)) * 0.5 * size.y * edge.y * gv;
+    slope *= s.face.x; slope /= 1.0 + 0.9 * length(slope);       // a white badge on black cloth is not a cliff
+    float fine = 1.0 - smoothstep(0.04, 0.15, dots), g = 0.5;
+    if (fine > 0.0) { vec2 q = uv * size * 5.0; g = noise(q) * 0.6 + noise(q * 2.3) * 0.4; slope += s.face.y * fine * (dFdx(g) * a + dFdy(g) * b) / det; }
+    vec3 t = normalize(n - close * slope), more = vec3((t.y - n.y) * 0.12);
+    for (int i = 0; i < 2; i++) more += (max(0.0, -dot(t, s.lamp_at[i].xyz)) - max(0.0, -dot(n, s.lamp_at[i].xyz))) * s.lamp_shade[i].rgb;
+    paint *= 1.0 + s.face.z * fine * (g - 0.5);
+    return clamp(lit + more * s.face.w * s.color.rgb, lit * 0.35, max(vec3(1), lit));
+}
 // a round spot, or a picture spread over all directions. The picture is always laid out as if 128 wide; the weapons' is
 // 32, so most directions get its dark edge.
 vec3 highlight(vec2 at) {
@@ -112,7 +141,8 @@ vec3 highlight(vec2 at) {
 #ifdef skin_fragment
 void main() {
     vec4 t = texture(base, uv);
-    vec3 bright = highlight(spot);
+    vec3 bright = highlight(spot), lighting = lighting;
+    if (s.face.x > 0.0) lighting = worked(lighting, t.rgb);
     if (s.mirrors.y > 0) result = vec4(mix(t.rgb * lighting, bright, s.shine.x), 1);
     else if (s.glare.y > 0) result = vec4(min(t.rgb * lighting, vec3(1)) * t.a, 1);      // weapon trails: added by as much as the picture's alpha says
     else result = vec4(t.rgb * lighting + min(s.shine.rgb * bright, vec3(1)) * t.a, 1);
@@ -146,7 +176,9 @@ void main() {
 void main() {
     if (s.mirrors.z != 0 && (facing > 0) != (s.mirrors.z > 0)) discard;
     vec4 t = texture(base, uv);
-    vec3 bright = highlight(spot);
+    if (s.lamp_at[0].w > 0.0) t = mix(t, texture(mirror, uv), s.lamp_at[0].w);       // a mouth on its way from one picture to the next
+    vec3 bright = highlight(spot), lighting = lighting;
+    if (s.face.x > 0.0) lighting = worked(lighting, t.rgb);
     float through = s.glare.y < 0.0 ? s.color.a : t.a * s.color.a;       // a solid fighter who fades: the picture's alpha only says where he shines
     if (through <= 0.0) discard;
     result = vec4(t.rgb * lighting + min(s.shine.rgb * bright, vec3(1)) * t.a, through);
@@ -195,8 +227,22 @@ layout(location = 3) in float clear;
 layout(location = 4) in vec2 spot;
 layout(location = 5) in vec3 at;
 layout(location = 0) out vec4 result;
+// the street lanterns of Konquest, dot by dot because the ground is made of large triangles
+vec3 lanterns() {
+    vec3 sum = vec3(0), n = cross(dFdy(at), dFdx(at));
+    if (f.lantern[0].w <= 0 || f.lantern_color[0].w > 0) return sum;
+    n *= inversesqrt(max(dot(n, n), 1e-20));
+    for (int i = 0; i < 6 && f.lantern[i].w > 0; i++) {
+        vec3 to = f.lantern[i].xyz - at; float d = dot(to, to), reach = f.lantern[i].w;
+        if (d >= reach * reach) continue;
+        d = sqrt(d); float far = 1.0 - d / reach;
+        float body = 1.0 - smoothstep(0.35, 0.8, d);      // the lantern itself glows from within
+        sum += f.lantern_color[i].rgb * far * far * mix(0.25 + 0.75 * max(0.0, dot(n, to) / max(d, 1e-3)), 1.6, body);
+    }
+    return sum;
+}
 void main() {
-    vec4 t = texture(base, uv), over = texture(shadow, uv2), c = t * color;
+    vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + lanterns(), vec3(1.6)), color.a), c = t * tint;
 #ifdef scenery_fragment
     if (c.a <= f.second.y) discard;
     if (f.opening.w > 0 && at.z < f.opening.z) {
@@ -205,7 +251,7 @@ void main() {
     }
 #endif
     if (f.shine.w > 0) c.rgb += f.shine.rgb * (t.a * pow(max(0.0, 1.0 - dot(spot, spot)), 0.5 * (2.0 + f.shine.w)));
-    c.rgb = f.second.x > 1 ? c.rgb + over.rgb * color.rgb * over.a : f.second.x > 0 ? mix(c.rgb, over.rgb * color.rgb, over.a) : c.rgb * over.a;
+    c.rgb = f.second.x > 1 ? c.rgb + over.rgb * tint.rgb * over.a : f.second.x > 0 ? mix(c.rgb, over.rgb * tint.rgb, over.a) : c.rgb * over.a;
     result = vec4(mix(f.fog.rgb, c.rgb, clamp(clear, 0.0, 1.0)), c.a);
 #ifdef scenery_glow_fragment
     result = light_added(result, f.second.z > 0 ? 1.0 : result.a, 1.0 + f.second.w);
@@ -245,7 +291,7 @@ layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 result;
 #endif
 #if defined(floor_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)
-layout(set = 3, binding = 0) uniform Level { vec4 level, room, square, tube; };
+layout(set = 3, binding = 0) uniform Level { vec4 level, room, square, tube, soft; };
 #endif
 #ifdef floor_fragment
 void main() { result = vec4(0, 0, 0, level.x * texture(picture, uv).r); }
@@ -321,19 +367,26 @@ void main() { result = vec4(max(0.5 * around(100.0) + 0.5 * around(34.0) - 1.5 *
 #endif
 #if defined(finish_fragment) || defined(bright_fragment)
 layout(set = 2, binding = 1) uniform sampler2D glow;
+// soft: the picture as the PS2 sent it, 448 lines that a television mixed with their neighbours. How far apart the dots taken lie, and how much of it
+vec4 seen() {
+    vec4 c = texture(picture, uv), sum = vec4(0);
+    if (soft.z <= 0) return c;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) sum += texture(picture, uv + vec2(x, y) * soft.xy) * float((2 - abs(x)) * (2 - abs(y)));
+    return mix(c, sum / 16.0, soft.z);
+}
 vec3 on_a_tube(vec3 light) { return level.w > 0 ? light + level.w * texture(glow, uv).rgb * max(1.0 - light, 0.0) : light; }
 #endif
 #ifdef finish_fragment      // the finished picture for a screen with 8 bits: rounding falls differently on neighbouring dots
 void main() {
     float dots = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) - 0.5;
-    vec3 v = shades(texture(picture, uv).rgb);
+    vec3 v = shades(seen().rgb);
     if (tube.w > 0) v = pow(min(on_a_tube(amount(v)), 1.0), vec3(1.0 / tube.z));
     result = vec4(v + dots / 255.0, 1);
 }
 #endif
 #ifdef bright_fragment      // for a screen with room above white, which wants amounts of light. What has no light of its own is as without HDR.
 void main() {
-    vec4 c = texture(picture, uv);
+    vec4 c = seen();
     vec3 light = on_a_tube(amount(shades(c.rgb)) * brighter(c));
     vec2 from_middle = abs(gl_FragCoord.xy - square.xy) / square.z;     // the setup's: 1 at the edge of the brightest white
     if (square.w > 0 && max(from_middle.x, from_middle.y) < 1.0) light = vec3(max(from_middle.x, from_middle.y) < 0.5 ? square.w : 50.0);
