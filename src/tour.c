@@ -482,7 +482,7 @@ int tour_see(float eye[4][4], float* half) {
     if (!w || mode_of_play != 7 || !konquest_pdata || getenv("MKD_PARADE") && !parade_of || getenv("MKD_SEE_FROM") && exec_tick_ctr < atoi(getenv("MKD_SEE_FROM"))) return 0;
     sscanf(w, "%f,%f,%f,%f,%d", &turn, &away, &h, &up, &who);
     MkObj* o = who < 0 ? konquest_hero() : konquest_person(who);
-    if (parade_of && !getenv("MKD_PARADE_TALK")) o = parade_of;
+    if (parade_of && (!getenv("MKD_PARADE_TALK") || getenv("MKD_SEE_THEM"))) o = parade_of;
     static MkObj* beside; float far, round;       /* MKD_BESIDE=how far,degrees: puts Shujinko there, seen from who is looked at, and stays with that person */
     if (beside && beside->hdr.instance) o = beside;
     if (!o) return 0;

@@ -176,6 +176,7 @@ void main() {
 void main() {
     if (s.mirrors.z != 0 && (facing > 0) != (s.mirrors.z > 0)) discard;
     vec4 t = texture(base, uv);
+    if (s.lamp_at[0].w > 0.0) t = mix(t, texture(mirror, uv), s.lamp_at[0].w);       // a mouth on its way from one picture to the next
     vec3 bright = highlight(spot), lighting = lighting;
     if (s.face.x > 0.0) lighting = worked(lighting, t.rgb);
     float through = s.glare.y < 0.0 ? s.color.a : t.a * s.color.a;       // a solid fighter who fades: the picture's alpha only says where he shines

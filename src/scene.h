@@ -6,6 +6,8 @@
 typedef struct SceneMaterial {
     const unsigned char* pixels;    /* RGBA8, alpha is the gloss map */
     int width, height;
+    const unsigned char* before; int before_width, before_height; float still;       /* a mouth of Konquest's people: the picture it had, and how much of that is still seen */
+    int speaks, changed;
     float color[4];                 /* material colour times its diffuse strength */
     float ambient[4];               /* light that reaches it from everywhere */
     float boost;                    /* makes the light that reaches it stronger, up to full */

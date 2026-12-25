@@ -257,6 +257,15 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     return atomic;
 }
 
+/* Konquest's people speak by a handful of pictures of a mouth: one goes over into the next. Only for a rounder person. */
+static void turn_mouth(SceneMaterial* m, const unsigned char* now) {
+    enum { TURN = 5 };
+    extern int exec_tick_ctr; int since = exec_tick_ctr - m->changed;
+    if (now != m->pixels) { m->before = m->pixels; m->before_width = m->width; m->before_height = m->height; m->changed = exec_tick_ctr; since = 0; }
+    m->still = m->before && since >= 0 && since < TURN ? 1 - (since + 1.0f) / (TURN + 1) : 0;
+    if (m->still == 0) m->before = 0;
+}
+
 /* Boned models with their light painted on them, such as Deadly Alliance's tornado, are drawn like the scenery around them. */
 static void pose_painted(SceneModel* m) {
     NativeMesh* mesh = m->mesh;
@@ -1053,6 +1062,7 @@ void arena_update(const float eye[4][4]) {
             m->materials[k].color[3] = material->color.alpha / 255.0f;
             if (material->texture && material->texture->raster) {       /* flames go through a row of pictures */
                 RwRaster* picture = material->texture->raster;
+                if (m->materials[k].speaks && m->mesh->parts) turn_mouth(&m->materials[k], picture->unk04); else m->materials[k].still = 0;
                 m->materials[k].pixels = picture->unk04; m->materials[k].width = picture->unk0C; m->materials[k].height = picture->unk10;
                 m->materials[k].sampling = material->texture->filter_flags;
             }
