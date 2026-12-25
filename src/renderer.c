@@ -793,7 +793,10 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         SDL_PushGPUVertexUniformData(c, 1, &s, sizeof s);
         s.mirrors[2] = !marked_turn ? 0 : j < pieces ? -1 : 1;      /* here: which side to draw */
         memset(s.face, 0, sizeof s.face); memcpy(s.lamp_at, frame.light_dir, sizeof s.lamp_at); memcpy(s.lamp_shade, frame.light_color, sizeof s.lamp_shade);
-        if (model->mesh->parts && getenv("MKD_FACE")) { sscanf(getenv("MKD_FACE"), "%f,%f,%f,%f", &s.face[0], &s.face[1], &s.face[2], &s.face[3]); s.mirrors[3] = m->boost; }
+        if (model->mesh->parts) {      /* Konquest's people, in their rounder shapes */
+            static float deep = -1; if (deep < 0) deep = getenv("MKD_RELIEF") ? atof(getenv("MKD_RELIEF")) : 0.0065f;
+            s.face[0] = deep; s.face[1] = 0.0003f; s.face[2] = 0.12f; s.face[3] = m->boost;
+        }
         SDL_PushGPUFragmentUniformData(c, 0, &s, sizeof s);
         int mirror = shared_texture(m->mirror, m->mirror_width, m->mirror_height, 0x3300);      /* first: it can move the list */
         SDL_GPUTextureSamplerBinding t[2] = {{pick(b->textures[sub->material]), model->order >= 0x12 ? sampler_for(m->sampling) : sampler},

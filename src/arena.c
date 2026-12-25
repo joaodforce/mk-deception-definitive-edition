@@ -938,6 +938,15 @@ void arena_update(const float eye[4][4]) {
             if (!m->hidden && native_detailed_people()) {
                 unsigned long long seen = 0;
                 for (int k = 0; k < m->mesh->sub_count && k < 64; k++) if (!mk_get_specular_material_plugin(atomic->geometry->matList.materials[m->mesh->subs[k].material])->flags.bits.hidden) seen |= 1ull << k;
+                if (getenv("MKD_PARADE_PICTURES")) { extern MkObj* parade_of; if (owners[i] == parade_of) for (int k = 0; k < m->mesh->sub_count; k++) if (seen >> k & 1) {
+                    RpMaterial* a = atomic->geometry->matList.materials[m->mesh->subs[k].material]; char name[200]; if (!a->texture) continue;
+                    snprintf(name, sizeof name, "%s/%s.%d.%d.rgba", getenv("MKD_PARADE_PICTURES"), a->texture->name, a->texture->raster->unk0C, a->texture->raster->unk10);
+                    const NativeVertex* v = m->mesh->vertices; float lo[2] = {9, 9}, hi[2] = {-9, -9};
+                    for (unsigned t = m->mesh->subs[k].first_index, e = t + m->mesh->subs[k].index_count; t < e; t++) for (int c = 0; c < 2; c++) { lo[c] = fminf(lo[c], v[m->mesh->indices[t]].uv[c]); hi[c] = fmaxf(hi[c], v[m->mesh->indices[t]].uv[c]); }
+                    printf("wears %p %s sub %d tris %u flags %08x blended %d uv %.2f %.2f to %.2f %.2f color %d %d %d diff %.2f amb %.2f\n", owners[i], a->texture->name, k, m->mesh->subs[k].index_count / 3, MK_MATERIAL_PLUGIN(a)->flags, m->materials[m->mesh->subs[k].material].blended, lo[0], lo[1], hi[0], hi[1], a->color.red, a->color.green, a->color.blue, a->surface.diffuse, a->surface.ambient);
+                    FILE* f = fopen(name, "wb"); if (f) { fwrite(a->texture->raster->unk04, 4, a->texture->raster->unk0C * a->texture->raster->unk10, f); fclose(f); }
+                } }
+                { extern MkObj* parade_of; extern unsigned long long parade_look; if (owners[i] == parade_of) parade_look = parade_look * 1000003 + seen * 31 + m->mesh->vertex_count; }
                 m->mesh = native_smooth_mesh(m->mesh, seen);
             }
         }

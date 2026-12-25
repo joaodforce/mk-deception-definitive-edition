@@ -80,7 +80,7 @@ layout(location = 0) out vec2 uv;
 layout(location = 1) out vec3 lighting;
 layout(location = 2) out vec2 spot;
 layout(location = 3) out float facing;
-layout(location = 4) out vec4 way;
+layout(location = 4) out vec3 way;
 layout(location = 5) out vec3 place;
 void main() {
     mat4 m = bone(v_bone.x) * v_weight.x + bone(v_bone.y) * v_weight.y + bone(v_bone.z) * v_weight.z;
@@ -93,7 +93,7 @@ void main() {
     gl_Position = f.vp * p; gl_Position.z += s.mirrors.w * mix(1.0, 0.15, smoothstep(s.glare.w - 0.06, s.glare.w + 0.02, v_pos.y)) * gl_Position.w;
     uv = v_uv + s.slide.xy; lighting = min(lit * s.mirrors.z, vec3(1)) * s.color.rgb;
     spot = vec2(dot(n, f.half_right.xyz), dot(n, f.half_up.xyz)); facing = dot(n, f.eye.xyz - p.xyz);
-    way = vec4(n, v_color.r); place = p.xyz;
+    way = n; place = p.xyz;
 }
 #endif
 
@@ -104,34 +104,32 @@ layout(location = 0) in vec2 uv;
 layout(location = 1) in vec3 lighting;
 layout(location = 2) in vec2 spot;
 layout(location = 3) in float facing;
-layout(location = 4) in vec4 way;
+layout(location = 4) in vec3 way;
 layout(location = 5) in vec3 place;
 layout(location = 0) out vec4 result;
-float grey(vec2 at) { return dot(texture(base, at).rgb, vec3(0.3, 0.6, 0.1)); }
+// Konquest's people have small pictures, half a face each, on round heads. What is painted there gets a relief for the lamps to fall on, and skin a fine
+// grain; both only from near enough. face: how deep, how rough, how speckled
+float grey(vec2 at, float level) { return dot(textureLod(base, at, level).rgb, vec3(0.3, 0.6, 0.1)); }
 float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(chance(i), chance(i + vec2(1, 0)), f.x), mix(chance(i + vec2(0, 1)), chance(i + vec2(1, 1)), f.x), f.y); }
-// skin and cloth of Konquest's people: relief from what is painted, fine grain, and shadows where little light gets
 vec3 worked(vec3 lit, inout vec3 paint) {
-    vec2 size = vec2(textureSize(base, 0)), one = 1.0 / size;
-    vec3 n = normalize(way.xyz), dx = dFdx(place), dy = dFdy(place), a = cross(dy, n), b = cross(n, dx);
-    float det = dot(dx, a); if (abs(det) < 1e-12) return lit;
-    vec2 ux = dFdx(uv), uy = dFdy(uv);
+    vec2 size = vec2(textureSize(base, 0)), one = 1.0 / size, ux = dFdx(uv), uy = dFdy(uv);
+    vec3 n = normalize(way), dx = dFdx(place), dy = dFdy(place), a = cross(dy, n), b = cross(n, dx);
+    float det = dot(dx, a), dots = max(length(ux * size), length(uy * size)), close = 1.0 - smoothstep(0.8, 2.0, dots);     // dots of the picture to one of the screen
+    if (abs(det) < 1e-12 || close <= 0.0) return lit;
     vec3 gu = (ux.x * a + uy.x * b) / det, gv = (ux.y * a + uy.y * b) / det;
-    // a picture is half of a face: its edges must not take from the other side
-    vec2 tile = floor(uv), low = tile + 0.5 * one, high = tile + 1.0 - 0.5 * one, l = clamp(uv - one, low, high), h = clamp(uv + one, low, high), c = clamp(uv, low, high);
-    float hu = (grey(vec2(h.x, c.y)) - grey(vec2(l.x, c.y))) / (2.0 * one.x), hv = (grey(vec2(c.x, h.y)) - grey(vec2(c.x, l.y))) / (2.0 * one.y);
-    vec2 edge = min(uv - tile, tile + 1.0 - uv) * size; hu *= smoothstep(0.0, 2.0, edge.x); hv *= smoothstep(0.0, 2.0, edge.y);
-    vec3 slope = hu * gu + hv * gv;
-    float near = 1.0 - smoothstep(0.15, 0.6, max(length(ux * size), length(uy * size)) * 4.0);
-    vec2 q = uv * size * 5.0;
-    float g = noise(q) * 0.6 + noise(q * 2.3) * 0.4;
-    vec3 grain = (dFdx(g) * a + dFdy(g) * b) / det;
-    vec3 t = normalize(n - s.face.x * slope - s.face.y * near * grain);
-    vec3 more = vec3(0);
+    // the other half is a mirror image, so nothing slopes where they meet, and the picture must not be read across its edge
+    vec2 tile = floor(uv), low = tile + one, high = tile + 1.0 - one, l = clamp(uv - one, low, high), h = clamp(uv + one, low, high), c = clamp(uv, low, high);
+    vec2 edge = smoothstep(vec2(0.5), vec2(4.0), min(uv - tile, tile + 1.0 - uv) * size);
+    const float level = 1.0;      // a little blurred: the pictures are packed in blocks, and those are no wrinkles
+    vec3 slope = (grey(vec2(h.x, c.y), level) - grey(vec2(l.x, c.y), level)) * 0.5 * size.x * edge.x * gu + (grey(vec2(c.x, h.y), level) - grey(vec2(c.x, l.y), level)) * 0.5 * size.y * edge.y * gv;
+    slope *= s.face.x; slope /= 1.0 + 0.9 * length(slope);       // a white badge on black cloth is not a cliff
+    float fine = 1.0 - smoothstep(0.04, 0.15, dots), g = 0.5;
+    if (fine > 0.0) { vec2 q = uv * size * 5.0; g = noise(q) * 0.6 + noise(q * 2.3) * 0.4; slope += s.face.y * fine * (dFdx(g) * a + dFdy(g) * b) / det; }
+    vec3 t = normalize(n - close * slope), more = vec3((t.y - n.y) * 0.12);
     for (int i = 0; i < 2; i++) more += (max(0.0, -dot(t, s.lamp_at[i].xyz)) - max(0.0, -dot(n, s.lamp_at[i].xyz))) * s.lamp_shade[i].rgb;
-    more += (t.y - n.y) * 0.12;
-    paint *= 1.0 + s.face.z * near * (g - 0.5);
-    return max(lit + more * s.mirrors.w * s.color.rgb, lit * 0.35) * mix(1.0, way.w, s.face.w);
+    paint *= 1.0 + s.face.z * fine * (g - 0.5);
+    return clamp(lit + more * s.face.w * s.color.rgb, lit * 0.35, max(vec3(1), lit));
 }
 // a round spot, or a picture spread over all directions. The picture is always laid out as if 128 wide; the weapons' is
 // 32, so most directions get its dark edge.
@@ -144,7 +142,7 @@ vec3 highlight(vec2 at) {
 void main() {
     vec4 t = texture(base, uv);
     vec3 bright = highlight(spot), lighting = lighting;
-    if (s.face.x + s.face.y + s.face.z + s.face.w > 0.0) lighting = worked(lighting, t.rgb);
+    if (s.face.x > 0.0) lighting = worked(lighting, t.rgb);
     if (s.mirrors.y > 0) result = vec4(mix(t.rgb * lighting, bright, s.shine.x), 1);
     else if (s.glare.y > 0) result = vec4(min(t.rgb * lighting, vec3(1)) * t.a, 1);      // weapon trails: added by as much as the picture's alpha says
     else result = vec4(t.rgb * lighting + min(s.shine.rgb * bright, vec3(1)) * t.a, 1);
@@ -178,7 +176,8 @@ void main() {
 void main() {
     if (s.mirrors.z != 0 && (facing > 0) != (s.mirrors.z > 0)) discard;
     vec4 t = texture(base, uv);
-    vec3 bright = highlight(spot);
+    vec3 bright = highlight(spot), lighting = lighting;
+    if (s.face.x > 0.0) lighting = worked(lighting, t.rgb);
     float through = s.glare.y < 0.0 ? s.color.a : t.a * s.color.a;       // a solid fighter who fades: the picture's alpha only says where he shines
     if (through <= 0.0) discard;
     result = vec4(t.rgb * lighting + min(s.shine.rgb * bright, vec3(1)) * t.a, through);

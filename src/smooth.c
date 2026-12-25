@@ -138,8 +138,6 @@ static int add(NativeMesh* m, const NativeVertex* v) { m->vertices[m->vertex_cou
 static void pull(const Smoother* s, int a, int b, float out[3]) {
     const float *p = s->from->vertices[a].pos, *q = s->from->vertices[b].pos, *n = s->normal[s->first[a]];
     float way[3] = {q[0] - p[0], q[1] - p[1], q[2] - p[2]}, off = dot(way, n), most = MOST * 3 * sqrtf(dot(way, way));
-    static float keep = -1; if (keep < 0) keep = getenv("MKD_KEEP") ? atof(getenv("MKD_KEEP")) : 0;       /* edges shorter than this stay flat */
-    if (dot(way, way) < keep * keep) off *= 0.15f;
     off = fmaxf(-most, fminf(most, off));
     for (int k = 0; k < 3; k++) out[k] = p[k] + (way[k] - off * n[k]) / 3;
 }
@@ -230,32 +228,6 @@ NativeMesh* to = m->smooth = game_alloc_in(POOL, sizeof *to);
     }
     to->vertices = game_alloc_in(POOL, to->vertex_count * sizeof *all);       /* no more room than it needs */
     memcpy(to->vertices, all, to->vertex_count * sizeof *all);
-    if (getenv("MKD_AO")) {
-        float reach = atof(getenv("MKD_AO"));
-        for (unsigned int i = 0; i < to->vertex_count; i++) {
-            NativeVertex* v = &to->vertices[i]; float open = 0, all = 0;
-            for (int r = 0; r < 24; r++) {
-                float z = 1 - (r + 0.5f) / 24 * 0.9f, q = sqrtf(1 - z * z), an = r * 2.399963f, *n = v->normal, x[3] = {0, 0, 0}, y[3], d[3], o[3], best = 1;
-                x[fabsf(n[0]) < 0.7f ? 0 : 1] = 1; float k0 = dot(x, n); for (int k = 0; k < 3; k++) x[k] -= k0 * n[k]; unit(x);
-                y[0] = n[1] * x[2] - n[2] * x[1]; y[1] = n[2] * x[0] - n[0] * x[2]; y[2] = n[0] * x[1] - n[1] * x[0];
-                for (int k = 0; k < 3; k++) { d[k] = n[k] * z + (x[k] * cosf(an) + y[k] * sinf(an)) * q; o[k] = v->pos[k] + n[k] * 0.004f; }
-                for (int j = 0; j < m->sub_count; j++) if (seen >> j & 1) for (unsigned int t = m->subs[j].first_index, e = t + m->subs[j].index_count; t + 2 < e; t += 3) {
-                    const float *p0 = m->vertices[m->indices[t]].pos, *p1 = m->vertices[m->indices[t + 1]].pos, *p2 = m->vertices[m->indices[t + 2]].pos;
-                    float e1[3], e2[3], w[3], h[3], c[3];
-                    for (int k = 0; k < 3; k++) { e1[k] = p1[k] - p0[k]; e2[k] = p2[k] - p0[k]; w[k] = o[k] - p0[k]; }
-                    if (dot(w, w) > 0.25f) continue;
-                    h[0] = d[1] * e2[2] - d[2] * e2[1]; h[1] = d[2] * e2[0] - d[0] * e2[2]; h[2] = d[0] * e2[1] - d[1] * e2[0];
-                    float det = dot(e1, h); if (fabsf(det) < 1e-10f) continue;
-                    float u = dot(w, h) / det; if (u < 0 || u > 1) continue;
-                    c[0] = w[1] * e1[2] - w[2] * e1[1]; c[1] = w[2] * e1[0] - w[0] * e1[2]; c[2] = w[0] * e1[1] - w[1] * e1[0];
-                    float vv = dot(d, c) / det; if (vv < 0 || u + vv > 1) continue;
-                    float at = dot(e2, c) / det; if (at > 0.002f && at < reach) best = fminf(best, at / reach);
-                }
-                open += best * z; all += z;
-            }
-            v->color[0] = (unsigned char)(255 * open / all);
-        }
-    }
     free(all); free(s.first); free(s.normal); free(s.cuts); free(s.cell); free(s.next); free(s.held);
     if (getenv("MKD_SMOOTH_SAY")) printf("smooth: %u triangles to %u, %u KB in %.1f ms\n", triangles, to->index_count / 3, (unsigned)((to->vertex_count * sizeof *all + to->index_count * 4) >> 10), (SDL_GetTicksNS() - began) / 1e6);
     return to;
