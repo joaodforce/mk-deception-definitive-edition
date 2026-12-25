@@ -28,6 +28,21 @@ int* native_menu_mode(void);
 extern ScreenMgr screen_manager;
 typedef unsigned int Off;       /* an offset from the start of its screen; 0 is nothing */
 
+static SEObject_t* motor_asks;       /* the window with the tracks */
+extern "C" int motor_asks_track(void) { return motor_asks && motor_asks->liveObject && motor_asks->liveObject->IsVisible(); }
+static struct { SEPoly_t* picture; const char* name; } motor_dressed[24];      /* what comes from the select screen's own section */
+static int motor_dresses;
+static SEText_t* motor_text[3];
+static const char* const motor_fonts[3] = {"minionCond_14", "minionCond_18", "MadeInChina_22"};
+extern "C" PfxFontSlot* motor_font(int which) { SEText_t* t = motor_text[which]; return t && t->liveObject ? t->liveObject->font : 0; }
+
+extern "C" int screen_width;
+extern "C" float motor_band_scale(void) { return screen_width > 640 ? screen_width / 704.0f : 1; }       /* as LOADING_SCALE in game.c */
+extern "C" RwTexture* load_named_tga_from_slot(int slot, const char* name);
+extern "C" void motor_dress(int slot) {      /* once the select screen's pictures are there */
+    for (int i = 0; i < motor_dresses; i++) if (ScreenPoly* p = motor_dressed[i].picture->liveObject) if (RwTexture* t = load_named_tga_from_slot(slot, motor_dressed[i].name)) p->SetTexture(t);
+}
+
 namespace {
 
 /* The menus on a wide screen. Their pictures reach a little past a 4:3 screen, as televisions cut off more or less of the edges. To
@@ -54,7 +69,8 @@ public:
         static const char *const shades[] = {"8x8", "black_tint", 0}, *const tiles[] = {"layer_10_8bit", "longCloudBank", "cloudLayer2", "mistLayer", 0},
             *const scenery[] = {"kontent_bkgd", "topClouds", "bg_mountains_a", "bg_mountains_b", "waterLeft", "lakeMountains",
                 "sky_left", "sky_right", "house", "tree", "dippyHill", "waterfall", "waterBacking_left", "waterBacking_right", "waterMove_left", "waterMove_right",
-                "controllerLback1", "controllerLback2", "bgAnim_largeTemple1", "bgAnim_largeTemple2", 0},
+                "controllerLback1", "controllerLback2", "bgAnim_largeTemple1", "bgAnim_largeTemple2",
+                "onlineKart_btmLeft", "onlineKart_btmMiddle", "onlineKart_btmRight", "redBar", 0},
             *const strips[] = {"mountains_wide", "waterLeft_wide", 0};      /* the few dots beyond a 4:3 screen, where the mirrored picture is now */
         if (p->textureString == 0) return 0;
         if (one_of(p->textureString, shades)) return PLACE_SHADE;
@@ -116,12 +132,122 @@ public:
         for (int i = 0; o->children && i < o->children->count; i++) to = fmaxf(to, bottom((const SEObject_t*)o->children->entries[i], y));
         return to;
     }
+    /* Motor Kombat's. PROFILE goes, as ours is always there and has no kode; what is left moves to the middle. */
+    static void letters(SEObject_t* o) {        /* what it writes with, for the third and the fourth player's names (motormenu.cpp) */
+        if (o->typeTag == kScreenTagTEXT) { SEText_t* t = (SEText_t*)o; if (t->string1) for (int i = 0; i < 3; i++) if (motor_text[i] == 0 && !strcasecmp(t->string1, motor_fonts[i])) motor_text[i] = t; }
+        if (o->typeTag == kScreenTagOBJ || o->typeTag == kScreenTagGROP) for (int i = 0; o->children && i < o->children->count; i++) letters((SEObject_t*)o->children->entries[i]);
+    }
+    static SEObject_t* object(SEElements_t* in, int which) {
+        for (int i = 0; in && i < in->count; i++) if (((SEObject_t*)in->entries[i])->typeTag == kScreenTagOBJ && which-- == 0) return (SEObject_t*)in->entries[i];
+        return 0;
+    }
+    static SEElements_t* inside(SEObject_t* o) {        /* an object's pieces are in a group of it */
+        SEObject_t* g = o && o->children && o->children->count ? (SEObject_t*)o->children->entries[0] : 0;
+        return g && g->typeTag == kScreenTagGROP ? g->children : 0;
+    }
+    static void put(SEObject_t* o, float x, float y) { o->transform->translation.x = x; o->transform->translation.y = y; }
+    static void dress(SEPoly_t* p, const char* name, float l, float t, float r, float b, float u0, float u1, float v1) {
+        for (int i = 0; i < 4; i++) {
+            p->positions[i].x = i & 1 ? r : l; p->positions[i].y = i & 2 ? b : t;
+            p->uvs[i][0] = i & 1 ? u1 : u0; p->uvs[i][1] = i & 2 ? v1 : 0; memset(p->colors[i], 255, 4);
+        }
+        p->textureString = (char*)"8x8";
+        motor_dressed[motor_dresses].picture = p; motor_dressed[motor_dresses++].name = name;
+    }
+    /* The window with the tracks looks as the one with the arenas: its frame, its arrows and its places, from p_arena. What it does stays Armageddon's.
+       Its own pieces are used again, so that they light up and take clicks as before. */
+    static void motor_window(SEScreen_t* s, SEObject_t* o) {
+        enum { X = 25, Y = -61, FRAME = 0, TITLE = 1, PICKER = 2, SELECT = 3, GO_BACK = 4 };     /* where the arenas' window begins, seen from this one */
+        SEElements_t* all = inside(o);
+        SEObject_t *frame = object(all, FRAME), *title = object(all, TITLE), *picker = object(all, PICKER), *select = object(all, SELECT), *back = object(all, GO_BACK);
+        SEElements_t *pieces = inside(frame), *shows = inside(picker);
+        SEObject_t *right = object(shows, 0), *left = object(shows, 1), *name = object(shows, 2);
+        if (back == 0 || pieces == 0 || name == 0) return;
+        SEPoly_t* part[4]; int parts = 0;
+        for (int i = 0; i < pieces->count && parts < 4; i++) if (((SEPoly_t*)pieces->entries[i])->typeTag == kScreenTagPOLY) part[parts++] = (SEPoly_t*)pieces->entries[i];
+        if (parts < 4) return;
+        for (int i = 0; i < 4; i++) pieces->entries[i] = (SEBaseElement_t*)part[i];
+        pieces->count = 4;
+        put(frame, X, Y);
+        dress(part[0], "ARENAPIECE2", 396, 147, 652, 403, 0, 1, 1); dress(part[1], "ARENAPIECE2", 140, 147, 396, 403, 1, 0, 1);
+        dress(part[2], "ARENANAME_BKGD", 398.6f, 379, 526.6f, 443, 0, 1, 1); dress(part[3], "ARENANAME_BKGD", 270.6f, 379, 398.6f, 443, 1, 0, 1);
+        put(title, X + 287, Y + 177); if (SEText_t* t = (SEText_t*)inside(title)->entries[0]) { t->wrapW = 217; t->string0 = (char*)"SELECT_TRACK"; }
+        put(picker, X + 165, Y + 206);
+        SEPoly_t* track = (SEPoly_t*)shows->entries[0];
+        for (int i = 0; i < 4; i++) {        /* its picture has an empty edge on the right and below */
+            track->positions[i].x = i & 1 ? 358.6f : 102.6f; track->positions[i].y = i & 2 ? 128 : 0;
+            track->uvs[i][0] = i & 1 ? 381 / 512.0f : 0; track->uvs[i][1] = i & 2 ? 188 / 256.0f : 0;
+        }
+        put(name, 117.6f, 177); SEText_t* t = (SEText_t*)inside(name)->entries[0]; t->string1 = (char*)motor_fonts[1]; t->wrapW = 232; t->yOff = 56;
+        for (int i = 0; i < 2; i++) {
+            SEObject_t* a = i ? left : right; float x = i ? 115.6f : 345.6f, y = i ? 3 : 8;
+            a->transform->scale.x = i ? -1.7f : 1.7f; a->transform->scale.y = 2.5f; put(a, x, y);
+            dress((SEPoly_t*)inside(a)->entries[0], "ARROW", 13, 12, 53, 86, 0, 2.5f, 2.31f);
+            for (int n = 0; s->animScenes && n < s->animScenes->count; n++) {        /* what makes them appear says where, too */
+                ScreenAnimScene* m = &s->animScenes->scenes[n];
+                for (int k = 0; k < m->m_data->trackCount; k++) for (int q = 0; q < m->m_data->tracks[k].effects->count; q++) {
+                    ScreenAnimEffect* e = m->m_data->tracks[k].effects->effects[q];
+                    if ((SEObject_t*)m->m_elements->entries[e->m_elementIndex] != a) continue;
+                    for (unsigned int c = 0; c < e->m_tracks->count; c++) if (e->m_tracks->controls[c]->type == 0)
+                        for (unsigned int d = 0; d < e->m_tracks->controls[c]->m_keys->count; d++) { float* at = e->m_tracks->controls[c]->m_keys->keys[d]->samples; at[0] = x; at[1] = y; }
+                }
+            }
+        }
+        put(back, X + 246, Y + 340); put(select, X + 444, Y + 340);
+    }
+    /* What is shown while a track is read looks as before a fight: the band as high as the pictures there, between two lines, and
+       the game's own bar (motormenu.cpp draws those). Armageddon's bar and title go. */
+    static void motor_wait(SEObject_t* root, SEObject_t* all) {
+        for (int i = 0; all->children && i < all->children->count; i++) {
+            SEObject_t* o = (SEObject_t*)all->children->entries[i];
+            if (o->typeTag != kScreenTagOBJ || o->transform == 0) continue;
+            float x = o->transform->translation.x, y = o->transform->translation.y;
+            if (x == 107 && y == 28) o->children->count = 0;
+            if (x != 129 || y != 371 || inside(o) == 0 || inside(o)->count < 2) continue;
+            SEPoly_t* p = (SEPoly_t*)inside(o)->entries[1];         /* the pictures before a fight are dark where the bar is, and snow is not */
+            dress(p, 0, -400, -140, 900, -5, 0, 1, 1); motor_dresses--;
+            for (int k = 0; k < 4; k++) { p->colors[k][0] = p->colors[k][1] = p->colors[k][2] = 0; p->colors[k][3] = k & 2 ? 240 : 0; }
+            inside(o)->entries[0] = (SEBaseElement_t*)p; inside(o)->count = 1;
+        }
+        float scale = motor_band_scale(); if (root->transform == 0) return;
+        root->transform->scale.x = root->transform->scale.y = scale; put(root, 320 - 320 * scale, 240 - 237 * scale);
+    }
+#ifdef MKD_GAMECUBE
+    /* That disc has the letters under another name, and buttons of its own. */
+    static void gamecube(SEObject_t* o) {
+        if (o->typeTag == kScreenTagTEXT) { SEText_t* t = (SEText_t*)o; if (t->string1 && !strcasecmp(t->string1, "minionCond_14")) t->string1 = (char*)"gc_minionCond_14"; }
+        if (o->typeTag == kScreenTagPOLY) {
+            static const char* const signs[][2] = {{"Ps2_x_btn", "GC_A_BTN"}, {"Ps2_triangle_btn", "GC_Y_BTN"}};
+            SEPoly_t* p = (SEPoly_t*)o;
+            for (auto& n : signs) if (p->textureString && !strcasecmp(p->textureString, n[0]) && motor_dresses < 24) { p->textureString = (char*)n[1]; motor_dressed[motor_dresses].picture = p; motor_dressed[motor_dresses++].name = n[1]; }
+        }
+        if (o->typeTag == kScreenTagOBJ || o->typeTag == kScreenTagGROP) for (int i = 0; o->children && i < o->children->count; i++) gamecube((SEObject_t*)o->children->entries[i]);
+    }
+#endif
+    static void motor(SEScreen_t* s, SEObject_t* all) {
+        memset(motor_text, 0, sizeof motor_text); letters(all);
+        motor_dresses = 0;
+        for (int i = 0; all->children && i < all->children->count; i++) {
+            SEObject_t* o = (SEObject_t*)all->children->entries[i];
+            if (o->typeTag == kScreenTagTEXT) { SEText_t* t = (SEText_t*)o; if ((t->string0 && !strcmp(t->string0, "PROFILE")) || (t->string1 && !strcmp(t->string1, "PROFILE"))) t->posY = 600; }
+            if (o->typeTag != kScreenTagOBJ || !o->transform) continue;
+            float& x = o->transform->translation.x;
+            if (x == 406) o->children->count = 0;
+            if (x == -100) { motor_asks = o; motor_window(s, o); }
+            if (x == 142 || x == 281) x += 62;
+        }
+#ifdef MKD_GAMECUBE
+        gamecube(all);
+#endif
+    }
     static void edges(SEScreen_t* s, const char* name) {
         SEObject_t* all = s->objects && s->objects->children && s->objects->children->count ? (SEObject_t*)s->objects->children->entries[0] : 0;
         bool menu = !strcmp(name, "m_mode_select"), select = !strcmp(name, "p_select") || !strcmp(name, "p_arena") || !strcmp(name, "p_practice") || !strcmp(name, "bg_player_select") || !strcmp(name, "bg_arena") || !strcmp(name, "pf_player_select") || !strcmp(name, "pf_arena");
         bool options = !strncmp(name, "op_", 3);
         if (s->objects) joins(s->objects);
         if (select && s->objects) bars(s->objects, 0);
+        if (all && !strcmp(name, "kart_main2v2")) motor(s, all);
+        if (all && !strncmp(name, "kart_", 5) && strcmp(name, "kart_main2v2")) motor_wait(s->objects, all);
         if (!menu && !options) return;
         for (int k = 0; k < 2; k++) {
             SEElements_t* list = k ? (all && all->typeTag != kScreenTagPOLY ? all->children : 0) : s->objects->children;
@@ -147,6 +273,7 @@ struct Reader {
     SEStringTable_t* strings;
     struct Seen { Off at; void* made; }* seen;       /* what was read already: things are pointed at from several places */
     int count, room;
+    bool newer;         /* from Armageddon, whose tables say a few things in another way */
 
     Off word(Off at) const { Off v; memcpy(&v, base + at, 4); return v; }
     void* find(Off at) const { for (int i = at & (room - 1); room && seen[i].at; i = (i + 1) & (room - 1)) if (seen[i].at == at) return seen[i].made; return 0; }
@@ -183,6 +310,7 @@ struct Reader {
             Off a = word(at + 4 + 4 * i), type = word(a), value = word(a + 4);
             SEBaseAttribute_T* one = (SEBaseAttribute_T*)game_alloc(sizeof *one);
             one->type = type; one->value = value;
+            if (newer && (type == 10 || type == 11)) type = one->type = 5;       /* a picture or a text; the older one calls both a part */
             if (type == 4 || type == 7) one->value = (size_t)text(value);
             if (type == 5 || type == 6) one->value = (size_t)element(value);
             list->attributes[i] = one;
@@ -200,6 +328,7 @@ struct Reader {
             if (e == 0) continue;
             SEEvent_t* event = (SEEvent_t*)game_alloc(sizeof *event + actions * sizeof(SEAction_t));
             memcpy(event, base + e, 12);
+            if (newer) event->id = event->id == 0x40B ? 0x3F3 : event->id == 0x3F8 ? 0 : event->id;     /* it has a number of its own for the button that goes back, and one for the profile, which we have no use for */
             for (Off k = 0; k < actions; k++) {
                 memcpy(&event->actions[k], base + e + 12 + 16 * k, 12);
                 event->actions[k].attrs = attributes(word(e + 12 + 16 * k + 12));
@@ -262,6 +391,17 @@ struct Reader {
         }
     }
 
+    /* Armageddon's take less room: when, in sixteens, and the flags in one word; how it eases in and out, in 64ths, in the next. */
+    ScreenAnimKey* key(Off at) {
+        Off first = word(at), ease = word(at + 4), n = word(at + 8);
+        ScreenAnimKey* y = (ScreenAnimKey*)game_alloc(sizeof *y + n * sizeof(float));
+        memset((void*)y, 0, sizeof *y);
+        y->m_time = (first & 0xFFFF) * 16; y->m_flags = first >> 16;
+        y->m_easeIn = (short)(ease & 0xFFFF) / 64.0f; y->m_easeOut = (short)(ease >> 16) / 64.0f;
+        y->m_count = n; memcpy(y->samples, base + at + 12, n * sizeof(float));
+        return y;
+    }
+
     SEAnimControls_t* controls(Off at) {
         Off n = word(at);
         SEAnimControls_t* list = (SEAnimControls_t*)game_alloc(sizeof *list + n * sizeof(void*));
@@ -272,7 +412,7 @@ struct Reader {
             memcpy(control, base + c, 24);
             control->m_keys = (SEAnimKeys_t*)game_alloc(sizeof(SEAnimKeys_t) + keys * sizeof(void*));
             control->m_keys->count = keys;
-            for (Off j = 0; j < keys; j++) control->m_keys->keys[j] = (ScreenAnimKey*)(base + word(k + 4 + 4 * j));
+            for (Off j = 0; j < keys; j++) control->m_keys->keys[j] = newer ? key(word(k + 4 + 4 * j)) : (ScreenAnimKey*)(base + word(k + 4 + 4 * j));
             list->controls[i] = control;
         }
         return list;
@@ -568,7 +708,7 @@ public:
 
 /* The page behind MK ONLINE (src/lobby.c): the main menu's own list, with lines that say and do something else. A line that is
    chosen only leaves its number in the menu's variable for the last choice; CHOSEN + 0 is the first line's, BACK the button's. */
-extern "C" int might_there(void);
+extern "C" int might_there(void), motor_there(void);
 extern "C" int sight_there(void);
 struct OnlinePage { enum { MOST = 12 }; SEObject_t* line[MOST]; SEText_t* text[MOST][3]; SEText_t* help; int count, shown; };
 OnlinePage page;
@@ -579,7 +719,7 @@ char no_text[2] = " ";
 /* QUIT GAME, below the main menu's last line: a console has a power button instead. It is made from PUZZLE KOMBAT, a line
    that leads straight to another part of the game; p_main_menu ends the game for the number it leads to. */
 class QuitLine : LineCopy {
-    enum { LINE_CHOSEN = 0x238D, PUZZLE = 3, QUIT = 10, BETWEEN = 29, AFTER = 256, SET_NUMBER = 0x2AF8, SET_TEXT = 0x2AFA, LEAVE_FOR = 0x1389, MODE_PUZZLE = 9, MODE_QUIT = 25, MODE_ONLINE = 26, ONLINE_CHOSEN = 0x400, ONLINE_BACK = 0x3FF };
+    enum { LINE_CHOSEN = 0x238D, PUZZLE = 3, QUIT = 10, BETWEEN = 29, AFTER = 256, SET_NUMBER = 0x2AF8, SET_TEXT = 0x2AFA, LEAVE_FOR = 0x1389, SET_FOCUS = 0x3E8, MODE_PUZZLE = 9, MODE_QUIT = 25, MODE_ONLINE = 26, ONLINE_CHOSEN = 0x400, ONLINE_BACK = 0x3FF };
 
     static bool says(const SEObject_t* o, const char* text) {
         if (!holds(o)) return o && o->typeTag == kScreenTagTEXT && ((const SEText_t*)o)->string0 && !strcmp(((const SEText_t*)o)->string0, text);
@@ -717,26 +857,64 @@ public:
         without_kode(s->objects, 0);
         page.shown = page.count;
     }
-    /* MINIGAMES, for those who have Deadly Alliance's disc (src/minigames.c), is made in the same way */
-    enum { MINIGAMES = 11, MODE_MINIGAMES = 29 };
-    QuitLine(SEScreen_t* s, const char* name, const char* help, int chosen, int mode) : LineCopy(s, 0, 0, "puzzle_kombat", name) {
+    /* below: the line it goes under, or 0 for the last one. Those further down must have made room for it. */
+    enum { MOTOR = 11, MODE_MOTOR = 30 };
+    QuitLine(SEScreen_t* s, const char* name, const char* help, int chosen, int mode, const char* below = 0) : LineCopy(s, 0, 0, "puzzle_kombat", name) {
         SEObject_t *like = 0, *parent = s->animScenes ? list(s->objects, &like) : 0;
         if (parent == 0) return;
-        SEObject_t *top = (SEObject_t*)parent->children->entries[0], *last = (SEObject_t*)parent->children->entries[parent->children->count - 1];
-        if (!holds(top) || !holds(last) || last->transform == 0) return;
+        int at = parent->children->count - 1, of = parent->children->count + 1;
+        if (below) for (at = 0; at < of - 1 && !says((SEObject_t*)parent->children->entries[at], below); ) at++;
+        if (at == of - 1) return;
+        SEObject_t *next = (SEObject_t*)parent->children->entries[(at + 1) % (of - 1)], *last = (SEObject_t*)parent->children->entries[at];
+        if (!holds(next) || !holds(last) || last->transform == 0) return;
         SEObject_t* added = (SEObject_t*)copy((SEBaseElement_t*)like);
         wire();
         if (SEAttributes_t* a = does(added, LEAVE_FOR, 1, MODE_PUZZLE, 0)) a->attributes[0]->value = mode;
         if (SEAttributes_t* a = does(added, SET_NUMBER, 2, LINE_CHOSEN, 0)) a->attributes[1]->value = chosen;
         if (SEAttributes_t* a = does(added, SET_TEXT, 2, 0, 0)) a->attributes[1]->value = (size_t)help;
         added->transform->translation.y = last->transform->translation.y + BETWEEN;
-        parent->children = with(parent->children, (SEBaseElement_t*)added); join(last, added, BETWEEN, AFTER);      /* the lines come in one after the other */
-        lead(added, UP, last); lead(added, DOWN, top); lead(last, DOWN, added); lead(top, UP, added);
+        parent->children = with(parent->children, (SEBaseElement_t*)added);
+        for (int i = of - 1; i > at + 1; i--) parent->children->entries[i] = parent->children->entries[i - 1];
+        parent->children->entries[at + 1] = (SEBaseElement_t*)added;
+        join(last, added, BETWEEN, below ? 0 : AFTER);      /* the lines come in one after the other */
+        if (below) for (int i = 0; i < first_scene; i++) moves(&s->animScenes->scenes[i], added, [&](ScreenAnimEffect* e) { e->m_tracks = lowered(e->m_tracks, 0, AFTER); });
+        lead(added, UP, last); lead(added, DOWN, next); lead(last, DOWN, added); lead(next, UP, added);
         keep_scenes();
+    }
+    static void instead(SEObject_t* o, const SEObject_t* gone, SEObject_t* now) {
+        if (!holds(o)) return;
+        for (int i = 0; o->events && i < o->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)o->events->events[i])
+            for (unsigned int k = 0; k < e->actionCount; k++) if (e->actions[k].actionType == SET_FOCUS && e->actions[k].attrs && e->actions[k].attrs->count && e->actions[k].attrs->attributes[0]->value == (size_t)gone) e->actions[k].attrs->attributes[0]->value = (size_t)now;
+        for (int i = 0; o->children && i < o->children->count; i++) instead((SEObject_t*)o->children->entries[i], gone, now);
+    }
+    /* PROFILES is a line of Game Options now (ListMenus). Motor Kombat takes a place below PUZZLE KOMBAT, for those who have
+       Armageddon's disc, so the lines between the two move down; for others those below PROFILES move up. */
+    static bool without_profiles(SEScreen_t* s) {
+        SEObject_t *like = 0, *parent = s->animScenes ? list(s->objects, &like) : 0;
+        if (parent == 0) return false;
+        SEElements_t* all = parent->children;
+        int from = 0, at = 0, motor = motor_there();
+        while (from < all->count && all->entries[from] != (SEBaseElement_t*)like) from++;
+        while (at < all->count && !says((SEObject_t*)all->entries[at], "profiles")) at++;
+        if (at <= from || at + 1 >= all->count) return false;
+        SEObject_t *gone = (SEObject_t*)all->entries[at], *next = (SEObject_t*)all->entries[at + 1], *before = (SEObject_t*)all->entries[at - 1];
+        if (!holds(next) || !next->transform || !holds(before) || !holds(gone) || !gone->transform) return false;
+        float up = gone->transform->translation.y - next->transform->translation.y;
+        for (int i = motor ? from + 1 : at + 1; i < (motor ? at : all->count); i++) {
+            SEObject_t* o = (SEObject_t*)all->entries[i];
+            if (!holds(o) || !o->transform) continue;
+            o->transform->translation.y += motor ? BETWEEN : up;
+            for (int n = 0; n < s->animScenes->count; n++) moves(&s->animScenes->scenes[n], o, [&](ScreenAnimEffect* e) { e->m_tracks = lowered(e->m_tracks, motor ? BETWEEN : up, motor ? AFTER : -AFTER); });
+        }
+        instead(s->objects, gone, next); lead(before, DOWN, next); lead(next, UP, before);
+        SEElements_t* fewer = again(all, list_size(all));
+        for (int i = at; i + 1 < all->count; i++) fewer->entries[i] = all->entries[i + 1];
+        fewer->count--; parent->children = fewer;
+        return true;
     }
 public:
     static void add(SEScreen_t* s) {
-        if (might_there() && sight_there()) QuitLine(s, "MINIGAMES", "MINIGAMES_HELP", MINIGAMES, MODE_MINIGAMES);
+        if (!page_wanted && without_profiles(s) && motor_there()) QuitLine(s, "MOTOR_KOMBAT", "MOTOR_KOMBAT_HELP", MOTOR, MODE_MOTOR, "puzzle_kombat");      /* MK ONLINE's page needs all the lines */
         QuitLine(s, "QUIT_GAME", "QUIT_GAME_HELP", QUIT, MODE_QUIT);
     }
 };
@@ -956,23 +1134,31 @@ const struct { const char *name, *text, *help_name, *help; int number, topic; } 
     {"TOPIC_AUDIO", "AUDIO", "TOPIC_AUDIO_HELP", "Volume of the music,\neffects and voices", 0x386, -1},
     {"TOPIC_VIDEO", "VIDEO", "TOPIC_VIDEO_HELP", "How the picture\nlooks", 0x387, -1},
     {"TOPIC_CONTROLS", "CONTROLS", "TOPIC_CONTROLS_HELP", "Buttons, keys\nand vibration", 0x388, -1},
+    {"TOPIC_PROFILES", "PROFILES", "TOPIC_PROFILES_HELP", "Create, view or delete\na profile", 0, -1},      /* leads to the list that PROFILES in the main menu had */
 };
 enum { TOPIC_LINES = sizeof topics / sizeof *topics };
 
+/* Deadly Alliance's two tests, for those who have its disc, are lines of Kontent (src/might.c, src/sight.c). */
+const struct { const char *name, *text, *help_name, *help; int number, mode; } tests[] = {
+    {"TEST_MIGHT", "TEST YOUR MIGHT", "TEST_MIGHT_HELP", "Break what is before\nyou, as in Deadly\nAlliance", 0x2C6, 27},
+    {"TEST_SIGHT", "TEST YOUR SIGHT", "TEST_SIGHT_HELP", "Follow the koin among\nthe jars, as in\nDeadly Alliance", 0x2C7, 28},
+};
+
 /* The list behind GAME OPTIONS is the one that KOMBAT, KONTENT and PROFILES use too: nine lines whose texts and actions depend on the
-   line of the main menu that is chosen. For Game Options they get events of their own, and the original's do nothing. */
-class OptionsMenu : LineCopy {
-    enum { GAME_OPTIONS = 9, LINE_CHOSEN = 0x238D, TOPIC = 0x3727, NEVER = 0x7FFF, LINES = 9, ACTIONS = 48, LIGHT_UP = 0x3EC, CHOOSE = 0x3F2,
-        IF_NUMBER = 0x2AF9, ELSE_ = 0x429, SET_NUMBER = 0x2AF8, SET_TEXT = 0x2AFA, SET_FOCUS = 0x3E8, VISIBLE = 0x3F0, ENABLED = 0x403, LEAVE_FOR = 0x1389, MODE_OPTIONS = 15, MODE_CONTROLS = 14 };
+   line of the main menu that is chosen. For Game Options they get events of their own, and the original's do nothing; so do the last
+   lines of Kontent, when there are two more. */
+class ListMenus : LineCopy {
+    enum { KONTENT = 7, PROFILES = 8, GAME_OPTIONS = 9, LINE_CHOSEN = 0x238D, TOPIC = 0x3727, NEVER = 0x7FFF, LINES = 9, LIGHT_UP = 0x3EC, CHOOSE = 0x3F2, TO_MENU = 0x23F1,
+        IF_NUMBER = 0x2AF9, ELSE_ = 0x429, SET_NUMBER = 0x2AF8, SET_TEXT = 0x2AFA, SET_FOCUS = 0x3E8, SEND = 0x3EC, TELL_ALL = 0x408, VISIBLE = 0x3F0, ENABLED = 0x403, LEAVE_FOR = 0x1389, MODE_OPTIONS = 15, MODE_CONTROLS = 14, MODE_CREDITS = 23, CREDITS = 0x2C5 };
     enum { FLAG = 0, WHOLE = 1, NAME = 4, PART = 5, VARIABLE = 9 };       /* kinds of values */
     struct Value { int type; size_t value; };
     static Value V(int type = 0, size_t value = 0) { Value v = {type, value}; return v; }
 
     static bool is_if(const SEAction_t* a, int number) { return a->actionType == IF_NUMBER && a->attrs && a->attrs->count > 2 && a->attrs->attributes[0]->value == LINE_CHOSEN && a->attrs->attributes[1]->value == 0 && a->attrs->attributes[2]->value == (size_t)number; }
-    static SEAction_t* branch(SEObject_t* o, unsigned int id, SEEvent_t** in = 0) {
+    static SEAction_t* branch(SEObject_t* o, unsigned int id, int number, SEEvent_t** in = 0) {
         for (int i = 0; o->events && i < o->events->count; i++) {
             SEEvent_t* e = (SEEvent_t*)o->events->events[i];
-            for (unsigned int k = 0; e && e->id == id && k < e->actionCount; k++) if (is_if(&e->actions[k], GAME_OPTIONS)) { if (in) *in = e; return &e->actions[k]; }
+            for (unsigned int k = 0; e && e->id == id && k < e->actionCount; k++) if (is_if(&e->actions[k], number)) { if (in) *in = e; return &e->actions[k]; }
         }
         return 0;
     }
@@ -980,17 +1166,17 @@ class OptionsMenu : LineCopy {
     static SEObject_t* list(SEObject_t* in) {
         if (!holds(in)) return 0;
         SEEvent_t* e = 0;
-        if (SEAction_t* a = branch(in, LIGHT_UP, &e)) for (unsigned int k = 0; k < a->numOfSubActions; k++) if (e->actions[a->startOfSubAction + k].actionType == SET_TEXT) return in;
+        if (SEAction_t* a = branch(in, LIGHT_UP, GAME_OPTIONS, &e)) for (unsigned int k = 0; k < a->numOfSubActions; k++) if (e->actions[a->startOfSubAction + k].actionType == SET_TEXT) return in;
         for (int i = 0; in->children && i < in->children->count; i++) if (SEObject_t* found = list((SEObject_t*)in->children->entries[i])) return found;
         return 0;
     }
-    static int lines_of(SEObject_t* in, SEObject_t** line, int n) {
+    static int lines_of(SEObject_t* in, SEObject_t** line, int n, SEObject_t** parent) {
         for (int i = 0; holds(in) && in->children && i < in->children->count && n < LINES; i++) {
             SEObject_t* o = (SEObject_t*)in->children->entries[i];
             if (!holds(o)) continue;
             bool is = false;
             for (int k = 0; o->events && k < o->events->count; k++) if (SEEvent_t* e = (SEEvent_t*)o->events->events[k]) is |= e->id == DOWN;
-            if (is) line[n++] = o; else n = lines_of(o, line, n);
+            if (is) { line[n++] = o; *parent = in; } else n = lines_of(o, line, n, parent);
         }
         return n;
     }
@@ -1012,61 +1198,131 @@ class OptionsMenu : LineCopy {
             memset(v, 0, sizeof *v); v->type = all[i].type; v->value = all[i].value;
         }
     }
-    /* What happens while Game Options is chosen, and one action for when it is not; `actions` leaves the first two places for the questions. */
-    static void add_event(SEObject_t* o, unsigned int id, SEAction_t* actions, int count, const SEAction_t* otherwise = 0) {
-        int all = count + (otherwise != 0);
-        SEEvent_t* e = (SEEvent_t*)game_alloc(sizeof *e + all * sizeof(SEAction_t));
-        set(&actions[0], IF_NUMBER, 3, V(VARIABLE, LINE_CHOSEN), V(WHOLE, 0), V(WHOLE, GAME_OPTIONS));
-        set(&actions[1], ELSE_, 0);
-        if (otherwise) actions[count] = *otherwise;
-        for (int i = 1; i < all; i++) actions[i].startOfSubAction = all;
-        actions[0].startOfSubAction = 2; actions[0].numOfSubActions = count - 2;       /* an else only counts right after its if, on the same level */
-        actions[1].startOfSubAction = count; actions[1].numOfSubActions = otherwise != 0;
-        e->id = id; e->actionCount = all; e->numActions = 2;
-        memcpy(e->actions, actions, all * sizeof(SEAction_t));
-        ScreenEventList* more = (ScreenEventList*)game_alloc(sizeof *more + (o->events->count + 1) * sizeof(void*));
-        memcpy((void*)more, (void*)o->events, sizeof *more + o->events->count * sizeof(void*));
-        more->events[more->count++] = (ScreenEvent*)e;
-        o->events = more;
+    /* An event in the making: what always happens, and what only does while a line of the main menu is chosen. */
+    struct Event {
+        SEAction_t top[8], sub[72];
+        int tops = 0, subs = 0, in = -1;
+        void put(const SEAction_t& a) {
+            if (in < 0) { if (tops < 8) top[tops++] = a; return; }
+            if (subs == 72) return;
+            sub[subs++] = a; top[in].numOfSubActions++;
+        }
+        void does(unsigned int what, int count, Value x = V(), Value y = V(), Value z = V()) { SEAction_t a; set(&a, what, count, x, y, z); put(a); }
+        void open(unsigned int what, int count, Value x = V(), Value y = V(), Value z = V()) { in = -1; does(what, count, x, y, z); in = tops - 1; top[in].startOfSubAction = subs; }
+        void when(int number) { open(IF_NUMBER, 3, V(VARIABLE, LINE_CHOSEN), V(WHOLE, 0), V(WHOLE, number)); }
+        void otherwise() { open(ELSE_, 0); }       /* only counts right after its if */
+        void shows(SEObject_t* line, bool on) { does(VISIBLE, 2, V(PART, (size_t)line), V(FLAG, on)); does(ENABLED, 2, V(PART, (size_t)line), V(FLAG, on)); }
+        void says(SEObject_t* line, const char* name) { SEText_t* t[3]; for (int k = 0, n = texts(line, t, 0); k < n; k++) does(SET_TEXT, 2, V(PART, (size_t)t[k]), V(NAME, (size_t)name)); }
+        SEEvent_t* made(unsigned int id) {
+            int all = tops + subs;
+            SEEvent_t* e = (SEEvent_t*)game_alloc(sizeof *e + all * sizeof(SEAction_t));
+            e->id = id; e->actionCount = all; e->numActions = tops;
+            for (int i = 0; i < all; i++) {
+                SEAction_t* a = &e->actions[i]; *a = i < tops ? top[i] : sub[i - tops];
+                if (i < tops && (a->actionType == IF_NUMBER || a->actionType == ELSE_)) a->startOfSubAction += tops; else { a->startOfSubAction = all; a->numOfSubActions = 0; }
+            }
+            return e;
+        }
+        void add(SEObject_t* o, unsigned int id) {
+            ScreenEventList* more = (ScreenEventList*)game_alloc(sizeof *more + (o->events->count + 1) * sizeof(void*));
+            memcpy((void*)more, (void*)o->events, sizeof *more + o->events->count * sizeof(void*));
+            more->events[more->count++] = (ScreenEvent*)made(id);
+            o->events = more;
+        }
+    };
+    static void silence(SEObject_t* line, unsigned int id, int number) {
+        if (SEAction_t* a = branch(line, id, number)) { SEAction_t never; set(&never, IF_NUMBER, 3, V(VARIABLE, LINE_CHOSEN), V(WHOLE, 0), V(WHOLE, NEVER)); a->attrs = never.attrs; }
+    }
+    static const char* help_of(SEObject_t* line, int number) {
+        SEEvent_t* e = 0; SEAction_t* a = branch(line, LIGHT_UP, number, &e);
+        for (unsigned int k = 0; a && k < a->numOfSubActions; k++) { SEAction_t* t = &e->actions[a->startOfSubAction + k]; if (t->actionType == SET_TEXT) return (const char*)t->attrs->attributes[1]->value; }
+        return 0;
+    }
+
+    /* a tenth line, for Kontent alone */
+    ListMenus(SEScreen_t* s, SEObject_t* parent, SEObject_t** line, SEObject_t** added) : LineCopy(s, 0, 0, "", "") {
+        SEObject_t* o = *added = (SEObject_t*)copy((SEBaseElement_t*)line[LINES - 1]);
+        wire();
+        o->transform->translation.y += 29;
+        parent->children = with(parent->children, (SEBaseElement_t*)o); join(line[LINES - 1], o, 29, 0);
+        lead(o, UP, line[LINES - 1]); lead(o, DOWN, line[0]); lead(line[LINES - 1], DOWN, o); lead(line[0], UP, o);
+        keep_scenes();
+    }
+    /* The last three lines of Kontent: the two tests, and KREDITS after them. */
+    static void kontent(SEObject_t* all, SEObject_t** line, SEObject_t* tenth, SEText_t* help, Event* lit) {
+        SEObject_t* last[] = {line[LINES - 2], line[LINES - 1], tenth};
+        const char* credits_help = help_of(last[1], KONTENT);       /* there on both discs' lists: the other one may still speak of the trailer */
+        for (int i = 0; i < 3; i++) {
+            const char *name = i < 2 ? tests[i].name : "CREDITS", *says = i < 2 ? tests[i].help_name : credits_help;
+            lit->says(last[i], name); lit->shows(last[i], true);
+            silence(last[i], LIGHT_UP, KONTENT); silence(last[i], CHOOSE, KONTENT);
+            Event light, chosen;
+            light.when(KONTENT); if (says) light.does(SET_TEXT, 2, V(PART, (size_t)help), V(NAME, (size_t)says));
+            light.add(last[i], LIGHT_UP);
+            chosen.when(KONTENT);
+            chosen.does(SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, i < 2 ? tests[i].number : CREDITS));
+            chosen.does(LEAVE_FOR, 2, V(WHOLE, i < 2 ? tests[i].mode : MODE_CREDITS), V(FLAG, 0));
+            chosen.add(last[i], CHOOSE);
+        }
     }
 
 public:
     /* chosen: what the main menu left when it was gone from. Coming back, the same line is chosen again. */
     static void make(SEScreen_t* s, int chosen) {
-        static SEAction_t to_do[ACTIONS];
-        SEObject_t *all = list(s->objects), *line[LINES] = {0};
+        SEObject_t *all = list(s->objects), *line[LINES] = {0}, *parent = 0, *tenth = 0;
         SEText_t* help = 0;
-        int n = 2, back = 0;
-        if (all == 0 || lines_of(all, line, 0) < TOPIC_LINES) return;
+        int back = 0;
+        if (all == 0 || s->animScenes == 0 || lines_of(all, line, 0, &parent) < LINES) return;
         for (int i = 0; line[0]->events && i < line[0]->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)line[0]->events->events[i])
             for (unsigned int k = 0; k < e->actionCount; k++) if (e->id == LIGHT_UP && e->actions[k].actionType == SET_TEXT) help = (SEText_t*)e->actions[k].attrs->attributes[0]->value;
         if (help == 0) return;
         SEEvent_t* e = 0;
-        branch(all, LIGHT_UP, &e);
+        branch(all, LIGHT_UP, GAME_OPTIONS, &e);
         if (e->actions[0].actionType != SET_FOCUS) return;
         SEAction_t first_line = e->actions[0];
         set(&e->actions[0], ENABLED, 2, V(PART, (size_t)line[0]), V(FLAG, 1));         /* which line lights up is decided below */
         e->actions[0].startOfSubAction = first_line.startOfSubAction;
-        for (int i = 0; i < TOPIC_LINES; i++) if (chosen == topics[i].number && (topics[i].topic < 0 || topics[i].topic == options_topic)) back = i;
-        for (int i = 0; i < TOPIC_LINES; i++) {
-            SEText_t* t[3];
-            int parts = texts(line[i], t, 0);
-            for (int k = 0; k < parts; k++) set(&to_do[n++], SET_TEXT, 2, V(PART, (size_t)t[k]), V(NAME, (size_t)topics[i].name));
-            set(&to_do[n++], VISIBLE, 2, V(PART, (size_t)line[i]), V(FLAG, 1));
-            set(&to_do[n++], ENABLED, 2, V(PART, (size_t)line[i]), V(FLAG, 1));
+        for (int i = 0; i < TOPIC_LINES; i++) if (chosen && chosen == topics[i].number && (topics[i].topic < 0 || topics[i].topic == options_topic)) back = i;
+        if (might_there() && sight_there()) ListMenus(s, parent, line, &tenth);
+
+        Event lit;
+        if (tenth) lit.shows(tenth, false);
+        lit.when(GAME_OPTIONS);
+        for (int i = 0; i < TOPIC_LINES; i++) { lit.says(line[i], topics[i].name); lit.shows(line[i], true); }
+        lit.does(SET_FOCUS, 1, V(PART, (size_t)line[back]));
+        lit.otherwise(); lit.put(first_line);
+        lit.add(all, LIGHT_UP);
+        if (tenth) {
+            Event more;
+            more.when(KONTENT); kontent(all, line, tenth, help, &more);
+            for (int i = 0; i < 2; i++) if (chosen == tests[i].number) more.does(SET_FOCUS, 1, V(PART, (size_t)line[LINES - 2 + i]));
+            more.add(all, LIGHT_UP);
         }
-        set(&to_do[n++], SET_FOCUS, 1, V(PART, (size_t)line[back]));
-        add_event(all, LIGHT_UP, to_do, n, &first_line);
         for (int i = 0; i < TOPIC_LINES; i++) {
-            if (SEAction_t* a = branch(line[i], CHOOSE)) { SEAction_t never; set(&never, IF_NUMBER, 3, V(VARIABLE, LINE_CHOSEN), V(WHOLE, 0), V(WHOLE, NEVER)); a->attrs = never.attrs; }
-            n = 2;
-            set(&to_do[n++], SET_TEXT, 2, V(PART, (size_t)help), V(NAME, (size_t)topics[i].help_name));
-            add_event(line[i], LIGHT_UP, to_do, n);
-            n = 2;
-            if (topics[i].topic >= 0) set(&to_do[n++], SET_NUMBER, 2, V(VARIABLE, TOPIC), V(WHOLE, (size_t)topics[i].topic));
-            set(&to_do[n++], SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, (size_t)topics[i].number));
-            set(&to_do[n++], LEAVE_FOR, 2, V(WHOLE, (size_t)(i == TOPIC_LINES - 1 ? MODE_CONTROLS : MODE_OPTIONS)), V(FLAG, 0));
-            add_event(line[i], CHOOSE, to_do, n);
+            const bool profiles = topics[i].number == 0;
+            silence(line[i], CHOOSE, GAME_OPTIONS);
+            Event light, choose;
+            light.when(GAME_OPTIONS); light.does(SET_TEXT, 2, V(PART, (size_t)help), V(NAME, (size_t)topics[i].help_name));
+            light.add(line[i], LIGHT_UP);
+            choose.when(GAME_OPTIONS);
+            if (topics[i].topic >= 0) choose.does(SET_NUMBER, 2, V(VARIABLE, TOPIC), V(WHOLE, (size_t)topics[i].topic));
+            choose.does(SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, (size_t)(profiles ? PROFILES : topics[i].number)));
+            if (profiles) choose.does(SEND, 2, V(PART, (size_t)all), V(VARIABLE, LIGHT_UP));       /* the same list, with other lines */
+            else choose.does(LEAVE_FOR, 2, V(WHOLE, (size_t)(topics[i].number == 0x388 ? MODE_CONTROLS : MODE_OPTIONS)), V(FLAG, 0));
+            choose.add(line[i], CHOOSE);
+            if (profiles) back = i;
+        }
+        for (int i = 0; i < all->events->count; i++) {       /* the button that goes back: from the profiles to Game Options */
+            SEEvent_t* old = (SEEvent_t*)all->events->events[i];
+            bool leaves = false;
+            for (unsigned int k = 0; old && k < old->actionCount; k++) leaves |= old->actions[k].actionType == TELL_ALL && old->actions[k].attrs->attributes[0]->value == TO_MENU;
+            if (!leaves || old->numActions != old->actionCount) continue;
+            Event goes;
+            goes.when(PROFILES);
+            goes.does(SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, GAME_OPTIONS)); goes.does(SEND, 2, V(PART, (size_t)all), V(VARIABLE, LIGHT_UP)); goes.does(SET_FOCUS, 1, V(PART, (size_t)line[back]));
+            goes.otherwise();
+            for (unsigned int k = 0; k < old->actionCount; k++) goes.put(old->actions[k]);
+            all->events->events[i] = (ScreenEvent*)goes.made(old->id);
         }
     }
 };
@@ -1234,7 +1490,7 @@ public:
 /* SINGLE MATCH behind KOMBAT, below PRACTICE. The lists behind KOMBAT, KONTENT, PROFILES and GAME OPTIONS are one list given other texts;
    here its fourth line, hidden under KOMBAT until now, is shown there as well. */
 class SingleLine {
-    enum { ONLY_IF = 0x2AF9, SET_NUMBER = 0x2AF8, SET_TEXT = 0x2AFA, VISIBLE = 0x3F0, ENABLED = 0x403, LEAVE_FOR = 0x1389, LIST = 0x238D, KOMBAT = 1, CHOSEN = 0x68, MODE_SINGLE = 30, CHOOSE = 0x3F2, LIGHT_UP = 0x3EC, MODE_ARCADE = 6 };
+    enum { ONLY_IF = 0x2AF9, SET_NUMBER = 0x2AF8, SET_TEXT = 0x2AFA, VISIBLE = 0x3F0, ENABLED = 0x403, LEAVE_FOR = 0x1389, LIST = 0x238D, KOMBAT = 1, CHOSEN = 0x68, MODE_SINGLE = 31, CHOOSE = 0x3F2, LIGHT_UP = 0x3EC, MODE_ARCADE = 6 };
     SEObject_t *list = 0, *fourth = 0;
     SEEvent_t* opens = 0;
     const SEAction_t *texts[3], *help = 0, *condition = 0, *note = 0, *leave = 0;
@@ -1375,8 +1631,10 @@ extern "C" char* extra_option_text(const char* name) {
     if (!strcmp(name, "SINGLE_MATCH")) return (char*)"SINGLE MATCH";
     if (!strcmp(name, "SINGLE_MATCH_HELP")) return (char*)"One match against\nthe computer";
     if (!strcmp(name, "QUIT_GAME")) return (char*)"QUIT GAME";
-    if (!strcmp(name, "MINIGAMES")) return (char*)"MINIGAMES";
-    if (!strcmp(name, "MINIGAMES_HELP")) return (char*)"Tests of might and sight";
+    if (!strcmp(name, "MOTOR_KOMBAT")) return (char*)"MOTOR KOMBAT";
+    if (!strcmp(name, "SELECT_TRACK")) return (char*)"Select A Track";
+    if (!strcmp(name, "MOTOR_KOMBAT_HELP")) return (char*)"Race karts against\nthe other fighters";
+    for (int i = 0; i < 2; i++) { if (!strcmp(name, tests[i].name)) return (char*)tests[i].text; if (!strcmp(name, tests[i].help_name)) return (char*)tests[i].help; }
     if (!strcmp(name, "QUIT_GAME_HELP")) return (char*)"Close the game";
     for (int i = 0; i < EXTRA_OPTIONS; i++) if (!strcmp(name, extra_options[i].name)) return (char*)extra_options[i].text;
     for (int i = 0; i < TOPIC_LINES; i++) { if (!strcmp(name, topics[i].name)) return (char*)topics[i].text; if (!strcmp(name, topics[i].help_name)) return (char*)topics[i].help; }
@@ -1386,12 +1644,12 @@ extern "C" char* extra_option_text(const char* name) {
 /* For tests: MKD_DUMP_SCREEN=name writes out what a screen is made of. */
 static void dump_part(SEBaseElement_t* e, int deep) {
     if (e == 0 || deep > 14) return;
-    if (e->typeTag == kScreenTagTEXT) { printf("%*stext %zx %s\n", deep * 2, "", (size_t)e, ((SEText_t*)e)->string0 ? ((SEText_t*)e)->string0 : "-"); return; }
-    if (e->typeTag == kScreenTagPOLY) { SEPoly_t* p = (SEPoly_t*)e; printf("%*spicture %s\n", deep * 2, "", p->textureString ? p->textureString : "-"); return; }
+    if (e->typeTag == kScreenTagTEXT) { SEText_t* t = (SEText_t*)e; printf("%*stext %s, %s at %.0f %.0f", deep * 2, "", t->string0 ? t->string0 : "-", t->string1 ? t->string1 : "-", (double)t->posX, (double)t->posY); for (int k = 0; k < 26; k++) printf(" %02x", ((unsigned char*)&t->posX)[k]); puts(""); return; }
+    if (e->typeTag == kScreenTagPOLY) { SEPoly_t* p = (SEPoly_t*)e; printf("%*spicture %s flags %x", deep * 2, "", p->textureString ? p->textureString : "-", p->flags); for (int k = 0; k < 4; k++) printf(" [%.1f %.1f, %.2f %.2f, %08x]", p->positions[k].x, p->positions[k].y, p->uvs[k][0], p->uvs[k][1], *(unsigned int*)p->colors[k]); puts(""); return; }
     if (e->typeTag != kScreenTagOBJ && e->typeTag != kScreenTagGROP) { printf("%*sother %x\n", deep * 2, "", e->typeTag); return; }
     SEObject_t* o = (SEObject_t*)e;
-    printf("%*s%s %zx flags %x", deep * 2, "", e->typeTag == kScreenTagOBJ ? "object" : "group", (size_t)o, o->flags);
-    if (o->transform) printf(" at %.0f %.0f", o->transform->translation.x, o->transform->translation.y);
+    printf("%*s%s flags %x", deep * 2, "", e->typeTag == kScreenTagOBJ ? "object" : "group", o->flags);
+    if (o->transform) { printf(" at %.0f %.0f {", o->transform->translation.x, o->transform->translation.y); for (int i = 0; i < (int)(sizeof(SETransform) / 4); i++) printf("%.2f ", ((float*)o->transform)[i]); printf("}"); }
     for (int i = 0; o->classInfo && o->classInfo->params && i < (int)o->classInfo->params->count; i++) printf(" [%d %zx]", o->classInfo->params->attributes[i]->type, (size_t)o->classInfo->params->attributes[i]->value);
     puts("");
     for (int i = 0; o->events && i < o->events->count; i++) {
@@ -1466,7 +1724,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         screen->SetName(made->names[i]);
         screen->m_set = set;
         if (at == 0) continue;
-        Reader r = {file + at, 0, 0, 0, 0};
+        Reader r = {file + at, 0, 0, 0, 0, head[1] == 0x20001};
         SEScreen_t** to = &made->screens[i];
         *to = r.screen();
         if (!strcmp(made->names[i], "op_options")) add_options(*to);
@@ -1479,7 +1737,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         if (!strcmp(made->names[i], "mc_main")) { ProfileScreens change(*to); change.first(); }
         Places::edges(*to, made->names[i]);
         if (getenv("MKD_DUMP_SCREEN") && !strcmp(made->names[i], getenv("MKD_DUMP_SCREEN"))) { dump_part((SEBaseElement_t*)(*to)->objects, 0); dump_scenes(*to); }
-        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to); SingleLine single(*to); QuitLine::show_online(*to); QuitLine::add(*to); OptionsMenu::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
+        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to); SingleLine single(*to); QuitLine::show_online(*to); QuitLine::add(*to); ListMenus::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
         game_free(r.seen);
         screen->m_data = *to;
         CreateScreen(screen, *to);

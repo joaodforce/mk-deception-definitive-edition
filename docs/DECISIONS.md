@@ -370,7 +370,8 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
 - It is still the original's page. It shows only the topic's lines, and Reset only resets those. Where and how settings are saved has not changed.
-- The list in Game Options is shared with Kombat, Kontent and Profiles in the main menu, so its lines get events of their own for Game Options (`OptionsMenu` in `src/screens.cpp`). Each says below the list what is behind it, and coming back from a page, its line is chosen again.
+- The list in Game Options is shared with Kombat, Kontent and Profiles, so its lines get events of their own for Game Options (`ListMenus` in `src/screens.cpp`). Each says below the list what is behind it, and coming back from a page, its line is chosen again.
+- Profiles is the last line of Game Options and no longer one of the main menu. It shows the original's list with Create, View and Delete Profile, and the back button leads from there to Game Options.
 
 These lines are not in the original:
 
@@ -463,7 +464,7 @@ It is the game's own code, with the PS2's numbers for pictures and sounds where 
 
 ### Minigames: Test Your Might and Test Your Sight
 
-*Mortal Kombat: Deadly Alliance* (2002), the game before this one, has both. Its disc is optional. With it, the main menu has the line MINIGAMES, which opens a page with the two (`src/minigames.c`); without it, that line is not there.
+*Mortal Kombat: Deadly Alliance* (2002), the game before this one, has both. Its disc is optional. With it, the two are lines of Kontent, above Kredits (`tests` in `src/screens.cpp`); without it, those lines are not there. For a while they had a page of their own, Minigames, in the main menu.
 
 - **From its disc.** Both games keep their files almost alike. `tools/deadly_alliance.py` brings the rooms, objects, crowds, movements and sounds up to Deception's format, in `data/tymight.ssf`, `data/tysight.ssf` and a bank of sounds for each. Only the USA PS2 disc is read so far.
 - **What is shown over them.** Both have Deadly Alliance's own display: the bars with their skulls, the wooden boards, the clock, the signs and the large words, at the places its program has (`src/might.c`, `src/sight.c`). For a while they had Deception's bars, ring and letters, but the originals suit them better. The pause menu, the pictures of the buttons, the dust and the flames in the rooms are this game's.
@@ -475,6 +476,34 @@ It is the game's own code, with the PS2's numbers for pictures and sounds where 
 - **Deception's fighters** do the movements of Deadly Alliance's. In Test Your Might, those who are new move like the one there who is most like them.
 - **Two players** stand side by side. The second one joins at character select, as in arcade mode.
 - `might_begin()` or `sight_begin()` and the select screen are all it takes to start one, so that they can be opened from other places later.
+
+### Motor Kombat
+
+*Armageddon*'s kart racing, as a mode of its own. It appears in the main menu once `tools/armageddon.py` has read it from that disc.
+
+- **The race** is written anew in C from what the original does (`src/motor.c`, `motorarms.c` and `motorland.c`). Whole races were compared with the original's own code, step by step, and gave the same numbers.
+- **All of a race is in one block without pointers** (`Race` in `src/motor.h`), with room for eight karts and four views. So it can be copied and taken back, which playing online would need.
+- **What is seen and heard** only listens to the race (`motorhud.c`, `motorfx.c`, `motorsound.c`, `motordriver.c`, `motorthings.c`), and never changes it.
+- **Split screen:** two halves one above the other, as in the original. For three and four there are quarters, from tables that are on the disc though its menus never offer them. The third and the fourth join with Start where one picks a driver.
+- **One change to the original:** its list at the end could put somebody else first after a close finish. Here the winner always leads it.
+
+### Motor Kombat's screens
+
+The window where one picks the track, and what is shown while it is read, are Armageddon's screens in this game's look:
+
+- **The tracks' window** has the frame, the arrows and the name plate of the window with the arenas, in the same places (`motor_window` in `src/screens.cpp`). Armageddon's own pieces are used again for them, so what the window does, its sounds and the mouse stay as they were.
+- **The loading screen** keeps the drivers passing by. The band is as high as the pictures before a fight, between the same two lines, with the same bar (`motor_wait`, and `meter_up` in `src/motormenu.cpp`). It gets darker towards the bottom, because the bar can't be read on snow otherwise.
+- With only the GameCube's disc, the letters and the pictures of buttons go by that disc's names.
+
+### Motor Kombat's koins
+
+Armageddon has one kind of money, so its koins are all red, and each spot on a track always has the same one. Here they are the six kinds that the Krypt takes:
+
+- **The koin** is Armageddon's own model. The red in its picture is turned into the colour of each kind when a race begins, and so is the cloud around whoever takes one (`dye` in `src/motorthings.c`, `motorfx_dye` in `src/motorfx.c`). Nothing new is kept on disk.
+- **Where and when.** They lie only on the original's spots, six to nine on a track. Which of them have one is up to chance: a koin that is taken is gone for everybody, and another one comes 8 to 20 seconds later. One that nobody takes makes room for another after a while, but never while a player is close.
+- **Which and how much.** Jade, sapphire and ruby come a quarter of the time each, gold, platinum and onyx one time in twelve each. Each is worth 5 to 100.
+- **Whose.** The computer's drivers leave them alone. The first and the second player's go to their profiles at once, and are saved when the race ends or is left. The third and the fourth have no profile, so theirs only count for the display.
+- They have a chance of their own in the race's state (`koin_seed`), so the race itself still goes exactly as the original's.
 
 ### Deadly Alliance's stages
 

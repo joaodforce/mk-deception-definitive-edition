@@ -248,7 +248,9 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
     return atomic;
 }
 
-/* Boned models with their light painted on them, such as Deadly Alliance's tornado, are drawn like the scenery around them. */
+static int racing;             /* it is one of Motor Kombat's tracks: their painted colours have 255 as full strength */
+/* Boned models with their light painted on them, such as Deadly Alliance's tornado and what lies on Motor Kombat's tracks, are drawn like the scenery around them. */
+static int painted_thing(const MkObj* o) { return o->oid == 0x3039 || (racing && o->oid >= 0x7340 && o->oid < 0x7480); }
 static void pose_painted(SceneModel* m) {
     NativeMesh* mesh = m->mesh;
     if (mesh->rest == 0) { mesh->rest = malloc(mesh->vertex_count * sizeof *mesh->rest); memcpy(mesh->rest, mesh->vertices, mesh->vertex_count * sizeof *mesh->rest); }
@@ -379,6 +381,38 @@ MkObj* load_arena_model(const char* name, int type) {
     return object;
 }
 
+/* A model from another file of the player's, already read: fighters_lamps lights it as the fighters are. */
+MkObj* arena_model_from(unsigned char* file, const char* name, int type, int fighters_lamps) {
+    unsigned char* keep = asset_file; int before = fighters_light;
+    asset_file = file; fighters_light = fighters_lamps;
+    MkObj* object = load_object(name, type);
+    asset_file = keep; fighters_light = before;
+    if (object == 0) fprintf(stderr, "the model %s was not found\n", name);
+    return object;
+}
+
+/* Bones that a mode of ours turns by itself, without the game's animation: the wheels of a kart. One matrix for each, in the model's own space. */
+static struct { MkObj* object; const RwMatrix* bones; } posed[64];
+void arena_pose(MkObj* object, const RwMatrix* bones) {
+    for (int i = 0; i < 64; i++) if (posed[i].object == object || posed[i].object == 0) { posed[i].object = object; posed[i].bones = bones; return; }
+}
+/* A stiff model that goes with the first bone of another, as that one's clip moves it: what is left of a car that is blown through the air. */
+static struct { MkObj *rider, *on; } rides[8];
+void arena_ride(MkObj* rider, MkObj* on) {
+    for (int i = 0; i < 8; i++) if (rides[i].rider == rider || rides[i].rider == 0) { rides[i].rider = rider; rides[i].on = on; return; }
+}
+static MkObj* ridden_by(const MkObj* rider) { for (int i = 0; i < 8 && rides[i].rider; i++) if (rides[i].rider == rider) return rides[i].on; return 0; }
+static const RwMatrix* pose_of(const MkObj* object) {
+    for (int i = 0; i < 64 && posed[i].object; i++) if (posed[i].object == object) return posed[i].bones;
+    return 0;
+}
+RpHAnimHierarchy* arena_skeleton(MkObj* object, RpSkin** skin) {
+    RpHAnimHierarchy* found = 0;
+    find_skeleton(object->clumps[0]->object.parent, &found);
+    if (skin) for (int i = 0; i < count; i++) if (owners[i] == object && (*skin = RpSkinGeometryGetSkin(atomics[i]->geometry))) break;
+    return found;
+}
+
 /* Other things in the arena's file, such as its walls. */
 void* arena_block(const char* name, int* size) {
     unsigned char* keep = asset_file;
@@ -391,6 +425,14 @@ void* arena_block(const char* name, int* size) {
     asset_file = keep; asset_palette = palette;
     if (size) *size = bytes;
     if (found == 0) fprintf(stderr, "the arena has nothing called %s\n", name);
+    return found;
+}
+RwTexture* arena_picture(const char* name) {        /* one of the track's own */
+    unsigned char *keep = asset_file, *of = 0; Member* m; unsigned int count, i = 0; int palette = asset_palette; RwTexture* found = 0;
+    if (own_file == 0) return 0;
+    asset_file = own_file; asset_palette = 0;
+    if (find_member(name, &of, &m, &count, 0)) { while (i < count && ((m[i].type & 0x3FFFFFFF) != 2 || strcmp(member_name(of, m, count, i), name))) i++; if (i < count) found = read_texture(of, m, i); }
+    asset_file = keep; asset_palette = palette;
     return found;
 }
 
@@ -459,6 +501,9 @@ int adjust_point_light_associated_with_obj_radius(MkObj* object, float by) {
     }
     return 1;
 }
+
+/* As bright as this: a light that flickers. */
+void arena_glow_shines(MkObj* object, float bright) { for (int i = 0; i < 16; i++) if (own[i].object == object && own[i].type == 2 && alive(&own[i])) own[i].color[0] = own[i].color[1] = own[i].color[2] = bright; }
 
 static void show_glows(void) {
     int n = 0;
@@ -681,6 +726,20 @@ void scripts_start(void) {
     script_system_reset();
 }
 
+/* A track's effects are in its own file, made by tools/armageddon.py. They use the GameCube's numbers of the game's functions, of which the PS2 lacks some. */
+ScriptSlot* native_own_script(int slot, const char* name) {
+    int size = 0; void* script = racing && strstr(name, "_FX") ? arena_block(name, &size) : 0;
+    ScriptSlot* s = script ? native_load_script(slot, script, size) : 0;
+#ifdef MKD_PS2
+    for (unsigned int* at = s ? s->bytecode : 0; s && at < s->bytecode_end;) {
+        if (*at == 0) { at++; continue; }
+        if (*at >> 24 == 0) *at -= *at - 14 >= 1636 ? 14 : 13;
+        at += 2 + (at[1] & 0xFFFF);
+    }
+#endif
+    return s;
+}
+
 /* The arena's pictures and particle effects, for fights only; bgnd.c does the same. */
 static int arena_number;
 extern int mode_of_play;        /* 9 is the chess board, 10 a fight for one of its squares, 11 the Krypt */
@@ -814,6 +873,7 @@ int arena_load(const char* path, SceneLights* lights) {
 
     native_missing_ok = 1;
     initialize_bgnd_collisions(g_game_info.section);        /* the walls; the scripts add more */
+    racing = table->art_name && !strncmp(WIDE(table->art_name), "MOTOR_", 6);
     load_arena_effects(back);
     if (g_game_info.section->anims) load_background_anims(g_game_info.section->anims, arena_number);      /* after the art, which empties their slot first */
     run_script(table->load_script);
@@ -869,6 +929,7 @@ static void face_camera(const float at[3]) {        /* flames turn to the camera
     m->at.x = at[0] / l; m->at.y = 0; m->at.z = at[2] / l;
     m->right.x = m->at.z; m->right.y = 0; m->right.z = -m->at.x;
 }
+void arena_faces(const float at[3]) { face_camera(at); }
 void arena_tick(void) {
     if (count == 0) return;
     if (camera_mat) face_camera(&camera_mat->at.x);
@@ -946,6 +1007,8 @@ void arena_update(const float eye[4][4]) {
             m->opening[3] = eye[3][2] > opening[2];
         }
         m->order = s ? s->priority : plug->flags & 0x80000000 ? 0x12 : 0x10;
+        m->over_sprites = m->order >= 0x2D && painted_thing(owners[i]);       /* Motor Kombat's shields, lightning, blades and ice go over flames and smoke */
+        m->faces = s && s->flags.bit09_5;
         m->depth_bias = s ? s->z_offset : 0;
         m->no_depth_write = s ? s->flags.bit09_7 : 0;
         m->no_depth_test = s ? s->flags.bit09_6 : 0;
@@ -955,6 +1018,8 @@ void arena_update(const float eye[4][4]) {
         /* trees are drawn without blending; at today's resolutions the faint rim of their leaves would show as a black outline */
         m->cutoff = in_konquest && m->blend_from == 2 && m->blend_to == 1 ? 0.35f : 0;
         to_columns(m->world, RwFrameGetLTM(atomic->object.parent));
+        MkObj* on = ridden_by(owners[i]); RpHAnimHierarchy* carries = on ? arena_skeleton(on, 0) : 0;
+        if (carries) { RwMatrix there; RwMatrixMultiply(&there, &carries->pMatrixArray[0], RwFrameGetLTM(on->clumps[0]->object.parent)); to_columns(m->world, &there); }
         if (m->bones && !m->hidden && RpSkinGeometryGetSkin(atomic->geometry)) {
             RpHAnimHierarchy* skeleton = 0;
             find_skeleton(owners[i]->clumps[0]->object.parent, &skeleton);
@@ -970,7 +1035,13 @@ void arena_update(const float eye[4][4]) {
                     break;
                 }
                 to_columns(m->world, RwFrameGetLTM(wearer->clumps[0]->object.parent));
-            } else            if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
+            } else if (pose_of(owners[i])) {
+                for (int b = 0; b < m->bone_count; b++) {
+                    RwMatrix bone;
+                    RwMatrixMultiply(&bone, &RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices[b], &pose_of(owners[i])[b]);
+                    to_columns(m->bones[b], &bone);
+                }
+            } else if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
                 memset(m->bones, 0, m->bone_count * sizeof *m->bones);
                 for (int b = 0; b < m->bone_count; b++) for (int k = 0; k < 4; k++) m->bones[b][k][k] = 1;
             } else for (int b = 0; b < m->bone_count; b++) {
@@ -978,18 +1049,28 @@ void arena_update(const float eye[4][4]) {
                 RwMatrixMultiply(&bone, &RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices[b], &skeleton->pMatrixArray[b]);
                 to_columns(m->bones[b], &bone);
             }
-            if (owners[i]->oid == 0x3039 && owners[i]->light_flags == 0 && atomic->geometry->flags & 8) pose_painted(m);
+            if (painted_thing(owners[i]) && owners[i]->light_flags == 0 && atomic->geometry->flags & 8) pose_painted(m);
         }
         if (m->scenery && owners[i]->oid == 0xC01D && mode_of_play == 9) {     /* the power squares: the fighters' lamps too, but the board shows through their pictures */
             static SceneLights lent;
             lent = *scene_lights;
             memcpy(lent.scenery_dir, lent.dir, sizeof lent.dir); memcpy(lent.scenery_color, lent.color, sizeof lent.color);
             m->lights = &lent;
+        } else if (m->scenery && owners[i]->light_flags == 1 && painted_thing(owners[i])) {      /* what flies over a Motor Kombat track: the karts' lamps, on top of what is painted; the track itself has only its paint */
+            static SceneLights lent;
+            lent = *scene_lights;
+            memcpy(lent.scenery_ambient, lent.ambient, sizeof lent.ambient); memcpy(lent.scenery_dir, lent.dir, sizeof lent.dir); memcpy(lent.scenery_color, lent.color, sizeof lent.color);
+            m->lights = &lent;
         } else if (m->scenery && (owners[i]->light_flags & 5) == 4) {      /* the fighters' lamps and not the arena's: the arena's weapon, things that are thrown */
             m->scenery = 0; m->bone_count = 1; m->bones = calloc(1, sizeof *m->bones);
             for (int k = 0; k < 4; k++) m->bones[0][k][k] = 1;
         }
         if (!m->scenery || owners[i]->light_flags & 0x800) m->lights = own_lights(owners[i], (owners[i]->light_flags & 5) == 4 ? 0 : m->usual_lights);
+        if (owners[i]->light_flags == 0x400 && painted_thing(owners[i])) {       /* what is left of a burnt kart and what moves on the tracks: the same light from everywhere, on top of what is painted */
+            static SceneLights even;
+            memset(&even, 0, sizeof even); even.ambient[0] = even.ambient[1] = 0.6f; even.ambient[2] = 0.8f; memcpy(even.scenery_ambient, even.ambient, sizeof even.ambient);
+            memcpy(even.fog, scene_lights->fog, sizeof even.fog); even.fog_from = scene_lights->fog_from; even.fog_to = scene_lights->fog_to; m->lights = &even;
+        }
         if (in_might && owners[i]->light_flags == 8) {
             memcpy(struck_lights.fog, scene_lights->fog, sizeof struck_lights.fog); struck_lights.fog_from = scene_lights->fog_from; struck_lights.fog_to = scene_lights->fog_to;
             m->lights = &struck_lights;
@@ -997,10 +1078,10 @@ void arena_update(const float eye[4][4]) {
         if (in_konquest && m->sky) m->lights = &sky_lights;      /* its own light, by the time of day */
         int unlit = owners[i]->light_flags == 0 || (painted_ground && owners[i] == g_game_info.bgnd_obj);
         m->glowed_on = !unlit && (owners[i]->light_flags & 0x1000) != 0;
-        if (unlit && atomic->geometry->flags & 8 && (owners[i]->oid == 0x3039 || !RpSkinGeometryGetSkin(atomic->geometry))) {
+        if (unlit && atomic->geometry->flags & 8 && (painted_thing(owners[i]) || !RpSkinGeometryGetSkin(atomic->geometry))) {
             static SceneLights none;        /* no lamp reaches it: only the colours painted on it, such as the ice ball's */
             static SceneLights hazy;        /* the arena's own parts still fade into its fog */
-            int part = owners[i]->oid == 0x1004 || owners[i]->oid == 0x201F || owners[i]->oid == 0x3039 || in_might;
+            int part = owners[i]->oid == 0x1004 || owners[i]->oid == 0x201F || painted_thing(owners[i]) || in_might;
             memcpy(hazy.fog, scene_lights->fog, sizeof hazy.fog); hazy.fog_from = scene_lights->fog_from; hazy.fog_to = scene_lights->fog_to;
             m->scenery = 1; m->lights = part ? &hazy : &none;
         }
@@ -1027,8 +1108,9 @@ void arena_update(const float eye[4][4]) {
                 m->materials[k].color[1] = material->color.green / 255.0f * full;
                 m->materials[k].color[2] = material->color.blue / 255.0f * full;
                 /* painted colours: the PS2 counts 128 as full strength on the ground (part numbers with 0x800) and on what gets no light
-                   (portals, koins, the beam), and 255 on houses, trees and moving pictures such as water, flames and the Nexus's sky */
-                m->materials[k].full_at_255 = in_konquest && (MK_MATERIAL_PLUGIN(material)->flags & 0x10000000 || (!m->sky && atomic->geometry->flags & 0x20 && !(plug->flags & 0x800)));
+                   (portals, koins, the beam), and 255 on houses, trees and moving pictures such as water, flames and the Nexus's sky.
+                   In Motor Kombat only the road itself (0x7301) counts 255 */
+                m->materials[k].full_at_255 = racing ? owners[i]->oid == 0x7301 : in_konquest && (MK_MATERIAL_PLUGIN(material)->flags & 0x10000000 || (!m->sky && atomic->geometry->flags & 0x20 && !(plug->flags & 0x800)));
                 m->materials[k].unlit = !(atomic->geometry->flags & 0x20) && !m->sky ? in_konquest ? 1 : deadly ? 2 : 0 : 0;
             } else if (m->blend_from == 2 && is_trail(material->texture)) {      /* the PS2's models of trails take no light and no colour: at full strength from the first moment to the last, whatever the script fades */
                 m->materials[k].color[0] = m->materials[k].color[1] = m->materials[k].color[2] = 1;
