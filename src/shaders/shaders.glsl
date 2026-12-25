@@ -47,7 +47,7 @@ layout(set = 1, binding = 0)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_color[6], pane, window; } f;
+uniform SceneryFrame { mat4 vp, world; vec4 color, ambient, slide, fog, fog_range, point_at[2], point_color[2], lamp_dir, lamp_color, half_right, half_up, shine, opening, seen_from, second, lamp2_dir, lamp2_color, lantern[6], lantern_color[6], pane, window, wet, eye; } f;
 #endif
 
 #if defined(skin_vertex) || defined(scenery_vertex)
@@ -222,6 +222,7 @@ void main() {
 #if defined(scenery_fragment) || defined(solid_fragment)
 layout(set = 2, binding = 0) uniform sampler2D base;
 layout(set = 2, binding = 1) uniform sampler2D shadow;
+layout(set = 2, binding = 2) uniform sampler2D mirrored;
 layout(location = 0) in vec2 uv;
 layout(location = 1) in vec2 uv2;
 layout(location = 2) in vec4 color;
@@ -243,6 +244,42 @@ vec3 lanterns() {
     }
     return sum;
 }
+// Konquest's ground in the rain: darker, with a dull shine all over and puddles in the low places. wet: how wet, a clock, how much falls, how bare the ground is.
+// The world is reflected at the height that every realm's ground has, 0; it was drawn before, upside down.
+float dice(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float hills(vec2 p) { vec2 i = floor(p), k = p - i; k = k * k * (3.0 - 2.0 * k); return mix(mix(dice(i), dice(i + vec2(1, 0)), k.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), k.x), k.y); }
+vec2 rings(vec2 p, float clock) {
+    vec2 sum = vec2(0);
+    for (int i = 0; i < 2; i++) {
+        vec2 q = p * (1.5 + 0.8 * float(i)) + 17.3 * float(i), cell = floor(q);
+        float age = clock * 1.1 + dice(cell + 91.0), turn = floor(age); age -= turn;
+        vec2 to = q - cell - 0.3 - 0.4 * vec2(dice(cell + turn * 1.7), dice(cell + turn * 2.3 + 40.0));
+        float d = length(to), off = d - age * 0.3;
+        sum += to / max(d, 1e-3) * sin(off * 90.0) * (1.0 - smoothstep(0.0, 0.07, abs(off))) * (1.0 - age) * (1.0 - age);
+    }
+    return sum;
+}
+vec3 soaked(vec3 c, vec3 paint) {
+    vec3 n = cross(dFdy(at), dFdx(at)), to = f.eye.xyz - at;
+    float d = length(to), wide = max(length(dFdx(at.xz)), length(dFdy(at.xz)));
+    n *= inversesqrt(max(dot(n, n), 1e-20));
+    float much = f.wet.x * smoothstep(0.93, 0.99, n.y) * (1.0 - smoothstep(0.15, 0.5, abs(at.y)));
+    if (much <= 0.0) return c;
+    float green = smoothstep(1.02, 1.2, paint.g / max(max(paint.r, paint.b), 0.02)), bare = f.wet.w * (1.0 - 0.8 * green), lum = dot(paint, vec3(0.3, 0.6, 0.1));
+    float low = 0.62 * hills(at.xz * 0.33) + 0.26 * hills(at.xz * 0.9 + 5.0) + 0.12 * hills(at.xz * 3.1) - 0.10 * smoothstep(0.1, 0.6, lum);      // stones stand out of the water between them
+    float pool = smoothstep(0.42, 0.49, low + 0.12 * (much - 1.0)) * bare * much, slope = to.y / d;
+    vec2 shake = vec2(0);
+    if (f.wet.z > 0.0) shake = rings(at.xz, f.wet.y) * f.wet.z * (1.0 - smoothstep(0.012, 0.05, wide)) * (1.0 - smoothstep(9.0, 20.0, d));
+    vec2 q = gl_FragCoord.xy / (2.0 * vec2(textureSize(mirrored, 0))); q.y = 1.0 - q.y;
+    vec2 side = normalize(vec2(to.z, -to.x));
+    q += vec2(dot(shake, side), dot(shake, normalize(to.xz)) * 0.6) * 0.02 * pool;
+    vec3 clean = textureLod(mirrored, q, 0.0).rgb, dull = vec3(0);
+    for (int i = 0; i < 4; i++) dull += textureLod(mirrored, q + vec2(0, (float(i) - 1.5) * 0.035), 3.5).rgb * 0.25;       // rough ground draws lights out towards us
+    float glance = pow(1.0 - clamp(slope, 0.0, 1.0), 5.0);
+    c *= mix(1.0, mix(0.78, 0.55, pool), much * mix(0.4, 1.0, bare));
+    c += dull * (0.05 + 0.30 * glance) * much * mix(0.15, 1.0, bare) * (1.0 - pool) * (0.5 + 0.9 * lum);
+    return c + (clean * (0.16 + 0.62 * glance) + max(dot(shake, vec2(0.5, 0.8)), 0.0) * 0.10 * peak(dull)) * pool;
+}
 void main() {
     vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(color.rgb + (f.window.z > 0 ? lanterns() * vec3(spot, uv2.x) : lanterns()), vec3(1.6)), color.a), c = t * tint;
 #ifdef scenery_fragment
@@ -258,6 +295,7 @@ void main() {
         if (all(greaterThan(q, f.pane.xy)) && all(lessThan(q, f.pane.zw))) c.rgb = max(c.rgb, f.window.y * smoothstep(f.window.x - 0.12, f.window.x + 0.12, bright) * bright * mix(vec3(1.0, 0.68, 0.36), t.rgb / max(bright, 0.01), 0.18) * 0.62);
     }
     c.rgb = f.second.x > 1 ? c.rgb + over.rgb * tint.rgb * over.a : f.second.x > 0 ? mix(c.rgb, over.rgb * tint.rgb, over.a) : c.rgb * over.a;
+    if (f.wet.x > 0) c.rgb = soaked(c.rgb, t.rgb);
     result = vec4(mix(f.fog.rgb, c.rgb, clamp(clear, 0.0, 1.0)), c.a);
 #ifdef scenery_glow_fragment
     result = light_added(result, f.second.z > 0 ? 1.0 : result.a, 1.0 + f.second.w);

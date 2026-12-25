@@ -377,7 +377,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light, Glowing Chests |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light, Glowing Chests, Wet Ground |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -405,6 +405,7 @@ These lines are not in the original:
 | Grass | On | [Tufts of grass on lawns and meadows](#konquest) |
 | Waypoint Light | On | [Unlocked waypoints light what is around them](#konquest) |
 | Glowing Chests | On | [Light in closed chests, gold or silver](#konquest) |
+| Wet Ground | On | [Puddles and reflections in the rain](#konquest). Off is the original's |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -688,6 +689,8 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - They are worked out anew when the camera has moved 60 cm, in about 2 ms on a MacBook Air. `MKD_GRASS=0` turns them off for tests.
 - **Waypoint light** (`waypoints_light` in `src/waypoints.c`). An unlocked waypoint sheds its realm's colour on ground, walls and people within 7.5 m, weakly by day. It flares for a moment when it is unlocked. It uses the same lights as the lamps, but does not depend on Warm Lamps. `MKD_WAYLIGHT=0` turns it off for tests.
 - **Glowing chests** (`src/chests.c`). The chests on the discs are plain. A closed one now has light in the seam below its lid, golden in a golden chest and silver in a common one, with a faint light on the ground and a few rising specks.
+- **Wet ground** (`src/rain.c`, `soaked` in `src/shaders/shaders.glsl`). On the discs the rain changes nothing but the sky and the drops. Now the ground gets darker within half a minute and dries within two after the rain. Puddles stand in the low places, with rings where drops fall; bare ground has more of them than grass, and the stones of a road stand out of the water.
+  - The ground of every realm lies at height 0. So the world is drawn once more from below, at half the size, and the puddles show that picture; rough ground shows a blurred one. It is drawn only while the ground is wet, and costs about 1.5 ms a frame on a MacBook Air.
   - The light comes out while the lid opens and then dies down. An open chest was emptied already, so it is dark, and what is left to find shows from afar.
   - The angle of the lid is all it goes by, so nothing is kept or saved for it. `MKD_CHESTS=0` turns it off for tests.
 - **Soft Picture.** The PS2 sent 448 lines, and a television mixed each with its neighbours. The setting does the same in the last step, so the texts get softer as well. `MKD_SOFT=1` turns it on for tests.

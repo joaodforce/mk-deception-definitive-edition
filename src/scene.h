@@ -43,6 +43,7 @@ typedef struct SceneLights {
     float point_at[2][4], point_color[2][4];    /* glows from hits and projectiles: w of the place is how far they reach, 0 for none */
     float lamp_at[4], lamp_color[4];        /* a lamp that hangs in the arena and shines on the scenery alone, kept as those are */
     float lantern[128][4], lantern_color[128][4]; int lantern_count, soft, soft_shadows; float evening;      /* evening: 0 to 24 while windows are lit, or -1 */      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
+    float wet, drops, rain_clock;           /* Konquest's ground after rain: how wet, how much falls now, and a clock for the rings in the puddles */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
     float shadow_axes[3][4], shadow_strength, shadow_floor;
