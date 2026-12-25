@@ -759,7 +759,7 @@ static int statue_hit(BgndObstacleEventData* e) {
     MkProc* p = _create_mkproc_generic_nostack(0x3054, 0x1B, p_statue_top, sizeof *f, &f);
     if (p && f) { f->id = id; memcpy(f->push, push, sizeof push); mk_insert(&p->hdr, &place()->child_list); }
     PlyrPdata* he = e->player_pdata ? e->player_pdata->his_plyr_pdata : 0;
-    if (!e->flag_bits.player_side && he && e->player_pdata->his_obj && he->state & 0x1000) {      /* who is thrown about right next to it falls */
+    if (!e->flag_bits.player_side && !spear_breaks && he && e->player_pdata->his_obj && he->state & 0x1000) {      /* who is thrown about right next to it falls */
         float dx = -6 + (n & 1) * 12 - e->player_pdata->his_obj->pos.value.x, dz = -6 + (n >> 1) * 12 - e->player_pdata->his_obj->pos.value.z;
         if (dx * dx + dz * dz < 5.94579f) reaction_xfer_him(0xE3, 0.05f, 2);
     }
@@ -981,7 +981,7 @@ static int spire_hit(BgndObstacleEventData* e) {
     MkProc* p = _create_mkproc_generic_nostack(0x3054, 0x1B, p_spire_top, sizeof *f, &f);
     if (p && f) { f->id = 21 + n; memcpy(f->push, push, sizeof push); mk_insert(&p->hdr, &place()->child_list); }
     PlyrPdata* he = e->player_pdata ? e->player_pdata->his_plyr_pdata : 0;
-    if (!e->flag_bits.player_side && he && e->player_pdata->his_obj && he->state & 0x1000) {      /* who is thrown about right next to it falls */
+    if (!e->flag_bits.player_side && !spear_breaks && he && e->player_pdata->his_obj && he->state & 0x1000) {      /* who is thrown about right next to it falls */
         float dx = spires[n][0] - e->player_pdata->his_obj->pos.value.x, dz = spires[n][1] - e->player_pdata->his_obj->pos.value.z;
         if (dx * dx + dz * dz < 5.94579f) reaction_xfer_him(0xE3, 0.05f, 2);
     }
@@ -1422,7 +1422,7 @@ static int column_hit(BgndObstacleEventData* e) {
     MkProc* p = _create_mkproc_generic_nostack(0x3054, 0x1B, p_skull, sizeof *f, &f);
     if (p && f) { f->id = 37 + n; memcpy(f->push, push, sizeof push); mk_insert(&p->hdr, &place()->child_list); }
     PlyrPdata* he = e->player_pdata ? e->player_pdata->his_plyr_pdata : 0;
-    if (!e->flag_bits.player_side && he && e->player_pdata->his_obj && he->state & 0x1000) {      /* who is thrown about right next to it falls */
+    if (!e->flag_bits.player_side && !spear_breaks && he && e->player_pdata->his_obj && he->state & 0x1000) {      /* who is thrown about right next to it falls */
         float dx = columns[n][0] - e->player_pdata->his_obj->pos.value.x, dz = columns[n][1] - e->player_pdata->his_obj->pos.value.z;
         if (dx * dx + dz * dz < 5.94579f) reaction_xfer_him(0xE3, 0.05f, 2);
     }

@@ -328,6 +328,16 @@ On a screen with room above white, HDR in Game Options, Video lets fire, sparks,
 
 A fighter who is hit often gets a bruised and bloody face, in four steps. The game changes the face's picture for that, and until the outfits were added we read a fighter's pictures only once, so nobody showed it.
 
+## Scorpion's spear and what stands in its way
+
+In the original, projectiles only look at how far the opponent is, never at what stands between. So the spear hits through a statue, but the opponent, once pulled, hangs on the statue until the pull is given up, with the spear left in them.
+
+- Whatever a blow can break, the spear breaks as it flies through, whether it hits anybody or not. It uses the same call as a blow, so each stage does what it does for a blow. Only the fall of an opponent who is thrown about right next to a statue, spire or column of Deadly Alliance's stages is left out, because the spear would miss them.
+- What does not break lets the spear through, as it does Sub-Zero's ice. The opponent is pulled round it, on the nearer side and at the same speed.
+- With nothing in the way, no number of the throw or the pull changes. We compared 34 throws tick by tick with the build before, also blocked, ducked and missed ones.
+- If a pull still has to be given up, the spear goes back to its owner instead of staying in the opponent.
+- `src/spear.c` does all this. Fatalities and Puzzle Kombat keep the spear as it was.
+
 ## One fix to the original picture
 
 In the Beetle Lair, the corridor behind the closed door runs behind the windows to its left. Up close, the PS2 shows it as a dark slab outside. We draw it only where it is seen through the doorway, so the windows show sky. This is the only place where we knowingly leave the original's scenery.

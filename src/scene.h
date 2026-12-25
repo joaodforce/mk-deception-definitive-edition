@@ -279,4 +279,5 @@ float screen_laid_for(void);                            /* sprites.c: the shape 
 void renderer_point(float* x, float* y);     /* from a place in the window to one in the picture, both 0 to 1 */
 int renderer_height(void);
 void renderer_stop(void);
+extern int spear_breaks;             /* src/spear.c */
 #endif
