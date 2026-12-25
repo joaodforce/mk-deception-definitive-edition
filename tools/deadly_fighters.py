@@ -146,6 +146,7 @@ class Convert:
             elif f == '_snd_req':
                 if a[0] in SOUND: a = [SOUND[a[0]]]
                 else: f, a = '_ejb_call', [1000 + a[0]]        # one that Deception lacks
+            elif f == '_ejb_call' and a[0] == 50: a = [109]        # Drahmin's blow into the ground, for which Deception has another number of what it does
             elif f == '_player_impale': self.impale = a[0]; f, a = '_ejb_call', [25]           # with the weapon in the fighter's hand; where it goes in is in the weapon's data
             elif f == '_exit_4': f = '_exit_6'; a = [a[0], a[1], a[1], a[1], a[2], a[3]]
             elif f == '_nick_function' and a[0] in (5, 6): f, a = '_ejb_call', [3000 + a[0]]       # the trail and the rings of Jax's punch into the ground
@@ -335,8 +336,8 @@ def clip_name(x, big): return re.sub(r'\.M?K?A?$', '', x[4:24].split(b'\0')[0].d
 
 OWN = {155: 0, 100: 1, 196: 2, 197: 2, 198: 3, 175: 4, 176: 5, 44: 6, 45: 7, 76: 8, 77: 9, 109: 10, 10: 11, 12: 12, 32: 13, 33: 14, 52: 15, 149: 17}       # those that Deception lacks or changed and src/deadly.c has
 OWN_REACTIONS = 315                  # what Deception has; src/deadly.c numbers its own after them
-SCRIPTS = (34, 35, 37, 71, 75, 78, 87, 98, 105, 106, 138, 142, 143, 156, 158, 162, 163, 164, 165, 168)      # those that are scripts there and missing or over sooner or later here: brought over
-MORE = {101: 18, 94: 19, **{n: 20 + i for i, n in enumerate(SCRIPTS)}}
+SCRIPTS = (34, 35, 37, 71, 75, 78, 87, 98, 105, 106, 138, 142, 143, 156, 158, 162, 163, 164, 165, 168, 154, 169, 177, 199)      # those that are scripts there and missing or over sooner or later here: brought over
+MORE = {101: 18, 94: 19, **{n: 20 + i if i < 20 else 22 + i for i, n in enumerate(SCRIPTS)}}
 def reaction_scripts(program, common, files, shared):
     """Deadly Alliance's own scripts of what a hit does, at the end of the one that all fighters share."""
     def add(d):
@@ -396,7 +397,7 @@ def make(fighter, common_pictures, styles):
     for part, name, (_, row) in zip((5, 7, 9), names, styles):
         add += f.style(part, row, name, ('mkda_jax', 'muaythai.mko'), ('mkda_jax', 'muaythai_anims.sec'), 0, weapons=weapons if part == 9 else ())
     def art(d):                                     # the weapons and pictures are Deadly Alliance's: DA_ and the number that its program knows them by
-        s = Section(d); there = f.members(1 if f.who == 'subzerette' else 2); s.items = [i for i in s.items if i[0] not in (3, 4)]; at = next(i for i, x in enumerate(s.items) if x[0] == 2)
+        s = Section(d); there = f.members(1 if f.who == 'subzerette' else 2); s.items = [i for i in s.items if i[0] not in (3, 4) and not i[1].startswith(b'DA_')]; at = next(i for i, x in enumerate(s.items) if x[0] == 2)
         s.items[at:at] = [[4, b'DA_%d' % n, x[:8] + chunks(x[8:])] for n, (kind, x) in enumerate(there) if kind == 4]
         s.items += [[kind, b'DA_%d' % n, picture(x)] for n, (kind, x) in enumerate(there) if kind == 3 or kind == 2 and common_pictures[x] < 4]
         s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C), *[(b'DA_MIST', 0x83)] * (f.who == 'subzerette'))]

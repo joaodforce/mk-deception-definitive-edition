@@ -574,6 +574,8 @@ For polishing one by one later.
 - **Frost:** the ice on the ground reaches a little further to the sides than there, because Deception's fighters stand wider. The upper body in her fatality breaks into Deception's own pieces of ice.
 - **Nitara:** nothing else known.
 - **Quan Chi:** nothing else known.
+- **Drahmin:** the pieces and the burst of blood when the head goes are Deception's own.
+- **Kano:** the handfuls that he tears out are Deception's own pieces, and the blood that runs from them is Deception's too.
 
 ### A third fatality
 

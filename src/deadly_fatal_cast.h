@@ -29,10 +29,11 @@ static float p_held(void) {
     o->flags.airborne = 1; update_mkobj(o);
     return 1;
 }
-static void held(MkObj* o, MkObj* to, int bone, Vec from, int turned) {
+static Held* held(MkObj* o, MkObj* to, int bone, Vec from, int turned) {
     Held* h = 0;
-    if (_create_mkproc_generic_tinystack(0x601C, 0x1B, p_held, sizeof *h, &h) == 0 || h == 0) return;
+    if (_create_mkproc_generic_tinystack(0x601C, 0x1B, p_held, sizeof *h, &h) == 0 || h == 0) return 0;
     h->obj = o; h->life = o->hdr.instance; h->to = to; h->to_life = to->hdr.instance; h->bone = bone; h->turned = turned; h->from = from;
+    return h;
 }
 
 /* small pictures out of a bone, along its own directions, or ahead of who has it */
@@ -484,4 +485,78 @@ static void quanchi(void) {
     ani_to_frame_x(380); init_ground_move(); random_voice(12); random_foot(2);
     ani_to_frame_x(410); f_fatality_finished = 1; he_does(qu_falls);
     ani_to_end(); rest(60);
+}
+
+/* ---- Drahmin: his club takes the head off, and he watches what is left of him fall ---- */
+
+static void drahmin(void) {
+    Vec at;
+    plyr_obj->flags.bit0A_6 = 0;                /* his club is on one arm only */
+    ani_to_frame_x(10); random_voice(13);
+    ani_to_frame_x(170); transition_to_anim_script_frame(victim_anim, OWN(38), 3, 0.1f, 180);
+    ani_to_frame_x(180);
+    shake_camera(3, 0.04f); spray(RAIN | BURST_FAST, plyr_obj, HAND_R, his_pdata); plyr_bleed_large_ext(plyr_pdata, HAND_R, his_pdata);
+    shards(his_obj, CHUNKS, (Shards){HEAD, 100, 0, {0, 0, 0}, 0.06f, 2.5f}); shards(his_obj, SKINS, (Shards){HEAD, 100, 1, {0, 0.05f, 0}, 0.04f, 2});
+    spray(LARGE | BURST | BURST_FAST, his_obj, HEAD, his_pdata); plyr_bleed_large_ext(his_pdata, NECK, his_pdata);
+    obj_set_bone_collapse_flag(his_obj, NECK); old(283);
+    stream(0, his_pdata, his_obj, CHEST, none, (Vec){0, 0.75f, 0}); spray(SPRAY | BURST_FAST, plyr_obj, HAND_R, his_pdata);
+    ani_to_frame_x(508); shake_camera(3, 0.04f); old(284); transition_to_anim_script(victim_anim, OWN(39), 3, 0.1f);
+    ani_to_frame_x(516); old(404); get_bone_world_pos(his_obj, NECK, &at); big_pool(at, 0.8f, 9);
+    ani_to_frame_x(570); random_voice(13);
+    ani_to_frame_x(700); f_fatality_finished = 1; xfer_player_proc(victim, player_sleep_forever);
+    ani_to_end(); rest(60);
+}
+
+/* ---- Kano: he pulls out one handful after another, and then sends him off with a kick ---- */
+
+static MkObj* handful(int which, int kind) {
+    MkObj* o = load_model_from_slot(0x10005, which, kind);
+    if (o == 0) return 0;
+    o->light_flags = 4; o->flags.airborne = 1; insert_fgnd_mkobj(o); mk_insert(&o->hdr, &his_obj->child_list); obj_create_sobjs(o); update_mkobj(o); hide_obj(o);
+    return o;
+}
+static Held* ka_takes(MkObj* o, int hand) { if (o == 0) return 0; unhide_obj(o); return held(o, plyr_obj, hand, (Vec){0, -0.075f, 0}, 1); }
+static void ka_lands(Path* p) { Vec at = p->obj->pos.value; at.y = g_game_info.ground_height + 0.01f; old(436); spawn_bld_splat("blsplat", victim_info->pdata, &at); }
+static void ka_drops(MkObj* o, Held* h, float way, float high) {
+    if (h) h->to_life = 0;
+    if (o == 0) return;
+    Vec to; xz_unit_vector(&to, &plyr_obj->pos.value, &his_obj->pos.value);
+    thrown(o, (Vec){way * to.x, -0.08f, way * to.z}, (Vec){0.03f, -0.02f, 0}, -0.004f, 0.47f, high, ka_lands);
+}
+static void ka_grips(int hand, int sound) { old(sound); spray(LARGE, plyr_obj, hand, his_pdata); spray(SPRAY | BURST, his_obj, CHEST, his_pdata); }
+static void ka_there(int hand) { Vec at; get_bone_world_pos(plyr_obj, hand, &at); his_obj->pos.value.x = at.x; his_obj->pos.value.z = at.z; }
+static void ka_drips(int hand) { drops(plyr_obj, hand); }
+static float ka_kicked(void) {
+    idle(plyr_anim_proc); init_air_move_no_aniproc(); set_my_state(0x600);
+    plyr_obj->flags.launched = 0; shake_hit_voice(2, 0.02f, 2, -1); face_bleed_me(3);
+    myvel_his_angle_y(0, 0.07f, 0.07f);
+    launch_n_land_ani(shared_ani[85], 0, 0, 24, 0, 0.1f, -0.007f, 0.2f); old(427);
+    land_chores(0, 0, 2, 0.02f); old(426); old(625);
+    xfer_proc(plyr_anim_proc, p_animate); plyr_anim_pdata->step = 2; ani_to_end();
+    return react_ends();
+}
+static void kano(void) {
+    int flipped = am_i_flipped() != 0, one = flipped ? 36 : 37, other = flipped ? 37 : 36;
+    MkObj *heart = handful(HEART, 0x6006), *first = handful(MEAT_LARGE, 0x6007), *second = handful(MEAT_MEDIUM, 0x6008), *third = handful(LIVER, 0x6009); Held *a, *b;
+    ani_to_frame_x(35); transition_to_anim_script(victim_anim, OWN(38), 3, 0.1f);
+    ani_to_frame_x(49); random_voice_him(16); ka_grips(one, 429);
+    ani_to_frame_x(54); ka_there(one);
+    ani_to_frame_x(87); old(403); spray(RAIN, plyr_obj, one, his_pdata); spray(LARGE, his_obj, 6, his_pdata); a = ka_takes(heart, one);
+    ani_to_frame_x(130); spray(RAIN, his_obj, 6, his_pdata);
+    ani_to_frame_x(200); set_anim_script(victim_anim, OWN(39), 3);
+    ani_to_frame_x(201); ka_grips(other, 429);
+    ani_to_frame_x(206); ka_there(other);
+    ani_to_frame_x(248); old(402); spray(RAIN, plyr_obj, other, his_pdata); spray(RAIN, his_obj, 6, his_pdata); b = ka_takes(first, other);
+    ani_to_frame_x(311); ka_drips(one); ka_drips(other);
+    ani_to_frame_x(362); ka_drops(heart, a, -0.01f, 0.1f); ka_drops(first, b, -0.01f, 0.08f);
+    ani_to_frame_x(431); set_anim_script(victim_anim, OWN(40), 3);
+    ani_to_frame_x(437); ka_grips(one, 428);
+    ani_to_frame_x(440); ka_there(one);
+    ani_to_frame_x(482); old(401); spray(RAIN, plyr_obj, one, his_pdata); spray(RAIN, plyr_obj, other, his_pdata); spray(RAIN, his_obj, 6, his_pdata); plyr_bleed_small_cycle_ext(his_pdata, CHEST, his_pdata);
+    a = ka_takes(third, one); b = ka_takes(second, other);
+    ani_to_frame_x(509); spray(RAIN, his_obj, 6, his_pdata); plyr_bleed_medium_cycle(his_pdata, CHEST);
+    ani_to_frame_x(601); f_fatality_finished = 1; he_does(ka_kicked);
+    ani_to_frame_x(705); ka_drips(one); ka_drips(other); ka_drops(third, a, 0.02f, 0.08f); ka_drops(second, b, 0.02f, 0.11f);
+    ani_to_end(); while (reacting) rest(1);
+    rest(60);
 }

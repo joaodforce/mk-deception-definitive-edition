@@ -42,14 +42,15 @@
 #include <string.h>
 
 enum { F = 1, B, U, D };
-enum { RAIDEN, SCORPION, SUBZERO, LIMEI, KENSHI, BORAICHO, SHANG, JAX, KUNGLAO, CAGE, SONYA, KITANA, FROST, NITARA, QUANCHI, ALL };
+enum { RAIDEN, SCORPION, SUBZERO, LIMEI, KENSHI, BORAICHO, SHANG, JAX, KUNGLAO, CAGE, SONYA, KITANA, FROST, NITARA, QUANCHI, DRAHMIN, KANO, ALL };
 /* The buttons are Deadly Alliance's; `apart` is how far from each other it puts the two. */
 static const struct { int fighter, button, directions[4]; float apart; } fatalities[] = {
     [RAIDEN] = {23, 2, {B, F, F, F}, 1.3f}, [SCORPION] = {0, 3, {B, B, D, B}, 2.6f}, [SUBZERO] = {3, 2, {B, F, F, D}, 1.4f},
     [LIMEI] = {9, 3, {F, F, D, F}, 1.5f}, [KENSHI] = {12, 2, {F, B, F, D}, 2.25f}, [BORAICHO] = {10, 3, {B, B, B, D}, 2.5f},
     [SHANG] = {40, 1, {U, D, U, D}, 1.2f}, [JAX] = {33, 1, {D, F, F, D}, 2.25f},
     [KUNGLAO] = {36, 3, {D, U, B, 0}, 2.25f}, [CAGE] = {37, 2, {B, F, F, D}, 2.3f}, [SONYA] = {38, 2, {B, F, F, D}, 2.25f},
-    [KITANA] = {42, 2, {D, U, F, F}, 1.8f}, [FROST] = {41, 1, {F, B, U, D}, 2.25f}, [NITARA] = {39, 1, {U, U, F, 0}, 2}, [QUANCHI] = {35, 3, {B, B, F, B}, 1.7f}};
+    [KITANA] = {42, 2, {D, U, F, F}, 1.8f}, [FROST] = {41, 1, {F, B, U, D}, 2.25f}, [NITARA] = {39, 1, {U, U, F, 0}, 2}, [QUANCHI] = {35, 3, {B, B, F, B}, 1.7f},
+    [DRAHMIN] = {43, 3, {B, F, F, D}, 2}, [KANO] = {45, 1, {F, U, U, D}, 1.7f}};
 static int fatality_of(int fighter) { for (int i = 0; i < ALL; i++) if (fatalities[i].fighter == fighter) return i; return -1; }
 
 int deadly_fatality_inputs(int fighter, int* directions, float* to) {
@@ -752,7 +753,7 @@ static void jax(void) {
 
 void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, void (*between)(void)) {
     static void (*const each[])(void) = {[RAIDEN] = raiden, [SCORPION] = scorpion, [SUBZERO] = subzero, [LIMEI] = limei, [KENSHI] = kenshi, [BORAICHO] = boraicho, [SHANG] = shang, [JAX] = jax,
-        [KUNGLAO] = kunglao, [CAGE] = cage, [SONYA] = sonya, [KITANA] = kitana, [FROST] = frost, [NITARA] = nitara, [QUANCHI] = quanchi};
+        [KUNGLAO] = kunglao, [CAGE] = cage, [SONYA] = sonya, [KITANA] = kitana, [FROST] = frost, [NITARA] = nitara, [QUANCHI] = quanchi, [DRAHMIN] = drahmin, [KANO] = kano};
     int n = fatality_of(plyr_pdata->character_id);
     victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0; effects = 0; beam_on = 0; hangs_in = 0;
     memset(streams, 0, sizeof streams);

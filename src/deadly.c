@@ -28,7 +28,7 @@ static void scan_fatality(int button) {     /* the third fatality of those who a
 /* That game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
    scripts' functions follow those that Deception has for the same fighter: OF is how many. */
 static float x_gun(void);
-float frost_slide(void);
+float frost_slide(void), kano_ball(void), kano_eye_laser(void);
 #define OWN(state, pause, function) state, OWN_SCRIPT | pause, function
 #define CODE(state, pause, function) state, 0x01000000 | pause, (unsigned int)(uintptr_t)function
 void deadly_scan(int button) {
@@ -46,6 +46,8 @@ void deadly_scan(int button) {
     SCAN(FROST, 3, OWN(0, 25, OF), DOWN, AWAY); SCAN(FROST, 4, CODE(0x1212, 25, frost_slide), DOWN, TOWARDS);
     SCAN(NITARA, 2, OWN(0, 25, OF + 1), TOWARDS, AWAY); SCAN(NITARA, 4, OWN(0, 30, OF + 2), AWAY, DOWN);
     SCAN(QUAN_CHI, 1, OWN(0x1208, 25, OF + 1), DOWN, AWAY); SCAN(QUAN_CHI, 4, OWN(0, 25, OF + 3), AWAY, DOWN);
+    SCAN(DRAHMIN, 1, OWN(0, 25, OF + 4), DOWN, AWAY); SCAN(DRAHMIN, 2, OWN(0, 25, OF + 5), TOWARDS, TOWARDS, OWN(0x1218, 25, OF + 3), AWAY, TOWARDS); SCAN(DRAHMIN, 4, OWN(0x1221, 25, OF), AWAY, DOWN);
+    SCAN(KANO, 1, CODE(0, 25, kano_ball), AWAY, TOWARDS); SCAN(KANO, 2, CODE(0, 25, kano_eye_laser), TOWARDS, TOWARDS);
     if (list[0] != NONE) scan_switch_sequences(list);
 }
 
@@ -59,7 +61,7 @@ static float leave(int ticks, int attacks, int input, int block, int a, int b) {
 /* ---- sounds: the bank that tools/deadly_fighters.py makes has all that they shout, then what belongs to their moves ---- */
 extern unsigned int mslBankPlayVolPanPitch(void* bank, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags);
 extern void mslBankLoadAsync(void* system, unsigned int flags, char* file, void* response), sound_of_setting(int which, float share);
-enum { VOICES = 117, OF_FIGHTS = 10 * VOICES };       /* what ten voices shout, then every sound by its number in Deadly Alliance */
+enum { VOICES = 117 };
 unsigned int heard(int id, int setting, float volume) {
     static void* bank; static int asked;
     if (!asked) {
@@ -153,6 +155,16 @@ static float r_skull(void) {
     set_ani_speed(0.75f);
     ani_to_blend_frame(10);
     return leave(20, 20, 20, 0, 0, 0);
+}
+static float r_eye_laser(void) {                    /* he shakes until the other is done */
+    face_opponent_now();
+    ejb_call(49);
+    got_hit_fx(0, 2, 0, 0, 0, 0, 2);
+    blend_to_ani(his_pdata->animation_data[PLYR_ANI_REACTION], 0, 0.1f);
+    set_ani_speed(0.8f);
+    laser_burns(plyr_obj, his_obj);
+    while (plyr_anim_pdata->frame < plyr_anim_pdata->high_frame && his_pdata->state != 0xD202) { ani_1_frame(); rest(1); }
+    return to_stance(15);
 }
 static float r_chin3a(void) {
     face_opponent_now();
@@ -348,7 +360,7 @@ static float r_head_on_seat(void) {                 /* a blow on the head that s
 
 /* In the order that tools/deadly_fighters.py numbers them, after the game's own; the last twenty are scripts that it puts at the end of those of all fighters. */
 #define SCRIPT(n) {4, (ReactionEntry)(147 + n)}
-static ReactionXferAddress reactions[OWN_REACTIONS + 42] = {
+static ReactionXferAddress reactions[OWN_REACTIONS + 47] = {
     [OWN_REACTIONS] = {{1, r_impaled_gut}, 0, 0, 1}, {{1, r_chin3a}, 5, 2, 0x12}, {{1, r_fireball}, 0, 0, 1}, {{1, r_soul_steal}, 0, 0, 0x12},
     {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12},
     {{1, r_holds_face}, 3, 2, 0x101}, {{1, r_holds_face}, 3, 1, 0x301}, {{1, r_falls_on_knee}, 3, 2, 2}, {{1, r_falls_on_knee}, 3, 1, 2}, {{1, r_bounces}, 4, 1, 0x212},
@@ -357,7 +369,7 @@ static ReactionXferAddress reactions[OWN_REACTIONS + 42] = {
     {SCRIPT(0), 0, 1, 0x201}, {SCRIPT(1), 0, 1, 0x201}, {SCRIPT(2), 0, 1, 0x201}, {SCRIPT(3), 0, 1, 0x201}, {SCRIPT(4), 0, 1, 0x201}, {SCRIPT(5), 3, 2, 2}, {SCRIPT(6), 0, 0, 1}, {SCRIPT(7), 3, 1, 0x201},
     {SCRIPT(8), 5, 1, 0x3D2}, {SCRIPT(9), 5, 0, 0x3D2}, {SCRIPT(10), 0, 1, 0x201}, {SCRIPT(11), 3, 1, 0x201}, {SCRIPT(12), 3, 1, 0x12}, {SCRIPT(13), 0, 0, 1}, {SCRIPT(14), 0, 2, 1},
     {SCRIPT(15), 0, 0, 0x12}, {SCRIPT(16), 0, 0, 0x12}, {SCRIPT(17), 0, 0, 0x12}, {SCRIPT(18), 0, 0, 0x12}, {SCRIPT(19), 0, 0, 0x12},
-    {{1, r_skull}, 0, 0, 1}, {{1, r_impaled_face}, 0, 0, 1}
+    {{1, r_skull}, 0, 0, 1}, {{1, r_impaled_face}, 0, 0, 1}, {SCRIPT(20), 0, 0, 1}, {SCRIPT(21), 0, 0, 1}, {SCRIPT(22), 3, 1, 0x201}, {SCRIPT(23), 5, 2, 1}, {{1, r_eye_laser}, 0, 2, 0x12}
 };
 const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
     if (reactions[0].dispatch.call_type == 0) memcpy(reactions, own, OWN_REACTIONS * sizeof *own);

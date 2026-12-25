@@ -43,8 +43,8 @@ static void paste(unsigned char* to, const RwTexture* t, int top) {
    In the order of game/src/game/pselect.c, from its place 27 on: the fighter, and column and row on a board of eleven by four. */
 static const struct { const char* name; short left, top, wide; signed char fighter, column, row, ready; } heads[DEADLY_FIGHTERS] = {
     {"JAX", 73, 4, SMALL, 33, 0, 1, 1}, {"SHANG_TSUNG", 67, 32, SMALL, 40, 10, 1, 1}, {"SONYA", 88, 10, SMALL, 38, 0, 0, 1}, {"KITANA", 88, 8, SMALL, 42, 10, 0, 1}, {"CAGE", 46, 11, SMALL, 37, 0, 2, 1},
-    {"QUAN_CHI", 56, 10, SMALL, 35, 10, 2, 1}, {"KANO", 78, 12, 144, 45, 0, 3}, {"CYRAX", 77, 12, 150, 46, 1, 3}, {"HSU_HAO", 45, 14, 150, 49, 2, 3}, {"FROST", 73, 29, 150, 41, 3, 3, 1}, {"REPTILE", 26, 12, 144, 47, 4, 3},
-    {"NITARA", 41, 27, 144, 39, 6, 3, 1}, {"KUNG_LAO", 70, 14, 160, 36, 7, 3, 1}, {"MAVADO", 62, 0, 144, 48, 8, 3}, {"DRAHMIN", 72, 6, 144, 43, 9, 3}};
+    {"QUAN_CHI", 56, 10, SMALL, 35, 10, 2, 1}, {"KANO", 78, 12, 144, 45, 0, 3, 1}, {"CYRAX", 77, 12, 150, 46, 1, 3}, {"HSU_HAO", 45, 14, 150, 49, 2, 3}, {"FROST", 73, 29, 150, 41, 3, 3, 1}, {"REPTILE", 26, 12, 144, 47, 4, 3},
+    {"NITARA", 41, 27, 144, 39, 6, 3, 1}, {"KUNG_LAO", 70, 14, 160, 36, 7, 3, 1}, {"MAVADO", 62, 0, 144, 48, 8, 3}, {"DRAHMIN", 72, 6, 144, 43, 9, 3, 1}};
 int deadly_ready(int which) { return heads[which].ready ? heads[which].fighter : -1; }
 void deadly_place(int place, int* column, int* row) {
     if (place < DECEPTIONS) { *column = 1 + place % 9; *row = place / 9; } else { *column = heads[place - DECEPTIONS].column; *row = heads[place - DECEPTIONS].row; }

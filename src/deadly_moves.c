@@ -624,12 +624,15 @@ static void skull(void) {
     flames_start(&s->hdr, &s->blood, s->d, BLOOD, get_shared_art_section_for_plyr_pdata(plyr_pdata), "DA_12", 64, 16, 16, 1, -1000);
 }
 
+#include "deadly_moves_later.h"
+
 /* ---- which number is which ---- */
 
 /* What a fighter has on him when nobody plays him, on the tower and the chess board. */
 const char* deadly_worn(const PlyrInfo* who, MkObj* body) {
     int on_head = outfit_look(who) == LOOK_DEADLY_2;
     if (who->player_index == JAX) return "mkda_jax_gun_back_desc";
+    if (who->player_index == DRAHMIN) return "mask_desc";
     if (who->player_index != KUNG_LAO) return 0;
     if (body) hair(body, on_head);
     return on_head ? "hat_head_desc" : "hat_chest_desc";
@@ -638,10 +641,13 @@ static void holds(const char* place) { WeaponDefinition* d = gun_place(place); i
 int deadly_moves(int n) {
     static const struct { int fighter, number; void (*what)(void); } calls[] = {
         {KUNG_LAO, 200 + 14, hat_throw}, {CAGE, 22, cage_zap}, {CAGE, 37, cage_taunt}, {CAGE, 200 + 15, cage_shadow}, {CAGE, 200 + 16, cage_uppercut}, {SONYA, 24, sonya_kiss}, {SONYA, 200 + 21, sonya_kick},
-        {KITANA, 27, fans_throw}, {KITANA, 28, wind_lifts}, {FROST, 3, slide_leaves_ice}, {FROST, 26, hill}, {FROST, 102, computer_slide}, {NITARA, 18, blood_ball}, {NITARA, 200 + 5, blood_ball}, {QUAN_CHI, 200 + 13, skull}};
+        {KITANA, 27, fans_throw}, {KITANA, 28, wind_lifts}, {FROST, 3, slide_leaves_ice}, {FROST, 26, hill}, {FROST, 102, computer_slide}, {NITARA, 18, blood_ball}, {NITARA, 200 + 5, blood_ball}, {QUAN_CHI, 200 + 13, skull},
+        {DRAHMIN, 16, swarm_ball}, {DRAHMIN, 109, quake}, {KANO, 103, computer_ball}, {KANO, 104, computer_ray}};
     int who = plyr_pdata->character_id;
     if (n == STARTS && who == KUNG_LAO) { holds(hat_place(plyr_pdata)); hair(plyr_obj, outfit_look(plyr_pdata->plyr_info) == LOOK_DEADLY_2); return 1; }
     if (n == STARTS && who == FROST) { mist(); return 1; }
+    if (n == STARTS && who == DRAHMIN) { holds("mask_desc"); swarm(); return 1; }
+    if (n == STARTS && who == KANO) { eye(); return 1; }
     for (int i = 0; i < (int)(sizeof calls / sizeof *calls); i++) if (calls[i].fighter == who && calls[i].number == n) { calls[i].what(); return 1; }
     return 0;
 }
