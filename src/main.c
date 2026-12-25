@@ -150,8 +150,8 @@ static unsigned int scripted(const char* list, int tick) {
         }
         return tick < 20 ? 0 : held[which];
     }
-    static const char names[] = "udlr1234bstipxqewz";
-    static const unsigned int bits[] = {PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_1, PAD_2, PAD_3, PAD_4, PAD_BLOCK, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_START, 0, PAD_LOOK_LEFT, PAD_LOOK_RIGHT, PAD_LOOK_UP, PAD_LOOK_DOWN};
+    static const char names[] = "udlr1234bstipxqewzc";
+    static const unsigned int bits[] = {PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_1, PAD_2, PAD_3, PAD_4, PAD_BLOCK, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_START, 0, PAD_LOOK_LEFT, PAD_LOOK_RIGHT, PAD_LOOK_UP, PAD_LOOK_DOWN, PAD_SELECT};
     unsigned int now = 0;
     while (list && *list) {
         char* end;

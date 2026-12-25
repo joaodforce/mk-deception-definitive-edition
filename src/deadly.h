@@ -6,12 +6,16 @@ int deadly_style(const struct PlyrPdata* pdata);
 int deadly_disarmed(const struct PlyrPdata* pdata);        /* the weapon is in the opponent */
 void deadly_scan(int button);
 void deadly_call(int number);
+int deadly_instead(int number);                         /* those that Deception has too, for who is in both games */
 enum { OWN_REACTIONS = 315 };
 struct ReactionXferAddress;
 const struct ReactionXferAddress* deadly_reactions(const struct ReactionXferAddress* own);
 int deadly_voice(const struct PlyrPdata* who, int asked, unsigned int* handle);       /* 0: he is not one of them */
 int deadly_here(void);                                  /* whether tools/deadly_fighters.py has made them */
 enum { DECEPTIONS = 27, DEADLY_FIGHTERS = 15 };          /* places on the character select: those of its own table, then theirs */
+/* Who is in both games is there twice, as in Mortal Kombat Trilogy: Deception's own, and as he is in Deadly Alliance, a fighter of his own with these numbers. SELECT turns the portrait. */
+enum { DA_SCORPION = 50, DA_SUBZERO, DA_RAIDEN, DA_KENSHI, DA_LIMEI, DA_BORAICHO, DEADLY_BOTH = 6 };
+int deadly_usual(int fighter);                          /* Deception's number for one of those; for anybody else the same */
 int deadly_ready(int which);                            /* the number of the nth of them as a fighter; -1: not in the game yet */
 void deadly_place(int place, int* column, int* row);    /* where a place is on the board */
 int native_step(int place, int way);                     /* pselect.c: the same, also without them */

@@ -53,7 +53,7 @@ static const struct { int fighter, button, directions[4]; float apart; } fatalit
     [DRAHMIN] = {43, 3, {B, F, F, D}, 2}, [KANO] = {45, 1, {F, U, U, D}, 1.7f},
     [REPTILE] = {47, 3, {U, U, U, F}, 2}, [MAVADO] = {48, 1, {B, B, U, U}, 2.25f},
     [CYRAX] = {46, 2, {F, F, U, 0}, 2.25f}, [HSUHAO] = {49, 2, {F, B, D, D}, 2.25f}};
-static int fatality_of(int fighter) { for (int i = 0; i < ALL; i++) if (fatalities[i].fighter == fighter) return i; return -1; }
+static int fatality_of(int fighter) { fighter = deadly_usual(fighter); for (int i = 0; i < ALL; i++) if (fatalities[i].fighter == fighter) return i; return -1; }
 
 int deadly_fatality_inputs(int fighter, int* directions, float* to) {
     int n = fatality_of(fighter);

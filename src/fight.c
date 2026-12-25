@@ -14,6 +14,7 @@
 #include "game/konquest.h"
 #include "game/konquest_pdata.h"
 #include "game/plyr.h"
+#include "game/plyr_globals.h"
 #include "game/moves.h"
 #include "game/bgnd_item.h"
 #include "platform/io.h"
@@ -123,7 +124,7 @@ int fight_person(void) { return g_game_info.plyr0.player_state == 2 ? 0 : g_game
 
 const char* fighter_name(int number) { return global_player_data[number].name; }
 
-enum { CHARACTERS = 50 };       /* all of global_player_data, with those of Deadly Alliance */
+enum { CHARACTERS = PLYR_ALL };       /* all of global_player_data, with those of Deadly Alliance; #50 and on are its versions of Deception's */
 static int character(const char* name) {
     if (*name == '#') return atoi(name + 1);       /* young Shujinko, 26, has the old one's name */
     for (int i = 0; i < CHARACTERS; i++) if (global_player_data[i].name && !strcasecmp(global_player_data[i].name, name)) return i;

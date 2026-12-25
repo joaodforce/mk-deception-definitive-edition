@@ -28,13 +28,14 @@ static void scan_fatality(int button) {     /* the third fatality of those who a
 /* That game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
    scripts' functions follow those that Deception has for the same fighter: OF is how many. */
 static float x_gun(void);
-float frost_slide(void), kano_ball(void), kano_eye_laser(void), mavado_switch(void), cyrax_spin(void), cyrax_slice_and_dice(void), hao_stomp(void);
+float throw_spear(void), throw_ice(void), shaker(void), mind_push(void), mind_throw(void), frost_slide(void), kano_ball(void), kano_eye_laser(void), mavado_switch(void), cyrax_spin(void), cyrax_slice_and_dice(void), hao_stomp(void);
 #define OWN(state, pause, function) state, OWN_SCRIPT | pause, function
 #define CODE(state, pause, function) state, 0x01000000 | pause, (unsigned int)(uintptr_t)function
 void deadly_scan(int button) {
     scan_fatality(button);
     if (!deadly_style(plyr_pdata)) return;
     unsigned int list[16] = {NONE};
+    int hits = his_pdata->hit_count, in_air = his_pdata->reaction_hit_count;       /* some may not follow a long row of blows */
 #define SCAN(who, which, ...) if (plyr_pdata->character_id == who && button == which) memcpy(list, ((unsigned int[]){__VA_ARGS__, NONE}), sizeof (unsigned int[]){__VA_ARGS__, NONE})
     enum { OF_KUNG_LAO = 6, OF = 3, LATE = 8 };    /* the files of the last ones are made from Cage's, whose five come first */
     SCAN(JAX, 1, OWN(0, 30, 7), DOWN, TOWARDS); SCAN(JAX, 3, OWN(0, 30, 6), TOWARDS, TOWARDS, DOWN); SCAN(JAX, 4, CODE(0, 27, x_gun), AWAY, TOWARDS);
@@ -42,8 +43,8 @@ void deadly_scan(int button) {
     SCAN(KUNG_LAO, 1, OWN(0x1209, 30, OF_KUNG_LAO), AWAY, TOWARDS); SCAN(KUNG_LAO, 4, OWN(0, 25, OF_KUNG_LAO + 1), DOWN, AWAY);
     SCAN(CAGE, 1, OWN(0x120A, 30, OF), DOWN, AWAY); SCAN(CAGE, 4, OWN(0, 30, OF + 2), AWAY, TOWARDS);
     SCAN(SONYA, 1, OWN(0x1207, 30, OF + 2), DOWN, AWAY); SCAN(SONYA, 3, OWN(0x3201, 20, OF), TOWARDS, TOWARDS);
-    if (plyr_pdata->player_slot == 2 && !deadly_disarmed(plyr_pdata)) { SCAN(KITANA, 1, OWN(0x120D, 30, OF + 1), AWAY, TOWARDS); }
-    SCAN(FROST, 3, OWN(0, 25, OF), DOWN, AWAY); SCAN(FROST, 4, CODE(0x1212, 25, frost_slide), DOWN, TOWARDS);
+    if (plyr_pdata->player_slot == 2 && !deadly_disarmed(plyr_pdata) && in_air < 3 && hits < 5) { SCAN(KITANA, 1, OWN(0x120D, 30, OF + 1), AWAY, TOWARDS); }
+    if (in_air < 2 && hits < 3) { SCAN(FROST, 3, OWN(0, 25, OF), DOWN, AWAY); } SCAN(FROST, 4, CODE(0x1212, 25, frost_slide), DOWN, TOWARDS);
     SCAN(NITARA, 2, OWN(0, 25, OF + 1), TOWARDS, AWAY); SCAN(NITARA, 4, OWN(0, 30, OF + 2), AWAY, DOWN);
     SCAN(QUAN_CHI, 1, OWN(0x1208, 25, OF + 1), DOWN, AWAY); SCAN(QUAN_CHI, 4, OWN(0, 25, OF + 3), AWAY, DOWN);
     SCAN(DRAHMIN, 1, OWN(0, 25, OF + 4), DOWN, AWAY); SCAN(DRAHMIN, 2, OWN(0, 25, OF + 5), TOWARDS, TOWARDS, OWN(0x1218, 25, OF + 3), AWAY, TOWARDS); SCAN(DRAHMIN, 4, OWN(0x1221, 25, OF), AWAY, DOWN);
@@ -52,6 +53,12 @@ void deadly_scan(int button) {
     SCAN(REPTILE, 1, OWN(0, 30, LATE + 1), AWAY, TOWARDS); SCAN(REPTILE, 4, OWN(0, 30, LATE + 2), TOWARDS, DOWN);
     SCAN(CYRAX, 1, OWN(0x1206, 30, LATE + 2), AWAY, TOWARDS, OWN(0x1206, 30, LATE + 3), TOWARDS, AWAY); SCAN(CYRAX, 3, CODE(0, 25, cyrax_spin), DOWN, AWAY); SCAN(CYRAX, 4, CODE(0x120F, 25, cyrax_slice_and_dice), AWAY, TOWARDS);
     SCAN(HSU_HAO, 1, OWN(0x1213, 25, LATE), AWAY, DOWN); SCAN(HSU_HAO, 3, CODE(0, 25, hao_stomp), AWAY, TOWARDS);
+    if (hits < 2) { SCAN(DA_SCORPION, 1, CODE(0x1203, 27, throw_spear), AWAY, TOWARDS); } SCAN(DA_SCORPION, 2, OWN(0x420B, 25, LATE + 3), DOWN, AWAY); SCAN(DA_SCORPION, 3, OWN(0, 25, LATE + 2), TOWARDS, AWAY);
+    if (in_air < 2) { SCAN(DA_SUBZERO, 1, CODE(0, 25, throw_ice), DOWN, TOWARDS); if (!is_this_move_disabled_exec(0x1204)) SCAN(DA_SUBZERO, 2, CODE(0, 25, shaker), AWAY, DOWN); } SCAN(DA_SUBZERO, 4, OWN(0x1214, 30, LATE), AWAY, TOWARDS);
+    SCAN(DA_RAIDEN, 1, OWN(0, 30, LATE + 6), TOWARDS, TOWARDS, OWN(0x120E, 25, LATE + 3), DOWN, AWAY); SCAN(DA_RAIDEN, 4, OWN(0x1217, 30, LATE), TOWARDS, TOWARDS);
+    SCAN(DA_KENSHI, 1, OWN(0, 40, LATE), AWAY, DOWN, AWAY); SCAN(DA_KENSHI, 2, CODE(0, 30, mind_push), TOWARDS, TOWARDS); SCAN(DA_KENSHI, 4, CODE(0, 30, mind_throw), DOWN, AWAY);
+    SCAN(DA_LIMEI, 1, OWN(0, 30, LATE + 2), DOWN, AWAY); SCAN(DA_LIMEI, 2, OWN(0, 25, LATE + 4), TOWARDS, TOWARDS); SCAN(DA_LIMEI, 3, OWN(0, 30, LATE + 3), TOWARDS, DOWN); SCAN(DA_LIMEI, 4, OWN(0, 25, LATE + 5), DOWN, AWAY);
+    SCAN(DA_BORAICHO, 1, OWN(0, 25, LATE + 7), DOWN, AWAY); if (hits < 1) { SCAN(DA_BORAICHO, 2, OWN(0x4205, 25, LATE + 2), AWAY, TOWARDS); } SCAN(DA_BORAICHO, 3, OWN(0, 25, LATE + 6), TOWARDS, AWAY); SCAN(DA_BORAICHO, 4, OWN(0, 25, LATE + 3), TOWARDS, TOWARDS);
     if (list[0] != NONE) scan_switch_sequences(list);
 }
 
@@ -93,7 +100,8 @@ static const unsigned char shouts[][8] = {
 /* Many of them share a voice, each has a name, and the announcer says who wins: numbers of sounds there. */
 static const struct { unsigned char fighter, voice, name, wins; } heard_as[] = {
     {JAX, 0, 77, 53}, {SHANG_TSUNG, 1, 82, 58}, {KUNG_LAO, 2, 95, 71}, {CAGE, 3, 88, 64}, {SONYA, 5, 76, 52}, {KITANA, 5, 89, 65}, {FROST, 5, 94, 70}, {NITARA, 4, 84, 60}, {QUAN_CHI, 1, 81, 57},
-    {DRAHMIN, 7, 86, 62}, {KANO, 1, 87, 63}, {MAVADO, 8, 83, 59}, {REPTILE, 9, 91, 67}, {CYRAX, 6, 90, 66}, {HSU_HAO, 2, 93, 69}};
+    {DRAHMIN, 7, 86, 62}, {KANO, 1, 87, 63}, {MAVADO, 8, 83, 59}, {REPTILE, 9, 91, 67}, {CYRAX, 6, 90, 66}, {HSU_HAO, 2, 93, 69},
+    {DA_SCORPION, 3, 75, 51}, {DA_SUBZERO, 8, 78, 54}, {DA_RAIDEN, 2, 92, 68}, {DA_KENSHI, 3, 80, 56}, {DA_LIMEI, 4, 79, 55}, {DA_BORAICHO, 1, 85, 61}};
 enum { HEARD_AS = sizeof heard_as / sizeof *heard_as, REVERSAL = 455 };
 static int voice_of(int fighter) { for (int i = 0; i < HEARD_AS; i++) if (heard_as[i].fighter == fighter) return heard_as[i].voice * VOICES; return -1; }
 int deadly_voice(const PlyrPdata* who, int asked, unsigned int* handle) {
@@ -364,7 +372,7 @@ static float r_head_on_seat(void) {                 /* a blow on the head that s
 
 /* In the order that tools/deadly_fighters.py numbers them, after the game's own; the last twenty are scripts that it puts at the end of those of all fighters. */
 #define SCRIPT(n) {4, (ReactionEntry)(147 + n)}
-static ReactionXferAddress reactions[OWN_REACTIONS + 48] = {
+static ReactionXferAddress reactions[OWN_REACTIONS + 50] = {
     [OWN_REACTIONS] = {{1, r_impaled_gut}, 0, 0, 1}, {{1, r_chin3a}, 5, 2, 0x12}, {{1, r_fireball}, 0, 0, 1}, {{1, r_soul_steal}, 0, 0, 0x12},
     {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12},
     {{1, r_holds_face}, 3, 2, 0x101}, {{1, r_holds_face}, 3, 1, 0x301}, {{1, r_falls_on_knee}, 3, 2, 2}, {{1, r_falls_on_knee}, 3, 1, 2}, {{1, r_bounces}, 4, 1, 0x212},
@@ -374,7 +382,8 @@ static ReactionXferAddress reactions[OWN_REACTIONS + 48] = {
     {SCRIPT(8), 5, 1, 0x3D2}, {SCRIPT(9), 5, 0, 0x3D2}, {SCRIPT(10), 0, 1, 0x201}, {SCRIPT(11), 3, 1, 0x201}, {SCRIPT(12), 3, 1, 0x12}, {SCRIPT(13), 0, 0, 1}, {SCRIPT(14), 0, 2, 1},
     {SCRIPT(15), 0, 0, 0x12}, {SCRIPT(16), 0, 0, 0x12}, {SCRIPT(17), 0, 0, 0x12}, {SCRIPT(18), 0, 0, 0x12}, {SCRIPT(19), 0, 0, 0x12},
     {{1, r_skull}, 0, 0, 1}, {{1, r_impaled_face}, 0, 0, 1}, {SCRIPT(20), 0, 0, 1}, {SCRIPT(21), 0, 0, 1}, {SCRIPT(22), 3, 1, 0x201}, {SCRIPT(23), 5, 2, 1}, {{1, r_eye_laser}, 0, 2, 0x12},
-    {{4, (ReactionEntry)0x3E}, 0, 1, 0x212}      /* the game's own 222, whose strength has no block there: a blocked one threw him into the air */
+    {{4, (ReactionEntry)0x3E}, 0, 1, 0x212},      /* the game's own 222, whose strength has no block there: a blocked one threw him into the air */
+    {SCRIPT(24), 0, 0, 1}, {SCRIPT(25), 0, 0, 0x12}
 };
 const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
     if (reactions[0].dispatch.call_type == 0) memcpy(reactions, own, OWN_REACTIONS * sizeof *own);
@@ -453,7 +462,7 @@ static void tra_bursts(Tra* t) {
 static void tra_meets(Tra* t, MkObj* mine) {
     if (MK_HDR_LIVE(t->his_obj, t->his_life) == 0 || (t->state != FLIES && t->state != PASSED)) return;
     if (t->state == FLIES && t->me->state != 0x4206) { t->me->duck_reaction_active = 1; t->me->saved_position.x = t->at.x; t->me->saved_position.z = t->at.z; }
-    int way = simple_3d_projectile_collision(&mine->pos.value, &t->his_obj->pos.value, &t->at, 0, t->radius, 225, 0), his = t->him->state;
+    int way = t->meets ? t->meets(t) : simple_3d_projectile_collision(&mine->pos.value, &t->his_obj->pos.value, &t->at, 0, t->radius, 225, 0), his = t->him->state;
     if (way == 1 && t->state == FLIES) {            /* past him */
         t->state = PASSED; tra_done(t);
         if (t->me->secondary_state == 0x101) { t->me->state = 0x4206; trial_state_collision_check(0, t->him->plyr_num); }
@@ -772,6 +781,7 @@ static void jax_says(int n) {
 static void computer_gun(void) { if (plyr_pdata->player_slot != 2) go(x_gun); }
 /* What the scripts call by a number: up to 52 in the places that Deception left empty, then what tools/deadly_fighters.py numbers itself. */
 enum { NOISES = 1000 };
+int deadly_instead(int n) { return plyr_pdata->character_id >= DA_SCORPION && deadly_moves(n); }
 void deadly_call(int n) {
     if (deadly_moves(n)) return;
     static const struct { int number; void (*what)(void); } calls[] = {
@@ -803,7 +813,8 @@ static struct { VictoryCameraConfig camera; float speed; short steps[5]; } poses
 enum { ESCRIMA_POSE = 7, KICKS_CAMERA = 4, LOUDER = 10 };
 /* by a style's number: which of them is its own */
 static const unsigned char pose_of[64] = {[33] = 11, [15] = 6, [20] = 8, [0] = 9, [10] = 2, [44] = 6, [9] = 4, [3] = 9, [21] = 3, [30] = 8, [26] = 7, [54] = 6, [48] = 8, [63] = 12, [22] = 3, [34] = 5, [29] = 10, [52] = 5,
-    [7] = 10, [24] = 9, [50] = 4, [53] = 9, [28] = 4, [38] = 10, [27] = 2, [35] = 12, [1] = 12, [14] = 8, [56] = 11, [39] = 9, [59] = 4, [55] = 1, [62] = 4, [60] = 2, [4] = 4, [46] = 1, [31] = 2, [8] = 12, [6] = 7, [17] = 1};
+    [7] = 10, [24] = 9, [50] = 4, [53] = 9, [28] = 4, [38] = 10, [27] = 2, [35] = 12, [1] = 12, [14] = 8, [56] = 11, [39] = 9, [59] = 4, [55] = 1, [62] = 4, [60] = 2, [4] = 4, [46] = 1, [31] = 2, [8] = 12, [6] = 7, [17] = 1,
+    [36] = 1, [25] = 4, [32] = 5, [57] = 5, [41] = 6, [58] = 11, [18] = 1, [2] = 7, [40] = 2, [19] = 9, [13] = 3, [11] = 7, [37] = 8, [16] = 6, [42] = 10, [43] = 7};
 float deadly_victory(void) {
     int style = plyr_pdata->fighter_definition->fighter_id - 0x100, n = pose_of[style & 63], flip = get_victory_flip_flags(), who = plyr_pdata->character_id;
     blend_to_ani(get_animation(POSE), flip | 3, 0.1f);
@@ -812,13 +823,13 @@ float deadly_victory(void) {
     do_victory_camera(&poses[n].camera);
     for (int i = 0; i < 5 && poses[n].steps[i]; i++) { ani_to_frame_x(poses[n].steps[i]); random_hit(n == LOUDER ? 8 : 7); }
     if (n == KICKS_CAMERA) {                        /* he kicks at the one who looks on */
-        int says = who == JAX ? 1 : who == SONYA || who == DRAHMIN || who == HSU_HAO ? 2 : who == KANO ? 4 : -1, voice = voice_of(who);
+        int says = who == JAX ? 1 : who == SONYA || who == DRAHMIN || who == HSU_HAO ? 2 : who == KANO ? 4 : who == DA_SCORPION ? 50 : -1, voice = voice_of(who);
         ani_to_frame_x(120); random_hit(8); random_voice(1);
         ani_to_frame_x(146); rest(2); kick_the_camera(); snd_req(3476);
         ani_to_frame_x(who == JAX ? 230 : 236);
         if (says >= 0 && voice >= 0) heard(voice + says, 4, 0.9f);
     }
-    if (n == ESCRIMA_POSE) { ani_to_frame_x(210); random_voice(17); }
+    if (n == ESCRIMA_POSE) { ani_to_frame_x(210); if (who == DA_LIMEI) heard(voice_of(who) + 3, 4, 0.9f); random_voice(17); }
     ani_to_blend_frame(10);
     blend_to_ani(get_animation(POSE_LOOP), flip, 0.1f);
     set_ani_speed(poses[n].speed);

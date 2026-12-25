@@ -49,7 +49,7 @@
 #include <math.h>
 #include "runtime/plyr_pdata.h"
 
-enum { JAX = 33, QUAN_CHI = 35, KUNG_LAO, CAGE, SONYA, NITARA, SHANG_TSUNG, FROST, KITANA, DRAHMIN, KANO = 45, CYRAX, REPTILE, MAVADO, HSU_HAO };
+enum { JAX = 33, QUAN_CHI = 35, KUNG_LAO, CAGE, SONYA, NITARA, SHANG_TSUNG, FROST, KITANA, DRAHMIN, KANO = 45, CYRAX, REPTILE, MAVADO, HSU_HAO };      /* and from DA_SCORPION on in deadly.h */
 
 extern float frand(float max), sfrand(float max);
 extern int simple_3d_projectile_collision(Vec*, Vec*, Vec*, int, float, float, float);
@@ -78,7 +78,7 @@ struct Tra {
     PlyrPdata* me; MkObj* obj; AnimPdata* anim; AnimScript* script; unsigned int obj_life, his_life, anim_life;
     int state, twin, bone, reaction, duckable, burst, ticks, style;
     float size, radius, life, far, turn, turning, harm; Vec at, base, speed, side, there, offset;
-    void (*starts)(Tra*), (*moves)(Tra*), (*bursts)(Tra*), (*ends)(Tra*);        /* those of the later fighters: when a script lets go of it, what it does each tick, when it touches him, and when it is over */
+    void (*starts)(Tra*), (*moves)(Tra*), (*bursts)(Tra*), (*ends)(Tra*); int (*meets)(Tra*);        /* those of the later fighters: when a script lets go of it, what it does each tick, when it touches him, and when it is over */
     MkObj *thing, *other; unsigned int thing_life, other_life; float fall; int left, blocked;
     Cloud fire, ball; Flame flames[SPARKS + 20], glow[1];
 };

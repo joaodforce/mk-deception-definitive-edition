@@ -540,16 +540,21 @@ One button on the character select, square or X, changes the outfit of the fight
 
 ### Deadly Alliance's fighters
 
-Jax, Shang Tsung, Kung Lao, Johnny Cage and Sonya, whom Deception does not let you choose, come from the same disc. The rest of that game's cast follows in groups. They keep the whole feel they have there: their three styles, combos, distances, damage and special moves are read from Deadly Alliance's own scripts and animations (`tools/deadly_fighters.py`), and what its code does for them is in `src/deadly.c`.
+Fifteen fighters whom Deception does not let you choose come from the same disc: Jax, Shang Tsung, Kung Lao, Johnny Cage, Sonya, Kitana, Frost, Nitara, Quan Chi, Drahmin, Kano, Mavado, Reptile, Cyrax and Hsu Hao. So do Deadly Alliance's own versions of the six who are in both games. They keep the whole feel they have there: their three styles, combos, distances, damage and special moves are read from Deadly Alliance's own scripts and animations (`tools/deadly_fighters.py`), and what its code does for them is in `src/deadly.c`.
 
 - **Breaker** is the one thing they gain from Deception. Weapon impalement and the reversal, which Deception dropped, work for them.
 - **The select screen** has a board of eleven by four, so that all of Deadly Alliance's cast fits around Deception's, whose fighters stay in their rows. It does not scroll, because two players choose at the same time. The places are three quarters of their size, so the board is as high as before. It is put together from pieces of the game's own frame (`WideGrid` in `src/screens.cpp`).
 - **Who is not in the game yet** stands there dark and without colour, as Deception shows who is still locked, and the cursors go past them. Two places in the last row are empty for later ideas.
 - **Their faces there** are cut from the large pictures that game has of them, because its small ones are only 52 pixels wide. Deception's cast keeps its original faces. Chess Kombat has larger portraits, but for many it shows another pose, and a mix did not look like one set.
 - **The computer** plays them with Deception's decisions and difficulty settings, which look like a later version of Deadly Alliance's own. What it can choose from is theirs: the attacks for each distance, the combinations, the throws, and the special moves with the distances that Deadly Alliance's program lists for each.
-- **Yellow style names.** The name of their fighting style in the fight keeps the lettering it has in Deadly Alliance: yellow, or silver for a weapon. If one fighter ever comes in both games' versions, this can tell them apart.
+- **Yellow style names.** The name of their fighting style in the fight keeps the lettering it has in Deadly Alliance: yellow, or silver for a weapon. With the six who come in both games' versions, this tells them apart.
 - **REVERSAL.** The word slides in as it does there.
 - **No hara-kiri without one.** The computer does not try to finish itself with a fighter who has none. That also goes for Deception's own bosses, who fell over instead.
+- **The six who are in both games:** Scorpion, Sub-Zero, Raiden, Kenshi, Li Mei and Bo' Rai Cho. Deadly Alliance's version of each is a fighter of its own, with that game's styles, special moves, outfits and fatality.
+  - The Select button (C on a keyboard) turns the portrait under the cursor over to it and back, as Mortal Kombat Trilogy did with its older versions. A line above the outfit says which of the two it is and shows the button, and it can be clicked or tapped. On the Apple TV's own remote, which has no button to spare, Play/Pause goes through the outfits and then turns the portrait.
+  - Each player can stand on or choose either version, also in Chess Kombat, practice and online.
+  - Whenever the game chooses somebody, it is Deception's: at random, on the tower, on the computer's chess board, in Konquest and in the menus. `deadly_usual` gives Deception's number for one of them.
+  - Deception's versions keep their Deadly Alliance outfits and the third fatality.
 - **Started and left in Deception.** Its disc has unfinished versions of some of them, with styles changed or missing. Nothing of those is used, except the small face under the life bar of Jax, Shang Tsung, Kung Lao, Cage and Quan Chi. For the others, setup cuts that face from their large picture in Deadly Alliance (`small_face` in `tools/deadly_fighters.py`).
 - **Victory poses, winner's name and shells.** All have their own pose, the announcer says their names, and Jax's shells fall and ring on the floor.
 - **Their own fatality.** Each has the one from Deadly Alliance, with its buttons, animations, camera and sounds. It runs like the third fatality below and is their only one. Shang Tsung's beam and souls and the pieces on the floor are drawn by `src/deadly_fatal.c` with that game's pictures. The large pools of blood are several of Deception's side by side, which makes them a little brighter than there. The time after Shang Tsung's is longer, because the souls keep coming.
@@ -581,6 +586,9 @@ For polishing one by one later.
 - **Mavado:** the pieces that stick to the hooks on his boots in the fatality are Deception's own, and so is the blood.
 - **Reptile:** his blood is green as there, but the flesh that flies when a finishing move tears him apart is red. How fast his acid's steam and splashes fade in the fatality is set by eye. On the chess board and the tower his tail is softer than in a fight and curls to one side, because it would stand straight out behind him there.
 - **Cyrax:** the computer is not warned that one of his bombs is about to go off, as it is in Deadly Alliance, so it does not step away. The blood and the pieces in the fatality are Deception's own.
+- **Scorpion, Sub-Zero, Raiden, Kenshi, Li Mei and Bo' Rai Cho** (their Deadly Alliance versions): the blood and pieces of their fatalities are Deception's own, as in the third fatality below. How fast the smoke, dust, ice and sparks of their special moves fade was set from that game's program and not compared side by side with the running game.
+- **Raiden:** when he touches his opponent, his lightning starts in his outstretched hand behind them and misses. The rule and the distances are Deadly Alliance's, but we have not seen it there.
+- **Kenshi:** the computer uses his slam seldom, because that game allows it at one distance only.
 - **Hsu Hao:** the heart that beats in his chest is missing on the chess board, where only its red frame shows. The blood of the fatality is Deception's own.
 
 ### A third fatality

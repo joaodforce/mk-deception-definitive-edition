@@ -120,7 +120,7 @@ SceneLights* stage_lights(void);
 int engine_start(void);             /* assets.c; once, before anything is loaded */
 
 /* fight.c: the game's own fighting code; look is 0 to 3: costume times two, plus one for the other colours */
-enum { PAD_ITEM = 1, PAD_BLOCK = 2, PAD_STYLE = 4, PAD_THROW = 8, PAD_2 = 0x10, PAD_4 = 0x20, PAD_3 = 0x40, PAD_1 = 0x80,
+enum { PAD_ITEM = 1, PAD_BLOCK = 2, PAD_STYLE = 4, PAD_THROW = 8, PAD_2 = 0x10, PAD_4 = 0x20, PAD_3 = 0x40, PAD_1 = 0x80, PAD_SELECT = 0x100,        /* only on the fighters of a character select */
        PAD_START = 0x800, PAD_UP = 0x1000, PAD_RIGHT = 0x2000, PAD_DOWN = 0x4000, PAD_LEFT = 0x8000,
        PAD_LOOK_LEFT = 0x10000, PAD_LOOK_RIGHT = 0x20000, PAD_LOOK_UP = 0x40000, PAD_LOOK_DOWN = 0x80000 };      /* the last four for Konquest's camera, where there is no second stick */
 void fight_sticks(int pad, const float left[2], const float right[2]);     /* -1 to 1, right and down */
@@ -214,6 +214,7 @@ void page_sign(const unsigned char* picture, float x, float y, float size);     
 float page_words(const char* text, float x, float y, float size, int side, int shade);    /* side: 0 begins at x, 1 around x, 2 ends at x; gives the width */
 unsigned int pointer_outfit_button(void);       /* changes the outfit on the character select */
 int pointer_on_fighters(int user);              /* this player's cursor is on the fighters there */
+int pointer_can_turn(int user);                 /* the same, also when Chess Kombat's teams are chosen: SELECT turns some portraits */
 void pause_options(unsigned int held[2]), pause_options_draw(void);         /* pauseoptions.c */
 int pause_options_up(void);
 unsigned int pause_options_point(const Pointer* p);

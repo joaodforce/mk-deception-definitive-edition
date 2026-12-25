@@ -142,14 +142,15 @@ class Convert:
             elif f == '_bulvan_function': f, a = '_ejb_call', [200 + a[0]]
             elif f == '_ejb_release_other_player': a = [self.reactions(a[0])]
             elif f in ('_random_voice', '_random_voice_him'): a = [VOICE[a[0]]]
-            elif f == '_shake_hit_voice': a[3] = VOICE[a[3]]
+            elif f == '_shake_hit_voice': a[3] = VOICE.get(a[3], a[3])      # or none
             elif f == '_snd_req':
                 if a[0] in SOUND: a = [SOUND[a[0]]]
                 else: f, a = '_ejb_call', [1000 + a[0]]        # one that Deception lacks
             elif f == '_ejb_call' and a[0] == 50: a = [109]        # Drahmin's blow into the ground, for which Deception has another number of what it does
             elif f == '_player_impale': self.impale = a[0]; f, a = '_ejb_call', [25]           # with the weapon in the fighter's hand; where it goes in is in the weapon's data
             elif f == '_exit_4': f = '_exit_6'; a = [a[0], a[1], a[1], a[1], a[2], a[3]]
-            elif f == '_nick_function' and a[0] in (5, 6): f, a = '_ejb_call', [3000 + a[0]]       # the trail and the rings of Jax's punch into the ground
+            elif f == '_nick_function' and a[0] in (5, 6, 12): f, a = '_ejb_call', [3000 + a[0]]   # the trail and the rings of Jax's punch into the ground, and the ice that Sub-Zero leaves
+            elif f == '_noch_function' and a[0] in (3, 4): f, a = '_ejb_call', [4000 + a[0]]      # dust under Bo' Rai Cho's foot, and Scorpion's fire out of the ground
             elif f in ('_nick_function', '_jmt_call'): continue
             elif f not in NUMBER and f != '_ani_to_frame_x_col2': stop('a function of a script that is not known: ' + f)
             if f == '_attack_to_frame_x': hits = 0
@@ -188,7 +189,7 @@ THROW = 23                          # its place among the attacks of a style
 LISTS = ('quick', 'med_range', 'long_range', 'low_attack', 'threed_attack', 'reversal_attack', 'escape_attack', 'taunt_attack', 'charge_attack', 'knock_down_attack', 'pop_up_attack', 'throw_attack', 'anti_air_attack')
 STAY = 0xFFFFFFFF
 
-BY_CALL = {'jax_fire_gun': 101, 'super_slide': 102, 'kano_ball': 103, 'kano_eye_laser2': 104, 'cyrax_spin': 105, 'cyrax_slice_and_dice': 106, 'the_whip_switch': 107, 'cyrus_stomp': 108}
+BY_CALL = {'throw_spear': 110, 'throw_iceball': 111, 'subzero_shaker': 112, 'blind_esp_push': 113, 'blind_esp_throw': 114, 'jax_fire_gun': 101, 'super_slide': 102, 'kano_ball': 103, 'kano_eye_laser2': 104, 'cyrax_spin': 105, 'cyrax_slice_and_dice': 106, 'the_whip_switch': 107, 'cyrus_stomp': 108}
 START = 100                         # what src/deadly.c does as a fighter begins
 class Fighter:
     def __init__(self, cube, two, program, files, name, row, here):
@@ -199,7 +200,7 @@ class Fighter:
         there = {i[1].split(b'__')[-1].decode(): k for k, i in enumerate(Section(files.part('misc_anims_list', 'shared_anims.sec')).items) if i[2]}
         self.shared = {k: there.get(n[:19]) for k, n in enumerate(hands) if n}
         self.shared = {k: next((v for t, v in there.items() if t[:len(n)] == n or n[:len(t)] == t), None) for k, n in enumerate(hands) if n}
-        self.reactions = Reactions(program, self.common, files); self.new = here not in ('mkda_jax', 'mkda_shang'); short = here[5:]; self.sh = 'sh_%s.sec' % here; self.anims = short + '_anims.sec'
+        self.reactions = Reactions(program, self.common, files); self.new = here not in ('mkda_jax', 'mkda_shang'); short = here[5:]; self.sh = 'sh_%s.sec' % here; self.both = here[5:].upper() in BOTH; self.anims = 'da_' * self.both + short + '_anims.sec'
         if self.new: self.reactions.new.update(self.reactions.more)
     def weapon_table(self, s, c, name, rows, impale=None):
         """The description of a weapon, or of something else to hold, from the program's list of them. -> the table's number"""
@@ -327,7 +328,7 @@ class Fighter:
             if moves: put(s.cells, 4 * (mine[2] + 48 + 2 * at), c.table('%s_%s' % (name, LISTS[at]), kind, moves + [[STAY] + [0] * 15]))
     def listed(self):
         """The moves list of the pause menu: style (3: special moves), name and buttons, as Deadly Alliance has it."""
-        who = {'subzerette': b'frost', 'vamp_f': b'f_vamp'}.get(self.who, self.who.encode())
+        who = {'subzerette': b'frost', 'vamp_f': b'f_vamp', 'rayden': b'raiden', 'drunkenfighter': b'fatman'}.get(self.who, self.who.encode())
         x = next(x for _, x in cube_members(self.cube.file('artgc/movelist_data.ssf')) if x[24:].startswith(who + b'_movelist\0'))
         text = 24 + (len(who) + 10 + 3 & ~3); at = x.index(b'\1\3\0\xd0', text); out = []; word = lambda o: x[text + o:x.index(b'\0', text + o)]
         while x[at:at + 4] == b'\1\3\0\xd0':
@@ -338,8 +339,8 @@ def clip_name(x, big): return re.sub(r'\.M?K?A?$', '', x[4:24].split(b'\0')[0].d
 
 OWN = {155: 0, 100: 1, 196: 2, 197: 2, 198: 3, 175: 4, 176: 5, 44: 6, 45: 7, 76: 8, 77: 9, 109: 10, 10: 11, 12: 12, 32: 13, 33: 14, 52: 15, 149: 17, 193: 47}       # those that Deception lacks or changed and src/deadly.c has
 OWN_REACTIONS = 315                  # what Deception has; src/deadly.c numbers its own after them
-SCRIPTS = (34, 35, 37, 71, 75, 78, 87, 98, 105, 106, 138, 142, 143, 156, 158, 162, 163, 164, 165, 168, 154, 169, 177, 199)      # those that are scripts there and missing or over sooner or later here: brought over
-MORE = {101: 18, 94: 19, **{n: 20 + i if i < 20 else 22 + i for i, n in enumerate(SCRIPTS)}}
+SCRIPTS = (34, 35, 37, 71, 75, 78, 87, 98, 105, 106, 138, 142, 143, 156, 158, 162, 163, 164, 165, 168, 154, 169, 177, 199, 129, 190)      # those that are scripts there and missing or over sooner or later here: brought over
+MORE = {101: 18, 94: 19, **{n: 20 + i if i < 20 else 22 + i if i < 24 else 24 + i for i, n in enumerate(SCRIPTS)}}
 def reaction_scripts(program, common, files, shared):
     """Deadly Alliance's own scripts of what a hit does, at the end of the one that all fighters share."""
     def add(d):
@@ -372,6 +373,7 @@ class Reactions:
         if n not in self.new: self.lost.add(self.names[n]); return 34
         return self.new[n]
 
+BOTH = ('SCORPION', 'SUBZERO', 'RAIDEN', 'KENSHI', 'LIMEI', 'BORAICHO')      # those who are in both games: here as they are in Deadly Alliance, besides Deception's own
 # The fighters: name of their files there, their row in the program's list, their file here, and the names of the three styles with their rows
 CAST = (('jax', 1, 'mkda_jax'), ('shangtsung', 2, 'mkda_shang'),
         ('kunglao', 3, 'mkda_kunglao', ('mantis', 33), ('shaolin_fist', 15), ('broadsword', 20)), ('cage', 14, 'mkda_cage', ('karate', 0), ('jeet_kune_do', 10), ('nunchaku', 44)),
@@ -380,8 +382,11 @@ CAST = (('jax', 1, 'mkda_jax'), ('shangtsung', 2, 'mkda_shang'),
         ('quanchi', 12, 'mkda_quanchi', ('tang_soo_do', 5), ('escrima', 7), ('broadswords', 24)), ('drahmin', 18, 'mkda_drahmin', ('netherealm', 51), ('oni', 50), ('iron_club', 53)),
         ('kano', 21, 'mkda_kano', ('xing_yi', 28), ('aikido', 47), ('butterfly_knives', 23)), ('mavado', 13, 'mkda_mavado', ('long_fist', 38), ('wing_chun', 27), ('hooksword', 35)),
         ('reptile', 16, 'mkda_reptile', ('hung_gar', 1), ('crab', 14), ('kirehashi', 56)), ('cyrax', 6, 'mkda_cyrax', ('ninjitsu', 39), ('sambo', 59), ('pulse_blade', 55)),
-        ('khan', 7, 'mkda_hsuhao', ('shuai_chiao', 62), ('wrestling', 61), ('sun_moon', 60)))
-HOLDS = {'kunglao': (('hat_hand', 37), ('hat_head', 38), ('hat_chest', 39)), 'cyrax': (('cutter_chest', 40), ('cutter_back', 41)), 'drahmin': (('mask', 42),)}        # what they have besides the weapon of their style
+        ('khan', 7, 'mkda_hsuhao', ('shuai_chiao', 62), ('wrestling', 61), ('sun_moon', 60)),
+        ('scorpion', 0, 'mkda_scorpion', ('hapkido', 12), ('pi_gua', 36), ('ninja_sword', 25)), ('subzero', 19, 'mkda_subzero', ('shotokan', 45), ('dragon', 32), ('kori_blade', 57)),
+        ('rayden', 10, 'mkda_raiden', ('nan_chuan', 41), ('jujutsu', 58), ('staff', 18)), ('blind', 5, 'mkda_kenshi', ('tai_chi', 2), ('san_shou', 40), ('katana', 19)),
+        ('limei', 4, 'mkda_limei', ('baji_quan', 13), ('lui_he_ba_fa', 11), ('sai', 37)), ('drunkenfighter', 20, 'mkda_boraicho', ('drunken_fist', 16), ('mi_zong', 42), ('jojutsu', 43)))
+HOLDS = {'scorpion': (('spear_hand', 19), ('spear_hip', 20)), 'kunglao': (('hat_hand', 37), ('hat_head', 38), ('hat_chest', 39)), 'cyrax': (('cutter_chest', 40), ('cutter_back', 41)), 'drahmin': (('mask', 42),)}        # what they have besides the weapon of their style
 def make(fighter, common_pictures, styles):
     """The files of one of the thirteen that this game has no more than a beginning of."""
     f, files, here, short = fighter, fighter.files, fighter.here, fighter.here[5:]
@@ -389,7 +394,7 @@ def make(fighter, common_pictures, styles):
         d = read(files.data, 'mkda_cage.ssf')
         files.listing = 'extern const MkFileEntry %s_file_table[];\n' % here + files.listing; rows = files.new_part('ssf_' + here, here + '.ssf', here); contents = []
         for v, n, at, size in files.parts('mkda_cage')[1:]:
-            if n in ('sh_mkda_cage.sec', 'cage_anims.sec'): name = n.replace('cage', short); v = files.new_part(name.replace('.', '_'), name, here)
+            if n in ('sh_mkda_cage.sec', 'cage_anims.sec'): name = f.sh if n[:2] == 'sh' else f.anims; v = files.new_part(name.replace('.', '_'), name, here)
             elif n == 'mkda_cage.mko': v = files.new_part('cmo_' + here, here + '.mko', here)
             elif n.startswith('da_') or n.startswith('style_') or n.endswith('_anims.sec') and n != 'pz_jax_anims.sec' or n in ('karate.mko', 'jeetkunedo.mko', 'nunchaku.mko'): continue
             contents.append((v, d[at:at + size]))
@@ -415,8 +420,10 @@ def make(fighter, common_pictures, styles):
         return s.bytes()
     files.change(here, {here + '.mko': lambda d: own, f.sh: art, f.anims: poses}, add); files.save()
 
-LARGE = {'SONYA': (1, 10), 'KITANA': (0, 53), 'FROST': (1, 0), 'REPTILE': (1, 14), 'NITARA': (1, 16), 'KANO': (0, 59), 'CYRAX': (0, 63), 'HSU_HAO': (0, 65), 'MAVADO': (0, 55), 'DRAHMIN': (0, 51)}
-EYES = {'SONYA': (147, 63), 'KITANA': (165, 56), 'FROST': (163, 93), 'NITARA': (122, 95), 'DRAHMIN': (148, 58), 'KANO': (143, 68), 'CYRAX': (150, 82), 'REPTILE': (98, 54), 'MAVADO': (134, 60), 'HSU_HAO': (118, 84)}
+LARGE = {'SONYA': (1, 10), 'KITANA': (0, 53), 'FROST': (1, 0), 'REPTILE': (1, 14), 'NITARA': (1, 16), 'KANO': (0, 59), 'CYRAX': (0, 63), 'HSU_HAO': (0, 65), 'MAVADO': (0, 55), 'DRAHMIN': (0, 51),
+         'DA_SCORPION': (0, 45), 'DA_SUBZERO': (0, 47), 'DA_RAIDEN': (1, 4), 'DA_KENSHI': (0, 49), 'DA_LIMEI': (0, 67), 'DA_BORAICHO': (1, 8)}
+EYES = {'SONYA': (147, 63), 'KITANA': (165, 56), 'FROST': (163, 93), 'NITARA': (122, 95), 'DRAHMIN': (148, 58), 'KANO': (143, 68), 'CYRAX': (150, 82), 'REPTILE': (98, 54), 'MAVADO': (134, 60), 'HSU_HAO': (118, 84),
+        'DA_SCORPION': (126, 68), 'DA_SUBZERO': (169, 72), 'DA_RAIDEN': (147, 66), 'DA_KENSHI': (137, 62), 'DA_LIMEI': (116, 54), 'DA_BORAICHO': (121, 79)}
 class Pixels:
     """A picture of the PS2 with 256 colours, to be read and changed; src/ps2texture.c has how they lie."""
     def __init__(self, x):
@@ -482,7 +489,8 @@ def main():
     def pictures(d):                                # for the character select: the small one of each, then the large one in two pieces
         s = Section(d); art = [members(x)[1] for kind, x in two('pselart.ssf')[:2]]
         for name, small, page, large in ((b'JAX', 9, 1, 12), (b'SHANG_TSUNG', 15, 1, 2), (b'SONYA', 17, 1, 10), (b'KITANA', 27, 0, 53), (b'CAGE', 23, 0, 61), (b'QUAN_CHI', 13, 0, 57), (b'KANO', 25, 0, 59), (b'CYRAX', 21, 0, 63),
-                                         (b'HSU_HAO', 39, 0, 65), (b'FROST', 33, 1, 0), (b'REPTILE', 43, 1, 14), (b'NITARA', 5, 1, 16), (b'KUNG_LAO', 29, 1, 6), (b'MAVADO', 37, 0, 55), (b'DRAHMIN', 35, 0, 51)):
+                                         (b'HSU_HAO', 39, 0, 65), (b'FROST', 33, 1, 0), (b'REPTILE', 43, 1, 14), (b'NITARA', 5, 1, 16), (b'KUNG_LAO', 29, 1, 6), (b'MAVADO', 37, 0, 55), (b'DRAHMIN', 35, 0, 51),
+                                         (b'DA_SCORPION', 3, 0, 45), (b'DA_SUBZERO', 19, 0, 47), (b'DA_RAIDEN', 31, 1, 4), (b'DA_KENSHI', 7, 0, 49), (b'DA_LIMEI', 11, 0, 67), (b'DA_BORAICHO', 41, 1, 8)):
             s.items += [[2, n + name + m, picture(x[1])] for n, m, x in ((b'HEAD_', b'', art[0][small]), (b'BODY_', b'_TOP', art[page][large]), (b'BODY_', b'', art[page][large + 1]))]
         return s.bytes()
     if two: files.change('pselect', {'pselect_art.sec': pictures}); files.save()
@@ -490,12 +498,12 @@ def main():
     if two:
         count = collections.Counter(x for who, *_ in CAST for kind, x in members(two(who + '.ssf')[2][1])[1] if kind == 2)
         for who, row, here, *styles in CAST[2:]:
-            f = Fighter(cube, two, program, files, who, row, here); f.gameart = two('gameart.ssf'); name = here[5:].upper().replace('HSUHAO', 'HSU_HAO'); f.face = name in EYES and (*(members(two('pselart.ssf')[LARGE[name][0]][1])[1][LARGE[name][1] + i][1] for i in (0, 1)), EYES[name]); make(f, count, styles); lost |= f.reactions.lost
+            f = Fighter(cube, two, program, files, who, row, here); f.gameart = two('gameart.ssf'); name = 'DA_' * f.both + here[5:].upper().replace('HSUHAO', 'HSU_HAO'); f.face = name in EYES and (*(members(two('pselart.ssf')[LARGE[name][0]][1])[1][LARGE[name][1] + i][1] for i in (0, 1)), EYES[name]); make(f, count, styles); lost |= f.reactions.lost
         open(sys.argv[4] + '/sound/da_fighters.bank', 'wb').write(sounds(iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')), cues(program)))
     print('reactions not found:', lost)
 # The PS2's numbers of the banks of sounds: what the fighters shout, and by the GameCube's number the announcer, the sounds of fights and the fighters' own
 SHOUTS = (72, 71, 67, 70, 73, 75, 68, 69, 77, 76)
-BANKS = {1: 1, 2: 2, 3: 66, 62: 25, 63: 41, 64: 36, 65: 39, 66: 42, 68: 28, 70: 24, 71: 21, 72: 27, 73: 31, 74: 33, 75: 30, 76: 22, 78: 40, 80: 26, 81: 35, 83: 38, 69: 23, 77: 37, 79: 32, 82: 34, 84: 20, 85: 78, 86: 79, 87: 80,
+BANKS = {1: 1, 2: 2, 3: 66, 62: 25, 63: 41, 64: 36, 65: 39, 66: 42, 67: 29, 68: 28, 70: 24, 71: 21, 72: 27, 73: 31, 74: 33, 75: 30, 76: 22, 78: 40, 80: 26, 81: 35, 83: 38, 69: 23, 77: 37, 79: 32, 82: 34, 84: 20, 85: 78, 86: 79, 87: 80,
          95: 72, 90: 71, 89: 67, 88: 70, 91: 73, 92: 75, 93: 68, 94: 69, 97: 77, 98: 76}
 def cues(program):
     """What the fighters shout, then every sound by its number in Deadly Alliance: src/deadly.c counts on it. Those of others are left empty."""

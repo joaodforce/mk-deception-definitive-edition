@@ -25,6 +25,7 @@
 #include "assets.h"
 #include "files.h"
 #include "outfits.h"
+#include "deadly.h"
 #include "fullmodel.h"
 #include "savefile.h"
 void SDL_free(void* what);
@@ -310,7 +311,7 @@ static int number(int fighter, int look) {      /* in the list above, or -1 */
     if (look == LOOK_MONSTER) return fighter == SCORPION && there(1) ? MONSTER : -1;
     if (look == LOOK_FIRST && deadly_fighter(fighter)) look = LOOK_DEADLY_1;     /* whoever is only in that game has no others */
     if (look != LOOK_DEADLY_1 && look != LOOK_DEADLY_2 || !there(0)) return -1;
-    for (int i = 0; i < MONSTER; i += 2) if (deadly[i].fighter == fighter) return i + look - LOOK_DEADLY_1;
+    for (int i = 0; i < MONSTER; i += 2) if (deadly[i].fighter == deadly_usual(fighter)) return i + look - LOOK_DEADLY_1;
     return -1;
 }
 static int number_of(const PlyrInfo* p) { return number(p->player_index, outfit_look(p)); }
@@ -775,7 +776,8 @@ static void start_mist(int side, int slot) { mist[side].count = 0; start_motes(s
 extern unsigned char* picture_file(const char* name, int* width, int* height);
 extern void *picture_room(size_t size), picture_room_back(void* p);
 extern int native_outfit_shown(int player);
-extern void native_next_outfit(int player);
+extern void native_next_outfit(int player), native_turn(int user);
+extern int native_turns(int user), native_is_turned(int player);
 extern int menu_player, screen_width;
 enum { SIDE = 376, ACROSS = 60, DOWN = 36, SOFT = 28 };    /* Deadly Alliance's pictures are 256 by 384 and more of the fighter; so they stand in a larger square */
 
@@ -835,25 +837,45 @@ static int choosing(int user) {
     return g_game_info.players[i].player_state == 1 && native_outfit_shown(i) >= 0 ? i : -1;
 }
 void outfits_switches(unsigned int pressed, int user) {
+    if (pressed & PAD_SELECT && pointer_can_turn(user)) native_turn(user);
     if ((pressed & pointer_outfit_button()) == 0 || !pointer_on_fighters(user)) return;
     int i = choosing(user);
     if (i >= 0) native_next_outfit(i);
 }
 
 /* The line above the fighter's name: the button, and which outfit is shown. Only for fighters who have more than one to choose from. */
-static const float NAME_END[2] = {291, 348}, LINE = 250;
+static const float NAME_END[2] = {291, 348}, LINE = 250, TURN_LINE = LINE - 20, CHESS_END[2] = {213, 427};      /* in Chess Kombat the names of the pieces stand beside it */
 static int several(int fighter) {
     int n = 0;
     for (int look = 0; look < LOOKS; look++) n += fighter >= 0 && fighter != 0x20 && outfit_open(fighter, look);
     return n > 1;
 }
-static float line_words(const char* says, float x, int side, int shade) {
+static float line_words(const char* says, float x, float y, int side, int shade) {
     x += (screen_width - 640) / 2;
-    page_words(says, x + 1.2f, LINE + 1.2f, 0.66f, side, 0);
-    return page_words(says, x, LINE, 0.66f, side, shade);
+    page_words(says, x + 1.2f, y + 1.2f, 0.66f, side, 0);
+    return page_words(says, x, y, 0.66f, side, shade);
+}
+static void line_draw(int i, const float end[2], float y, const char* says, const unsigned char* sign, int shade) {
+    if (i == 0) {
+        float wide = line_words(says, end[0], y, 2, shade);
+        page_sign(sign, end[0] - wide - 13, y, 20);
+    } else {
+        page_sign(sign, end[1] + 9, y, 20);
+        line_words(says, end[1] + (sign ? 22 : 0), y, 0, shade);
+    }
+}
+/* And above that, for who is in both games: which of the two it is, and the button that turns the portrait. */
+static const float* turn_end(int user) { return pointer_on_fighters(user) ? NAME_END : CHESS_END; }
+static void turns_draw(void) {
+    for (int user = 1; user <= 2; user++) {
+        int i = pointer_can_turn(user) ? native_turns(user) : -1;
+        if (i >= 0 && (user == 1 || mode_of_play != 4 || native_turns(1) != i))
+            line_draw(i, turn_end(user), TURN_LINE, native_is_turned(i) ? "DEADLY ALLIANCE" : "DECEPTION", input_sign(g_game_info.players[user - 1].pad_index, PAD_SELECT, 0), 235);
+    }
 }
 void outfits_draw(void) {
     if (native_single && input_second()) return;      /* somebody joins, and the screen goes dark */
+    turns_draw();
     for (int i = 0; i < 2; i++) {
         const PlyrInfo* p = &g_game_info.players[i];
         int user = mode_of_play == 4 && choosing(menu_player + 1) == i ? menu_player + 1 : i + 1;
@@ -862,13 +884,7 @@ void outfits_draw(void) {
         if (!several(fighter) || mode_of_play == 4 && !mine) continue;        /* in practice, the other side shows the fighting styles */
         const char* says = outfit_name(fighter, outfit_look(p));
         const unsigned char* sign = mine ? input_sign(g_game_info.players[user - 1].pad_index, pointer_outfit_button(), 0) : 0;      /* of whoever chooses, for the opponent too */
-        if (i == 0) {
-            float wide = line_words(says, NAME_END[0], 2, mine ? 235 : 160);
-            page_sign(sign, NAME_END[0] - wide - 13, LINE, 20);
-        } else {
-            page_sign(sign, NAME_END[1] + 9, LINE, 20);
-            line_words(says, NAME_END[1] + (sign ? 22 : 0), 0, mine ? 235 : 160);
-        }
+        line_draw(i, NAME_END, LINE, says, sign, mine ? 235 : 160);
     }
 }
 /* Versus against the computer, and what player one does not use: how somebody joins with it (p_second_joins in pselect.c). */
@@ -883,6 +899,17 @@ void joining_draw(void) {
     float at = x + (screen_width - 640) / 2;
     page_words(line, at + 1.2f, y + 1.2f, 0.66f, 1, 0);
     page_words(line, at, y, 0.66f, 1, 200);
+}
+int outfits_turn_under(float x, float y) {
+    int user = pointer_pad() + 1, i = pointer_can_turn(user) ? native_turns(user) : -1;
+    return i >= 0 && fabsf(y - TURN_LINE) < 12 && (i ? x > turn_end(user)[1] - 6 && x < turn_end(user)[1] + 170 : x > turn_end(user)[0] - 170 && x < turn_end(user)[0] + 6);
+}
+unsigned int outfits_one_button(int user) {
+    int turns = pointer_can_turn(user) && native_turns(user) >= 0, i = pointer_on_fighters(user) ? choosing(user) : -1;
+    if (i < 0) return turns ? PAD_SELECT : pointer_on_fighters(user) ? pointer_outfit_button() : 0;
+    int fighter = native_outfit_shown(i), look = outfit_look(&g_game_info.players[i]);
+    do look = (look + 1) % LOOKS; while (look != LOOK_FIRST && !outfit_open(fighter, look));
+    return turns && look == LOOK_FIRST ? PAD_SELECT : pointer_outfit_button();
 }
 int outfits_under(float x, float y) {
     int i = choosing(pointer_pad() + 1);

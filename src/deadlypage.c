@@ -26,7 +26,7 @@ int deadly_here(void) {
 }
 
 /* Deadly Alliance's large pictures are 256 by 384 in two pieces and end with the screen. */
-enum { SIDE = 376, ACROSS = 60, DOWN = 36, SOFT = 28, SMALL = 128, SMALL_HIGH = 92 };
+enum { SIDE = 376, ACROSS = 60, DOWN = 36, SOFT = 28, SMALL = 128, SMALL_HIGH = 92, EVERY = DEADLY_FIGHTERS + DEADLY_BOTH };
 static void paste(unsigned char* to, const RwTexture* t, int top) {
     const RwRaster* r = t ? t->raster : 0;
     if (r == 0 || r->unk04 == 0) return;
@@ -41,10 +41,14 @@ static void paste(unsigned char* to, const RwTexture* t, int top) {
 /* The small one of each is only 52 pixels wide and square, so the place shows the head of the large picture, over what is behind the small one:
    from this corner on and so wide. Those in the last row are taken from a little further away, so that no hair, hat or chin is cut.
    In the order of game/src/game/pselect.c, from its place 27 on: the fighter, and column and row on a board of eleven by four. */
-static const struct { const char* name; short left, top, wide; signed char fighter, column, row, ready; } heads[DEADLY_FIGHTERS] = {
+static const struct { const char* name; short left, top, wide; signed char fighter, column, row, ready; } heads[DEADLY_FIGHTERS + DEADLY_BOTH] = {
     {"JAX", 73, 4, SMALL, 33, 0, 1, 1}, {"SHANG_TSUNG", 67, 32, SMALL, 40, 10, 1, 1}, {"SONYA", 88, 10, SMALL, 38, 0, 0, 1}, {"KITANA", 88, 8, SMALL, 42, 10, 0, 1}, {"CAGE", 46, 11, SMALL, 37, 0, 2, 1},
     {"QUAN_CHI", 56, 10, SMALL, 35, 10, 2, 1}, {"KANO", 78, 12, 144, 45, 0, 3, 1}, {"CYRAX", 77, 12, 150, 46, 1, 3, 1}, {"HSU_HAO", 45, 14, 150, 49, 2, 3, 1}, {"FROST", 73, 29, 150, 41, 3, 3, 1}, {"REPTILE", 26, 12, 144, 47, 4, 3, 1},
-    {"NITARA", 41, 27, 144, 39, 6, 3, 1}, {"KUNG_LAO", 70, 14, 160, 36, 7, 3, 1}, {"MAVADO", 62, 0, 144, 48, 8, 3, 1}, {"DRAHMIN", 72, 6, 144, 43, 9, 3, 1}};
+    {"NITARA", 41, 27, 144, 39, 6, 3, 1}, {"KUNG_LAO", 70, 14, 160, 36, 7, 3, 1}, {"MAVADO", 62, 0, 144, 48, 8, 3, 1}, {"DRAHMIN", 72, 6, 144, 43, 9, 3, 1},
+    /* behind the portraits of Deception's own */
+    {"DA_SCORPION", 60, 6, SMALL, DA_SCORPION, 3, 0, 1}, {"DA_SUBZERO", 104, 16, SMALL, DA_SUBZERO, 7, 0, 1}, {"DA_RAIDEN", 47, 10, 200, DA_RAIDEN, 1, 1, 1}, {"DA_KENSHI", 74, 12, SMALL, DA_KENSHI, 1, 0, 1},
+    {"DA_LIMEI", 54, 4, SMALL, DA_LIMEI, 2, 2, 1}, {"DA_BORAICHO", 76, 6, 150, DA_BORAICHO, 7, 1, 1}};
+int deadly_usual(int fighter) { static const unsigned char usual[] = {0, 3, 23, 12, 9, 10}; return fighter >= DA_SCORPION && fighter <= DA_BORAICHO ? usual[fighter - DA_SCORPION] : fighter; }
 int deadly_ready(int which) { return heads[which].ready ? heads[which].fighter : -1; }
 void deadly_place(int place, int* column, int* row) {
     if (place < DECEPTIONS) { *column = 1 + place % 9; *row = place / 9; } else { *column = heads[place - DECEPTIONS].column; *row = heads[place - DECEPTIONS].row; }
@@ -121,11 +125,11 @@ static unsigned char* head(int slot, int who) {
     return to;
 }
 RwTexture* deadly_picture(int slot, const char* name) {
-    static OUTLIVES unsigned char* made[2 * DEADLY_FIGHTERS];
+    static OUTLIVES unsigned char* made[2 * EVERY];
     int large = !strncmp(name, "BODY_", 5), who = 0, n;
     if (!large && strncmp(name, "HEAD_", 5)) return 0;
-    while (who < DEADLY_FIGHTERS && strcmp(name + 5, heads[who].name)) who++;
-    if (who == DEADLY_FIGHTERS) return 0;
+    while (who < EVERY && strcmp(name + 5, heads[who].name)) who++;
+    if (who == EVERY) return 0;
     n = 2 * who + large;
     if (made[n] == 0 && !large) made[n] = head(slot, who);
     if (made[n] == 0 && large) {
@@ -163,20 +167,20 @@ static unsigned char* cut(int slot, int who, int left, int top, float dots, int 
 }
 /* Chess Kombat's own: on its select screen, whose place for the large picture is twice as high as wide, and beside its board */
 RwTexture* deadly_standing(int slot, const char* name) {
-    static OUTLIVES unsigned char* made[DEADLY_FIGHTERS];
-    for (int who = 0; who < DEADLY_FIGHTERS; who++) if (!strncmp(name, "BODY_", 5) && !strcmp(name + 5, heads[who].name)) {
+    static OUTLIVES unsigned char* made[EVERY];
+    for (int who = 0; who < EVERY; who++) if (!strncmp(name, "BODY_", 5) && !strcmp(name + 5, heads[who].name)) {
         if (made[who] == 0) made[who] = cut(slot, who, 0, -112, 1, 256, 512);
         return made[who] ? texture(made[who], 256, 512) : 0;
     }
     return 0;
 }
 RwTexture* deadly_portrait(int fighter) {
-    static OUTLIVES unsigned char* made[DEADLY_FIGHTERS];
+    static OUTLIVES unsigned char* made[EVERY];
     enum { ROOM = 0x7E0040, WIDE_CUT = 192 };
     extern const MkFileEntry pselect_file_table[];
     int who = 0;
-    while (who < DEADLY_FIGHTERS && heads[who].fighter != fighter) who++;
-    if (who == DEADLY_FIGHTERS) return 0;
+    while (who < EVERY && heads[who].fighter != fighter) who++;
+    if (who == EVERY) return 0;
     if (made[who] == 0) {
         load_ssf(pselect_file_table);
         load_art_section_by_name(ROOM, "pselect_art.sec");

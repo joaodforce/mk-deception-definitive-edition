@@ -2,6 +2,8 @@
 #include "deadly_own.h"
 #include "outfits.h"
 #include "game/ncs.h"
+#include "game/trial.h"
+#include "runtime/cam_shake.h"
 #include "game/blood.h"
 
 extern unsigned short randu0(unsigned short most);
@@ -30,6 +32,7 @@ static float p_smoke(void) {
         if (s->puffs++) { interp_v3(&by, &s->was, &at, 0.5f); flame(&s->cloud, by, s->how.size, 1000)->speed.y = s->how.rises; }
         flame(&s->cloud, at, s->how.size, 1000)->speed.y = s->how.rises; s->was = at;
     }
+    for (int i = 0; i < s->cloud.count; i++) { Flame* f = &s->cloud.flame[i]; if (f->size < 0.7f && (f->size += along(0.02f)) > 0.7f) f->size = 0.7f; }
     cloud_tick(&s->cloud); cloud_fades(&s->cloud, s->how.fades, 10);
     return s->left > 0 || s->cloud.count ? 1 : -1;
 }
@@ -626,6 +629,7 @@ static void skull(void) {
 
 #include "deadly_moves_later.h"
 #include "deadly_moves_last.h"
+#include "deadly_moves_both.h"
 
 /* ---- which number is which ---- */
 
@@ -634,6 +638,7 @@ const char* deadly_worn(const PlyrInfo* who, MkObj* body) {
     int on_head = outfit_look(who) == LOOK_DEADLY_2;
     if (who->player_index == JAX) return "mkda_jax_gun_back_desc";
     if (who->player_index == DRAHMIN) return "mask_desc";
+    if (who->player_index == DA_SCORPION) return "spear_hip_desc";
     if (who->player_index != KUNG_LAO) return 0;
     if (body) hair(body, on_head);
     return on_head ? "hat_head_desc" : "hat_chest_desc";
@@ -645,7 +650,12 @@ int deadly_moves(int n) {
         {KITANA, 27, fans_throw}, {KITANA, 28, wind_lifts}, {FROST, 3, slide_leaves_ice}, {FROST, 26, hill}, {FROST, 102, computer_slide}, {NITARA, 18, blood_ball}, {NITARA, 200 + 5, blood_ball}, {QUAN_CHI, 200 + 13, skull},
         {DRAHMIN, 16, swarm_ball}, {DRAHMIN, 109, quake}, {KANO, 103, computer_ball}, {KANO, 104, computer_ray},
         {MAVADO, 6, rope_out_l}, {MAVADO, 7, rope_out_r}, {MAVADO, 8, rope_in_l}, {MAVADO, 9, rope_in_r}, {MAVADO, 107, computer_switch}, {REPTILE, 11, reptile_roll}, {REPTILE, 19, reptile_spit},
-        {CYRAX, 200 + 6, bomb_far}, {CYRAX, 200 + 7, bomb_near}, {CYRAX, 45, door}, {CYRAX, 46, door}, {CYRAX, 105, computer_spin}, {CYRAX, 106, computer_saw}, {HSU_HAO, 21, hao_claps}, {HSU_HAO, 108, computer_stomp}};
+        {CYRAX, 200 + 6, bomb_far}, {CYRAX, 200 + 7, bomb_near}, {CYRAX, 45, door}, {CYRAX, 46, door}, {CYRAX, 105, computer_spin}, {CYRAX, 106, computer_saw}, {HSU_HAO, 21, hao_claps}, {HSU_HAO, 108, computer_stomp},
+        {DA_SCORPION, 2, summoned_hits}, {DA_SCORPION, 48, scorpion_says}, {DA_SCORPION, 110, computer_spear}, {DA_SCORPION, 200 + 8, flame_kick}, {DA_SCORPION, 4000 + 4, summoned_fire},
+        {DA_SUBZERO, 34, propels}, {DA_SUBZERO, 111, computer_ice}, {DA_SUBZERO, 112, computer_shaker}, {DA_SUBZERO, 200 + 3, surfs}, {DA_SUBZERO, 3000 + 12, slides_on_ice},
+        {DA_RAIDEN, 200 + 9, lit_touch}, {DA_RAIDEN, 200 + 10, bolt}, {DA_RAIDEN, 200 + 11, lit_self}, {DA_RAIDEN, 200 + 12, lit_throw},
+        {DA_KENSHI, 4, mind_slam}, {DA_KENSHI, 113, computer_push}, {DA_KENSHI, 114, computer_throw}, {DA_KENSHI, 200 + 17, mind_glows}, {DA_LIMEI, 20, star},
+        {DA_BORAICHO, 0, stomp_hits}, {DA_BORAICHO, 17, puddle}, {DA_BORAICHO, 200 + 0, sick}, {DA_BORAICHO, 200 + 1, belly_dust}, {DA_BORAICHO, 4000 + 3, stomp_dust}};
     int who = plyr_pdata->character_id;
     if (n == STARTS && who == KUNG_LAO) { holds(hat_place(plyr_pdata)); hair(plyr_obj, outfit_look(plyr_pdata->plyr_info) == LOOK_DEADLY_2); return 1; }
     if (n == STARTS && who == FROST) { mist(); return 1; }
@@ -653,6 +663,8 @@ int deadly_moves(int n) {
     if (n == STARTS && who == CYRAX) { holds(arm_place(plyr_pdata->plyr_info)); chest(); return 1; }
     if (n == STARTS && who == HSU_HAO) { heart(); return 1; }
     if (n == STARTS && who == KANO) { eye(); return 1; }
+    if (n == STARTS && who == DA_SCORPION) { holds("spear_hip_desc"); return 1; }
     for (int i = 0; i < (int)(sizeof calls / sizeof *calls); i++) if (calls[i].fighter == who && calls[i].number == n) { calls[i].what(); return 1; }
+    if (n == 200 + 11 && his_pdata->character_id == DA_RAIDEN) { body_from(get_shared_art_section_for_plyr_pdata(his_pdata), plyr_obj, SPARKLES, 3, 20); return 1; }      /* whom he rams */
     return 0;
 }

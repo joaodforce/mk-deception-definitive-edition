@@ -347,7 +347,7 @@ static void ice_around(void) {
     if (o == 0) return;
     if (_create_mkproc_generic_tinystack(0x6011, 0x1B, p_ice, sizeof *ice, &ice) == 0 || ice == 0) { hide_obj(o); return; }
     memset(&ice->hdr + 1, 0, sizeof *ice - sizeof ice->hdr);
-    for (unsigned int i = 0; i < sizeof sizes / sizeof *sizes; i++) if (sizes[i].who == his_pdata->character_id) size = sizes[i].size;
+    for (unsigned int i = 0; i < sizeof sizes / sizeof *sizes; i++) if (sizes[i].who == deadly_usual(his_pdata->character_id)) size = sizes[i].size;
     ice->obj = o; ice->life = o->hdr.instance; ice->stage = -1; o->flags.airborne = 1; o->pos.value = (Vec){0, 0.0001f, 0}; o->ang.y = 0;
     MKMATRIX* m = his_obj->field_24; float turn = his_obj->ang.y; int flipped = his_obj->flags.bit0A_6, n = 0;
     for (MkPtr* p = o->sobj_list; p && n < ICE_PIECES; p = p->next, n++) {
@@ -472,7 +472,7 @@ static void quanchi(void) {
     static const struct { short who; float by; } necks[] = {{0, 0.14f}, {33, 0.09f}, {40, 0.14f}, {36, 0.09f}, {9, 0.1f}, {12, 0.09f}, {46, 0.1f}, {49, 0.075f}, {38, 0.1f}, {23, 0.075f}, {41, 0.09f}, {35, 0.09f}, {48, 0.12f}, {37, 0.1f},
         {42, 0.075f}, {47, 0.1f}, {39, 0.075f}, {43, 0.075f}, {3, 0.075f}, {10, 0.12f}, {45, 0.12f}};
     float by = 0.1f;
-    for (unsigned int i = 0; i < sizeof necks / sizeof *necks; i++) if (necks[i].who == his_pdata->character_id) by = necks[i].by;
+    for (unsigned int i = 0; i < sizeof necks / sizeof *necks; i++) if (necks[i].who == deadly_usual(his_pdata->character_id)) by = necks[i].by;
     transition_to_anim_script(victim_anim, OWN(38), 11, 0.1f);
     ani_to_frame_x(95); init_air_move(); random_voice(11);
     ani_to_frame_x(135);
