@@ -279,6 +279,7 @@ void fight_step(void) {
     mkproc_dispatch();
     arena_tick();
     if (getenv("MKD_WHERE")) tour_where();
+    if (getenv("MKD_HOUSES")) tour_houses();
     if (getenv("MKD_OBJECTS")) tour_objects();
     if (getenv("MKD_SPOTS")) tour_spots();
     if (getenv("MKD_VISIT") || getenv("MKD_STAND") || getenv("MKD_PARADE")) tour_visit();

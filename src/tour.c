@@ -500,3 +500,34 @@ int tour_see(float eye[4][4], float* half) {
     *half = h / away;
     return 1;
 }
+
+/* MKD_HOUSES=ticks: into one house after another, each for that long; the first function's number with MKD_HOUSE_FROM. */
+void tour_houses(void) {
+    extern int get_game_state(void); extern MkProc* find_mkproc_pid(int); extern void interior_exit_button_script(void);
+    static OUTLIVES unsigned id[256], fn[256]; static int n, at = -1, t, in, listed; int all = atoi(getenv("MKD_HOUSES"));
+    if (mode_of_play != 7 || !konquest_pdata || !konquest_hero() || exec_tick_ctr < 700) return;
+    if (!listed) {
+        if (get_konquest_game_mode() || g_game_info.flag_bits.controllers_disabled) return;
+        listed = 1;
+        MkPtr* lists[] = {konquest_pdata->temporary_triggers, konquest_pdata->triggers};
+        for (int i = 0; i < 2; i++) for (MkPtr* p = lists[i]; p; p = p->next) {
+            struct KonquestTriggerStruct* k = (struct KonquestTriggerStruct*)p->hdr;
+            if (p->instance != k->hdr.instance || !k->owned_data) continue;
+            char tag[16]; snprintf(tag, sizeof tag, ",%u,", k->owned_data->script_index);
+            printf("trigger id %u type %d flags %x fn %u state %d at %.1f %.1f %.1f\n", k->id, k->owned_data->type, k->owned_data->flags, k->owned_data->script_index, k->owned_data->state, k->owned_data->position.x, k->owned_data->position.y, k->owned_data->position.z);
+            if (n < 256 && getenv("MKD_HOUSE_FN") && strstr(getenv("MKD_HOUSE_FN"), tag)) { id[n] = k->id; fn[n++] = k->owned_data->script_index; }
+        }
+        printf("houses %d\n", n); fflush(stdout);
+    }
+    int inside = get_game_state() == 0x14;
+    if (at < 0 || (t > all + 200 && !inside)) {
+        if (g_game_info.flag_bits.controllers_disabled || get_konquest_game_mode()) { if (++t < all + 900) return; }
+        if (++at >= n) { printf("houses over\n"); fflush(stdout); exit(0); }
+        struct KonquestTriggerStruct* k = find_trigger_by_id(id[at]); t = in = 0;
+        if (k) { set_monk_position(k->owned_data->position.x, konquest_hero()->pos.value.y, k->owned_data->position.z, 0); execute_trigger(k); }
+        return;
+    }
+    t++;
+    if (inside && !in && !g_game_info.flag_bits.controllers_disabled) { in = exec_tick_ctr; printf("house fn %u in at %d\n", fn[at], in); fflush(stdout); }
+    if (in > 0 && exec_tick_ctr == in + all) { interior_exit_button_script(); t = all; in = -1; }
+}
