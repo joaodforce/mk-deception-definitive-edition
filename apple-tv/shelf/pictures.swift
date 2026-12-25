@@ -19,7 +19,7 @@ let shots = [
 ]
 let width = 1680.0, height = 945.0      // as large as the home screen shows them on a 4K television
 
-let here = URL(fileURLWithPath: #filePath).standardizedFileURL.absoluteURL.deletingLastPathComponent(), root = here.deletingLastPathComponent().deletingLastPathComponent()
+let here = URL(fileURLWithPath: #filePath).standardizedFileURL.absoluteURL.deletingLastPathComponent(), root = ProcessInfo.processInfo.environment["MKD_ROOT"].map { URL(fileURLWithPath: $0) } ?? here.deletingLastPathComponent().deletingLastPathComponent()      // the builder says where
 let to = CommandLine.arguments.count > 1 ? URL(fileURLWithPath: CommandLine.arguments[1]) : here.appendingPathComponent("pictures")
 let work = FileManager.default.temporaryDirectory.appendingPathComponent("mkd-shelf-\(ProcessInfo.processInfo.processIdentifier)")
 try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
@@ -28,7 +28,7 @@ defer { try? FileManager.default.removeItem(at: work) }
 
 func draw(_ s: Shot) throws -> Process {
     let p = Process()
-    p.executableURL = root.appendingPathComponent("scorpion"); p.currentDirectoryURL = root
+    p.executableURL = ProcessInfo.processInfo.environment["MKD_GAME"].map { URL(fileURLWithPath: $0) } ?? root.appendingPathComponent("scorpion"); p.currentDirectoryURL = root
     p.arguments = s.options + ["--size", "3840x2160", "--run", "\(s.tick)", "--draw-from", "\(s.tick - 30)", "--shot", work.appendingPathComponent(s.name + ".png").path]
     p.environment = ["SDL_AUDIODRIVER": "dummy", "PATH": "/usr/bin:/bin"]
     p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice

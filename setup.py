@@ -19,9 +19,10 @@ EXE = '.exe' if WINDOWS else ''
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import discs
-DTK = os.path.join(ROOT, 'game/build/tools/dtk' + EXE)
+KIT = os.environ.get('MKD_KIT')     # set by the builder (builder/), which brings its own tools
+DTK = os.path.join(KIT, 'bin/dtk' + EXE) if KIT else os.path.join(ROOT, 'game/build/tools/dtk' + EXE)
 SOURCES = [   # folder, address, version
-    ('game', 'https://github.com/ShulkMaster/mk-deception.git', 'c35b04f'),
+    ('game', 'https://github.com/ShulkMaster/mk-deception.git', 'c35b04fca56a5b034e8e11e60a41af79c5e4badf'),
     ('game/extern/gameware', 'https://github.com/ShulkMaster/gameware.git', '3bf7a4b82719b139d93ee88b69859c6a95ac2f2b'),
     ('game/extern/sdk', 'https://github.com/PrimeDecomp/sdk.git', '47b4f664402c8fce520bacbc60d49ce682317307')]
 PS2_FILES = '''ashrah ashrah_alt attract baraka baraka_alt beetlelair bio_text bios boraicho boraicho_alt cassius
@@ -95,6 +96,7 @@ def needs(kind):
     return banks, ['kart.ssf', 'screen_engine.ssf'] + [f'kart_track_{t}.ssf' for t in ('volcano', 'desert', 'jungle', 'linkuei', 'motortown')]
 
 def check_tools():
+    if KIT: return
     if WINDOWS:
         if os.environ.get('MSYSTEM') != 'CLANG64': stop('run this in the "MSYS2 CLANG64" window (see README.md)')
     elif sys.platform != 'darwin' or os.uname().machine != 'arm64': stop('only Windows and Macs with Apple silicon work so far (see docs/DECISIONS.md)')
@@ -122,6 +124,7 @@ def game(wanted, file, folder):
     disc.program = discs.check(kind, disc, *needs(kind)); say(f'found {discs.TITLES[kind]}'); return disc
 
 def fetch():
+    if KIT: import sources; return sources.fetch(ROOT, SOURCES, say)
     for folder, address, version in SOURCES:
         here = path(folder)
         if not os.path.isdir(os.path.join(here, '.git')):
@@ -172,7 +175,8 @@ def empty_data():
 def convert_from_gamecube(disc, folder, files, sounds, to):
     converter = os.path.join(folder, 'converter' + EXE); art = os.path.join(folder, 'art'); banks = os.path.join(folder, 'banks')
     os.mkdir(art); os.mkdir(banks); os.makedirs(os.path.join(to, 'sound'), exist_ok=True)
-    run('clang', '-O2', '-Wno-four-char-constants', 'tools/gamecube.c', '-o', converter)
+    if KIT: converter = os.path.join(KIT, 'bin/converter' + EXE)
+    else: run('clang', '-O2', '-Wno-four-char-constants', 'tools/gamecube.c', '-o', converter)
     disc.copy_all([f'files/art/{f}.ssf' for f in files], art)
     for f in files: run(converter, os.path.join(art, f + '.ssf'), os.path.join(to, f + '.ssf'))
     disc.copy_all([f'files/sndsgc/{f}.{end}' for f in sounds for end in ('msg', 'mbg')], banks)

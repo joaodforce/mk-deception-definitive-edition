@@ -27,6 +27,12 @@ It runs on Macs with Apple silicon and on 64-bit Windows 10 and 11. Windows is n
 
 With both, everything you see and hear comes from the PS2 disc, except Goro and Shao Kahn, who are only on the GameCube disc. You can play as them either way. [More about the two discs](docs/DECISIONS.md#two-discs).
 
+## The builder
+
+The builder makes the game for you, without a command line: choose your discs, choose what to make and press Build. On a Mac with Apple silicon it makes the Mac app and, with the PS2 disc, an iPhone and iPad app and an Apple TV app that you sign yourself. It needs an internet connection the first time.
+
+Get `MK-Deception-Builder-mac.zip` from the [releases](https://github.com/joaodforce/mk-deception-definitive-edition/releases). Apple does not know the app, so macOS stops its first start: open System Settings > Privacy & Security and press Open Anyway. To set things up by hand instead, go on reading.
+
 ## Setup
 
 1. Install the tools.

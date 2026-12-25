@@ -5,12 +5,23 @@ objects = sorted(glob.glob(sys.argv[1] + '/*.o'))
 objects = [o for o in objects if not o.endswith('/stubs.o')]
 windows = os.environ.get('TARGET') == 'windows'
 def link(*more): return subprocess.run([*os.environ.get('CC', 'clang').split(), *objects, '-o', sys.argv[1] + '/unfinished.exe' if windows else '/dev/null', *os.environ['LIBS'].split(), *more], capture_output=True, text=True, errors='replace').stderr
-if not windows: said = link('-Wl,-undefined,error', '-fsanitize=address')
+if os.environ.get('MKD_KIT'): said = ''        # the builder has no system to link with; it names what the system has
+elif not windows: said = link('-Wl,-undefined,error', '-fsanitize=address')
 else:
     said = link('-Wl,--error-limit=0')      # LLVM's linker; GNU's has no limit and does not know the word
     if 'symbol: ' not in said: said = link()
 missing = set(re.findall(r"undefined (?:reference to `|symbol: )([^'\n]+)", said) if windows else re.findall(r'^  "_([^"]+)", referenced from', said, re.M))
+if os.environ.get('MKD_KIT'):
+    known, wanted = set(open(os.environ['MKD_KNOWN']).read().split()), set(); u = '' if windows else '_'
+    for line in subprocess.run([os.environ['NM'], '-g', *objects], capture_output=True, text=True, check=True).stdout.splitlines():
+        p = line.split()
+        if len(p) == 2 and p[0] == 'U': wanted.add(p[1])
+        elif len(p) == 3: known.add(p[2])
+    missing = {n[len(u):] for n in wanted - known if not n.startswith((u + 'SDL_', '__imp_', '_objc_msgSend$', '__mh_execute_header', '___dso_handle'))}
 missing = sorted(missing)
+if os.environ.get('MKD_KIT'):       # names like these are the system's, never the game's: a placeholder would only stop the game later
+    lost = [n for n in missing if n.startswith('__') and not n.startswith('___')]
+    if lost: sys.exit('the builder does not know these of the system: ' + ' '.join(lost))
 calls = set()
 if windows:
     called = False
@@ -18,7 +29,7 @@ if windows:
         if 'REL32' in line and called: calls.add(re.split(r'[-+]0x', line.split()[-1])[0])
         elif 'REL' not in line: called = re.search(r'\b(call|jmp)q?\b', line) is not None
 else:
-    for line in subprocess.run(['objdump', '-r', *objects], capture_output=True, text=True).stdout.splitlines():
+    for line in subprocess.run([os.environ.get('OBJDUMP') or 'objdump', '-r', *objects], capture_output=True, text=True).stdout.splitlines():
         p = line.split()
         if len(p) == 3 and 'BRANCH26' in p[1]: calls.add(p[2].lstrip('_') if p[2].startswith('__') is False else p[2][1:])
 print('''#include <stdio.h>

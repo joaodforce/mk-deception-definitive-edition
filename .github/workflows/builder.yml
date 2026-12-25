@@ -1,0 +1,49 @@
+# Makes the builder that players download. A change to main gives a test build, kept for two weeks; a tag such as v1.0 makes a draft release.
+# Nothing here ever sees a disc or a certificate, and builder/check.py looks through the result before it is kept.
+name: Builder
+on:
+  push: {branches: [main], tags: ['v*'], paths-ignore: ['**.md']}
+  workflow_dispatch:
+permissions: {contents: read}
+env:
+  SDL: 3.4.22
+  LLVM: 23.1.7
+  PYTHON: cpython-3.14.11+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: {go-version-file: tailnet/go.mod, cache-dependency-path: tailnet/go.sum}
+      - name: What the builder brings along
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          mkdir -p ../parts && cd ../parts
+          gh release download -R libsdl-org/SDL release-$SDL -p SDL3-$SDL.dmg
+          hdiutil attach -quiet -nobrowse -mountpoint sdl SDL3-$SDL.dmg && cp -R sdl/SDL3.xcframework . && hdiutil detach -quiet sdl
+          gh release download -R astral-sh/python-build-standalone 20261215 -p "$PYTHON" && tar xf "$PYTHON"
+          gh release download -R encounter/decomp-toolkit v1.8.3 -p dtk-macos-arm64 && chmod +x dtk-macos-arm64
+          curl -fsSL https://micro.mamba.pm/api/micromamba/osx-arm64/latest | tar xj bin/micromamba
+          ./bin/micromamba create -y -q -p $PWD/llvm --platform osx-arm64 -c conda-forge --override-channels clang-23=$LLVM lld=$LLVM llvm-tools-23=$LLVM
+      - run: ./tailnet/build.sh mac
+      - run: python3 tools/discs_test.py
+      - name: Our part of the game, compiled
+        run: |
+          P=$PWD/../parts
+          python3 builder/kit.py --targets mac,ios,appletv --llvm $P/llvm --lld $P/llvm/bin/ld64.lld --sdl $P/SDL3.xcframework --python $P/python --dtk $P/dtk-macos-arm64 --mkdnet mkdnet
+      - name: Pack it and look through it
+        run: python3 builder/pack.py --sdl ../parts/SDL3.xcframework --version "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v7
+        with: {name: MK-Deception-Builder-mac, path: builder/out/MK-Deception-Builder-mac.zip, retention-days: 14, compression-level: 0}
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {merge-multiple: true}
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release create "$GITHUB_REF_NAME" --draft -R "$GITHUB_REPOSITORY" --title "MK Deception Builder ${GITHUB_REF_NAME#v}" --notes "Bring your own discs. On a Mac, the first start needs System Settings, Privacy & Security, Open Anyway." *.zip
