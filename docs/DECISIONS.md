@@ -675,7 +675,7 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - Spears, swords and shields stay as they are. The curve made loaves of them.
   - A mouth is often a separate layer just above the face, and a robe just above a chest. A curve stops halfway to the next layer, and does not sink at all where one lies close below; otherwise lips vanished and shirts came through.
   - The models carry clothes and heads for many people, most of them hidden. Only what shows is made rounder, which is made anew when a figure becomes somebody else. It takes a few milliseconds.
-  - People turn their heads to Shujinko within 4.5 m and let go beyond 6 m, as far as a neck goes. This is only in the picture; the game does not know of it. Story scenes keep their own movements.
+  - People turn their heads to Shujinko within 4.5 m and let go beyond 6 m, as far as a neck goes. This is only in the picture; the game does not know of it. Whoever is talking to him, was hit, or plays a part in a story scene does not: some gestures turn the whole body away, and the two together twisted the neck.
   - On a Mac this showed no difference in speed in the village, and about 30 MB more memory. It is not measured on a phone or an Apple TV.
   - We left out real shadows for them: they already have the original's flat ones.
   - Faces and clothes of the rounder people get a fine relief in the shader, made from their own painted pictures. It fades with distance and ends where a picture ends. It is weak on purpose: stronger, it made women, scarves and masks look wrinkled.
