@@ -76,6 +76,7 @@ vec3 posed(out mat4 m) {
 
 #if defined(scenery_vertex) || defined(scenery_fragment) || defined(solid_fragment)
 #ifdef scenery_vertex
+invariant gl_Position;       // the pieces drawn beforehand for their depth alone must land on the very same dots
 layout(set = 1, binding = 0)
 #else
 layout(set = 3, binding = 0)

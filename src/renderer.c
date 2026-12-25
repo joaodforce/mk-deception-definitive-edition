@@ -157,6 +157,32 @@ static SDL_GPUGraphicsPipeline* scenery_pipeline(const SceneModel* m, int solid,
     return made[count++].pipeline;
 }
 
+/* The same pieces for their depth alone. */
+static SDL_GPUGraphicsPipeline* depth_pipeline(int both) {
+    static SDL_GPUGraphicsPipeline* made[2][2];
+    if (made[hdr][both]) return made[hdr][both];
+    SDL_GPUGraphicsPipelineCreateInfo p = {0}; SDL_GPUColorTargetDescription color = {0};
+    SDL_GPUVertexBufferDescription buffer = {0, sizeof(NativeVertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
+    SDL_GPUVertexAttribute attributes[] = {
+        {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(NativeVertex, pos)}, {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(NativeVertex, uv)},
+        {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(NativeVertex, uv2)}, {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, offsetof(NativeVertex, color)},
+        {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(NativeVertex, normal)},
+    };
+    p.vertex_shader = scenery_vertex; p.fragment_shader = shader("outline_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
+    p.vertex_input_state.vertex_buffer_descriptions = &buffer; p.vertex_input_state.num_vertex_buffers = 1;
+    p.vertex_input_state.vertex_attributes = attributes; p.vertex_input_state.num_vertex_attributes = 5;
+    p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_4;
+    p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL; p.depth_stencil_state.enable_depth_test = p.depth_stencil_state.enable_depth_write = true;
+    p.rasterizer_state.enable_depth_clip = true; p.rasterizer_state.cull_mode = both ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK; p.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    color.format = FINE; color.blend_state.enable_color_write_mask = true;       /* and no colour at all */
+    p.target_info.color_target_descriptions = &color; p.target_info.num_color_targets = 1;
+    p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT; p.target_info.has_depth_stencil_target = true;
+    made[hdr][both] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+    if (made[hdr][both] == 0) fail("depth pipeline");
+    SDL_ReleaseGPUShader(gpu, p.fragment_shader);
+    return made[hdr][both];
+}
+
 /* Wrap modes sit in the texture's flags: 1 repeat, 2 mirror, 3 clamp, for each direction. */
 static SDL_GPUSampler* sampler_for(int flags) {
     int u = (flags >> 8) & 3, v = (flags >> 12) & 3;
@@ -570,6 +596,7 @@ static unsigned char* clean_edges(const unsigned char* pixels, int w, int h) {
     return to;
 }
 
+static unsigned int pictures_gone;
 #define GONE ((const unsigned char*)1)      /* a place in known that is free again */
 /* Scenery parts share pictures, so each is sent once. */
 static int shared_texture(const unsigned char* pixels, int w, int h, int sampling) {
@@ -586,8 +613,8 @@ static int shared_texture(const unsigned char* pixels, int w, int h, int samplin
     for (int i = 0; pixels && i < w * h; i++) { none += pixels[i * 4 + 3] < 8; whole += pixels[i * 4 + 3] > 247; }
     k->cut = none > w * h / 50 && whole > w * h / 10 && (none + whole) * 20 > w * h * 13;     /* a glow or a beam is mostly in between */
     int faint = 0, holes = 0;       /* many walls and roofs have a few dots just below full strength, which nobody sees; drawn as solid they hide what is behind them */
-    for (int i = 0; pixels && i < w * h; i++) { faint += pixels[i * 4 + 3] < 248; holes += pixels[i * 4 + 3] < 128; }
-    k->full = holes == 0 && faint * 50 <= w * h;
+    for (int i = 0; pixels && i < w * h; i++) { faint += pixels[i * 4 + 3] < 248; holes += pixels[i * 4 + 3] < 200; }
+    k->full = holes == 0 && faint * 18 <= w * h;
     unsigned char* clean = cut_out && pixels && !k->full ? clean_edges(pixels, w, h) : 0;
     k->texture = make_texture(clean ? clean : pixels, w, h);
     free(clean);
@@ -728,7 +755,7 @@ static void drop_pictures(int (*touched)(const void* from, size_t size)) {
         }
         if (known[i].texture) SDL_ReleaseGPUTexture(gpu, known[i].texture);
         if (known[i].finer) SDL_ReleaseGPUTexture(gpu, known[i].finer);
-        known[i] = (Known){.pixels = GONE};
+        known[i] = (Known){.pixels = GONE}; pictures_gone++;
     }
 }
 
@@ -1167,6 +1194,89 @@ static int cut_picture(const SceneModel* model, int piece) {       /* paths and 
     const ModelBuffers* b = model->mesh->gpu; int material = model->mesh->subs[piece].material;
     return model->edges && !b->lies[piece] && known[b->textures[material]].cut && model->materials[material].color[3] == 1;
 }
+typedef struct Sorted { SceneModel* model; float depth; int at; } Sorted;
+static int mixes_usually(const SceneModel* m) { return (m->blend_from == 0 || m->blend_from == 5) && (m->blend_to == 0 || m->blend_to == 6) && !(m->opening[3] > 0); }
+/* This piece hides what is behind it. */
+static int is_solid(const SceneModel* model, int piece) {
+    const ModelBuffers* b = model->mesh->gpu; int material = model->mesh->subs[piece].material; const SceneMaterial* m = &model->materials[material];
+    return mixes_usually(model) && m->color[3] == 1 && b->full[piece] > (m->full_at_255 != 0) && b->full_pictures[material];
+}
+static Box in_world(const Box* b, const float world[4][4]) {
+    Box o; for (int k = 0; k < 3; k++) { o.low[k] = o.high[k] = world[3][k]; for (int a = 0; a < 3; a++) { float p = world[a][k] * b->low[a], q = world[a][k] * b->high[a]; o.low[k] += fminf(p, q); o.high[k] += fmaxf(p, q); } }
+    return o;
+}
+/* A see-through piece that fills in the depth, and so keeps out what is drawn after it and lies behind it. near: how close it comes to the eye,
+   -1 until somebody asks. */
+typedef struct Veil { Box box; const SceneModel* model; int piece; const float (*world)[4]; float near; } Veil;
+static float gap(const float p[3], const float a[3], const float b[3], const float c[3]) {      /* from a point to a triangle, squared; never too much */
+    float u[3], v[3], n[3], d = 0, l = 0, best = 1e30f; const float* t[3] = {a, b, c}; int inside = 1;
+    for (int k = 0; k < 3; k++) { u[k] = b[k] - a[k]; v[k] = c[k] - a[k]; }
+    n[0] = u[1] * v[2] - u[2] * v[1]; n[1] = u[2] * v[0] - u[0] * v[2]; n[2] = u[0] * v[1] - u[1] * v[0];
+    for (int k = 0; k < 3; k++) { d += n[k] * (p[k] - a[k]); l += n[k] * n[k]; }
+    for (int e = 0; e < 3; e++) {
+        const float *from = t[e], *to = t[(e + 1) % 3]; float s[3], q[3], along = 0, size = 0, off = 0;
+        for (int k = 0; k < 3; k++) { s[k] = to[k] - from[k]; q[k] = p[k] - from[k]; along += s[k] * q[k]; size += s[k] * s[k]; }
+        if ((s[1] * q[2] - s[2] * q[1]) * n[0] + (s[2] * q[0] - s[0] * q[2]) * n[1] + (s[0] * q[1] - s[1] * q[0]) * n[2] < 0) inside = 0;
+        along = size > 0 ? SDL_clamp(along / size, 0, 1) : 0;
+        for (int k = 0; k < 3; k++) off += (q[k] - s[k] * along) * (q[k] - s[k] * along);
+        best = fminf(best, off);
+    }
+    return inside && l > 0 ? d * d / l : best;
+}
+static float nearest(const Veil* veil, const float eye[3]) {
+    const SceneModel* m = veil->model; const NativeSubMesh* sub = &m->mesh->subs[veil->piece]; float best = 1e30f;
+    for (unsigned i = 0; i + 2 < sub->index_count; i += 3) {
+        float p[3][3];
+        for (int j = 0; j < 3; j++) { const float* v = m->mesh->vertices[m->mesh->indices[sub->first_index + i + j]].pos; for (int k = 0; k < 3; k++) p[j][k] = veil->world[0][k] * v[0] + veil->world[1][k] * v[1] + veil->world[2][k] * v[2] + veil->world[3][k]; }
+        best = fminf(best, gap(eye, p[0], p[1], p[2]));
+    }
+    return sqrtf(best);
+}
+static int may_cover(Veil* veil, const Box* box, const float eye[3]) {
+    float far = 0;
+    for (int k = 0; k < 3; k++) if (veil->box.low[k] >= fmaxf(eye[k], box->high[k]) || veil->box.high[k] <= fminf(eye[k], box->low[k])) return 0;       /* the eye and the piece are both on this side of it */
+    for (int k = 0; k < 3; k++) { float d = fmaxf(fabsf(box->low[k] - eye[k]), fabsf(box->high[k] - eye[k])); far += d * d; }
+    if (veil->near < 0) veil->near = nearest(veil, eye);
+    return veil->near * veil->near <= far;
+}
+/* The game paints its arenas from the back to the front: skies and clouds in several layers over the whole picture, and then the walls over
+   them. So the walls' depth goes first, and what they will cover is never worked out. The picture is the same, as long as nothing see-through
+   that was there before keeps the wall itself out: through a pool, one sees what was painted before the pool, and not what came later. */
+static void draw_depths(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const Sorted* sorted, int n, const float vp[4][4]) {
+    enum { VEILS = 96 }; static Veil veils[VEILS]; int veil_count = 0;
+    const float* eye = scene->eye_from;
+    SceneryFrame frame; int behind = 0, bound = -1; memset(&frame, 0, sizeof frame); memcpy(frame.view_projection, vp, sizeof frame.view_projection);
+    for (int i = 0; i < n; i++) {
+        SceneModel* model = sorted[i].model;
+        if (!model->scenery) { behind = 1; continue; }
+        const ModelBuffers* b = model->mesh->gpu; int with_mesh = 0, copies = model->copy_count ? model->copy_count : 1, lies_open = model->no_depth_test || model->no_depth_write || model->sky == 2;
+        for (int p = 0; p < model->mesh->sub_count; p++) {
+            const NativeSubMesh* sub = &model->mesh->subs[p]; const SceneMaterial* m = &model->materials[sub->material];
+            if (m->hidden || sub->index_count == 0 || m->color[3] <= 0) continue;
+            if (lies_open || !is_solid(model, p)) {
+                behind = 1;
+                if (!model->no_depth_write) for (int k = 0; k < copies; k++) {
+                    if (veil_count == VEILS || b->resent) return;
+                    const float (*w)[4] = (const float (*)[4])(model->copy_count ? model->copies[k] : model->world);
+                    veils[veil_count++] = (Veil){in_world(&b->boxes[p], w), model, p, w, -1};
+                }
+                continue;
+            }
+            if (!behind || m->unlit == 1 || m->upright || b->resent) continue;
+            int both = model->two_sided != 0;
+            if (!with_mesh) { bind_mesh(pass, model->mesh->gpu); with_mesh = 1; }
+            if (bound != both) { SDL_BindGPUGraphicsPipeline(pass, depth_pipeline(both)); bound = both; }
+            for (int k = 0; k < copies; k++) {
+                memcpy(frame.world, model->copy_count ? model->copies[k] : model->world, sizeof frame.world);
+                const Box box = in_world(&b->boxes[p], frame.world); int covered = 0;
+                for (int v = 0; v < veil_count && !covered; v++) covered = may_cover(&veils[v], &box, eye);
+                if (covered) continue;
+                SDL_PushGPUVertexUniformData(c, 0, &frame, offsetof(SceneryFrame, lantern));
+                SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0);
+            }
+        }
+    }
+}
 static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, SceneModel* model, SceneLights* lights, const float vp[4][4]) {
     SceneryFrame frame;
     int soaks = lights->wet > 0 && !upside_down && mirrored && !model->sky && !model->painted && (model->blend_to == 0 || model->blend_to == 6);
@@ -1200,7 +1310,6 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     memcpy(lamps[0], frame.lamp_color, 16); memcpy(lamps[1], frame.lamp2_color, 16);
     aim_highlight(share_count ? scene->eye_at : lights->eye_at, lights->scenery_shine_dir, frame.half_right, frame.half_up);
     bind_mesh(pass, b);
-    int usual = (model->blend_from == 0 || model->blend_from == 5) && (model->blend_to == 0 || model->blend_to == 6) && !(model->opening[3] > 0);
     enum { KEPT = 512 }; static struct { float at[6][4], color[6][4]; } kept[KEPT]; int kept_all = 0;     /* the lamps of each copy, for its other pictures */
     int bound = -1;
     for (int i = 0; i < model->mesh->sub_count; i++) {
@@ -1220,7 +1329,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         frame.shine[3] = m->shine[0] > 0 ? m->shine[3] : 0;
         frame.second[0] = m->shadow_covers;
         frame.second[1] = !cut ? model->cutoff : soft_turn ? -FIRM : FIRM; frame.second[2] = model->blend_from == 2; frame.second[3] = m->glare;
-        int hides = usual && m->color[3] == 1 && b->full[i] > (m->full_at_255 != 0) && b->full_pictures[sub->material];
+        int hides = is_solid(model, i);
         if (hdr) glare(pass, m->glare);
         frame.wet[0] = soaks && !m->upright && !m->burns ? lights->wet : 0; frame.wet[3] = m->grass ? 0.6f : 1;
         frame.lava[0] = heated && !m->lava && !m->burns ? lights->lava : 0;
@@ -1311,7 +1420,52 @@ static SDL_GPUGraphicsPipeline* sprite_pipeline(int which, int from, int to) {
 static void inset(float at[2], float by[2]);
 
 /* Before any drawing: this frame's corners, and pictures not seen before. */
-static void send_sprites(SDL_GPUCommandBuffer* c, int which) {
+/* Rain, sparks and shafts of light are thin things in the middle of large pictures with nothing around them: a raindrop is 4 of its picture's
+   64 dots wide. All that nothing would be worked out four times for each dot of the screen, so each quad is cut down to what shows. */
+typedef struct Filled { const unsigned char* pixels; unsigned int age; float from[2], to[2]; int low[2], high[2]; } Filled;     /* the part of the picture that was asked about, and where in it something is, in dots */
+static const Filled* filled(const Known* k, const float from[2], const float to[2]) {
+    static Filled found[512]; unsigned int at = (unsigned int)((size_t)k->pixels >> 4) * 2654435761u ^ (unsigned int)(int)(from[0] * 512) * 73856093u ^ (unsigned int)(int)(from[1] * 512) * 19349663u;
+    Filled* f = &found[(at ^ at >> 15) & 511];
+    if (f->pixels == k->pixels && f->age == pictures_gone && !memcmp(f->from, from, 8) && !memcmp(f->to, to, 8)) return f;
+    int size[2] = {k->w, k->h}, a[2], z[2];
+    for (int c = 0; c < 2; c++) { a[c] = SDL_max((int)floorf(from[c] * size[c]), 0); z[c] = SDL_min((int)ceilf(to[c] * size[c]), size[c]); f->low[c] = size[c]; f->high[c] = -1; }
+    for (int y = a[1]; y < z[1]; y++) for (int x = a[0]; x < z[0]; x++) if (k->pixels[(y * k->w + x) * 4 + 3]) {
+        f->low[0] = SDL_min(f->low[0], x); f->high[0] = SDL_max(f->high[0], x); f->low[1] = SDL_min(f->low[1], y); f->high[1] = SDL_max(f->high[1], y);
+    }
+    f->pixels = k->pixels; f->age = pictures_gone; memcpy(f->from, from, 8); memcpy(f->to, to, 8);
+    return f;
+}
+static int trim(const Known* k, SpriteVertex v[4], const float vp[4][4]) {
+    float from[2], to[2], cut[2][2], side[2] = {0, 0}, x[4], y[4];
+    if (memcmp(v[0].color, v[1].color, 4) || memcmp(v[0].color, v[2].color, 4) || memcmp(v[0].color, v[3].color, 4)) return 0;
+    for (int c = 0; c < 3; c++) if (fabsf(v[0].pos[c] + v[2].pos[c] - v[1].pos[c] - v[3].pos[c]) > 1e-4f * (1 + fabsf(v[0].pos[c]))) return 0;
+    /* upright in its picture, one way or the other */
+    int turned = v[0].uv[0] != v[1].uv[0], i = turned ? 1 : 3, j = turned ? 3 : 1;       /* i: the corner across from the first, j: the one below it */
+    if (v[0].uv[1] != v[i].uv[1] || v[0].uv[0] != v[j].uv[0] || v[2].uv[0] != v[i].uv[0] || v[2].uv[1] != v[j].uv[1]) return 0;
+    for (int c = 0; c < 2; c++) { from[c] = fminf(v[0].uv[c], v[2].uv[c]); to[c] = fmaxf(v[0].uv[c], v[2].uv[c]); if (from[c] < 0 || to[c] > 1 || to[c] <= from[c]) return 0; }
+    for (int n = 0; n < 4; n++) {
+        float w = vp[0][3] * v[n].pos[0] + vp[1][3] * v[n].pos[1] + vp[2][3] * v[n].pos[2] + vp[3][3]; if (w < 1e-3f) return 0;
+        x[n] = (vp[0][0] * v[n].pos[0] + vp[1][0] * v[n].pos[1] + vp[2][0] * v[n].pos[2] + vp[3][0]) / w * width / 2;
+        y[n] = (vp[0][1] * v[n].pos[0] + vp[1][1] * v[n].pos[1] + vp[2][1] * v[n].pos[2] + vp[3][1]) / w * height / 2;
+    }
+    side[0] = fminf(hypotf(x[i] - x[0], y[i] - y[0]), hypotf(x[2] - x[j], y[2] - y[j])); side[1] = fminf(hypotf(x[j] - x[0], y[j] - y[0]), hypotf(x[2] - x[i], y[2] - y[i]));
+    const Filled* f = filled(k, from, to); float dots = 1;       /* of the picture for one of the screen: a small copy of it is softer, so it reaches farther */
+    for (int c = 0; c < 2; c++) dots = fmaxf(dots, (to[c] - from[c]) * (c ? k->h : k->w) / fmaxf(side[c], 0.5f));
+    if (f->high[0] < 0) { for (int n = 1; n < 4; n++) memcpy(v[n].pos, v[0].pos, 12); return 1; }
+    for (int c = 0; c < 2; c++) {
+        float size = c ? k->h : k->w, edge = 1 + 2 * dots, a = fmaxf((f->low[c] - edge) / size, from[c]), z = fminf((f->high[c] + 1 + edge) / size, to[c]), first = v[0].uv[c], last = v[2].uv[c];
+        cut[c][0] = (first < last ? a - first : z - first) / (last - first); cut[c][1] = (first < last ? z - first : a - first) / (last - first);
+    }
+    if ((cut[0][1] - cut[0][0]) * (cut[1][1] - cut[1][0]) > 0.9f) return 0;
+    SpriteVertex was[4]; memcpy(was, v, sizeof was);
+    for (int n = 0; n < 4; n++) {
+        float s = cut[0][n == i || n == 2], t = cut[1][n == j || n == 2];
+        for (int c = 0; c < 3; c++) v[n].pos[c] = was[0].pos[c] + s * (was[i].pos[c] - was[0].pos[c]) + t * (was[j].pos[c] - was[0].pos[c]);
+        v[n].uv[0] = was[0].uv[0] + s * (was[2].uv[0] - was[0].uv[0]); v[n].uv[1] = was[0].uv[1] + t * (was[2].uv[1] - was[0].uv[1]);
+    }
+    return 1;
+}
+static void send_sprites(SDL_GPUCommandBuffer* c, int which, const float vp[4][4]) {
     SpriteList* l = sprites(which);
     Uint32 size = l->quad_count * 4 * sizeof *l->corners;
     if (l->quad_count == 0) return;
@@ -1339,6 +1493,15 @@ static void send_sprites(SDL_GPUCommandBuffer* c, int which) {
     SpriteVertex* to_card = SDL_MapGPUTransferBuffer(gpu, sprite_upload[which], true);
     float at[2], by[2];
     memcpy(to_card, l->corners, size);
+    if ((which == 0 || which >= SPRITE_LISTS)) for (int i = 0; i < l->batch_count; i++) {
+        const SpriteBatch* b = &l->batches[i];
+        if (b->pixels == 0 || (b->blend_from != 5 && b->blend_from != 0)) continue;
+        const Known* k = &known[shared_texture(b->pixels, b->width, b->height, b->sampling)];
+        if (!k->moving && !k->full) for (int q = 0; q < b->quads; q++) {
+            SpriteVertex v[4]; memcpy(v, &l->corners[(b->first + q) * 4], sizeof v);
+            if (trim(k, v, vp)) memcpy(&to_card[(b->first + q) * 4], v, sizeof v);
+        }
+    }
     inset(at, by);
     if (which && which < SPRITE_LISTS && (by[0] < 1 || by[1] < 1)) for (int i = 0; i < l->quad_count * 4; i += 4) for (int k = 0; k < 2; k++) {
         const SpriteVertex* v = &l->corners[i];
@@ -1383,7 +1546,6 @@ static void draw_sprites(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, int w
     }
 }
 
-typedef struct Sorted { SceneModel* model; float depth; int at; } Sorted;
 static int by_depth(const void* a, const void* b) {
     const Sorted *x = a, *y = b;
     return x->depth != y->depth ? (x->depth > y->depth ? -1 : 1) : x->model != y->model ? (x->model > y->model ? 1 : -1) : x->at - y->at;
@@ -1595,6 +1757,7 @@ static void draw_view(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, SceneMod
     int n = o.count, laid = 0;
     scene = lights;
     int marked = -1, left = 0, sprites_drawn = 0, edged = 0;
+    draw_depths(c, pass, sorted, n, vp);
     for (int i = 0; i <= n; i++) {
         /* A fighter's marked pieces go after the see-through scenery behind them: they fill in the depth too, and would keep it from being drawn. */
         if (i == n || (sorted[i].model->order >= 0x12 && !sorted[i].model->sky)) {
@@ -1639,7 +1802,7 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
     }
     for (int i = 0; i < count; i++) models[i]->mesh->moved = 0;
 
-    for (int i = 0; i < SPRITE_LISTS + (share_count > 1 ? share_count - 1 : 0); i++) send_sprites(c, i);
+    for (int i = 0; i < SPRITE_LISTS + (share_count > 1 ? share_count - 1 : 0); i++) send_sprites(c, i, share_count ? (const float (*)[4])shared[i < SPRITE_LISTS ? 0 : i - SPRITE_LISTS + 1].view_projection : vp);
     follow_lava(lights);
     SceneModel* casters[STAGE_FIGHTERS];
     int shadows = 0;
