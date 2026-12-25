@@ -397,7 +397,7 @@ void tour_spots(void) {
 static int only(int i) { char n[8]; snprintf(n, sizeof n, ",%d,", i); return strstr(getenv("MKD_ONLY"), n) != 0; }
 /* MKD_STAND=x,z,angle: puts him there once he may walk after tick 600 */
 static void stand(void) {
-    static int stood; float x, z, angle; const char* at = getenv("MKD_STAND");
+    static OUTLIVES int stood; float x, z, angle; const char* at = getenv("MKD_STAND");
     if (stood || !at || exec_tick_ctr < 600 || mode_of_play != 7 || !konquest_pdata || !konquest_hero() || get_konquest_game_mode() || g_game_info.flag_bits.controllers_disabled) return;
     stood = 1;
     if (sscanf(at, "%f,%f,%f", &x, &z, &angle) == 3) set_monk_position(x, konquest_hero()->pos.value.y, z, angle);
@@ -424,7 +424,7 @@ void tour_visit(void) {
 
 /* MKD_WHERE=from-to: where the camera and Shujinko are, tick by tick. */
 void tour_where(void) {
-MkObj* cam = camera_item.obj; if (!cam) return;
+    MkObj* cam = camera_item.obj; if (!cam) return;
     const float* eye = &cam->pos.value.x;
     static int from = -1, to; const char* w = getenv("MKD_WHERE");
     if (from < 0) { from = 0; if (w) sscanf(w, "%d-%d", &from, &to); }
@@ -440,4 +440,27 @@ MkObj* cam = camera_item.obj; if (!cam) return;
 
 void tour_award(int type, const char* model, int value, int mode) {
     if (getenv("MKD_TOUR")) printf("tour %d: award type %d, %s, %d, mode %d\n", exec_tick_ctr, type, model ? model : "-", value, mode);
+}
+
+/* MKD_SEE=turn,away,half height of the view,height[,person]: a camera of the test's own before Shujinko, or before the nth person who is shown; turn 0 sees his face. */
+extern struct NpcManagerPdata* npc_manager_pdata;
+MkObj* konquest_person(int n);
+int tour_see(float eye[4][4], float* half) {
+    float turn = 0, away = 6, h = 1.2f, up = 1; int who = -1;
+    const char* w = getenv("MKD_SEE");
+    if (!w || mode_of_play != 7 || !konquest_pdata) return 0;
+    sscanf(w, "%f,%f,%f,%f,%d", &turn, &away, &h, &up, &who);
+    MkObj* o = who < 0 ? konquest_hero() : konquest_person(who);
+    static MkObj* beside; float far, round;       /* MKD_BESIDE=how far,degrees: puts Shujinko there, seen from who is looked at, and stays with that person */
+    if (beside && beside->hdr.instance) o = beside;
+    if (!o) return 0;
+    if (who >= 0 && !beside && getenv("MKD_BESIDE") && sscanf(getenv("MKD_BESIDE"), "%f,%f", &far, &round) == 2) {
+        MkObj* hero = konquest_hero(); float to = o->ang.y + round * 0.0174533f;
+        beside = o; set_monk_position(o->pos.value.x + far * sinf(to), hero->pos.value.y, o->pos.value.z + far * cosf(to), to + 3.1415927f);
+    }
+    float a = o->ang.y + turn * 0.0174533f, f[3] = {-sinf(a), 0, -cosf(a)}, r[3] = {f[2], 0, -f[0]};
+    memcpy(eye[0], r, 12); eye[1][0] = 0; eye[1][1] = 1; eye[1][2] = 0; memcpy(eye[2], f, 12);
+    eye[3][0] = o->pos.value.x - f[0] * away; eye[3][1] = o->pos.value.y + up; eye[3][2] = o->pos.value.z - f[2] * away;
+    *half = h / away;
+    return 1;
 }

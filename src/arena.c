@@ -1,6 +1,7 @@
 /* Loads an arena the way the game does (load_background): the scenery, its data
    table, its lights, and the script that sets the scene. */
 #include "fullmodel.h"
+#include "standins.h"
 #include "runtime/light.h"
 #include "assets.h"
 #include "outfits.h"
@@ -942,9 +943,17 @@ void arena_update(const float eye[4][4]) {
         MksobjPluginData* plug = MK_ATOMIC_PLUGIN(atomic);
         MkSobj* s = plug->sobj;
         pose_mesh(atomic);
-        m->hidden = m->put_away || (atomic->object.flags & 4) == 0 || owners[i]->flags.hidden || owners[i]->oid == 0x900D || owners[i]->oid == 0x5013;     /* one only carries the moving camera, the other is a weapon's reflection in a wet floor, which is not done yet: nothing moves it */
+        m->hidden = m->put_away || (atomic->object.flags & 4) == 0 || owners[i]->flags.hidden || native_replaced(owners[i]) || owners[i]->oid == 0x900D || owners[i]->oid == 0x5013;     /* one only carries the moving camera, the other is a weapon's reflection in a wet floor, which is not done yet: nothing moves it */
         m->flat_shadow = owners[i]->oid == 0x7F00;
         m->sky = owners[i] == g_game_info.sky ? sky_in_haze ? 3 : 1 + in_konquest : 0;
+        if (in_konquest && m->bones && m->bone_count > 8 && !m->flat_shadow && !IS_FULL_MODEL(owners[i])) {      /* people and animals */
+            m->mesh = native_mesh(atomic->geometry);
+            if (!m->hidden && native_detailed_people()) {
+                unsigned long long seen = 0;
+                for (int k = 0; k < m->mesh->sub_count && k < 64; k++) if (!mk_get_specular_material_plugin(atomic->geometry->matList.materials[m->mesh->subs[k].material])->flags.bits.hidden) seen |= 1ull << k;
+                m->mesh = native_smooth_mesh(m->mesh, seen);
+            }
+        }
         if (hide_from >= 0 && i >= hide_from && i < hide_to) m->hidden = 1;
         m->copy_count = 0;
         if (s && s->flags.has_pebbles && !m->flat_shadow) {        /* one small model in many places: beetles, flying debris */
@@ -997,13 +1006,17 @@ void arena_update(const float eye[4][4]) {
                     break;
                 }
                 to_columns(m->world, RwFrameGetLTM(wearer->clumps[0]->object.parent));
-            } else            if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
+            } else if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
                 memset(m->bones, 0, m->bone_count * sizeof *m->bones);
                 for (int b = 0; b < m->bone_count; b++) for (int k = 0; k < 4; k++) m->bones[b][k][k] = 1;
             } else for (int b = 0; b < m->bone_count; b++) {
                 RwMatrix bone;
                 RwMatrixMultiply(&bone, &RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices[b], &skeleton->pMatrixArray[b]);
                 to_columns(m->bones[b], &bone);
+            }
+            if (in_konquest && owners[i]->oid == 0xA002 && owners[i]->bone_count == 16 && owners[i]->bones && owners[i]->bones[10] && skeleton && native_people_look()) {
+                int head = owners[i]->bones[10]->parent_matrix - skeleton->pMatrixArray;
+                if (head >= 0 && head < m->bone_count) native_look_at_hero(owners[i], m->bones, head);
             }
             if (owners[i]->oid == 0x3039 && owners[i]->light_flags == 0 && atomic->geometry->flags & 8) pose_painted(m);
         }
@@ -1091,7 +1104,7 @@ void arena_update(const float eye[4][4]) {
     if (!in_konquest) show_glows();
     if (in_konquest) {
         MkObj* hero = konquest_hero();
-        for (int i = 0; i < count; i++) list[i].casts_shadow = hero && owners[i] == hero && list[i].bones;
+        for (int i = 0; i < count; i++) list[i].casts_shadow = hero && owners[i] == (native_standin(hero) ? native_standin(hero) : hero) && list[i].bones;
         if (hero) scene_lights->shadow_floor = hero->ground_colls_y;
     }
     if (table && table->flags70 & 1) scene_lights->shadow_floor = level->ground;

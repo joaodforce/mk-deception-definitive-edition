@@ -17,6 +17,7 @@ static unsigned char* here(RWbastreamUnk02* s) { return s->unk0C.span.unk08 + s-
 
 static void discard(RWbaresourUnk03* entry) {
     NativeMesh* mesh = *(NativeMesh**)(entry + 1);
+    native_smooth_free(mesh);
     free(mesh->vertices); free(mesh->rest); free(mesh->indices); free(mesh->subs); free(mesh);
 }
 

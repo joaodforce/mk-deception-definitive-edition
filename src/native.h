@@ -29,7 +29,13 @@ typedef struct NativeMesh {
     int plain, moved;           /* made from the engine's own lists, so it can go from one shape to another (pose_mesh); the renderer has not seen the last change yet */
     int shape[2]; float between;
     NativeVertex* rest;         /* what its bones move, when that is done here (pose_painted) */
+    struct NativeMesh* smooth;  /* the same with rounder shapes, see smooth.c */
+    unsigned long long parts;   /* and there: which parts it has */
 } NativeMesh;
+
+NativeMesh* native_smooth_mesh(NativeMesh* mesh, unsigned long long seen);
+void renderer_let_go(const NativeMesh* mesh);        /* it is about to be freed */
+void native_smooth_free(NativeMesh* mesh);
 
 /* PS2 mesh decoder (ps2mesh.c). Returns 0 when the data is not understood. */
 /* bones/bone_count: the material's own bone table; the packets index into it. */
