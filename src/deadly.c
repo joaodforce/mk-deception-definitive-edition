@@ -360,7 +360,7 @@ static float r_head_on_seat(void) {                 /* a blow on the head that s
 
 /* In the order that tools/deadly_fighters.py numbers them, after the game's own; the last twenty are scripts that it puts at the end of those of all fighters. */
 #define SCRIPT(n) {4, (ReactionEntry)(147 + n)}
-static ReactionXferAddress reactions[OWN_REACTIONS + 47] = {
+static ReactionXferAddress reactions[OWN_REACTIONS + 48] = {
     [OWN_REACTIONS] = {{1, r_impaled_gut}, 0, 0, 1}, {{1, r_chin3a}, 5, 2, 0x12}, {{1, r_fireball}, 0, 0, 1}, {{1, r_soul_steal}, 0, 0, 0x12},
     {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12},
     {{1, r_holds_face}, 3, 2, 0x101}, {{1, r_holds_face}, 3, 1, 0x301}, {{1, r_falls_on_knee}, 3, 2, 2}, {{1, r_falls_on_knee}, 3, 1, 2}, {{1, r_bounces}, 4, 1, 0x212},
@@ -369,7 +369,8 @@ static ReactionXferAddress reactions[OWN_REACTIONS + 47] = {
     {SCRIPT(0), 0, 1, 0x201}, {SCRIPT(1), 0, 1, 0x201}, {SCRIPT(2), 0, 1, 0x201}, {SCRIPT(3), 0, 1, 0x201}, {SCRIPT(4), 0, 1, 0x201}, {SCRIPT(5), 3, 2, 2}, {SCRIPT(6), 0, 0, 1}, {SCRIPT(7), 3, 1, 0x201},
     {SCRIPT(8), 5, 1, 0x3D2}, {SCRIPT(9), 5, 0, 0x3D2}, {SCRIPT(10), 0, 1, 0x201}, {SCRIPT(11), 3, 1, 0x201}, {SCRIPT(12), 3, 1, 0x12}, {SCRIPT(13), 0, 0, 1}, {SCRIPT(14), 0, 2, 1},
     {SCRIPT(15), 0, 0, 0x12}, {SCRIPT(16), 0, 0, 0x12}, {SCRIPT(17), 0, 0, 0x12}, {SCRIPT(18), 0, 0, 0x12}, {SCRIPT(19), 0, 0, 0x12},
-    {{1, r_skull}, 0, 0, 1}, {{1, r_impaled_face}, 0, 0, 1}, {SCRIPT(20), 0, 0, 1}, {SCRIPT(21), 0, 0, 1}, {SCRIPT(22), 3, 1, 0x201}, {SCRIPT(23), 5, 2, 1}, {{1, r_eye_laser}, 0, 2, 0x12}
+    {{1, r_skull}, 0, 0, 1}, {{1, r_impaled_face}, 0, 0, 1}, {SCRIPT(20), 0, 0, 1}, {SCRIPT(21), 0, 0, 1}, {SCRIPT(22), 3, 1, 0x201}, {SCRIPT(23), 5, 2, 1}, {{1, r_eye_laser}, 0, 2, 0x12},
+    {{4, (ReactionEntry)0x3E}, 0, 1, 0x212}      /* the game's own 222, whose strength has no block there: a blocked one threw him into the air */
 };
 const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
     if (reactions[0].dispatch.call_type == 0) memcpy(reactions, own, OWN_REACTIONS * sizeof *own);
