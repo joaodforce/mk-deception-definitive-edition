@@ -246,6 +246,7 @@ void tour_where(void);
 void tour_objects(void), tour_spots(void), tour_visit(void);
 void fight_step(void) {
     flow_step();
+    practice_step(held);
     exec_tick_ctr++;
     extern int flow_together(void); if (!flow_together()) held[0] |= shortcut_buttons();
     if (getenv("MKD_TOUR") && !(getenv("MKD_TOUR_END") && exec_tick_ctr >= atoi(getenv("MKD_TOUR_END")))) { unsigned int now = tour_buttons(); if (now != ~0u) held[0] = now; }

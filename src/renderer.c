@@ -12,6 +12,7 @@
 #include "host_data.h"
 #include "scene.h"
 #include "rewind.h"
+#include "snapshot.h"
 #include "movies.h"
 #include "shaders/built.h"
 #ifdef _WIN32
@@ -28,7 +29,7 @@ typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4]
 
 typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], face[4], lamp_at[2][4], lamp_shade[2][4]; } Surface;
 
-typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, *full, *full_pictures; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
+typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, resent /* since it was made */, *full, *full_pictures; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
 
 static SDL_GPUTexture* make_texture(const unsigned char* pixels, int w, int h);
 static SDL_Window* window;
@@ -638,6 +639,7 @@ static void resend(ModelBuffers* b, NativeMesh* mesh) {
     SDL_GPUTransferBuffer* own;
     Uint32 size = mesh->vertex_count * sizeof(NativeVertex);
     if (size == 0) return;
+    b->resent = 1;
     SDL_GPUTransferBufferLocation from = stage(mesh->vertices, size, &own);
     SDL_GPUBufferRegion to = {b->vertices, 0, size};
     SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(loading);
@@ -664,9 +666,8 @@ void renderer_forget(void) {
 
 static void dropped(ModelBuffers* b) { b->stale = 1; if (b->of->gpu == b) ((NativeMesh*)b->of)->gpu = 0; }
 
-/* Online play goes back a few ticks, dozens of times a minute, so only what stood where the memory changed is sent again. */
-void renderer_went_back(void) {
-    for (int i = 0; i < known_count; i++) if (known[i].pixels > GONE && rewind_touched(known[i].pixels, (size_t)known[i].w * known[i].h * 4)) {
+static void drop_pictures(int (*touched)(const void* from, size_t size)) {
+    for (int i = 0; i < known_count; i++) if (known[i].pixels > GONE && touched(known[i].pixels, (size_t)known[i].w * known[i].h * 4)) {
         for (int k = 0; k < sent_count; k++) for (int m = 0; m < sent[k]->materials; m++) {
             if (sent[k]->pictures[m] == known[i].pixels) sent[k]->pictures[m] = GONE;
             if (sent[k]->shadows[m] == i) dropped(sent[k]);
@@ -675,11 +676,34 @@ void renderer_went_back(void) {
         if (known[i].finer) SDL_ReleaseGPUTexture(gpu, known[i].finer);
         known[i] = (Known){.pixels = GONE};
     }
+}
+
+/* Online play goes back a few ticks, dozens of times a minute, so only what stood where the memory changed is sent again. */
+void renderer_went_back(void) {
+    drop_pictures(rewind_touched);
     for (int k = 0; k < sent_count; k++) {
         ModelBuffers* b = sent[k];
         if (b->stale || !(rewind_touched(b->of, sizeof *b->of) || rewind_touched(b->made_from, b->bytes))) continue;
         dropped(b);
     }
+}
+
+/* A practice fight goes back much further than that, and what a model was sent to may be gone by then. So when its start is remembered no
+   model knows. upload() finds what is there already by what the model is made of, except for models that have changed shape since. */
+void renderer_unlink(void) {
+    int kept = 0;
+    for (int i = 0; i < sent_count; i++) {
+        ModelBuffers* b = sent[i];
+        if (b->of->gpu == b) ((NativeMesh*)b->of)->gpu = 0;
+        if (b->stale || b->resent) release(b); else sent[kept++] = b;
+    }
+    sent_count = kept;
+}
+void renderer_put_back(void) {          /* here the models know nothing already, as that was put back too */
+    int kept = 0;
+    drop_pictures(snapshot_touched);
+    for (int i = 0; i < sent_count; i++) if (sent[i]->stale || sent[i]->resent) release(sent[i]); else sent[kept++] = sent[i];
+    sent_count = kept;
 }
 
 static void unit(float v[3]) {

@@ -168,6 +168,9 @@ void fight_prepare(unsigned int seed);           /* before the arena */
 void fight_walls(void);
 int fight_start(const char* first, const char* second, int first_look, int second_look, int practice, int computer);   /* computer: 1 for the first fighter, 2 for the second, 3 for both */
 void fight_buttons(int pad, unsigned int buttons);
+int flow_practice(void);            /* a practice fight, and nothing else about to come up */
+int practice_can_reset(void);
+void practice_step(unsigned int held[2]);
 void fight_new_screen(void);
 void fight_step(void);              /* a 60th of a second */
 void fight_report(int tick);
@@ -236,6 +239,8 @@ int renderer_start(int width, int height, int show_window);
 /* a list of models: fighters and scenery */
 void renderer_draw(SceneModel** models, int count, SceneLights* lights, const float view_projection[4][4]);
 void renderer_forget(void);          /* every picture and model is sent again when it is next drawn */
+void renderer_unlink(void);          /* before snapshot_take() in a fight: no model says where it was sent to, so that none is wrong about it later */
+void renderer_put_back(void);        /* after snapshot_restore() of that: only what is different now is sent again */
 void renderer_went_back(void);       /* after rewind_back(): what may be another picture or model now is sent again */
 void renderer_changed(const unsigned char* pixels);     /* a picture that was drawn before is not as it was */
 int renderer_save(const char* path);

@@ -749,6 +749,11 @@ Moves and their timing are the original's. A fatality has to be entered within 5
 - **Menus ignore the choices.** They always use the usual buttons, so no choice can lock anybody out.
 - **Character select goes back like every other screen.** On the PS2's disc, that one screen and its arena picker went back with L2, and triangle opened the handicap; Puzzle and Chess Kombat's select screens already used triangle. `usual_back` in `src/screens.cpp` swaps the two when the screen is read. The GameCube's disc needs no change. Online play got a new version number for it, because both computers must read the buttons alike.
 - **A button that is already in use** trades places with the one it replaces, so every action always has a button.
+- **Select in practice** starts the match again at once (`src/practice.c`); C does on the keyboard. The original did nothing with that button in a fight. As for a
+  rematch, the whole state goes back (`src/snapshot.c`): places, health, weapons, blood, and the arena with everything broken and the level the
+  fight was on. The state is remembered when the fighters can first move, and given up on the next screen. Only what changed is sent to the
+  graphics chip again, and the music goes on. It takes 4 to 14 ms. The options stay as they were set, and so does time played. It does nothing in the pause menu, or
+  if the player has given the button another meaning in fights. A phone's touch buttons do not have it.
 - **Another window in front.** Controllers go on playing (SDL's `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`), so that a player can take notes beside the game. The keyboard and the mouse do not, also when the mouse passes over the game's window. Nothing pauses or goes silent. A window that is covered or minimized gets no pictures, and the game keeps its speed without them.
 - **The choices belong to the device**, in `profiles.mkd.controls`, and are not shared through iCloud: another device has other controllers.
 - **Everybody is player one** until somebody joins from another device. Two players on one keyboard are not supported: they would be cramped, and many keyboards miss keys when several are held.

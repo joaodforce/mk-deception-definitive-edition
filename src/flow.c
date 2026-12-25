@@ -97,6 +97,7 @@ int flow_place(void) {
     return running == p_attract_mode ? PLACE_TITLE : running == p_krypt_mode ? PLACE_KRYPT : running == p_mk_chess || running == p_mk_chess_continue ? PLACE_CHESS
         : running == p_konquest_mode ? PLACE_KONQUEST : running == p_gamelogic || might_running() || puzzle ? PLACE_FIGHT : PLACE_MENU;
 }
+int flow_practice(void) { return mode_of_play == 4 && (only_fights || running == p_gamelogic) && next == 0 && !rematch && !together; }
 int flow_changed(void) { int c = changed; changed = 0; return c; }
 
 void native_wide_screen(int on) { wide_screen = on; screen_shape(on ? shape_now() : 4 / 3.0f); }
@@ -126,6 +127,7 @@ static int fills_screen(MainProcEntryFn entry) {
 }
 
 static void begin(MainProcEntryFn entry) {
+    snapshot_drop(SNAPSHOT_PRACTICE);
     fight_new_screen();
     puzzle = entry == p_puzzle_fighter; running = entry;
     in_3d = entry == p_gamelogic || entry == p_ladder_select || entry == p_mk_chess || entry == p_mk_chess_continue || entry == p_krypt_mode || entry == p_konquest_mode || entry == p_might_mode || entry == p_sight_mode || puzzle;
