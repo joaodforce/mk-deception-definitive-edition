@@ -11,6 +11,7 @@
 #include "platform/io.h"
 #include "runtime/outlive.h"
 #include "runtime/cam.h"
+#include "runtime/mk_fileinfo.h"
 #include "runtime/mk_obj.h"
 #include "rw/rwcamera_internal.h"
 #include "scene.h"
@@ -442,6 +443,10 @@ void tour_visit(void) {
         static OUTLIVES int fought; int m, who, flags = 2, arena = 1; char name[40] = "";
         if (getenv("MKD_DUEL") && !fought && mode_of_play == 7 && konquest_pdata && exec_tick_ctr >= 700 && sscanf(getenv("MKD_DUEL"), "%d,%d,%d,%d,%39s", &m, &who, &flags, &arena, name) >= 2) {
             extern void konquest_map_setup_fight(int, int, int, int, int, int, int, int, const char*), konquest_transition_to_fight(int);
+            char file[32]; snprintf(file, sizeof file, "mission_%03d.mko", m);
+            const MkFileEntry* e = konquest_region_data[konquest_pdata->region_index].art_files + 1;
+            while (e->info && strcmp(e->info->name, file)) e++;
+            if (!e->info) { printf("MKD_DUEL: this realm has no mission %d\n", m); exit(2); }     /* without its script the fight cannot start */
             fought = 1; konquest_map_setup_fight(m, 5, 0, who, flags, 9, 9, arena, name[0] ? name : 0); konquest_transition_to_fight(1);
         }
     }
