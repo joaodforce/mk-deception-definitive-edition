@@ -3,6 +3,7 @@
 #define MKD_DEADLY_H
 struct PlyrPdata;
 int deadly_style(const struct PlyrPdata* pdata);
+int deadly_one_armed(const struct PlyrPdata* pdata);       /* Drahmin: his club is on one arm, so he never stands the other way round */
 int deadly_disarmed(const struct PlyrPdata* pdata);        /* the weapon is in the opponent */
 void deadly_scan(int button);
 void deadly_call(int number);
@@ -28,6 +29,10 @@ void deadly_caught(void);                               /* the running fighter h
 enum { DEADLY_NAME = 0x20000 };                         /* in place of a sound's number there: deadly_says */
 struct RwTexture; struct RwTexture* deadly_to_come(int slot, int which);
 struct RwTexture* deadly_picture(int slot, const char* name);     /* one of theirs as the select screen shows it; 0: not theirs */
+enum { SLID_FACE = 0, SLID_LARGE = SLID_FACE + DEADLY_BOTH, SLID_CHESS = SLID_LARGE + 2 };        /* where a picture is that slides in when a portrait turns */
+struct RwTexture* deadly_slid(int which, struct RwTexture* t);
+void deadly_slide(int which, int back), deadly_slides_forget(void);
+int deadly_slides_step(void);
 struct RwTexture *deadly_standing(int slot, const char* name), *deadly_portrait(int fighter);        /* the same for Chess Kombat; the second may change the current file */
 /* the fatalities of the fighters who are in both games: src/deadly_fatal.c */
 enum { THIRD_FATALITY = 4, FATALITY_SLOT = 0x7E00 };    /* what g_game_info.field_200 is during one; where src/sections.c has its files */

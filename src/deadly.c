@@ -11,6 +11,7 @@ int deadly_style(const PlyrPdata* pdata) {
 }
 
 /* As in the original: once it is in the opponent, the fighter goes without for the rest of the round. */
+int deadly_one_armed(const PlyrPdata* pdata) { return pdata && pdata->character_id == DRAHMIN; }
 int deadly_disarmed(const PlyrPdata* pdata) {
     const PlyrPdata* him = pdata->his_plyr_pdata;
     if (pdata->character_id == KITANA && MK_HDR_LIVE(pdata->thrown_fan[0].obj, pdata->thrown_fan[0].instance)) return deadly_style(pdata);      /* her fans are thrown */
@@ -794,9 +795,13 @@ void deadly_call(int n) {
 }
 
 void deadly_says(int which) { heard(OF_FIGHTS + which, which == REVERSAL ? 3 : 4, 1); }
+static float p_wins(void) { deadly_says(((Later*)pdata_of_proc(aproc))->sound); return -1; }
 int deadly_wins(const PlyrPdata* who) {
     if (!deadly_style(who)) return 0;
-    for (int i = 0; i < HEARD_AS; i++) if (heard_as[i].fighter == who->character_id) deadly_says(heard_as[i].wins);
+    for (int i = 0; i < HEARD_AS; i++) if (heard_as[i].fighter == who->character_id) {
+        Later* l = 0; MkProc* p = _create_mkproc_generic_tinystack(0xA05F, 0x27, p_wins, sizeof *l, &l);     /* half a second after the words, as there */
+        if (p && l) { l->sound = heard_as[i].wins; p->sleep_ticks = 30 * inverse_game_speed; } else deadly_says(heard_as[i].wins);
+    }
     return 1;
 }
 

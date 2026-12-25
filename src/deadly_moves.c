@@ -652,7 +652,7 @@ int deadly_moves(int n) {
         {KITANA, 27, fans_throw}, {KITANA, 28, wind_lifts}, {FROST, 3, slide_leaves_ice}, {FROST, 26, hill}, {FROST, 102, computer_slide}, {NITARA, 18, blood_ball}, {NITARA, 200 + 5, blood_ball}, {QUAN_CHI, 200 + 13, skull},
         {DRAHMIN, 16, swarm_ball}, {DRAHMIN, 109, quake}, {KANO, 103, computer_ball}, {KANO, 104, computer_ray},
         {MAVADO, 6, rope_out_l}, {MAVADO, 7, rope_out_r}, {MAVADO, 8, rope_in_l}, {MAVADO, 9, rope_in_r}, {MAVADO, 107, computer_switch}, {REPTILE, 11, reptile_roll}, {REPTILE, 19, reptile_spit},
-        {CYRAX, 200 + 6, bomb_far}, {CYRAX, 200 + 7, bomb_near}, {CYRAX, 45, door}, {CYRAX, 46, door}, {CYRAX, 105, computer_spin}, {CYRAX, 106, computer_saw}, {HSU_HAO, 21, hao_claps}, {HSU_HAO, 108, computer_stomp},
+        {CYRAX, 200 + 6, bomb_far}, {CYRAX, 200 + 7, bomb_near}, {CYRAX, 45, door}, {CYRAX, 46, door}, {CYRAX, 105, computer_spin}, {CYRAX, 106, computer_saw}, {HSU_HAO, 21, hao_claps}, {HSU_HAO, 5000, hao_flings}, {HSU_HAO, 108, computer_stomp},
         {DA_SCORPION, 2, summoned_hits}, {DA_SCORPION, 48, scorpion_says}, {DA_SCORPION, 110, computer_spear}, {DA_SCORPION, 200 + 8, flame_kick}, {DA_SCORPION, 4000 + 4, summoned_fire},
         {DA_SUBZERO, 34, propels}, {DA_SUBZERO, 111, computer_ice}, {DA_SUBZERO, 112, computer_shaker}, {DA_SUBZERO, 200 + 3, surfs}, {DA_SUBZERO, 3000 + 12, slides_on_ice},
         {DA_RAIDEN, 200 + 9, lit_touch}, {DA_RAIDEN, 200 + 10, bolt}, {DA_RAIDEN, 200 + 11, lit_self}, {DA_RAIDEN, 200 + 12, lit_throw},

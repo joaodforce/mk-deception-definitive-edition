@@ -13,6 +13,7 @@
 #include "deadly.h"
 #include "runtime/outlive.h"
 #include "game/pselect.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,15 +40,15 @@ static void paste(unsigned char* to, const RwTexture* t, int top) {
     }
 }
 /* The small one of each is only 52 pixels wide and square, so the place shows the head of the large picture, over what is behind the small one:
-   from this corner on and so wide. Those in the last row are taken from a little further away, so that no hair, hat or chin is cut.
+   from this corner on and so wide. Every head is in the middle and more than four fifths as high as the place, as Deception's own are.
    In the order of game/src/game/pselect.c, from its place 27 on: the fighter, and column and row on a board of eleven by four. */
 static const struct { const char* name; short left, top, wide; signed char fighter, column, row, ready; } heads[DEADLY_FIGHTERS + DEADLY_BOTH] = {
-    {"JAX", 73, 4, SMALL, 33, 0, 1, 1}, {"SHANG_TSUNG", 67, 32, SMALL, 40, 10, 1, 1}, {"SONYA", 88, 10, SMALL, 38, 0, 0, 1}, {"KITANA", 88, 8, SMALL, 42, 10, 0, 1}, {"CAGE", 46, 11, SMALL, 37, 0, 2, 1},
-    {"QUAN_CHI", 56, 10, SMALL, 35, 10, 2, 1}, {"KANO", 78, 12, 144, 45, 0, 3, 1}, {"CYRAX", 77, 12, 150, 46, 1, 3, 1}, {"HSU_HAO", 45, 14, 150, 49, 2, 3, 1}, {"FROST", 73, 29, 150, 41, 3, 3, 1}, {"REPTILE", 26, 12, 144, 47, 4, 3, 1},
-    {"NITARA", 41, 27, 144, 39, 6, 3, 1}, {"KUNG_LAO", 70, 14, 160, 36, 7, 3, 1}, {"MAVADO", 62, 0, 144, 48, 8, 3, 1}, {"DRAHMIN", 72, 6, 144, 43, 9, 3, 1},
+    {"JAX", 64, 3, 136, 33, 0, 1, 1}, {"SHANG_TSUNG", 48, 22, 156, 40, 10, 1, 1}, {"SONYA", 78, 7, 137, 38, 0, 0, 1}, {"KITANA", 88, 5, 146, 42, 10, 0, 1}, {"CAGE", 38, 7, 142, 37, 0, 2, 1},
+    {"QUAN_CHI", 42, 5, 144, 35, 10, 2, 1}, {"KANO", 54, 10, 164, 45, 0, 3, 1}, {"CYRAX", 68, 12, 169, 46, 1, 3, 1}, {"HSU_HAO", 35, 14, 166, 49, 2, 3, 1}, {"FROST", 73, 28, 162, 41, 3, 3, 1}, {"REPTILE", 22, 20, 137, 47, 4, 3, 1},
+    {"NITARA", 42, 37, 142, 39, 6, 3, 1}, {"KUNG_LAO", 64, 28, 159, 36, 7, 3, 1}, {"MAVADO", 59, 3, 144, 48, 8, 3, 1}, {"DRAHMIN", 76, 7, 142, 43, 9, 3, 1},
     /* behind the portraits of Deception's own */
-    {"DA_SCORPION", 60, 6, SMALL, DA_SCORPION, 3, 0, 1}, {"DA_SUBZERO", 104, 16, SMALL, DA_SUBZERO, 7, 0, 1}, {"DA_RAIDEN", 47, 10, 200, DA_RAIDEN, 1, 1, 1}, {"DA_KENSHI", 74, 12, SMALL, DA_KENSHI, 1, 0, 1},
-    {"DA_LIMEI", 54, 4, SMALL, DA_LIMEI, 2, 2, 1}, {"DA_BORAICHO", 76, 6, 150, DA_BORAICHO, 7, 1, 1}};
+    {"DA_SCORPION", 52, 5, 149, DA_SCORPION, 3, 0, 1}, {"DA_SUBZERO", 100, 15, 133, DA_SUBZERO, 7, 0, 1}, {"DA_RAIDEN", 60, -2, 166, DA_RAIDEN, 1, 1, 1}, {"DA_KENSHI", 78, 16, 117, DA_KENSHI, 1, 0, 1},
+    {"DA_LIMEI", 42, 5, 136, DA_LIMEI, 2, 2, 1}, {"DA_BORAICHO", 50, 29, 139, DA_BORAICHO, 7, 1, 1}};
 int deadly_usual(int fighter) { static const unsigned char usual[] = {0, 3, 23, 12, 9, 10}; return fighter >= DA_SCORPION && fighter <= DA_BORAICHO ? usual[fighter - DA_SCORPION] : fighter; }
 int deadly_ready(int which) { return heads[which].ready ? heads[which].fighter : -1; }
 void deadly_place(int place, int* column, int* row) {
@@ -65,11 +66,11 @@ int deadly_step(int place, int way) {
 static const unsigned char* pixel(const RwTexture* t, int x, int y) { return (const unsigned char*)t->raster->unk04 + (y * t->raster->unk0C + x) * 4; }
 /* the large picture between its pixels, already multiplied by how solid it is */
 static void large(const RwTexture* top, const RwTexture* body, float x, float y, float out[4]) {
-    int x0 = (int)x, y0 = (int)y;
+    int x0 = (int)floorf(x), y0 = (int)floorf(y);
     out[0] = out[1] = out[2] = out[3] = 0;
     for (int k = 0; k < 4; k++) {
         int u = x0 + (k & 1), v = y0 + (k >> 1);
-        if (u > 255) continue;
+        if (u < 0 || u > 255 || v < 0) continue;
         const unsigned char* q = v < 128 ? pixel(top, u, v) : pixel(body, u, v - 128);
         float share = (k & 1 ? x - x0 : 1 - x + x0) * (k >> 1 ? y - y0 : 1 - y + y0) * q[3] / 255;
         for (int c = 0; c < 3; c++) out[c] += q[c] * share;
@@ -104,7 +105,7 @@ static void face(unsigned char* to, const RwTexture* small, const RwTexture* top
         }
     }
 }
-extern void* picture_room(size_t size);
+extern void *picture_room(size_t size), picture_room_back(void* p);
 static RwTexture* texture(unsigned char* pixels, int wide, int high) {
     RwRaster* r = RwRasterCreate(wide, high, 32, 0x504 | 0x80);
     r->unk04 = pixels; r->unk18 = wide * 4; r->unk28 = wide; r->unk2C = high;
@@ -184,8 +185,76 @@ RwTexture* deadly_portrait(int fighter) {
     if (made[who] == 0) {
         load_ssf(pselect_file_table);
         load_art_section_by_name(ROOM, "pselect_art.sec");
-        made[who] = cut(ROOM, who, heads[who].left + heads[who].wide / 2 - WIDE_CUT / 2, heads[who].top - 12, WIDE_CUT / 128.0f, 128, 128);
+        made[who] = cut(ROOM, who, heads[who].left + heads[who].wide / 2 - WIDE_CUT / 2, heads[who].top - 4, WIDE_CUT / 128.0f, 128, 128);
         unload_section_slot(ROOM);
     }
     return made[who] ? texture(made[who], 128, 128) : 0;
 }
+
+/* When SELECT turns a portrait, the other picture pushes the one before it aside: to the left when Deadly Alliance's comes, and back to the right.
+   What is asked for by the same number is the same place on the screen: SLID_FACE and on are the small ones, then the large ones of both players
+   and Chess Kombat's. pselect.c passes each picture through deadly_slid on its way to the screen. */
+enum { SLIDES = SLID_CHESS + DEADLY_BOTH, HALF_A_SECOND = 30 };
+static OUTLIVES struct Slide { unsigned char *last, *from, *now; int wide, high, from_wide, from_high, now_wide, now_high, since, back; } slides[SLIDES];     /* since: 0 still, 1 asked for, then the time */
+static OUTLIVES const unsigned char* slide_to[SLIDES];
+static void sample(const unsigned char* p, int wide, int high, float x, float y, float out[4]) {
+    x = x < 0 ? 0 : x > wide - 1 ? wide - 1 : x; y = y < 0 ? 0 : y > high - 1 ? high - 1 : y;
+    int x0 = (int)x, y0 = (int)y, x1 = x0 + 1 < wide ? x0 + 1 : x0, y1 = y0 + 1 < high ? y0 + 1 : y0;
+    x -= x0; y -= y0;
+    const unsigned char *a = p + (y0 * wide + x0) * 4, *b = p + (y0 * wide + x1) * 4, *c = p + (y1 * wide + x0) * 4, *d = p + (y1 * wide + x1) * 4;
+    for (int i = 0; i < 4; i++) out[i] = (a[i] * (1 - x) + b[i] * x) * (1 - y) + (c[i] * (1 - x) + d[i] * x) * y;
+}
+static void slide_draw(int which) {
+    struct Slide* s = &slides[which];
+    float t = (s->since - 1) / (float)HALF_A_SECOND, gone = t * t * (3 - 2 * t);
+    int soft = which < SLID_LARGE ? 0 : s->now_wide / 10;       /* the large ones have no frame that hides where they end */
+    for (int y = 0; y < s->now_high; y++) for (int x = 0; x < s->now_wide; x++) {
+        float at = (x + 0.5f) / s->now_wide, q[4], down = (y + 0.5f) / s->now_high;
+        int edge = x < s->now_wide - 1 - x ? x : s->now_wide - 1 - x, next;
+        at = s->back ? at - gone : at + gone;
+        next = at < 0 || at >= 1;
+        at -= floorf(at);
+        if (next) sample(s->last, s->wide, s->high, at * s->wide - 0.5f, down * s->high - 0.5f, q);
+        else sample(s->from, s->from_wide, s->from_high, at * s->from_wide - 0.5f, down * s->from_high - 0.5f, q);
+        if (edge < soft) q[3] *= edge / (float)soft;
+        for (int c = 0; c < 4; c++) s->now[(y * s->now_wide + x) * 4 + c] = (unsigned char)(q[c] + 0.5f);
+    }
+    renderer_changed(s->now);
+}
+static unsigned char* kept(unsigned char* old, const unsigned char* p, int wide, int high) {
+    picture_room_back(old);
+    return memcpy(picture_room(wide * high * 4), p, wide * high * 4);
+}
+void deadly_slide(int which, int back) {
+    struct Slide* s = &slides[which];
+    if (s->last == 0) return;
+    if (s->since > 1) { s->from = kept(s->from, s->now, s->now_wide, s->now_high); s->from_wide = s->now_wide; s->from_high = s->now_high; }
+    else { s->from = kept(s->from, s->last, s->wide, s->high); s->from_wide = s->wide; s->from_high = s->high; }
+    s->since = 1; s->back = back; slide_to[which] = 0;
+}
+struct RwTexture* deadly_slid(int which, RwTexture* t) {
+    struct Slide* s = &slides[which];
+    if (!seen(t)) { s->since = 0; return t; }
+    const unsigned char* p = (const unsigned char*)t->raster->unk04; int wide = t->raster->unk0C, high = t->raster->unk10;
+    if (s->since && slide_to[which] && slide_to[which] != p) s->since = 0;        /* somebody else is shown meanwhile */
+    if (s->since == 0 || slide_to[which] == 0) { s->last = kept(s->last, p, wide, high); s->wide = wide; s->high = high; }
+    if (s->since == 0) return t;
+    if (slide_to[which] == 0) {
+        slide_to[which] = p;
+        picture_room_back(s->now);
+        s->now_wide = wide > s->from_wide ? wide : s->from_wide; s->now_high = high > s->from_high ? high : s->from_high;
+        s->now = picture_room(s->now_wide * s->now_high * 4);
+        slide_draw(which);
+    }
+    return texture(s->now, s->now_wide, s->now_high);
+}
+/* one tick; 1 when a slide has come to its end and the screen is to show the picture itself again, -1 when none moves */
+int deadly_slides_step(void) {
+    int moving = 0, ended = 0;
+    for (int i = 0; i < SLIDES; i++) if (slides[i].since) {
+        if (slide_to[i] == 0 && slides[i].since == 1 && i >= SLID_CHESS) slides[i].since = 0;        /* no such picture on this screen */
+        else if (slide_to[i] == 0 || ++slides[i].since > HALF_A_SECOND) slides[i].since = 0, ended = 1; else slide_draw(i), moving = 1;
+    }
+    return ended ? 1 : moving ? 0 : -1;
+}
+void deadly_slides_forget(void) { for (int i = 0; i < SLIDES; i++) slides[i].since = 0; }

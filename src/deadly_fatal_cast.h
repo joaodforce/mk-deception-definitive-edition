@@ -366,7 +366,7 @@ static MkObj* second_body(int icy) {           /* another of him, to stand there
     int slot = his_obj->oid == 0x1001 ? 0x3000A : 0x4000A; FighterRuntimeData* r = his_pdata->runtime_data;
     MkObj* o = load_named_model_from_slot(slot, "COSTUME", 0x6005, 1);
     if (o == 0) return 0;
-    o->flags.bit0A_6 = his_obj->flags.bit0A_6; o->flipped_bone_map = &flipped_human_bones;
+    o->flags.bit0A_6 = his_obj->flags.bit0A_6; o->flipped_bone_map = his_obj->flipped_bone_map;
     obj_create_sobjs(o); specskin_initialize_clump(o->clumps[0]);
     if (build_bones_tbl(o, r->primary_bone_tags) == 0) { hide_obj(o); return 0; }
     insert_fgnd_mkobj(o); pull_bone_hierarchy_mkobj(o); hide_obj(o); limb_sever_hide_z_meat_chunks_all(o); mk_insert(&o->hdr, &his_obj->child_list); if (icy) native_ice_model(o); else o->light_flags = his_obj->light_flags;

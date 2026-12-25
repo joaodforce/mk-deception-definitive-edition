@@ -458,6 +458,25 @@ static float p_clap(void) {
     cloud_tick(&c->wind); cloud_tick(&c->flash); cloud_tick(&c->bits);
     return c->ticks < 50 || c->wind.count || c->bits.count ? 1 : -1;
 }
+/* His throw flings the opponent three metres off. A wall used to keep them within reach, and he could go on throwing for ever:
+   now whatever way they cannot go, he goes back himself, so that he ends as far away as anywhere else. */
+typedef struct Fling { MkHdr hdr; int side; MkObj *me, *him; unsigned int my_life, his_life; Vec was; float owed; int ticks; } Fling;
+static float p_fling(void) {
+    Fling* f = pdata_of_proc(aproc); MkObj *me = MK_HDR_LIVE(f->me, f->my_life), *him = MK_HDR_LIVE(f->him, f->his_life);
+    if (me == 0 || him == 0 || ++f->ticks > 120) return -1;
+    float x = him->pos.value.x - f->was.x, z = him->pos.value.z - f->was.z, far = g_game_info.players[!f->side].pdata->state == 0x605 ? along(0.05f) : 0, went = sqrtf(x * x + z * z);
+    f->was = him->pos.value;
+    if (f->ticks > 3 && went < far * 0.5f) f->owed += far - went;
+    float step = f->owed < along(0.1f) ? f->owed : along(0.1f), d;
+    x = me->pos.value.x - him->pos.value.x; z = me->pos.value.z - him->pos.value.z; d = sqrtf(x * x + z * z);
+    if (step > 0 && d > 0.01f) { me->pos.value.x += x / d * step; me->pos.value.z += z / d * step; f->owed -= step; }
+    return 1;
+}
+static void hao_flings(void) {
+    Fling* f = 0;
+    if (_create_mkproc_generic_nostack(0xA05E, 0x20, p_fling, sizeof *f, &f) == 0 || f == 0) return;
+    f->side = plyr_pdata->plyr_num; f->me = plyr_obj; f->my_life = plyr_obj->hdr.instance; f->him = him()->mirror_a; f->his_life = f->him->hdr.instance; f->was = f->him->pos.value; f->owed = 0; f->ticks = 0;
+}
 static void hao_claps(void) {
     Clap* c = 0;
     if (_create_mkproc_generic_nostack(0xA053, 0x20, p_clap, sizeof *c, &c) && c) {

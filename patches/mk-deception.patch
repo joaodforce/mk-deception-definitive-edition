@@ -2163,7 +2163,7 @@ index dcd8311d..a15166b0 100644
          if (p1_rumble_on == 0) {
              return;
 diff --git a/src/game/ejb.c b/src/game/ejb.c
-index b822ab90..1300416d 100644
+index b822ab90..b18ac221 100644
 --- a/src/game/ejb.c
 +++ b/src/game/ejb.c
 @@ -39,6 +39,9 @@
@@ -2176,7 +2176,17 @@ index b822ab90..1300416d 100644
  #include "game/pz_fighters.h"
  #include "platform/io.h"
  
-@@ -535,6 +538,9 @@ void random_voice_him(int group) {
+@@ -183,6 +186,9 @@ static inline int blend_to_stance_inline(float blend_rate) {
+     MkHdr* object_hdr;
+     int crouching;
+ 
++#ifdef MKD_NATIVE
++    if (deadly_one_armed(plyr_pdata) && plyr_obj->flags.bit0A_6) toggle_obj_and_ani_flips(plyr_anim_pdata);      /* a throw may have turned him */
++#endif
+     crouching = 0;
+     if (plyr_anim_pdata->last_exec_tick == exec_tick_ctr) {
+         ejb_sleep_ticks(1.0f);
+@@ -535,6 +541,9 @@ void random_voice_him(int group) {
  
  int am_i_a_big_character(void) {
      switch (plyr_pdata->character_id) {
@@ -2186,7 +2196,7 @@ index b822ab90..1300416d 100644
      case 33:
          return 1;
      case 0:
-@@ -823,10 +829,10 @@ void hit_START_chores(
+@@ -823,10 +832,10 @@ void hit_START_chores(
      float shake_ticks, float shake_strength) {
      stop_plyr_pdata(plyr_pdata, plyr_obj);
      if (first_sound != 0) {
@@ -2199,7 +2209,7 @@ index b822ab90..1300416d 100644
      }
      if (shake_ticks != 0.0f) {
          shake_camera(shake_ticks, shake_strength);
-@@ -867,10 +873,10 @@ void land_chores(
+@@ -867,10 +876,10 @@ void land_chores(
      plyr_obj->flags.bit09_6 = 1;
      plyr_obj->flags.launched = 1;
      if (land_sound != 0) {
@@ -2212,7 +2222,17 @@ index b822ab90..1300416d 100644
      }
      if (shake_ticks != 0.0f) {
          shake_camera(shake_ticks, shake_strength);
-@@ -1396,7 +1402,7 @@ void ani_to_fall_to_frame(
+@@ -1060,6 +1069,9 @@ void rotate_towards_him(float max_step) {
+             }
+             plyr_anim_pdata->flags |= 0x1000;
+             plyr_obj->ang.y += 3.1415927f;
++#ifdef MKD_NATIVE
++            if (!deadly_one_armed(plyr_pdata))
++#endif
+             toggle_obj_and_ani_flips(plyr_anim_pdata);
+             fighter = plyr_pdata->fighter_definition;
+             transition_to_anim_script(
+@@ -1396,7 +1408,7 @@ void ani_to_fall_to_frame(
      update_bone_hierarchy(
          plyr_obj != 0 ? as_mkhdr(&plyr_obj->hdr) : 0);
      ground_me(plyr_obj != 0 ? as_mkhdr(&plyr_obj->hdr) : 0);
@@ -2221,7 +2241,7 @@ index b822ab90..1300416d 100644
      shake_camera(3, 0.03f);
      ejb_anim_advance_to_frame(plyr_anim_pdata, target_frame);
  }
-@@ -1406,7 +1412,7 @@ void ani_to_frame_sound(
+@@ -1406,7 +1418,7 @@ void ani_to_frame_sound(
      if (target_frame > sound_frame) {
          ejb_anim_advance_to_frame(plyr_anim_pdata, sound_frame);
      }
@@ -2230,7 +2250,17 @@ index b822ab90..1300416d 100644
      ejb_anim_advance_to_frame(plyr_anim_pdata, target_frame);
  }
  
-@@ -2108,6 +2114,9 @@ static inline int reversal_check(void) {
+@@ -1830,6 +1842,9 @@ float j_blend_to_stance_in_x(void) {
+ static inline void glitch_to_stance_impl(float blend_rate) {
+     MkHdr* object_hdr;
+ 
++#ifdef MKD_NATIVE
++    if (deadly_one_armed(plyr_pdata) && plyr_obj->flags.bit0A_6) toggle_obj_and_ani_flips(plyr_anim_pdata);      /* a throw may have turned him */
++#endif
+     if (plyr_anim_pdata->last_exec_tick == exec_tick_ctr) {
+         ejb_sleep_ticks(1.0f);
+     }
+@@ -2108,6 +2123,9 @@ static inline int reversal_check(void) {
      if (ejb_function_pointers[42] != 0) {
          ejb_function_pointers[42]();
      }
@@ -2240,7 +2270,7 @@ index b822ab90..1300416d 100644
      return 1;
  }
  
-@@ -2562,8 +2571,8 @@ void play_sound_1(int sound) {
+@@ -2562,8 +2580,8 @@ void play_sound_1(int sound) {
  }
  
  void play_sound_2(int first_sound, int second_sound) {
@@ -2251,7 +2281,7 @@ index b822ab90..1300416d 100644
  }
  
  static inline void create_force_proc(
-@@ -2806,6 +2815,10 @@ void uv_my_angle_y(Vec* direction, float angle_offset) {
+@@ -2806,6 +2824,10 @@ void uv_my_angle_y(Vec* direction, float angle_offset) {
      uv_my_angle_y_impl(direction, angle_offset);
  }
  
@@ -2262,7 +2292,7 @@ index b822ab90..1300416d 100644
  int super_charge_me(void) {
      ScalePdata* scale_pdata;
  
-@@ -2815,6 +2828,9 @@ int super_charge_me(void) {
+@@ -2815,6 +2837,9 @@ int super_charge_me(void) {
          plyr_pdata->damage_boost = 1.3f;
          plyr_pdata->damage_boost_until = game_tick_ctr +
              (int)(60.0f * inverse_game_speed + 0.5f);
@@ -2272,7 +2302,7 @@ index b822ab90..1300416d 100644
          scale_pdata = MK_HDR_LIVE(plyr_pdata->scale_pdata, plyr_pdata->scale_pdata_instance);
  
          if (scale_pdata != 0) {
-@@ -2830,6 +2846,9 @@ int super_charge_me(void) {
+@@ -2830,6 +2855,9 @@ int super_charge_me(void) {
          }
          return 1;
      }
@@ -2282,7 +2312,7 @@ index b822ab90..1300416d 100644
      snd_req(0xD88);
      return 0;
  }
-@@ -2950,6 +2969,13 @@ static int check_button_and_pad(
+@@ -2950,6 +2978,13 @@ static int check_button_and_pad(
      if (current_index == log_index) {
          return 0;
      }
@@ -2296,7 +2326,27 @@ index b822ab90..1300416d 100644
      if (button == switch_log[next_index].switch_index &&
          (pad == 0 || direction == switch_log[next_index].joy_state)) {
          advance_my_current_switch();
-@@ -3209,11 +3235,21 @@ void slip_voice(void) {
+@@ -2960,6 +2995,9 @@ static int check_button_and_pad(
+ }
+ 
+ void glitch_to_fstance(float blend_rate) {
++#ifdef MKD_NATIVE
++    if (deadly_one_armed(plyr_pdata)) { glitch_to_stance_impl(blend_rate); return; }
++#endif
+     plyr_obj->flags.bit0A_6 ^= 1;
+     plyr_anim_pdata->flags ^= 8;
+     plyr_match_weapon_flip_to_obj_flip(plyr_pdata);
+@@ -2973,6 +3011,9 @@ void glitch_to_stance(float blend_rate) {
+ int blend_to_fstance(float blend_rate) {
+     MkObj* object = plyr_obj;
+ 
++#ifdef MKD_NATIVE
++    if (deadly_one_armed(plyr_pdata)) return blend_to_stance_inline(blend_rate);
++#endif
+     object->flags.bit0A_6 ^= 1;
+     plyr_anim_pdata->flags ^= 8;
+     plyr_match_weapon_flip_to_obj_flip(plyr_pdata);
+@@ -3209,11 +3250,21 @@ void slip_voice(void) {
  }
  
  void ejb_call(int index) {
@@ -2318,6 +2368,16 @@ index b822ab90..1300416d 100644
  }
  
  static void scorpion_voice_call(void) {
+@@ -3430,6 +3481,9 @@ static void zero_my_hit_count(void) {
+ int disable_impale_check(void) {
+     int previous_state;
+ 
++#ifdef MKD_NATIVE
++    if (plyr_pdata->character_id == 29) return 1;       /* Onaga is too big for any blade to stay in him */
++#endif
+     if (plyr_pdata->blocking_disabled_2 == 1) {
+         return 1;
+     }
 diff --git a/src/game/ending.c b/src/game/ending.c
 index 89a1a42c..43645482 100644
 --- a/src/game/ending.c
@@ -2777,7 +2837,7 @@ index 5bdcea38..9095acbc 100644
      int winner;
  
 diff --git a/src/game/game.c b/src/game/game.c
-index 92b1c369..6148ad2a 100644
+index 92b1c369..cde5285d 100644
 --- a/src/game/game.c
 +++ b/src/game/game.c
 @@ -1,3 +1,5 @@
@@ -2895,7 +2955,17 @@ index 92b1c369..6148ad2a 100644
          }
      }
  
-@@ -1766,7 +1797,7 @@ int update_game_timer(void) {
+@@ -1249,6 +1280,9 @@ void reset_fight(int death_trap) {
+ 
+         g_game_info.plyr0.mirror_a->flags.bit0A_6 = 0;
+         g_game_info.plyr1.mirror_a->flags.bit0A_6 = 1;
++#ifdef MKD_NATIVE
++        if (deadly_one_armed(g_game_info.plyr1.pdata)) g_game_info.plyr1.mirror_a->flags.bit0A_6 = 0;
++#endif
+         if (mode_of_play == 8) {
+             xfer_proc(
+                 g_game_info.plyr0.idle_proc,
+@@ -1766,7 +1800,7 @@ int update_game_timer(void) {
          }
  
          timer = string_center_xy(
@@ -2904,7 +2974,7 @@ index 92b1c369..6148ad2a 100644
          if (timer != 0) {
              game_timer_item.object = timer;
              game_timer_item.instance = timer->instance;
-@@ -1838,6 +1869,28 @@ static struct LoadingScreenEntry* get_loading_table(void) {
+@@ -1838,6 +1872,28 @@ static struct LoadingScreenEntry* get_loading_table(void) {
      }
  }
  
@@ -2933,7 +3003,7 @@ index 92b1c369..6148ad2a 100644
  static float p_load_screen(void) {
      ScreenObj* last_image;
      struct LoadScreenPdata* pdata;
-@@ -1847,6 +1900,30 @@ static float p_load_screen(void) {
+@@ -1847,6 +1903,30 @@ static float p_load_screen(void) {
      pdata = (struct LoadScreenPdata*)apdata;
      meter = MK_LIVE(pdata->meter, pdata->meter_instance);
  
@@ -2964,7 +3034,7 @@ index 92b1c369..6148ad2a 100644
      if (meter == 0) {
          ScreenObj* image;
          ScreenObj* line;
-@@ -1868,7 +1945,11 @@ static float p_load_screen(void) {
+@@ -1868,7 +1948,11 @@ static float p_load_screen(void) {
              image->x = -50;
              image->y = -50;
              image->flag_bits.scaled = 1;
@@ -2976,7 +3046,7 @@ index 92b1c369..6148ad2a 100644
              image->scale_y = 40.0f;
          }
  
-@@ -1891,6 +1972,9 @@ static float p_load_screen(void) {
+@@ -1891,6 +1975,9 @@ static float p_load_screen(void) {
              pdata->section_slot, 0x2058,
              pdata->table[pdata->image_index].left_image, 0,
              x, 0x70, 0x34);
@@ -2986,7 +3056,7 @@ index 92b1c369..6148ad2a 100644
          if (last_image != 0) {
              mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
              if ((int)pdata->table[pdata->image_index].right_image != -1) {
-@@ -1898,6 +1982,9 @@ static float p_load_screen(void) {
+@@ -1898,6 +1985,9 @@ static float p_load_screen(void) {
                      pdata->section_slot, 0x2058,
                      pdata->table[pdata->image_index].right_image, 0,
                      x + 0x200, 0x70, 0x34);
@@ -2996,7 +3066,7 @@ index 92b1c369..6148ad2a 100644
                  if (last_image != 0) {
                      mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
                  }
-@@ -1908,7 +1995,7 @@ static float p_load_screen(void) {
+@@ -1908,7 +1998,7 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3005,7 +3075,7 @@ index 92b1c369..6148ad2a 100644
                  line->scale_y = 1.0f;
                  line->x = 0;
                  line->y = last_image->y - 3;
-@@ -1919,10 +2006,10 @@ static float p_load_screen(void) {
+@@ -1919,10 +2009,10 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3018,7 +3088,7 @@ index 92b1c369..6148ad2a 100644
              }
          }
  
-@@ -1943,7 +2030,11 @@ static float p_load_screen(void) {
+@@ -1943,7 +2033,11 @@ static float p_load_screen(void) {
      } else {
          if (g_game_info.flag_bits.load_complete) {
              meter->scale_x = 91.0f;
@@ -3030,7 +3100,7 @@ index 92b1c369..6148ad2a 100644
              aproc->vtbl->sleep();
              delete_screen_obj_oid(0x2058);
              unload_section_slot(pdata->section_slot);
-@@ -1951,7 +2042,11 @@ static float p_load_screen(void) {
+@@ -1951,7 +2045,11 @@ static float p_load_screen(void) {
              return -1.0f;
          }
  
@@ -3042,7 +3112,7 @@ index 92b1c369..6148ad2a 100644
  
          if (progress > 1.0f) {
              progress = 1.0f;
-@@ -1962,6 +2057,9 @@ static float p_load_screen(void) {
+@@ -1962,6 +2060,9 @@ static float p_load_screen(void) {
      return 1.0f;
  }
  
@@ -3052,7 +3122,7 @@ index 92b1c369..6148ad2a 100644
  int is_load_meter_active(void) {
      return g_game_info.flag_bits.high_res_path;
  }
-@@ -1998,6 +2096,11 @@ static int get_loading_image_offset(void) {
+@@ -1998,6 +2099,11 @@ static int get_loading_image_offset(void) {
          break;
      }
  
@@ -3064,7 +3134,7 @@ index 92b1c369..6148ad2a 100644
      if (table[*image_index].left_image == 0xFFFFFFFFu) {
          *image_index = 0;
      }
-@@ -2019,6 +2122,9 @@ void display_load_meter(int section_slot) {
+@@ -2019,6 +2125,9 @@ void display_load_meter(int section_slot) {
          return;
      }
  
@@ -3074,7 +3144,7 @@ index 92b1c369..6148ad2a 100644
      pdata->meter = 0;
      pdata->meter_instance = 0;
      pdata->image_index = get_loading_image_offset();
-@@ -2101,9 +2207,17 @@ int ck_fatality_available(void) {
+@@ -2101,9 +2210,17 @@ int ck_fatality_available(void) {
          if (fatality->primary_script == 0) {
              return 0;
          }
@@ -3092,7 +3162,7 @@ index 92b1c369..6148ad2a 100644
      if (mode_of_play == 8) {
          return 0;
      }
-@@ -2145,7 +2259,7 @@ static float p_say_finish_him(void) {
+@@ -2145,7 +2262,7 @@ static float p_say_finish_him(void) {
              first->x = -((float)combined_width * first->scale_x -
                           (float)(screen_width / 2));
              first->y = -((float)(first->pfx2d->tex_h / 2) *
@@ -3101,7 +3171,7 @@ index 92b1c369..6148ad2a 100644
              second->scale_x = scale;
              second->scale_y = scale;
              second->x = (float)first->pfx2d->tex_w * first->scale_x +
-@@ -2285,6 +2399,11 @@ static void ck_do_fatality(void) {
+@@ -2285,6 +2402,11 @@ static void ck_do_fatality(void) {
          }
          ending_ticks = plyr_ending_timings[timeout].defeated;
          break;
@@ -3113,7 +3183,7 @@ index 92b1c369..6148ad2a 100644
      default:
          ending_ticks = 0.0f;
          break;
-@@ -2517,12 +2636,18 @@ float p_game_loop(void) {
+@@ -2517,12 +2639,18 @@ float p_game_loop(void) {
              break;
          }
  
@@ -3133,7 +3203,7 @@ index 92b1c369..6148ad2a 100644
                      fade_to_black(12, 1);
                      save_both_profiles(2);
                      game_save_loop_count = 0;
-@@ -2553,7 +2678,7 @@ float p_game_loop(void) {
+@@ -2553,7 +2681,7 @@ float p_game_loop(void) {
              }
              gamelogic_jump(0, p_attract_mode);
          }
@@ -3142,7 +3212,7 @@ index 92b1c369..6148ad2a 100644
              fade_to_black(12, 1);
              save_both_profiles(2);
              game_save_loop_count = 0;
-@@ -2619,27 +2744,36 @@ float p_gamelogic(void) {
+@@ -2619,27 +2747,36 @@ float p_gamelogic(void) {
      }
  
      g_game_info.pselect.round_number = 1;
@@ -3182,7 +3252,7 @@ index 92b1c369..6148ad2a 100644
      _mkproc_sleep_ticks = 6.0f;
      g_game_info.flag_bits.load_complete = 1;
      aproc->vtbl->sleep();
-@@ -2648,6 +2782,12 @@ float p_gamelogic(void) {
+@@ -2648,6 +2785,12 @@ float p_gamelogic(void) {
      aproc->vtbl->sleep();
      end_first_pass_render();
      turn_camera_off();
@@ -9537,17 +9607,20 @@ index 053332cb..e5230d22 100644
          memcpy(resolved, &cached_info, sizeof(cached_info));
          return;
 diff --git a/src/game/plyr.c b/src/game/plyr.c
-index 1198fd7d..462dfb97 100644
+index 1198fd7d..3611f8c5 100644
 --- a/src/game/plyr.c
 +++ b/src/game/plyr.c
-@@ -1,3 +1,6 @@
+@@ -1,3 +1,9 @@
 +#ifdef MKD_NATIVE
++#ifdef MKD_NATIVE
++#include "deadly.h"
++#endif
 +#include "tables.h"
 +#endif
  #include "runtime/bone_matcher.h"
  #include "math/gxMath.h"
  #include "runtime/anim_api_ext.h"
-@@ -98,7 +101,15 @@ static float p_baraka_jaw_controller(void);
+@@ -98,7 +104,15 @@ static float p_baraka_jaw_controller(void);
  static float p_baraka_blades_controller(void);
  float p_plyr_start(void);
  
@@ -9564,7 +9637,7 @@ index 1198fd7d..462dfb97 100644
      {"SCORPION", scorpion_file_table, scorpion_alt_file_table,
       "scorpion.mko"},
      {"BARAKA", baraka_file_table, baraka_alt_file_table, "baraka.mko"},
-@@ -165,6 +176,20 @@ GlobalPlayerEntry global_player_data[PLYR_CHARACTER_COUNT] = {
+@@ -165,6 +179,20 @@ GlobalPlayerEntry global_player_data[PLYR_CHARACTER_COUNT] = {
       "mkda_kitana.mko"},
      {"DRAHMIN", mkda_drahmin_file_table, mkda_drahmin_file_table,
       "mkda_drahmin.mko"},
@@ -9585,7 +9658,7 @@ index 1198fd7d..462dfb97 100644
  };
  
  #ifdef VERSION_GQNE5D
-@@ -718,6 +743,9 @@ void start_baraka_blades_monitor(void) {
+@@ -718,6 +746,9 @@ void start_baraka_blades_monitor(void) {
          controller->blade_a_step = 0.0f;
          controller->blade_a_target = 0.0f;
          controller->blade_b_step = 0.0f;
@@ -9595,7 +9668,7 @@ index 1198fd7d..462dfb97 100644
          mk_insert(&proc->hdr, &plyr_pdata->fighter_definition->cmo->pdata_list);
          mk_insert(&proc->hdr, &plyr_obj->child_list);
      }
-@@ -1125,7 +1153,7 @@ static float p_load_plyr_model_async(void) {
+@@ -1125,7 +1156,7 @@ static float p_load_plyr_model_async(void) {
      } else {
          model_files = global_player_data[char_id].model_files;
      }
@@ -9604,7 +9677,7 @@ index 1198fd7d..462dfb97 100644
          return -1.0f;
      }
      model_script = global_player_data[char_id].model_script;
-@@ -1134,8 +1162,12 @@ static float p_load_plyr_model_async(void) {
+@@ -1134,8 +1165,12 @@ static float p_load_plyr_model_async(void) {
      if (script->table_count == 0) {
          return -1.0f;
      }
@@ -9619,7 +9692,7 @@ index 1198fd7d..462dfb97 100644
      if (alternate != 0) {
          if (flags.bits.alternate_palette) {
              art_section = data->alternate_palette_art_section;
-@@ -1247,9 +1279,12 @@ int load_player_style_scripts(PlyrPdata* pdata) {
+@@ -1247,9 +1282,12 @@ int load_player_style_scripts(PlyrPdata* pdata) {
                      pdata->runtime_data->style_scripts[index]);
              if (pdata->weapon_styles[index]->cmo->table_count != 0) {
                  pdata->weapon_styles[index]->definition =
@@ -9634,7 +9707,7 @@ index 1198fd7d..462dfb97 100644
                  pdata->weapon_styles[index]->fighter_id =
                      pdata->weapon_styles[index]
                          ->definition->animation_header;
-@@ -1269,7 +1304,7 @@ int load_player_style_scripts(PlyrPdata* pdata) {
+@@ -1269,7 +1307,7 @@ int load_player_style_scripts(PlyrPdata* pdata) {
  static inline int load_player_script(PlyrPdata* pdata) {
      const char* script_name;
  
@@ -9643,7 +9716,7 @@ index 1198fd7d..462dfb97 100644
          return 0;
      }
      script_name = global_player_data[pdata->character_id].model_script;
-@@ -1278,7 +1313,11 @@ static inline int load_player_script(PlyrPdata* pdata) {
+@@ -1278,7 +1316,11 @@ static inline int load_player_script(PlyrPdata* pdata) {
      if (pdata->cmo->table_count == 0) {
          return 0;
      }
@@ -9655,7 +9728,7 @@ index 1198fd7d..462dfb97 100644
      generate_ai_table_player(pdata);
      return 1;
  }
-@@ -1479,6 +1518,9 @@ float p_plyr_start(void) {
+@@ -1479,6 +1521,9 @@ float p_plyr_start(void) {
          cmdscript_setup_execution(plyr_pdata->cmo, start_script);
          cmdscript_execute(plyr_pdata->cmo);
      }
@@ -9665,7 +9738,7 @@ index 1198fd7d..462dfb97 100644
  
      if (aproc->pid == 0x1001) {
          while (g_game_info.plyr1.mirror_a == 0 ||
-@@ -1815,6 +1857,9 @@ static void load_player_anim_files(PlyrPdata* pdata) {
+@@ -1815,6 +1860,9 @@ static void load_player_anim_files(PlyrPdata* pdata) {
          }
      }
      wait_for_slot_load(slot);
@@ -9675,7 +9748,7 @@ index 1198fd7d..462dfb97 100644
  }
  
  static inline MkObj* load_plyr_model(PlyrPdata* pdata, int pid) {
-@@ -1946,7 +1991,7 @@ void create_player(int player_index, PlyrInfo* player) {
+@@ -1946,7 +1994,7 @@ void create_player(int player_index, PlyrInfo* player) {
      player->plyr_num = player_index;
      if (player->player_index == PLYR_CHARACTER_COUNT) {
          do {
@@ -9684,7 +9757,20 @@ index 1198fd7d..462dfb97 100644
              if (randu0(0x19) == 0) {
                  player->flags_14_bits.alternate_costume = 1;
              } else {
-@@ -2582,7 +2627,7 @@ static inline void rnd_plyr(PlyrInfo* player) {
+@@ -2066,7 +2114,11 @@ void create_player(int player_index, PlyrInfo* player) {
+     player->mirror_a->ang.y = 1.5707964f;
+     init_player_collision(player);
+     update_mkobj(player->mirror_a);
+-    if (player_index == 1) {
++    if (player_index == 1
++#ifdef MKD_NATIVE
++        && !deadly_one_armed(player->pdata)
++#endif
++    ) {
+         player->mirror_a->flags.bit0A_6 = 1;
+     }
+ 
+@@ -2582,7 +2634,7 @@ static inline void rnd_plyr(PlyrInfo* player) {
      int alternate;
  
      do {
@@ -9693,7 +9779,7 @@ index 1198fd7d..462dfb97 100644
          alternate = randu0(4) == 0;
          attempts++;
      } while (is_char_locked(character, alternate) != 0 && attempts < 50);
-@@ -2861,7 +2906,11 @@ void init_mkpdata_plyrs(void) {
+@@ -2861,7 +2913,11 @@ void init_mkpdata_plyrs(void) {
  }
  
  void load_aux_weapon(WeaponDefinition* definition) {
@@ -10031,7 +10117,7 @@ index aa136118..fd0a422d 100644
          if (flight_sound != 0) {
              proj_pdata->flight_sound = flight_sound;
 diff --git a/src/game/pselect.c b/src/game/pselect.c
-index 5afc6cb1..2afba2dc 100644
+index 5afc6cb1..04674778 100644
 --- a/src/game/pselect.c
 +++ b/src/game/pselect.c
 @@ -1,3 +1,7 @@
@@ -10322,7 +10408,7 @@ index 5afc6cb1..2afba2dc 100644
          tbl = pselect_char_tbl;
      }
  
-@@ -1156,10 +1286,21 @@ void get_pselect_body_textures(PselectTexOut out) {
+@@ -1156,10 +1286,24 @@ void get_pselect_body_textures(PselectTexOut out) {
  
      for (i = 0; i < n; i++) {
          name = tbl[i].body_name;
@@ -10340,11 +10426,27 @@ index 5afc6cb1..2afba2dc 100644
 +            if (theirs != 0) {
 +                out.colors[i] = theirs;
 +            }
++            if (pselect_mode == 1 && native_other_side(i) >= 0) {
++                out.colors[i] = deadly_slid(SLID_CHESS + native_other_side(i), out.colors[i]);
++            }
 +#endif
          }
      }
  
-@@ -1185,16 +1326,29 @@ int get_num_pselect_body_textures(void) {
+@@ -1178,6 +1322,12 @@ void get_pselect_body_textures(PselectTexOut out) {
+             out.colors[n + 1] = out.colors[p2_selbox_pos];
+             out.alphas[n + 1] = out.alphas[p2_selbox_pos];
+         }
++#ifdef MKD_NATIVE
++        if (deadly_here()) {
++            out.colors[n] = deadly_slid(SLID_LARGE, out.colors[n]);
++            out.colors[n + 1] = deadly_slid(SLID_LARGE + 1, out.colors[n + 1]);
++        }
++#endif
+     }
+ }
+ 
+@@ -1185,16 +1335,29 @@ int get_num_pselect_body_textures(void) {
      switch (mode_of_play) {
      case 6:
          return 0xC;
@@ -10374,7 +10476,7 @@ index 5afc6cb1..2afba2dc 100644
      for (slot = 0; slot < 0x1B; slot++) {
          if (pselect_char_tbl[slot].char_id == pchr) {
              if (alpha != 0) {
-@@ -1247,10 +1401,16 @@ static inline void pselect_update_team_preview(int player) {
+@@ -1247,10 +1410,16 @@ static inline void pselect_update_team_preview(int player) {
      if (player == 0) {
          sel_pos = p1_selbox_pos;
      }
@@ -10391,7 +10493,7 @@ index 5afc6cb1..2afba2dc 100644
          pdata->teams[player].colors[count - 1] = tex;
      }
      pdata->teams[player].focus =
-@@ -1298,17 +1458,43 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
+@@ -1298,17 +1467,47 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
          n = 0xC;
          tbl = pselect_pz_char_tbl;
      } else {
@@ -10406,7 +10508,8 @@ index 5afc6cb1..2afba2dc 100644
      for (i = 0; i < n; i++) {
 +#ifdef MKD_NATIVE
 +        if (pselect_mode != 2 && native_on_board(i) != i) {
-+            PSELECT_HEAD_COLORS(out)[i] = deadly_picture(PSELECT_SEC_SLOT, tbl[native_on_board(i)].head_name);
++            PSELECT_HEAD_COLORS(out)[i] = deadly_slid(SLID_FACE + native_other_side(i),
++                                                      deadly_picture(PSELECT_SEC_SLOT, tbl[native_on_board(i)].head_name));
 +            PSELECT_HEAD_SET_ALPHA(out, i, 0);
 +            continue;
 +        }
@@ -10431,11 +10534,14 @@ index 5afc6cb1..2afba2dc 100644
 +            if (theirs != 0) {
 +                PSELECT_HEAD_COLORS(out)[i] = theirs;
 +            }
++            if (native_other_side(i) >= 0) {
++                PSELECT_HEAD_COLORS(out)[i] = deadly_slid(SLID_FACE + native_other_side(i), PSELECT_HEAD_COLORS(out)[i]);
++            }
 +#endif
          } else {
              PSELECT_HEAD_COLORS(out)[i] = 0;
              PSELECT_HEAD_SET_ALPHA(out, i, 0);
-@@ -1328,7 +1514,7 @@ char* pselect_get_style_name(int player, int style_idx) {
+@@ -1328,7 +1527,7 @@ char* pselect_get_style_name(int player, int style_idx) {
      if (pos < 0 || pos >= 0x2C) {
          return 0;
      }
@@ -10444,7 +10550,7 @@ index 5afc6cb1..2afba2dc 100644
  }
  
  char* pselect_get_difficulty_level(int player) {
-@@ -1343,7 +1529,7 @@ char* pselect_get_difficulty_level(int player) {
+@@ -1343,7 +1542,7 @@ char* pselect_get_difficulty_level(int player) {
      if (pos < 0 || pos >= 0x2C) {
          return 0;
      }
@@ -10453,7 +10559,7 @@ index 5afc6cb1..2afba2dc 100644
  }
  
  char* pselect_get_arena_name(void) {
-@@ -1361,6 +1547,11 @@ char* pselect_get_arena_name(void) {
+@@ -1361,6 +1560,11 @@ char* pselect_get_arena_name(void) {
          bgnd_id = pz_pselect_bgnd_table[background_selbox_pos].bgnd_id;
          break;
      }
@@ -10465,7 +10571,7 @@ index 5afc6cb1..2afba2dc 100644
      if (bgnd_id != 0x23) {
          return get_string_by_id(
              (unsigned int)global_background_data[bgnd_id].field8 | 0x10000u);
-@@ -1382,7 +1573,7 @@ char* pselect_get_player_name(int player) {
+@@ -1382,7 +1586,7 @@ char* pselect_get_player_name(int player) {
          return 0;
      }
  
@@ -10474,7 +10580,7 @@ index 5afc6cb1..2afba2dc 100644
      return global_player_data[char_id].name;
  }
  
-@@ -1405,10 +1596,16 @@ void pselect_player_moved(int player) {
+@@ -1405,10 +1609,16 @@ void pselect_player_moved(int player) {
      if (player == 0) {
          sel_pos = p1_selbox_pos;
      }
@@ -10491,7 +10597,7 @@ index 5afc6cb1..2afba2dc 100644
          pdata->teams[player].colors[count - 1] = tex;
      }
      pdata->teams[player].focus =
-@@ -1431,7 +1628,7 @@ void bg_pselect_player_canceled(int player) {
+@@ -1431,7 +1641,7 @@ void bg_pselect_player_canceled(int player) {
      }
  
      count = pdata->teams[player].stage;
@@ -10500,7 +10606,7 @@ index 5afc6cb1..2afba2dc 100644
  
      if (count >= 1 && count <= 5) {
          pdata->teams[player].chars[count - 1] = 0x2C;
-@@ -1442,6 +1639,11 @@ void bg_pselect_player_canceled(int player) {
+@@ -1442,6 +1652,11 @@ void bg_pselect_player_canceled(int player) {
      if (count >= 2 && count <= 6) {
          tex = load_named_tga_from_slot(PSELECT_SEC_SLOT,
                                         pselect_char_tbl[sel_pos].head_name);
@@ -10512,7 +10618,7 @@ index 5afc6cb1..2afba2dc 100644
          pdata->teams[player].colors[count - 2] = tex;
          pdata->teams[player].chars[count - 2] = 0x2C;
          char_id = get_char_from_tbl(sel_pos);
-@@ -1462,6 +1664,91 @@ static void stop_alternate_load(int player) {
+@@ -1462,6 +1677,109 @@ static void stop_alternate_load(int player) {
      }
  }
  
@@ -10577,21 +10683,37 @@ index 5afc6cb1..2afba2dc 100644
 +int native_is_turned(int player) {
 +    return native_behind[player];
 +}
++/* Half a second long the other picture slides in; at the end the screen takes the picture itself again. */
++static float p_native_slides(void) {
++    int ended = deadly_slides_step();
++
++    if (ended > 0) {
++        refresh_active_screen();
++    }
++    return ended < 0 ? -1.0f : 1.0f;
++}
 +/* The portrait turns for everybody who stands on it and has not chosen yet. */
 +void native_turn(int user) {
 +    int player = native_turns(user);
-+    int place, i;
++    int place, i, side, back;
 +
 +    if (player < 0) {
 +        return;
 +    }
 +    place = pselect_get_selbox_pos(player);
-+    native_turned_over ^= 1 << native_other_side(place);
++    side = native_other_side(place);
++    native_turned_over ^= 1 << side;
++    back = native_on_board(place) == place;
++    deadly_slide(SLID_FACE + side, back);
++    deadly_slide(SLID_CHESS + side, back);
 +    for (i = 0; i < 2; i++) {
 +        if (i != player && (pselect_get_selbox_pos(i) != place || g_game_info.players[i].player_state != 1)) {
 +            continue;
 +        }
 +        native_behind[i] = native_on_board(place) != place;
++        if (pselect_mode == 0) {
++            deadly_slide(SLID_LARGE + i, back);
++        }
 +        g_game_info.players[i].player_index = get_char_from_tbl(native_at(i));
 +        if (pselect_mode == 0) {
 +            native_usual_outfit(i);
@@ -10599,12 +10721,14 @@ index 5afc6cb1..2afba2dc 100644
 +        fire_screen_studio_event(0x1FA4, i);
 +    }
 +    refresh_active_screen();
++    destroy_mkprocs_pid(0xA060);
++    _create_mkproc_generic_tinystack(0xA060, 0x1F, p_native_slides, 0, 0);
 +}
 +#endif
  void pselect_player_canceled(int player) {
      int other_player;
      int start;
-@@ -1473,9 +1760,17 @@ void pselect_player_canceled(int player) {
+@@ -1473,9 +1791,17 @@ void pselect_player_canceled(int player) {
  
      g_game_info.players[player].player_state = 1;
      name_sound_state -= 1;
@@ -10622,7 +10746,7 @@ index 5afc6cb1..2afba2dc 100644
  
      refresh_active_screen();
      if (mode_of_play == 4) {
-@@ -1497,7 +1792,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
+@@ -1497,7 +1823,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
  
      if (g_game_info.plyr0.player_index != g_game_info.plyr1.player_index ||
          g_game_info.plyr0.flags_14_bits.alternate_costume !=
@@ -10635,7 +10759,7 @@ index 5afc6cb1..2afba2dc 100644
          plyr->flags_14_bits.alternate_palette = 0;
          return;
      }
-@@ -1569,6 +1868,9 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1569,6 +1899,9 @@ void pselect_player_selected(PlyrInfo* plyr) {
                      other = &g_game_info.players[1];
                  }
                  set_player_state(other, 1);
@@ -10645,7 +10769,7 @@ index 5afc6cb1..2afba2dc 100644
              } else {
                  set_player_state(plyr, 3);
              }
-@@ -1587,10 +1889,16 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1587,10 +1920,16 @@ void pselect_player_selected(PlyrInfo* plyr) {
          return;
      }
  
@@ -10663,7 +10787,7 @@ index 5afc6cb1..2afba2dc 100644
  
      if (mode_of_play == 4) {
          pad = g_game_info.players[menu_player].pad_index;
-@@ -1601,13 +1909,22 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1601,13 +1940,22 @@ void pselect_player_selected(PlyrInfo* plyr) {
      if (pselect_mode == 0 && check_switch(pad, 0xB) != 0) {
          locked = is_char_locked(plyr->player_index, 1);
          if (locked == 0) {
@@ -10686,7 +10810,7 @@ index 5afc6cb1..2afba2dc 100644
      resolve_alternate_palettes(plyr);
  
      if (mode_of_play != 9) {
-@@ -1619,13 +1936,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1619,13 +1967,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
          play_name_sound(pselect_pz_char_tbl[*sel_pos].name_sound);
      } else if (pselect_mode == 0) {
          vdebug_print_message(STR_SELECTING_FMT,
@@ -10703,7 +10827,7 @@ index 5afc6cb1..2afba2dc 100644
          focus = bg_char_already_used(plyr->plyr_num, char_id);
          if (focus >= 0) {
              struct BgPselectPdata* preview = get_screen_pdata();
-@@ -1688,6 +2005,11 @@ static float p_play_name_sound(void) {
+@@ -1688,6 +2036,11 @@ static float p_play_name_sound(void) {
      }
  
      name_sound_active = 1;
@@ -10715,7 +10839,7 @@ index 5afc6cb1..2afba2dc 100644
      snd_req_delay(pdata->sound_id, 0x14);
      vtbl = aproc->vtbl;
      jump_sleep = vtbl->jump_sleep;
-@@ -1705,10 +2027,23 @@ int pselect_get_body_texture_index(int player) {
+@@ -1705,10 +2058,23 @@ int pselect_get_body_texture_index(int player) {
      int pos;
  
      if (pselect_mode == 0) {
@@ -10739,7 +10863,7 @@ index 5afc6cb1..2afba2dc 100644
      pos = p2_selbox_pos;
      if (player != 0) {
          return pos;
-@@ -1726,6 +2061,30 @@ int pselect_get_selbox_pos(int player) {
+@@ -1726,6 +2092,30 @@ int pselect_get_selbox_pos(int player) {
      return 0;
  }
  
@@ -10770,7 +10894,7 @@ index 5afc6cb1..2afba2dc 100644
  void pselect_update_selbox_pos(int player, int new_pos) {
      int* pos_p;
      int n_cells;
-@@ -1748,6 +2107,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+@@ -1748,6 +2138,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
          return;
      }
  
@@ -10782,7 +10906,7 @@ index 5afc6cb1..2afba2dc 100644
      switch (mode_of_play) {
      case 6:
          cols = 6;
-@@ -1813,12 +2177,24 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+@@ -1813,12 +2208,24 @@ void pselect_update_selbox_pos(int player, int new_pos) {
      }
  
      *pos_p = new_pos;
@@ -10809,7 +10933,7 @@ index 5afc6cb1..2afba2dc 100644
  }
  
  static void check_reset_player_selection(int player, int start_pos) {
-@@ -1876,7 +2252,7 @@ void bg_pselect_set_character(int team) {
+@@ -1876,7 +2283,7 @@ void bg_pselect_set_character(int team) {
      }
      count = pdata->teams[team].stage;
      if (count >= 1 && count <= 5) {
@@ -10818,7 +10942,7 @@ index 5afc6cb1..2afba2dc 100644
          pdata->teams[team].chars[count - 1] = char_id;
          pdata->teams[team].focus = bg_char_already_used(team, char_id);
      }
-@@ -2051,6 +2427,12 @@ float p_bg_pselect(void) {
+@@ -2051,6 +2458,12 @@ float p_bg_pselect(void) {
  
      unload_section_slot(PSELECT_SEC_SLOT);
      load_ssf(pselect_file_table);
@@ -10831,7 +10955,7 @@ index 5afc6cb1..2afba2dc 100644
      load_art_section_by_name(PSELECT_SEC_SLOT, STR_BG_ART);
      load_screen(STR_BG_SELECT, PSELECT_SEC_SLOT, &pdata->hdr, 0);
      turn_camera_on();
-@@ -2192,6 +2574,34 @@ float p_pz_pselect(void) {
+@@ -2192,6 +2605,34 @@ float p_pz_pselect(void) {
      return sleep_ticks_one;
  }
  
@@ -10866,7 +10990,7 @@ index 5afc6cb1..2afba2dc 100644
  float p_pselect(void) {
      GameInfo* gi;
      PlyrInfo* plyr1;
-@@ -2200,6 +2610,11 @@ float p_pselect(void) {
+@@ -2200,6 +2641,11 @@ float p_pselect(void) {
      int n_selecting;
  
      turn_controllers_off();
@@ -10878,7 +11002,7 @@ index 5afc6cb1..2afba2dc 100644
      pselect_mode = 0;
      pselect_init();
      push_game_state(4);
-@@ -2223,6 +2638,11 @@ float p_pselect(void) {
+@@ -2223,6 +2669,11 @@ float p_pselect(void) {
          ck_for_controller_removed();
      }
  
@@ -10890,7 +11014,7 @@ index 5afc6cb1..2afba2dc 100644
      gi = &g_game_info;
      plyr1 = &gi->plyr1;
      plyr0 = &gi->plyr0;
-@@ -2267,6 +2687,14 @@ float p_pselect(void) {
+@@ -2267,6 +2718,14 @@ float p_pselect(void) {
                      break;
                  case 4:
                      unassign_player(menu_player == 0 ? plyr1 : plyr0);
@@ -10905,7 +11029,7 @@ index 5afc6cb1..2afba2dc 100644
                      pad2->connected = 1;
                      assign_player(2);
                      pad2->connected = 0;
-@@ -2303,6 +2731,14 @@ static void init_startup_selboxes(void) {
+@@ -2303,6 +2762,14 @@ static void init_startup_selboxes(void) {
          p1_selbox_start_pos = 0;
          p2_selbox_start_pos = 5;
      }
@@ -10920,19 +11044,20 @@ index 5afc6cb1..2afba2dc 100644
  
      switch (mop) {
      case 6:
-@@ -2357,6 +2793,11 @@ static void pselect_init(void) {
+@@ -2357,6 +2824,12 @@ static void pselect_init(void) {
  
      p1_selbox_pos = p1_selbox_start_pos;
      p2_selbox_pos = p2_selbox_start_pos;
 +#ifdef MKD_NATIVE
 +    native_turned_over = native_kept_turn;
++    deadly_slides_forget();
 +    native_behind[0] = native_on_board(p1_selbox_pos) != p1_selbox_pos;
 +    native_behind[1] = native_on_board(p2_selbox_pos) != p2_selbox_pos;
 +#endif
      p1_alternate = 0;
      p2_alternate = 0;
      p1_alternate_alpha = 0;
-@@ -2385,4 +2826,11 @@ static void pselect_init(void) {
+@@ -2385,4 +2858,11 @@ static void pselect_init(void) {
      g_game_info.bgnd_id = 0x23;
      init_wagering();
      init_current_ladder_char();
@@ -14024,7 +14149,7 @@ index 7f00a1e8..a6c99368 100644
      g_game_info.feature_flags_word = 0;
      atm_reset_current_page(0);
 diff --git a/src/runtime/script_functions.c b/src/runtime/script_functions.c
-index f4c15883..2e478d66 100644
+index f4c15883..5f2431ac 100644
 --- a/src/runtime/script_functions.c
 +++ b/src/runtime/script_functions.c
 @@ -1,3 +1,6 @@
@@ -14034,7 +14159,17 @@ index f4c15883..2e478d66 100644
  #include "dolphin/types.h"
  #include "runtime/script_functions.h"
  #include "platform/main.h"
-@@ -220,12 +223,19 @@ static void _anim_pdata_for_proc(void) {
+@@ -72,6 +75,9 @@
+ #include "runtime/cstdio.h"
+ #include "runtime/mk_cmdscript.h"
+ #include "game/pz_moves.h"
++#ifdef MKD_NATIVE
++#include "deadly.h"
++#endif
+ 
+ struct PebbleData;
+ 
+@@ -220,12 +226,19 @@ static void _anim_pdata_for_proc(void) {
      active_cmdscript->registers[0].pointer = pdata;
  }
  
@@ -14055,7 +14190,7 @@ index f4c15883..2e478d66 100644
      if (current_args->slots[2].i != 0) {
          matcher->flags_word_08 = matcher->flags_word_08 | (1U << shift);
      } else {
-@@ -239,8 +249,7 @@ static void _get_bonematcher_flag(void) {
+@@ -239,8 +252,7 @@ static void _get_bonematcher_flag(void) {
      int shift;
  
      args = current_args;
@@ -14065,7 +14200,7 @@ index f4c15883..2e478d66 100644
      matcher = args->slots[0].pointer;
      active_cmdscript->registers[0].i =
          (matcher->flags_word_08 & (1U << shift)) != 0;
-@@ -256,8 +265,7 @@ static void _get_plyr_pdata_flag(void) {
+@@ -256,8 +268,7 @@ static void _get_plyr_pdata_flag(void) {
      int shift;
  
      args = current_args;
@@ -14075,7 +14210,7 @@ index f4c15883..2e478d66 100644
      pdata = args->slots[0].pointer;
      active_cmdscript->registers[0].i =
          (pdata->state_flags_word & (1U << shift)) != 0;
-@@ -268,7 +276,7 @@ static void _set_obj_flag(void) {
+@@ -268,7 +279,7 @@ static void _set_obj_flag(void) {
      int shift;
  
      object = current_args->slots[0].pointer;
@@ -14084,7 +14219,7 @@ index f4c15883..2e478d66 100644
      if (current_args->slots[2].i != 0) {
          object->flags_word_08 = object->flags_word_08 | (1U << shift);
      } else {
-@@ -282,8 +290,7 @@ static void _get_obj_flag(void) {
+@@ -282,8 +293,7 @@ static void _get_obj_flag(void) {
      int shift;
  
      args = current_args;
@@ -14094,7 +14229,7 @@ index f4c15883..2e478d66 100644
      object = args->slots[0].pointer;
      active_cmdscript->registers[0].i =
          (object->flags_word_08 & (1U << shift)) != 0;
-@@ -299,8 +306,18 @@ static void _get_limb_obj(void) {
+@@ -299,8 +309,18 @@ static void _get_limb_obj(void) {
      active_cmdscript->registers[0].pointer = object;
  }
  
@@ -14114,7 +14249,7 @@ index f4c15883..2e478d66 100644
  
      if (object != 0) {
          return object->instance == ref->instance ? object : 0;
-@@ -313,7 +330,7 @@ static void _destroy_item_obj(void) {
+@@ -313,7 +333,7 @@ static void _destroy_item_obj(void) {
      MkHdrLatch* ref = args->slots[0].pointer;
  
      if (script_live_item_object(ref) != 0) {
@@ -14123,7 +14258,7 @@ index f4c15883..2e478d66 100644
          if (object->instance != 0) {
              MkHdrVtable* vtable = object->typed_vtbl;
              vtable->destroy(object);
-@@ -334,7 +351,7 @@ static void _init_item_obj(void) {
+@@ -334,7 +354,7 @@ static void _init_item_obj(void) {
  static void _ck_item_obj(void) {
      struct ScriptRawArgs* args = current_args;
      MkHdrLatch* ref = args->slots[0].pointer;
@@ -14132,7 +14267,7 @@ index f4c15883..2e478d66 100644
  
      active_cmdscript->registers[0].pointer = object;
  }
-@@ -345,10 +362,12 @@ static void _insert_item_obj(void) {
+@@ -345,10 +365,12 @@ static void _insert_item_obj(void) {
  
      object = current_args->slots[0].pointer;
      ref = current_args->slots[1].pointer;
@@ -14146,7 +14281,18 @@ index f4c15883..2e478d66 100644
  static void _get_new_mkobj(void) {
      active_cmdscript->registers[0].pointer =
          get_mkobj_frame(current_args->slots[0].i, 0);
-@@ -3299,8 +3318,13 @@ static void _obj_add_to_skinned_obj_light_list_with_ambient(void) {
+@@ -823,6 +845,10 @@ static void _if_switching_to(void) {
+     if (style >= 3 || (player->sidekick_available != 0 && style >= 2)) {
+         style = 0;
+     }
++#ifdef MKD_NATIVE
++    /* as in Deadly Alliance: no combo goes on to the weapon while it is in the opponent, nor past it to the first style */
++    if (style == 2 && deadly_disarmed(player)) command = -1;
++#endif
+     if (command == player->weapon_styles[style]->fighter_id) {
+         if (player->drone_request != 0) {
+             if (drone_ai_check_switching_to(command) != 0) {
+@@ -3299,8 +3325,13 @@ static void _obj_add_to_skinned_obj_light_list_with_ambient(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -14160,7 +14306,7 @@ index f4c15883..2e478d66 100644
  }
  
  static void _obj_change_to_bgnd_obj_light_list(void) {
-@@ -3315,8 +3339,13 @@ static void _obj_change_to_skinned_obj_light_list(void) {
+@@ -3315,8 +3346,13 @@ static void _obj_change_to_skinned_obj_light_list(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -14174,7 +14320,7 @@ index f4c15883..2e478d66 100644
  }
  
  static void _yinyang_stop_lensflare(void) {
-@@ -8197,11 +8226,17 @@ static void _npc_switch_camera_focus(void) {
+@@ -8197,11 +8233,17 @@ static void _npc_switch_camera_focus(void) {
      npc_switch_camera_focus(current_args->slots[0].i);
  }
  
@@ -14193,7 +14339,7 @@ index f4c15883..2e478d66 100644
  }
  
  static void _kill_dynamic_pui(void) {
-@@ -8447,7 +8482,7 @@ static void _npc_set_his_flags(void) {
+@@ -8447,7 +8489,7 @@ static void _npc_set_his_flags(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -14202,7 +14348,7 @@ index f4c15883..2e478d66 100644
  }
  
  static void _npc_ignore_his_events(void) {
-@@ -8465,7 +8500,7 @@ static void _npc_set_flags(void) {
+@@ -8465,7 +8507,7 @@ static void _npc_set_flags(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;

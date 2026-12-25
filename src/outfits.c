@@ -41,6 +41,7 @@ void SDL_free(void* what);
 
 extern PlyrPdata* plyr_pdata;
 extern MkObj* plyr_obj;
+extern struct MkFlippedBoneMap flipped_human_bones;
 extern int limb_meat_chunk_list[];
 extern void hide_material(RpMaterial* material);
 extern void mks_cloth_bones_init_by_tbl(struct ClothInitEntry* table, int count), mks_mat_id_set_zbias(int id, float bias), mks_cb1_eq_cloth_bone(int id), mks_cb2_eq_cloth_bone(int id),
@@ -581,6 +582,12 @@ void outfit_dress(void) {
             c->stiffness_squared *= 0.35f;
             if (n > 3) { to->x += 0.4f * z; to->z = 0.92f * z; }
         }
+    if (deadly[n].fighter == REPTILE) {      /* the bones of his face lie in another order than a person's: with a person's list his jaw went to a cheek whenever he stood the other way round */
+        static int turned[58]; static MkFlippedBoneMap map = {58, turned};
+        for (int i = 0; i < 58; i++) turned[i] = flipped_human_bones.bone_indices[i];
+        turned[48] = 49; turned[49] = 48; turned[50] = 50; turned[54] = 54; turned[55] = 56; turned[56] = 55; turned[57] = 57;
+        plyr_obj->flipped_bone_map = &map;
+    }
     if (deadly[n].fighter == RAIDEN) start_lightning(slot, 0);
     if (deadly[n].fighter == SUBZERO) start_mist(side, slot);
     if (n == 3) start_fire(side, slot);

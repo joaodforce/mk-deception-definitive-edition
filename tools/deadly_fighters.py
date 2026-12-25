@@ -121,9 +121,15 @@ class Convert:
     def add(self, name, calls, target):
         """target(offset) is the number that a function gets here."""
         self.s.functions.append([self.s.add_string(self.s.names, name.encode()), len(self.s.code) // 4, 0]); hits = 0; fresh = True      # a blow there forgets the one before it, which may have been in the function that went on to this one
+        said = None                                 # a press is used up once a check here has found it; there the same check may be made again, first to hold the opponent and then to go on
         for n, a in calls:
             f = CALLS.get(n); a = list(a)
             if f is None or f == '_print': continue
+            if name == 'kahn_foot_yes' and f == '_ani_to_frame_x' and 60 in (a[0], whole(a[0])): self.call('_ejb_call', 5000)      # a wall keeps the opponent near: he goes back himself
+            if f in ('_was_button_pressed', '_was_button_and_direction', '_if_switching_to'):
+                if said == (f, a): continue
+                said = (f, a[:])
+            elif f != '_true_xfer_him': said = None
             if f in ('_true_branch', '_branch', '_miss_branch', '_block_branch', '_hit_branch'): a = [target(a[0])]
             elif f == '_check_his_state': a[1] = target(a[1])
             elif f == '_true_branch_next_style': a = [a[0] + 1]
