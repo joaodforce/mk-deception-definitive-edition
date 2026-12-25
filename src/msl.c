@@ -297,6 +297,23 @@ static Bank* load(const char* name) {
     return b;
 }
 
+/* The next sound asked for is only the first of its waves, for so long (ms), fading in and out: a piece of a bed that never ends. 0: as it is */
+static struct { int rises, lasts, falls; } next_short;
+void sound_short(int rises, int lasts, int falls) { next_short.rises = rises; next_short.lasts = lasts; next_short.falls = falls; }
+static const Command* shortened(const Command* c, int count, int* now_count) {
+    static Command made[8][4]; static int turn;
+    Command* m = made[turn++ % 8];
+    while (count > 0 && c->type != PLAY) c++, count--;
+    if (count == 0) return 0;
+    memset(m, 0, sizeof made[0]);
+    m[0] = (Command){.wave = c->wave, .type = PLAY, .flags = c->flags, .volume = 0, .pitch = 4096};
+    m[1] = (Command){.type = SLIDE, .duration = next_short.rises, .volume = 16383, .pitch = 4096};
+    m[2] = (Command){.type = SLIDE, .delay = next_short.lasts, .duration = next_short.falls, .volume = 0, .pitch = 4096};
+    m[3] = (Command){.type = END, .delay = next_short.falls};
+    *now_count = 4;
+    return m;
+}
+
 typedef struct Response { void (*callback)(struct Response*); int status; void* result; } Response;
 void mslBankLoadAsync(void* system, unsigned int flags, char* file, Response* r) {
     char name[40];
@@ -374,6 +391,7 @@ unsigned int mslBankPlayVolPanPitch(Bank* b, int id, int track, int priority, fl
         memset(p, 0, sizeof *p);
         if (handle == 0) { if (++handles == 0) handles = 1; handle = handles; }
         p->handle = handle; p->since = account.tick; p->bank = b; p->commands = b->commands + b->sounds[which].first; p->count = b->sounds[which].count;
+        if (next_short.lasts) { int n; const Command* s = shortened(p->commands, p->count, &n); if (s) { p->commands = s; p->count = n; } }
         p->track = track; p->priority = priority; p->asked = p->level = (Levels){volume, pan, pitch}; p->next = now; belongs(p);
     }
 done:

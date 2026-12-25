@@ -114,6 +114,8 @@ int air_plant(const char* picture);
 int lava_picture(const char* name);
 void lava_begin(void), lava_end(SceneLights* s);
 void lava_piece(const SceneModel* m, const float right[3], const float up[3], const float at[3], const float pos[3]);
+int grass_places(float (*out)[3], int most, float x, float z, float reach, float apart);
+void birds_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3], float passed, float day, float night);
 float lava_near(const float at[3], float from[3]);
 void air_begin(const SceneLights* s);
 int air_smokes(const char* picture, float wide, float deep);

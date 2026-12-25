@@ -1119,8 +1119,8 @@ void arena_update(const float eye[4][4]) {
         if (m->smoke && !m->hidden && !m->copy_count) smoke_from(m, RwFrameGetLTM(atomic->object.parent));
         if (m->chest && !m->hidden && s && (s->id_flags & 0xFFF) == 1) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); chest_seen(scene_lights, owners[i], m->chest, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
         if (in_konquest && m->scenery && !m->sky && !m->copy_count && s && s->priority == 8) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); lava_piece(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
-        extern int native_tall_grass(void);
-        if (in_konquest && m->scenery && !m->hidden && !m->sky && !m->copy_count && m->blend_to != 2 && native_tall_grass()) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); grass_add(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
+        extern int native_tall_grass(void), native_birds(void);
+        if (in_konquest && m->scenery && !m->hidden && !m->sky && !m->copy_count && m->blend_to != 2 && (native_tall_grass() || native_birds())) { const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); grass_add(m, &w->right.x, &w->up.x, &w->at.x, &w->pos.x); }
         if (eye && doorway(atomic)) {
             static const float opening[4] = {-3.5f, 1.51f, -13.1f, 1};
             memcpy(m->opening, opening, sizeof opening); memcpy(m->seen_from, eye[3], 12);

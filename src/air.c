@@ -168,11 +168,13 @@ void air_draw(const float right[3], const float up[3], const float eye[3], const
     static OUTLIVES int before; static OUTLIVES float t;
     int gone = exec_tick_ctr - before; before = exec_tick_ctr;
     if (mode_of_play != 7 || !konquest_pdata || !konquest_hero() || get_game_state() == 0x14) return;
-    if (gone > 0 && gone < 60 && !fight_paused()) t += gone / 60.0f;
+    float passed = gone > 0 && gone < 60 && !fight_paused() ? gone / 60.0f : 0;
+    t += passed;
     if (t > 7200) t = 0;
     if (!leaf[16 * 128 + 66]) make_pictures();
     Frame f; memcpy(f.right, right, 12); memcpy(f.up, up, 12); memcpy(f.eye, eye, 12); memcpy(f.ahead, ahead, 12);
     float hour = konquest_hour(), day = hour < 12 ? smooth(5.5f, 7.5f, hour) : smooth(19.5f, 17.5f, hour), night = hour < 12 ? smooth(5, 4, hour) : smooth(19, 20, hour), ground = konquest_hero()->pos.value.y;
+    birds_draw(right, up, eye, ahead, passed, day, night);
     if (native_smoke()) for (int s = 0; s < smoke_count; s++) smoke(&f, s, t, hour, day);
     if (!native_full_air()) return;
     for (int s = 0; s < source_count; s++) if (sources[s].kind >= 0) fall(&f, s, t, day);

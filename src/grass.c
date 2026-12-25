@@ -28,7 +28,8 @@ static SceneMaterial material;
 static SceneModel tufts;
 static unsigned char picture[64 * 64 * 4];
 
-SceneModel* grass_model(void) { return lawns_near && sub.index_count ? &tufts : 0; }
+extern int native_tall_grass(void);
+SceneModel* grass_model(void) { return native_tall_grass() && lawns_near && sub.index_count ? &tufts : 0; }
 
 static float chance(unsigned a, unsigned b) { unsigned h = a * 73856093u ^ b * 19349663u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; return (h & 0xFFFF) / 65536.0f; }
 
@@ -90,7 +91,7 @@ static void grow(const float at[3], const float painted[3], const float color[3]
 
 /* What wants to grow, one at most in each cell of each piece, before we know whether something lies on it */
 enum { WIDE = 72 };
-static struct Seed { float at[3], painted[3], color[3], distance; unsigned x, z; int next, covered; } seeds[ROOM];
+static struct Seed { float at[3], painted[3], color[3], distance; unsigned x, z; int next, covered, under; } seeds[ROOM];
 static int seed_count, cells[WIDE][WIDE];       /* one more than the first of each cell */
 #define CELL_OF(x, z) cells[(unsigned)(z) % WIDE][(unsigned)(x) % WIDE]
 
@@ -129,6 +130,7 @@ static void cover(const SceneModel* m, const float w[4][4], const float eye[3], 
                 if (!sow) {
                     int is = -1;
                     for (int i = CELL_OF(X, Z); i; i = seeds[i - 1].next) {
+                        if (y > seeds[i - 1].at[1] + 0.8f && y < seeds[i - 1].at[1] + 12) seeds[i - 1].under = 1;       /* a roof, a porch, a crown */
                         if (seeds[i - 1].covered || y < seeds[i - 1].at[1] - 0.12f || y > seeds[i - 1].at[1] + 0.8f) continue;
                         if (is < 0) is = a->grass ? green(a, uv[0], uv[1], color) == 0 : 1;
                         seeds[i - 1].covered = is;
@@ -144,6 +146,18 @@ static void cover(const SceneModel* m, const float w[4][4], const float eye[3], 
             }
         }
     }
+}
+
+/* Up to so many places near one under the open sky where grass grows, so far apart from each other: birds.c (0: not only under the sky) */
+int grass_places(float (*out)[3], int most, float x, float z, float reach, float apart) {
+    int n = 0;
+    for (int i = 0; lawns_near && i < seed_count && n < most; i++) {
+        int near = 0;
+        if (seeds[i].covered || (seeds[i].under && apart > 0) || hypotf(seeds[i].at[0] - x, seeds[i].at[2] - z) > reach) continue;
+        for (int k = 0; k < n; k++) near |= hypotf(seeds[i].at[0] - out[k][0], seeds[i].at[2] - out[k][2]) < apart;
+        if (!near) memcpy(out[n++], seeds[i].at, 12);
+    }
+    return n;
 }
 
 /* After all pieces of the ground are known: new ones when the camera has moved, or other pieces have come. */

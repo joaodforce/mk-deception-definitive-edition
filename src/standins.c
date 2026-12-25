@@ -57,6 +57,7 @@ int native_glowing_chests(void) { return getenv("MKD_CHESTS") ? said_so("MKD_CHE
 int native_wet_ground(void) { return getenv("MKD_WET_GROUND") ? said_so("MKD_WET_GROUND") : !(game_settings.more & MORE_DRY_GROUND); }
 int native_smoke(void) { return getenv("MKD_SMOKE") ? said_so("MKD_SMOKE") : !(game_settings.more & MORE_NO_SMOKE); }
 int native_lava_glow(void) { return getenv("MKD_LAVA") ? said_so("MKD_LAVA") : !(game_settings.more & MORE_DULL_LAVA); }
+int native_birds(void) { return getenv("MKD_BIRDS") ? said_so("MKD_BIRDS") : !(game_settings.more & MORE_NO_BIRDS); }
 int native_soft_picture(void) { return getenv("MKD_SOFT") ? said_so("MKD_SOFT") : (game_settings.extras & EXTRA_SOFT_PICTURE) != 0; }
 
 int native_replaced(const MkObj* small) {
