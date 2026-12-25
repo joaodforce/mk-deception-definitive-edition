@@ -992,7 +992,7 @@ void arena_update(const float eye[4][4]) {
                     break;
                 }
                 to_columns(m->world, RwFrameGetLTM(wearer->clumps[0]->object.parent));
-            } else            if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
+            } else if (skeleton == 0 || owners[i]->bones == 0) {        /* the game never set up its bones: it moves as one stiff piece, such as Jade's boomerang */
                 memset(m->bones, 0, m->bone_count * sizeof *m->bones);
                 for (int b = 0; b < m->bone_count; b++) for (int k = 0; k < 4; k++) m->bones[b][k][k] = 1;
             } else for (int b = 0; b < m->bone_count; b++) {
@@ -1000,7 +1000,6 @@ void arena_update(const float eye[4][4]) {
                 RwMatrixMultiply(&bone, &RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices[b], &skeleton->pMatrixArray[b]);
                 to_columns(m->bones[b], &bone);
             }
-            if (getenv("MKD_LOOK_SAY") && owners[i]->oid == 0xA002) printf("person with %d bones, %d drawn\n", owners[i]->bone_count, m->bone_count);
             if (in_konquest && owners[i]->oid == 0xA002 && owners[i]->bone_count == 16 && owners[i]->bones && owners[i]->bones[10] && skeleton && native_people_look()) {
                 int head = owners[i]->bones[10]->parent_matrix - skeleton->pMatrixArray;
                 if (head >= 0 && head < m->bone_count) native_look_at_hero(owners[i], m->bones, head);

@@ -424,7 +424,7 @@ void tour_visit(void) {
 
 /* MKD_WHERE=from-to: where the camera and Shujinko are, tick by tick. */
 void tour_where(void) {
-MkObj* cam = camera_item.obj; if (!cam) return;
+    MkObj* cam = camera_item.obj; if (!cam) return;
     const float* eye = &cam->pos.value.x;
     static int from = -1, to; const char* w = getenv("MKD_WHERE");
     if (from < 0) { from = 0; if (w) sscanf(w, "%d-%d", &from, &to); }

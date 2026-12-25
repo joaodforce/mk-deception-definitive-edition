@@ -375,7 +375,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -393,6 +393,8 @@ These lines are not in the original:
 | Waypoints | On | [Fast travel in Konquest](#konquest) |
 | Treasure on Map | On | [Treasure in Konquest](#konquest) |
 | Village Gate | On | [The way back to the village](#konquest) |
+| Playable Shujinko | On | [Shujinko's fighter model in Konquest](#konquest). Off is the original's small one |
+| Detailed People | On | [Rounder people who look at Shujinko](#konquest). Off is the original's |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -622,6 +624,18 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - All those of the village, without the gate.
   - Main story steps and the parts of a longer quest are left out. The Chaosrealm cleric's quest counts as completed the moment it is given, so there the chest decides. Mavado's trade of koins is never completed and stays active.
   - For tests, `MKD_QUESTS=1` prints each page and `2` makes up a state for every quest. `MKD_STAND=x,z,angle` puts Shujinko somewhere, for instance in the way of who gives a quest.
+- **Playable Shujinko** (`src/standins.c`). The boy and the old man are drawn with the model they have in fights. The discs have no such model for his three ages in between; those get the rounder shapes below.
+  - The small figure stays what the game moves, and is only not drawn. The full model takes over its joints each tick, and the turn of its head when he looks around, so walking, talking and story scenes are unchanged. Its clothes and hair move by themselves.
+  - Its mouth does not move in conversations, which the small model's does.
+  - Meditating speeds up the game's clock. The clothes stay at normal speed then, or hair and robe would fly up.
+- **Detailed people** (`src/smooth.c`, `src/people.c`). Two things for everybody who walks about in Konquest, animals included.
+  - Rounder shapes: each triangle becomes nine that follow a curve through the same corners (curved PN triangles), made when a figure is first drawn. Pictures, joints and corners stay. Corners at the same place share one direction, so no gaps open.
+  - A mouth is often a separate layer just above the face, and a robe just above a chest. A curve stops halfway to the next layer, and does not sink at all where one lies close below; otherwise lips vanished and shirts came through.
+  - The models carry clothes and heads for many people, most of them hidden. Only what shows is made rounder, which is made anew when a figure becomes somebody else. It takes a few milliseconds.
+  - People turn their heads to Shujinko within 4.5 m and let go beyond 6 m, as far as a neck goes. This is only in the picture; the game does not know of it. Story scenes keep their own movements.
+  - On a Mac this showed no difference in speed in the village, and about 30 MB more memory. It is not measured on a phone or an Apple TV.
+  - We left out real shadows for them: they already have the original's flat ones.
+  - For tests, `MKD_HERO`, `MKD_PEOPLE_DETAIL` and `MKD_LOOK_AT` set to `0` or `1` turn each part off or on, and `2` switches it every 200 ticks. `MKD_SEE=turn,away,half height,height` points the camera at Shujinko, and with a fifth number at that one of the people around. `MKD_BESIDE=distance,degrees` puts him beside them. `MKD_SMOOTH_SAY=1` and `MKD_LOOK_SAY=1` print what happens. Heads turn only in ticks that are drawn.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
 
 ### Saving
