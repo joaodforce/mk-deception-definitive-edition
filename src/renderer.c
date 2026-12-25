@@ -216,7 +216,7 @@ static SDL_GPUTexture *surface(SDL_GPUTextureFormat format, SDL_GPUTextureUsageF
 static SDL_GPUGraphicsPipeline *marks_pipeline, *ground_pipelines[2];
 static SDL_GPUGraphicsPipelineCreateInfo like_fighter;
 static SDL_GPUVertexBufferDescription fighter_buffer;
-static SDL_GPUVertexAttribute fighter_attributes[6];
+static SDL_GPUVertexAttribute fighter_attributes[8];
 
 static int start_marks(void) {
     SDL_GPUGraphicsPipelineCreateInfo p = like_fighter;
@@ -317,6 +317,8 @@ int renderer_start(int w, int h, int show_window) {
         {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, offsetof(NativeVertex, color)},
         {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4, offsetof(NativeVertex, bone)},
         {5, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(NativeVertex, weight)},
+        {6, 0, SDL_GPU_VERTEXELEMENTFORMAT_SHORT4_NORM, offsetof(NativeVertex, uv2)},             /* these two only for people who were made rounder, see between() in smooth.c */
+        {7, 0, SDL_GPU_VERTEXELEMENTFORMAT_SHORT2_NORM, offsetof(NativeVertex, weight[2])},
     };
     SDL_GPUSamplerCreateInfo s = {0};
 
@@ -343,7 +345,7 @@ int renderer_start(int w, int h, int show_window) {
     p.vertex_input_state.vertex_buffer_descriptions = &buffer;
     p.vertex_input_state.num_vertex_buffers = 1;
     p.vertex_input_state.vertex_attributes = attributes;
-    p.vertex_input_state.num_vertex_attributes = 6;
+    p.vertex_input_state.num_vertex_attributes = 8;
     p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_4;
     p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     p.depth_stencil_state.enable_depth_test = true;
@@ -580,7 +582,7 @@ static float find_chin(const SceneModel* model) {
             const NativeSubMesh* sub = &model->mesh->subs[i];
             for (unsigned k = 0; k < sub->index_count; k++) {
                 const NativeVertex* v = &model->mesh->vertices[model->mesh->indices[sub->first_index + k]];
-                for (int w = 0; w < 3; w++) if (!turn) much[v->bone[w]] += v->weight[w]; else if (v->bone[w] == head && v->weight[w] > 0.9f) chin = fminf(chin, v->pos[1]);
+                for (int w = 0; w < (v->bone[3] == ROUNDED ? 2 : 3); w++) if (!turn) much[v->bone[w]] += v->weight[w]; else if (v->bone[w] == head && v->weight[w] > 0.9f) chin = fminf(chin, v->pos[1]);
             }
         }
         for (int i = 1; i < 256 && !turn; i++) if (much[i] > much[head]) head = i;

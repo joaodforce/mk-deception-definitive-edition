@@ -1169,6 +1169,8 @@ void arena_update(const float eye[4][4]) {
                 int head = owners[i]->bones[10]->parent_matrix - skeleton->pMatrixArray;
                 if (head >= 0 && head < m->bone_count) native_look_at_hero(owners[i], m->bones, head);
             }
+            { extern MkObj* parade_of; extern void native_smooth_check(const NativeMesh*, const float (*)[4][4], const char*);
+              if (getenv("MKD_SMOOTH_CHECK") && owners[i] == parade_of && !m->hidden) native_smooth_check(native_mesh(atomic->geometry), m->bones, "person"); }
             if (owners[i]->oid == 0x3039 && owners[i]->light_flags == 0 && atomic->geometry->flags & 8) pose_painted(m);
         }
         if (m->painted) m->scenery = m->blend_from != 2;        /* what fighters throw, such as Sindel's sparks: painted light and the lamps' together, as on the arena's parts. What is added to the picture is at full strength anyway */

@@ -10,12 +10,14 @@
 void* game_alloc_in(int pool, size_t size);
 unsigned long long SDL_GetTicksNS(void);
 enum { POOL = 15, PIECES = 3, CELLS = 32 };        /* the parts an edge is cut into; a pool of its own, as for the copies in arena.c */
+static const float OFF = 0.5f;         /* the longest way that is kept, in metres; the shader has the same */
 static const float MOST = 0.12f;       /* a patch never leaves its flat edge by more than this share of the edge's length */
 
 typedef struct Smoother {
     const NativeMesh* from; NativeMesh* to;
     int* first;                         /* for each vertex, the first one at the same place */
     float (*normal)[3];                 /* there: the direction of all the faces that meet, whichever side they show */
+    unsigned char* held_thing;          /* there: 1 for a corner of a spear, a sword or a shield, which stays as it is */
     struct Cut { int a, b, made; }* cuts; unsigned int room;       /* edges that were cut already */
     int *cell, *next, *held, held_count, held_room; float low[3], step[3];       /* which triangles are in each cell of a grid around the model */
 } Smoother;
@@ -48,6 +50,32 @@ static int join_corners(Smoother* s) {
     free(table);
     for (unsigned int i = 0; i < m->vertex_count; i++) if (s->first[i] == (int)i) unit(s->normal[i]);
     return 1;
+}
+
+/* Spears, swords and shields swelled up like loaves. They are the pieces that touch nothing else, follow a single bone (but for two corners of an axe), and have
+   edges longer than any on a head or a hat. */
+static int top_of(int* up, int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+static void find_things(Smoother* s, unsigned long long seen) {
+    static const float LONG = 0.3f;
+    const NativeMesh* m = s->from; int n = m->vertex_count;
+    int *up = malloc(n * sizeof *up), *bone = calloc(n, sizeof *bone); float *longest = calloc(n, sizeof *longest), *whole = calloc(n, sizeof *whole), *its = calloc(n, sizeof *its), *lead = calloc(n, sizeof *lead);
+    for (int i = 0; i < n; i++) up[i] = i;
+    for (int turn = 0; turn < 3; turn++)        /* joined; its bone, by majority; how much hangs on that one */
+        for (int i = 0; i < m->sub_count; i++) if (seen >> i & 1) for (unsigned int t = m->subs[i].first_index, end = t + m->subs[i].index_count; t + 2 < end; t += 3) for (int k = 0; k < 3; k++) {
+            int a = m->indices[t + k], b = m->indices[t + (k + 1) % 3], top = top_of(up, s->first[a]);
+            if (turn == 0) { up[top] = top_of(up, s->first[b]); continue; }
+            const NativeVertex *p = &m->vertices[a], *q = &m->vertices[b];
+            float d[3] = {q->pos[0] - p->pos[0], q->pos[1] - p->pos[1], q->pos[2] - p->pos[2]};
+            longest[top] = fmaxf(longest[top], sqrtf(dot(d, d)));
+            for (int w = 0; w < 3; w++) {
+                float much = p->weight[w];
+                if (turn == 2) { whole[top] += much; if (p->bone[w] == bone[top]) its[top] += much; }
+                else if (p->bone[w] == bone[top]) lead[top] += much;
+                else if ((lead[top] -= much) < 0) { bone[top] = p->bone[w]; lead[top] = -lead[top]; }
+            }
+        }
+    for (int i = 0; i < n; i++) { int top = top_of(up, s->first[i]); s->held_thing[i] = longest[top] > LONG && its[top] > 0.9f * whole[top]; }
+    free(up); free(bone); free(longest); free(whole); free(its); free(lead);
 }
 
 /* ---- layers: a mouth lies on a face and a robe on a chest, and neither may come through the other ---- */
@@ -104,31 +132,50 @@ static void stay_apart(const Smoother* s, const float flat[3], float pos[3], con
     for (int k = 0; k < 3; k++) pos[k] = flat[k] + way[k] * free_way;
 }
 
-/* A new vertex between three, with the shares given. Only the place is not settled here. */
+/* A vertex has room for three bones. Between corners that hang on more there is no new point: it could not stay on their triangle. */
+static int few_bones(const NativeVertex* const v[3]) {
+    int bones[9], count = 0;
+    for (int i = 0; i < 3; i++) for (int w = 0; w < 3; w++) if (v[i]->weight[w] > 0) {
+        int b = 0;
+        while (b < count && bones[b] != v[i]->bone[w]) b++;
+        if (b == count) bones[count++] = v[i]->bone[w];
+    }
+    return count <= 3;
+}
+
+/* A new vertex between three, with the shares given. Only the place is not settled here. With nothing but a mix of the three corners' bones it would
+   leave their triangle as soon as a joint bends: elbows became hoses, and shoulders sank in. So it also keeps where each bone's share of the corners
+   lies, seen from the vertex, and stays on the triangle in every pose (posed() in shaders.glsl). That takes the places of uv2, which people
+   have no use for, and of the third weight, which is what the others leave. */
 static NativeVertex between(const NativeVertex* const v[3], const float share[3]) {
     NativeVertex n = *v[0];
-    float color[4] = {0}, uv[4] = {0}, weights[9]; int bones[9], count = 0;
+    float color[4] = {0}, uv[2] = {0}, weights[9], of[9][3]; int bones[9], count = 0;
     memset(n.normal, 0, 12); memset(n.pos, 0, 12);
     for (int i = 0; i < 3; i++) if (share[i] > 0) {
         for (int k = 0; k < 3; k++) { n.pos[k] += share[i] * v[i]->pos[k]; n.normal[k] += share[i] * v[i]->normal[k]; }
-        for (int k = 0; k < 2; k++) { uv[k] += share[i] * v[i]->uv[k]; uv[k + 2] += share[i] * v[i]->uv2[k]; }
+        for (int k = 0; k < 2; k++) uv[k] += share[i] * v[i]->uv[k];
         for (int k = 0; k < 4; k++) color[k] += share[i] * v[i]->color[k];
         for (int w = 0; w < 3; w++) if (v[i]->weight[w] > 0) {
             int b = 0;
             while (b < count && bones[b] != v[i]->bone[w]) b++;
-            if (b == count) { bones[count] = v[i]->bone[w]; weights[count++] = 0; }
+            if (b == count) { bones[count] = v[i]->bone[w]; memset(of[count], 0, 12); weights[count++] = 0; }
             weights[b] += share[i] * v[i]->weight[w];
+            for (int k = 0; k < 3; k++) of[b][k] += share[i] * v[i]->weight[w] * v[i]->pos[k];
         }
     }
-    memcpy(n.uv, uv, 8); memcpy(n.uv2, uv + 2, 8);
+    memcpy(n.uv, uv, 8);
     for (int k = 0; k < 4; k++) n.color[k] = (unsigned char)(color[k] + 0.5f);
     unit(n.normal);
     for (int i = 1; i < count; i++) for (int k = i; k > 0 && (weights[k] > weights[k - 1] + 1e-5f || fabsf(weights[k] - weights[k - 1]) <= 1e-5f && bones[k] < bones[k - 1]); k--) {
         float w = weights[k]; int b = bones[k]; weights[k] = weights[k - 1]; bones[k] = bones[k - 1]; weights[k - 1] = w; bones[k - 1] = b;
+        for (int c = 0; c < 3; c++) { float t = of[k][c]; of[k][c] = of[k - 1][c]; of[k - 1][c] = t; }
     }
     float sum = 0;
     for (int k = 0; k < 3; k++) { n.bone[k] = k < count ? bones[k] : 0; n.weight[k] = k < count ? weights[k] : 0; sum += n.weight[k]; }
     if (sum > 0) for (int k = 0; k < 3; k++) n.weight[k] /= sum;
+    short off[6] = {0};
+    for (int b = 0; b < 2 && b < count && sum > 0; b++) for (int k = 0; k < 3; k++) off[b * 3 + k] = lroundf(fmaxf(-1, fminf(1, (of[b][k] / sum - n.weight[b] * n.pos[k]) / OFF)) * 32767);
+    memcpy(n.uv2, off, 8); memcpy(&n.weight[2], off + 4, 4); n.bone[3] = ROUNDED;
     return n;
 }
 
@@ -142,13 +189,14 @@ static void pull(const Smoother* s, int a, int b, float out[3]) {
     for (int k = 0; k < 3; k++) out[k] = p[k] + (way[k] - off * n[k]) / 3;
 }
 
-/* The first of the new vertices on an edge, which run from its lower corner to its higher one. */
+/* The first of the new vertices on an edge, which run from its lower corner to its higher one; -1: it has none. */
 static int cut(Smoother* s, int a, int b) {
     if (a > b) { int t = a; a = b; b = t; }
     unsigned int at = (a * 73856093u ^ b * 19349663u) & (s->room - 1);
-    for (; s->cuts[at].made; at = (at + 1) & (s->room - 1)) if (s->cuts[at].a == a && s->cuts[at].b == b) return s->cuts[at].made - 1;
+    for (; s->cuts[at].made; at = (at + 1) & (s->room - 1)) if (s->cuts[at].a == a && s->cuts[at].b == b) return s->cuts[at].made < 0 ? -1 : s->cuts[at].made - 1;
     const NativeVertex *p = &s->from->vertices[a], *q = &s->from->vertices[b];
     float near_a[3], near_b[3]; int first = s->to->vertex_count;
+    if (s->held_thing[s->first[a]] || !few_bones((const NativeVertex*[]){p, q, q})) { s->cuts[at] = (struct Cut){a, b, -1}; return -1; }
     pull(s, a, b, near_a); pull(s, b, a, near_b);
     for (int i = 1; i < PIECES; i++) {
         float t = (float)i / PIECES, u = 1 - t;
@@ -163,11 +211,33 @@ static int cut(Smoother* s, int a, int b) {
 }
 static int on_edge(int first, int a, int b, int i) { return first + (a < b ? i - 1 : PIECES - 1 - i); }      /* the ith from a */
 
+/* Triangles between the points around a patch that has none in its middle, or not on every edge. Always as many as others have; what is too much is empty. */
+static void fill(Smoother* s, const unsigned int c[3], const int edge[3]) {
+    int ring[3 * PIECES], n = 0, made = 0;
+    unsigned int* out = s->to->indices + s->to->index_count;
+    for (int i = 0; i < 3; i++) { ring[n++] = c[i]; for (int k = 1; k < PIECES && edge[i] >= 0; k++) ring[n++] = on_edge(edge[i], c[i], c[(i + 1) % 3], k); }
+    for (; n >= 3; made++) {       /* the shortest cut that leaves a real triangle */
+        int best = 0; float least = 1e9f;
+        for (int i = 0; i < n && n > 3; i++) {
+            const float *p = s->to->vertices[ring[(i + n - 1) % n]].pos, *q = s->to->vertices[ring[i]].pos, *r = s->to->vertices[ring[(i + 1) % n]].pos;
+            float a[3] = {q[0] - p[0], q[1] - p[1], q[2] - p[2]}, b[3] = {r[0] - q[0], r[1] - q[1], r[2] - q[2]}, d[3] = {r[0] - p[0], r[1] - p[1], r[2] - p[2]};
+            float l = dot(d, d), straight = dot(a, b) / sqrtf(dot(a, a) * dot(b, b) + 1e-20f);
+            if (straight > 0.9f) l += 1e6f;        /* along an edge */
+            if (l < least) { least = l; best = i; }
+        }
+        *out++ = ring[(best + n - 1) % n]; *out++ = ring[best]; *out++ = ring[(best + 1) % n];
+        for (n--; best < n; best++) ring[best] = ring[best + 1];
+    }
+    for (; made < PIECES * PIECES; made++) for (int k = 0; k < 3; k++) *out++ = c[0];
+    s->to->index_count = out - s->to->indices;
+}
+
 static void bend(Smoother* s, const unsigned int c[3]) {
     int grid[PIECES + 1][PIECES + 1], edge[3];
     const NativeVertex* v[3] = {&s->from->vertices[c[0]], &s->from->vertices[c[1]], &s->from->vertices[c[2]]};
     float arm[6][3], middle[3];         /* the six inner points on the edges, and the one in the middle */
     for (int i = 0; i < 3; i++) { edge[i] = cut(s, c[i], c[(i + 1) % 3]); pull(s, c[i], c[(i + 1) % 3], arm[i * 2]); pull(s, c[(i + 1) % 3], c[i], arm[i * 2 + 1]); }
+    if (s->held_thing[s->first[c[0]]] || !few_bones(v)) { fill(s, c, edge); return; }
     for (int k = 0; k < 3; k++) {
         float e = 0, flat = (v[0]->pos[k] + v[1]->pos[k] + v[2]->pos[k]) / 3;
         for (int i = 0; i < 6; i++) e += arm[i][k] / 6;
@@ -197,6 +267,52 @@ static void bend(Smoother* s, const unsigned int c[3]) {
     s->to->index_count = out - s->to->indices;
 }
 
+/* MKD_SMOOTH_CHECK: how far the new points are from the original triangles in the pose of the moment, and how far they would be with mixed bones alone. */
+static void pose(const NativeVertex* v, const float (*bones)[4][4], int exact, float out[3]) {
+    float w[3] = {v->weight[0], v->weight[1], v->weight[2]}, e[3][3] = {0}; short off[6];
+    if (v->bone[3] == ROUNDED) {
+        w[2] = 1 - w[0] - w[1]; memcpy(off, v->uv2, 8); memcpy(off + 4, &v->weight[2], 4);
+        for (int k = 0; k < 3 && exact; k++) { e[0][k] = off[k] * OFF / 32767; e[1][k] = off[k + 3] * OFF / 32767; e[2][k] = -e[0][k] - e[1][k]; }
+    }
+    memset(out, 0, 12);
+    for (int b = 0; b < 3; b++) for (int k = 0; k < 3; k++) for (int c = 0; c < 4; c++) out[k] += bones[v->bone[b]][c][k] * (c == 3 ? w[b] : w[b] * v->pos[c] + e[b][c]);
+}
+void native_smooth_check(const NativeMesh* m, const float (*bones)[4][4], const char* who) {
+    const NativeMesh* to = m->smooth; float far[2] = {0}, share[2] = {0}, at[3] = {0};
+    if (!to) return;
+    for (int i = 0; i < m->sub_count; i++) if (to->parts >> i & 1) for (unsigned int t = 0; t + 2 < m->subs[i].index_count; t += 3) {
+        const unsigned int* in = &m->indices[m->subs[i].first_index + t], *out = &to->indices[to->subs[i].first_index + t * PIECES * PIECES];
+        float c[3][3], longest = 0;
+        for (int k = 0; k < 3; k++) pose(&m->vertices[in[k]], bones, 1, c[k]);
+        for (int k = 0; k < 3; k++) { float d[3]; for (int x = 0; x < 3; x++) d[x] = c[k][x] - c[(k + 1) % 3][x]; longest = fmaxf(longest, sqrtf(dot(d, d))); }
+        const unsigned int* last = out + PIECES * PIECES * 3 - 3;
+        if (last[0] == last[1]) {       /* made by fill(): every point is on an edge */
+            for (const unsigned int* o = out; o < last; o++) for (int exact = 0; exact < 2; exact++) {
+                float p[3], near = 1e9f; pose(&to->vertices[*o], bones, exact, p);
+                for (int k = 0; k < 3; k++) {
+                    float e[3], d[3]; for (int x = 0; x < 3; x++) { e[x] = c[(k + 1) % 3][x] - c[k][x]; d[x] = p[x] - c[k][x]; }
+                    float along = fmaxf(0, fminf(1, dot(d, e) / fmaxf(dot(e, e), 1e-9f))); for (int x = 0; x < 3; x++) d[x] -= along * e[x];
+                    near = fminf(near, sqrtf(dot(d, d)));
+                }
+                if (near > far[exact]) { far[exact] = near; if (exact) memcpy(at, to->vertices[*o].pos, 12); }
+                if (longest > 0.02f) share[exact] = fmaxf(share[exact], near / longest);
+            }
+            continue;
+        }
+        for (int a = 0; a < PIECES; a++) for (int b = 0; a + b < PIECES; b++) {
+            for (int exact = 0; exact < 2; exact++) {
+                float p[3], d[3]; pose(&to->vertices[out[0]], bones, exact, p);
+                for (int x = 0; x < 3; x++) d[x] = p[x] - ((PIECES - a - b) * c[0][x] + a * c[1][x] + b * c[2][x]) / PIECES;
+                float l = sqrtf(dot(d, d));
+                if (l > far[exact]) { far[exact] = l; if (exact) memcpy(at, to->vertices[out[0]].pos, 12); }
+                if (longest > 0.02f) share[exact] = fmaxf(share[exact], l / longest);
+            }
+            out += a + b + 1 < PIECES ? 6 : 3;
+        }
+    }
+    printf("smooth check: %s mixed %.4f (%.2f of the edge), kept %.4f (%.2f) at %.2f %.2f %.2f\n", who, far[0], share[0], far[1], share[1], at[0], at[1], at[2]);
+}
+
 /* The rounder twin of a model, kept with it. seen: one bit for each part that shows. These models carry heads and clothes for many people, of
    which most are hidden; they are left empty, and all is made anew when the figure is dressed as somebody else. */
 NativeMesh* native_smooth_mesh(NativeMesh* m, unsigned long long seen) {
@@ -207,11 +323,12 @@ NativeMesh* native_smooth_mesh(NativeMesh* m, unsigned long long seen) {
     for (int i = 0; i < m->sub_count; i++) if (seen >> i & 1) triangles += m->subs[i].index_count / 3;
     unsigned int edges = triangles * 3;
     if (triangles == 0 || triangles > 20000) return m;
-    extern unsigned long long SDL_GetTicksNS(void); unsigned long long began = SDL_GetTicksNS();
-NativeMesh* to = m->smooth = game_alloc_in(POOL, sizeof *to);
+    unsigned long long began = SDL_GetTicksNS();
+    NativeMesh* to = m->smooth = game_alloc_in(POOL, sizeof *to);
     Smoother s = {m, to};
     s.first = malloc(m->vertex_count * sizeof *s.first); s.normal = calloc(m->vertex_count, sizeof *s.normal);
     for (s.room = 64; s.room < edges * 2; s.room *= 2) {}
+    s.held_thing = malloc(m->vertex_count);
     s.cuts = calloc(s.room, sizeof *s.cuts);
     unsigned int most = m->vertex_count + edges * (PIECES - 1) + triangles * (PIECES - 1) * (PIECES - 2) / 2;
     NativeVertex* all = malloc(most * sizeof *all);
@@ -220,7 +337,7 @@ NativeMesh* to = m->smooth = game_alloc_in(POOL, sizeof *to);
     to->indices = game_alloc_in(POOL, edges * PIECES * PIECES * sizeof *to->indices);
     to->subs = game_alloc_in(POOL, m->sub_count * sizeof *to->subs); to->sub_count = m->sub_count;
     to->parts = seen; to->from_gamecube = m->from_gamecube; to->halved = m->halved;
-    join_corners(&s); fill_grid(&s, seen);
+    join_corners(&s); find_things(&s, seen); fill_grid(&s, seen);
     for (int i = 0; i < m->sub_count; i++) {
         to->subs[i] = m->subs[i]; to->subs[i].first_index = to->index_count;
         if (seen >> i & 1) for (unsigned int k = 0; k + 2 < m->subs[i].index_count; k += 3) bend(&s, &m->indices[m->subs[i].first_index + k]);
@@ -228,7 +345,7 @@ NativeMesh* to = m->smooth = game_alloc_in(POOL, sizeof *to);
     }
     to->vertices = game_alloc_in(POOL, to->vertex_count * sizeof *all);       /* no more room than it needs */
     memcpy(to->vertices, all, to->vertex_count * sizeof *all);
-    free(all); free(s.first); free(s.normal); free(s.cuts); free(s.cell); free(s.next); free(s.held);
+    free(all); free(s.first); free(s.normal); free(s.held_thing); free(s.cuts); free(s.cell); free(s.next); free(s.held);
     if (getenv("MKD_SMOOTH_SAY")) printf("smooth: %u triangles to %u, %u KB in %.1f ms\n", triangles, to->index_count / 3, (unsigned)((to->vertex_count * sizeof *all + to->index_count * 4) >> 10), (SDL_GetTicksNS() - began) / 1e6);
     return to;
 }

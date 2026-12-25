@@ -2,12 +2,13 @@
 #define MKD_NATIVE_H
 /* Shared by the native (Mac/Windows) layer. No game headers here. */
 
+enum { ROUNDED = 255 };
 typedef struct NativeVertex {
     float pos[3];
     float normal[3];
     float uv[2], uv2[2];
     unsigned char color[4];
-    unsigned char bone[4];
+    unsigned char bone[4];      /* the last is ROUNDED for the points that smooth.c adds: uv2 and the third weight hold something else then */
     float weight[3];
 } NativeVertex;
 

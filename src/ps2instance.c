@@ -158,7 +158,7 @@ static NativeMesh* plain_mesh(RpGeometry* g) {
         for (int c = 0; c < 4; c++) v->color[c] = color ? (color[i * 4 + c] + 1) / 2 : c == 3 ? 128 : 0;     /* 128 is full in packets */
         v->weight[0] = 1;
         if (skin && skin->vertexBoneIndices) for (int k = 0; k < 3; k++) { v->bone[k] = skin->vertexBoneIndices[i] >> 8 * k & 0xFF; v->weight[k] = skin->vertexBoneWeights[i].values[k]; }      /* the shaders' three */
-        if (skin && skin->vertexBoneIndices) v->bone[3] = skin->vertexBoneIndices[i] >> 24;      /* its share is what the others leave; only Deadly Alliance's painted models have one, see pose_painted */
+        if (skin && skin->vertexBoneIndices && skin->vertexBoneIndices[i] >> 24 != ROUNDED) v->bone[3] = skin->vertexBoneIndices[i] >> 24;      /* its share is what the others leave; only Deadly Alliance's painted models have one, see pose_painted */
     }
     mesh->indices = calloc(g->numTriangles * 3, sizeof *mesh->indices);
     mesh->subs = calloc(g->matList.numMaterials, sizeof *mesh->subs);

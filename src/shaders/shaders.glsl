@@ -39,6 +39,21 @@ layout(location = 2) in vec2 v_uv;
 layout(location = 3) in vec4 v_color;
 layout(location = 4) in uvec4 v_bone;
 layout(location = 5) in vec3 v_weight;
+layout(location = 6) in vec4 v_off;
+layout(location = 7) in vec2 v_off2;
+// in the figure's own space. The points that smooth.c adds stay on their triangle however its corners move, see between() there
+vec3 posed(out mat4 m) {
+    mat4 a = bone(v_bone.x), b = bone(v_bone.y), c = bone(v_bone.z);
+    bool rounded = v_bone.w == 255u;
+    vec3 w = vec3(v_weight.xy, rounded ? 1.0 - v_weight.x - v_weight.y : v_weight.z);
+    m = a * w.x + b * w.y + c * w.z;
+    vec3 p = (m * vec4(v_pos, 1)).xyz;
+    if (rounded) {
+        vec3 d = v_off.xyz * 0.5, e = vec3(v_off.w, v_off2) * 0.5;
+        p += mat3(a) * d + mat3(b) * e - mat3(c) * (d + e);
+    }
+    return p;
+}
 #endif
 
 #if defined(scenery_vertex) || defined(scenery_fragment) || defined(solid_fragment)
@@ -83,8 +98,7 @@ layout(location = 3) out float facing;
 layout(location = 4) out vec3 way;
 layout(location = 5) out vec3 place;
 void main() {
-    mat4 m = bone(v_bone.x) * v_weight.x + bone(v_bone.y) * v_weight.y + bone(v_bone.z) * v_weight.z;
-    vec4 p = f.world * (m * vec4(v_pos, 1));
+    mat4 m; vec4 p = f.world * vec4(posed(m), 1);
     vec3 n = normalize((f.world * vec4((m * vec4(v_normal, 0)).xyz, 0)).xyz);
     vec3 lit = s.ambient.rgb * f.ambient.rgb;
     for (int i = 0; i < 2; i++) lit += max(0.0, -dot(n, f.dir[i].xyz)) * f.light[i].rgb;
@@ -323,8 +337,7 @@ void main() {
 
 #ifdef outline_vertex       // the fighter's outline as the lamp sees it
 void main() {
-    mat4 m = bone(v_bone.x) * v_weight.x + bone(v_bone.y) * v_weight.y + bone(v_bone.z) * v_weight.z;
-    gl_Position = f.vp * (f.world * (m * vec4(v_pos, 1)));
+    mat4 m; gl_Position = f.vp * (f.world * vec4(posed(m), 1));
 }
 #endif
 #ifdef outline_fragment
