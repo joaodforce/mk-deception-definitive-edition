@@ -24,7 +24,7 @@ typedef struct VertexFrame {
     float half_right[4], half_up[4], ambient[4], point_at[2][4], point_color[2][4], eye[4];
 } VertexFrame;
 
-typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4], lantern[6][4], lantern_color[6][4]; } SceneryFrame;
+typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4], lantern[6][4], lantern_color[6][4], pane[4], window[4]; } SceneryFrame;
 
 typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], face[4], lamp_at[2][4], lamp_shade[2][4]; } Surface;
 
@@ -287,7 +287,7 @@ static int start_picture(void) {
     if (!p.vertex_shader || !p.fragment_shader) return fail("shaders");
     floor_pipelines[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
     p.vertex_shader = shader("marks_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-    p.fragment_shader = shader("marks_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
+    p.fragment_shader = shader("marks_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
     if (!p.vertex_shader || !p.fragment_shader) return fail("shaders");
     ground_pipelines[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
     return floor_pipelines[hdr] && ground_pipelines[hdr] ? 1 : fail("shadows");
@@ -886,6 +886,7 @@ static int draw_marks(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
 }
 
 /* And on the ground, where nothing stands before it. */
+static struct { float feet[24][4], many[4]; } standing;
 static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const float eye[3], const float vp[4][4]) {
     struct { float vp[4][4], corner[4][4]; } ground;
     SDL_GPUTextureSamplerBinding t = {marks, sampler_for(0x3300)};
@@ -894,6 +895,7 @@ static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const fl
         ground.corner[i][0] = eye[0] + (i & 1 ? 60 : -60); ground.corner[i][1] = 0.02f; ground.corner[i][2] = eye[2] + (i & 2 ? 60 : -60); ground.corner[i][3] = 1;
     }
     glare(pass, 0);
+    SDL_PushGPUFragmentUniformData(c, 0, &standing, sizeof standing);
     SDL_BindGPUGraphicsPipeline(pass, ground_pipelines[hdr]);
     SDL_PushGPUVertexUniformData(c, 0, &ground, sizeof ground);
     SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
@@ -905,6 +907,10 @@ static void draw_shadow(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const 
     struct { float vp[4][4], corner[4][4]; } floor;
     const float (*axis)[4] = lights->shadow_axes;
     float settings[4] = {lights->shadow_strength, 0, 0, 0};
+    if (lights->soft_shadows) {
+        float up = lights->shadow_floor - model->world[3][1];
+        settings[1] = 0.5f + 0.5f * up * axis[0][1] / SHADOW_REACH; settings[2] = 0.5f - 0.5f * up * axis[1][1] / SHADOW_REACH; settings[3] = 0.5f / SHADOW_REACH;
+    }
     SDL_GPUTextureSamplerBinding t = {map, sampler_for(0x3300)};
     memcpy(floor.vp, vp, sizeof floor.vp);
     for (int i = 0; i < 4; i++) {
@@ -960,6 +966,15 @@ static int near_lanterns(const SceneLights* lights, NativeMesh* mesh, const floa
     return n;
 }
 
+/* How much light a house has in its windows. Each goes by a clock of its own: some are lit at dusk, others later, and most go dark during the night. */
+static float at_home(float hour, const float world[4][4]) {
+    if (hour < 0) return 0;
+    unsigned h = (unsigned)(int)floorf(world[3][0] * 2 + 0.5f) * 73856093u ^ (unsigned)(int)floorf(world[3][2] * 2 + 0.5f) * 19349663u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+    float a = (h & 255) / 255.0f, b = (h >> 8 & 255) / 255.0f, on = 17.2f + 1.6f * a, off = (h >> 16 & 7) == 0 ? 30 : 22 + 3.5f * b, t = hour < 12 ? hour + 24 : hour;     /* one in eight burns until morning */
+    float up = (t - on) * 4, down = (off - t) * 12;
+    up = fminf(up, down); return up <= 0 ? 0 : up >= 1 ? 1 : up;
+}
+
 static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, SceneModel* model, SceneLights* lights, const float vp[4][4]) {
     SceneryFrame frame;
     ModelBuffers* b = model->mesh->gpu;
@@ -970,6 +985,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     memcpy(frame.opening, model->opening, sizeof frame.opening); memcpy(frame.seen_from, model->seen_from, sizeof frame.seen_from);
     float depth = lights->fog_to - lights->fog_from;
     frame.fog_range[0] = depth > 0 ? 1 / depth : 1; frame.fog_range[1] = lights->fog_to;
+    frame.fog_range[3] = model->materials[0].upright;
     frame.fog_range[2] = model->painted;        /* the waves of Sindel's scream fade later than an arena's shadows and windows with the same numbers do */
     place_glows(model, frame.point_at, frame.point_color);
     if (!model->lights && !model->sky && lights->lamp_at[3] > 0) { memcpy(frame.point_at[1], lights->lamp_at, 16); memcpy(frame.point_color[1], lights->lamp_color, 16); }
@@ -1008,14 +1024,16 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         if (hides != solid) SDL_BindGPUGraphicsPipeline(pass, scenery_pipeline(model, solid = hides));
         if (hdr) glare(pass, m->glare);
         frame.lantern_color[0][3] = m->burns;
+        memcpy(frame.pane, m->pane, 16); frame.window[0] = m->paned; frame.window[2] = m->upright; frame.window[1] = m->paned > 0 && !model->copy_count ? at_home(lights->evening, model->world) : 0;
         SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
         SDL_GPUTextureSamplerBinding t[2] = {{pick(b->textures[sub->material]), sampler_for(m->sampling)},
                                              {pick(b->shadows[sub->material]), sampler_for(m->shadow_sampling)}};
         SDL_BindGPUFragmentSamplers(pass, 0, t, 2);
         for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) {
             if (model->copy_count) {
-                float was_at[6][4]; memcpy(was_at, frame.lantern, sizeof was_at);
+                float was_at[6][4], was_lit = frame.window[1]; memcpy(was_at, frame.lantern, sizeof was_at);
                 memcpy(frame.world, model->copies[k], sizeof frame.world);
+                if (m->paned > 0) frame.window[1] = at_home(lights->evening, frame.world);
                 if (lights->lantern_count && !model->sky) {
                     if (k < KEPT && kept_all) { memcpy(frame.lantern, kept[k].at, sizeof frame.lantern); memcpy(frame.lantern_color, kept[k].color, sizeof frame.lantern_color); }
                     else {
@@ -1023,8 +1041,8 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
                         if (k < KEPT) { memcpy(kept[k].at, frame.lantern, sizeof frame.lantern); memcpy(kept[k].color, frame.lantern_color, sizeof frame.lantern_color); }
                     }
                     frame.lantern_color[0][3] = m->burns;
-                    if (memcmp(was_at, frame.lantern, sizeof was_at)) SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
                 }
+                if (was_lit != frame.window[1] || memcmp(was_at, frame.lantern, sizeof was_at)) SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
             }
             SDL_PushGPUVertexUniformData(c, 0, &frame, offsetof(SceneryFrame, lantern));     /* the lamps are for the dots alone */
             if (m->unlit != 1) { SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0); continue; }
@@ -1292,7 +1310,9 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
         }
         if (i == n) break;
         if (sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) while (laid < shadows) { draw_shadow(c, pass, casters[laid], lights, shadow_maps[laid], vp); laid++; }
-        if (marked_ground && sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) { lay_marks(c, pass, lights->eye_from, vp); marked_ground = 0; }
+        if (marked_ground && sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) { standing.many[0] = 0;
+            for (int k = 0; k < count && lights->soft_shadows; k++) if (models[k]->flat_shadow && !models[k]->hidden && standing.many[0] < 24) memcpy(standing.feet[(int)standing.many[0]++], models[k]->feet, 12);
+            lay_marks(c, pass, lights->eye_from, vp); marked_ground = 0; }
         (sorted[i].model->scenery ? draw_scenery : draw_fighter)(c, pass, sorted[i].model, sorted[i].model->lights ? sorted[i].model->lights : lights, vp);
     }
     draw_sprites(c, pass, 0, vp);

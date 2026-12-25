@@ -118,10 +118,11 @@ static SceneModel** scene(int* count) {
     SceneModel* parts = arena_parts(&n);
     int k = 0;
     if (alone >= 0) { SceneLights* l = stage_lights(); n = 0; l->back[0] = l->back[1] = l->back[2] = alone; }
-    if (n + STAGE_FIGHTERS > room) all = realloc(all, (room = n + 64) * sizeof *all);
+    if (n + STAGE_FIGHTERS + 1 > room) all = realloc(all, (room = n + 64) * sizeof *all);
     for (int i = 0; i < (alone >= 0 ? 1 : STAGE_FIGHTERS) && !empty; i++) if (stage_model(i)) all[k++] = stage_model(i);
     const char* skip = getenv("MKD_SKIP");      /* leaves one part out, to find which one draws what */
     for (int i = 0; i < n; i++) if (skip == 0 || atoi(skip) != i) all[k++] = &parts[i];
+    if (grass_model()) all[k++] = grass_model();
     *count = k;
     return all;
 }
