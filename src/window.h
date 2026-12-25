@@ -12,4 +12,5 @@ void window_arrow(float x, float y, float wide, float high, const unsigned char*
 void window_box(float l, float t, float r, float b, const unsigned char* colour);
 PfxFontSlot* window_font(int which);        /* the pause menu's own letters */
 void window_words(PfxFontSlot* font, const char* text, float x, float y, int middle, const unsigned char* colour);
+float window_width(PfxFontSlot* font, const char* text);
 #endif

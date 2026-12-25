@@ -172,6 +172,7 @@ void fight_buttons(int pad, unsigned int buttons);
 int flow_practice(void);            /* a practice fight, and nothing else about to come up */
 int practice_can_reset(void);
 void practice_step(unsigned int held[2]);
+int training_shown(void); void training_draw(void);     /* practice.c: the list of fatality training */
 void fight_new_screen(void);
 void fight_step(void);              /* a 60th of a second */
 void fight_report(int tick);

@@ -304,15 +304,16 @@ index 747d44eb..453d2d6b 100644
  #ifdef VERSION_SLUS_208_81
  #define KONTENT_ITEM_COUNT 0x1B5
 diff --git a/include/game/menu.h b/include/game/menu.h
-index c27a3632..38c31d69 100644
+index c27a3632..2d421d62 100644
 --- a/include/game/menu.h
 +++ b/include/game/menu.h
-@@ -17,6 +17,9 @@ struct PauseMenuPdata {
+@@ -17,6 +17,10 @@ struct PauseMenuPdata {
  };
  
  extern int target_game_mode;
 +#ifdef MKD_NATIVE
 +extern int native_single;       /* Versus against the computer, until a second player joins */
++extern int native_training;     /* fatality training: practice of the finishing moves only */
 +#endif
  
  extern int need_to_reload_systemart;
@@ -1120,7 +1121,7 @@ index 26a015c7..3f266ef7 100644
  
  #endif
 diff --git a/src/game/acb.c b/src/game/acb.c
-index e0c8d4de..4e17aa66 100644
+index e0c8d4de..0f184952 100644
 --- a/src/game/acb.c
 +++ b/src/game/acb.c
 @@ -26,7 +26,18 @@
@@ -1143,17 +1144,27 @@ index e0c8d4de..4e17aa66 100644
  static const char movelist_charmap[] = "lrRLYBAX...../.:.";
  #endif
  
-@@ -235,6 +246,51 @@ static void add_move_desc(int style_index, const char* name, const char* button_
+@@ -235,6 +246,59 @@ static void add_move_desc(int style_index, const char* name, const char* button_
      style->max_move++;
  }
  
 +#ifdef MKD_NATIVE
 +/* Ours, on the original's own STYLE_FATALITY sign: the original has no list of its finishing moves. */
 +enum { FINISHERS = 4 };
-+static void add_finishers(MovelistPdata* list) {
-+    extern int finisher_inputs(PlyrPdata* pdata, int which, int* directions, int* button, float* from, float* to);
++/* which: as finisher_inputs has them, and from: the least distance it gives */
++const char* finisher_name(PlyrPdata* pdata, int which) {
 +    extern int leg_beat_inputs(int fighter, int* directions, float* to);
 +    static const char* const names[2][5] = {{"FATALITY 1", "FATALITY 2", "HARA-KIRI", "FATALITY 3", "FATALITY 2"}, {"FATALITY AS NOOB", "FATALITY AS SMOKE", "HARA-KIRI", 0, 0}};
++    int directions[12];
++    float to;
++    if (which == 3 && pdata->runtime_data->fatality_definition == 0) return leg_beat_inputs(pdata->character_id, directions, &to) >= 0 ? "FATALITY 1" : "FATALITY";
++    return names[pdata->character_id == 27][which];
++}
++const char* finisher_distance(int which, float from) {      /* every fatality has one of three: 0 to 2, 2 to 4 or 5 to 9 */
++    return which == 2 ? "ANY DISTANCE" : which >= 3 ? "SWEEP OR CLOSER" : from < 1.0f ? "CLOSE" : from < 4.0f ? "SWEEP DISTANCE" : "FAR";
++}
++static void add_finishers(MovelistPdata* list) {
++    extern int finisher_inputs(PlyrPdata* pdata, int which, int* directions, int* button, float* from, float* to);
 +#ifdef MKD_PS2
 +    static const char attack_letters[] = "YAXB";
 +#else
@@ -1175,9 +1186,7 @@ index e0c8d4de..4e17aa66 100644
 +        }
 +        *at++ = '+'; *at++ = attack_letters[button];
 +        *at = 0;
-+        /* every fatality has one of three: 0 to 2, 2 to 4 or 5 to 9 */
-+        add_move_desc(FINISHERS, which == 3 && list->plyr->pdata->runtime_data->fatality_definition == 0 ? leg_beat_inputs(list->plyr->pdata->character_id, directions, &to) >= 0 ? "FATALITY 1" : "FATALITY" : names[list->plyr->pdata->character_id == 27][which],
-+                      which == 2 ? "ANY DISTANCE" : which >= 3 ? "SWEEP OR CLOSER" : from < 1.0f ? "CLOSE" : from < 4.0f ? "SWEEP DISTANCE" : "FAR", inputs[which], 0);
++        add_move_desc(FINISHERS, finisher_name(list->plyr->pdata, which), finisher_distance(which, from), inputs[which], 0);
 +    }
 +    if (list->styles[FINISHERS].max_move == 0) return;
 +    sign = load_named_2d_pfxobj(0x10005, 0x9012, "STYLE_FATALITY", 0, 5);
@@ -1195,7 +1204,7 @@ index e0c8d4de..4e17aa66 100644
  static void init_movelist(MovelistPdata* movelist_pdata) {
      int row_count;
      int style_slot;
-@@ -262,6 +318,16 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
+@@ -262,6 +326,16 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
      move_table = table_container->move_table;
      if (move_table != 0) {
          row_count = get_row_count_for_table_by_pointer(cmo, move_table);
@@ -1212,7 +1221,7 @@ index e0c8d4de..4e17aa66 100644
          for (row_index = 0; row_index < row_count; row_index++) {
  #ifdef VERSION_GQNE5D
              row_rewrite_src = move_table[row_index].rewrite_src;
-@@ -316,6 +382,9 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
+@@ -316,6 +390,9 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
              named_pfx->y = screen_height - 0x188;
          }
      }
@@ -2952,7 +2961,7 @@ index 5bdcea38..9095acbc 100644
      int winner;
  
 diff --git a/src/game/game.c b/src/game/game.c
-index 92b1c369..4d722693 100644
+index 92b1c369..843bf4a7 100644
 --- a/src/game/game.c
 +++ b/src/game/game.c
 @@ -1,3 +1,5 @@
@@ -2974,7 +2983,7 @@ index 92b1c369..4d722693 100644
  
  char* mk6_version_string = MK6_VERSION_STRING;
  int b_game_timer_off = 1;
-@@ -58,10 +66,10 @@ int b_game_timer_off = 1;
+@@ -58,11 +66,15 @@ int b_game_timer_off = 1;
  static int continue_timer;
  MkHdrLatch df_press_start_item;
  MkHdrLatch df_press_start_proc_item;
@@ -2987,9 +2996,14 @@ index 92b1c369..4d722693 100644
 +OUTLIVES int winner;
 +OUTLIVES int force_bgnd_num;
  int f_fatality_finished;
++#ifdef MKD_NATIVE
++extern int native_training;     /* menu.c */
++void training_again(void);
++#endif
  int f_fatality_available;
  int f_fatality_was_done;
-@@ -71,7 +79,7 @@ static int game_time_tick;
+ StringObjLatch game_timer_item;
+@@ -71,7 +83,7 @@ static int game_time_tick;
  static int last_timer_sec;
  int round_winner;
  s32 display_off;
@@ -2998,7 +3012,7 @@ index 92b1c369..4d722693 100644
  
  static char timer_string[10];
  
-@@ -152,6 +160,9 @@ struct EndingTiming plyr_ending_timings[] = {
+@@ -152,6 +164,9 @@ struct EndingTiming plyr_ending_timings[] = {
      {14, 650.0f, 690.0f, 390.0f, 120.0f, 60.0f, 120.0f, 5.0f, 70.0f},
      {3, 700.0f, 860.0f, 330.0f, 150.0f, 60.0f, 120.0f, 5.0f, 40.0f},
      {15, 530.0f, 560.0f, 550.0f, 120.0f, 60.0f, 120.0f, 5.0f, 70.0f},
@@ -3008,7 +3022,7 @@ index 92b1c369..4d722693 100644
      {-1, 1500.0f, 1500.0f, 1500.0f, 120.0f, 60.0f, 120.0f, 5.0f, 140.0f},
  };
  
-@@ -575,7 +586,11 @@ float do_join_in(void) {
+@@ -575,7 +590,11 @@ float do_join_in(void) {
      g_game_info.plyr1.player_state = 1;
      overlay = load_2d_pfxobj(0, 0x2020, 0x10017, 0, 0x1E);
      if (overlay != 0) {
@@ -3020,7 +3034,7 @@ index 92b1c369..4d722693 100644
          overlay->y = 0xBE;
          overlay->flag_bits.scaled = 1;
          overlay->scale_x = 22.0f;
-@@ -622,6 +637,11 @@ float do_join_in(void) {
+@@ -622,6 +641,11 @@ float do_join_in(void) {
  }
  
  int ok_to_join_in(void) {
@@ -3032,7 +3046,7 @@ index 92b1c369..4d722693 100644
      if (mode_of_play == 4) {
          return 0;
      }
-@@ -854,6 +874,12 @@ static void update_single_player_game_stats(void) {
+@@ -854,6 +878,12 @@ static void update_single_player_game_stats(void) {
      }
  }
  
@@ -3045,7 +3059,7 @@ index 92b1c369..4d722693 100644
  static int count_active_players(void) {
      int count = 0;
  
-@@ -966,16 +992,21 @@ void do_win_effect(void) {
+@@ -966,16 +996,21 @@ void do_win_effect(void) {
          sprintf(message, format);
      } else {
          if (mode_of_play == 8 && round_winner == 0) {
@@ -3070,7 +3084,7 @@ index 92b1c369..4d722693 100644
          }
      }
  
-@@ -1249,6 +1280,9 @@ void reset_fight(int death_trap) {
+@@ -1249,6 +1284,9 @@ void reset_fight(int death_trap) {
  
          g_game_info.plyr0.mirror_a->flags.bit0A_6 = 0;
          g_game_info.plyr1.mirror_a->flags.bit0A_6 = 1;
@@ -3080,7 +3094,43 @@ index 92b1c369..4d722693 100644
          if (mode_of_play == 8) {
              xfer_proc(
                  g_game_info.plyr0.idle_proc,
-@@ -1766,7 +1800,7 @@ int update_game_timer(void) {
+@@ -1361,6 +1399,12 @@ int round_over(void) {
+         case 4:
+         case 8:
+             round_winner_info->field_44 = 0;
++#ifdef MKD_NATIVE
++            if (native_training) {      /* one round, and it is always over but for the finishing move */
++                winner = round_winner;
++                g_game_info.flag_bits.fatality_window = 1;
++            }
++#endif
+             break;
+         default:
+             round_winner_info->field_40++;
+@@ -1411,6 +1455,22 @@ int round_over(void) {
+     }
+ 
+     turn_controllers_off();
++#ifdef MKD_NATIVE
++    if (native_training) {
++        if (f_fatality_was_done != 0) {
++            do_win_effect();
++        } else {
++            _mkproc_sleep_ticks = 60.0f;
++            aproc->vtbl->sleep();
++        }
++        fade_to_black(8, 1);
++        training_again();       /* src/practice.c puts everything back between two ticks */
++        for (;;) {
++            _mkproc_sleep_ticks = 1.0f;
++            aproc->vtbl->sleep();
++        }
++    }
++#endif
+     switch (mode_of_play) {
+     case 4:
+     case 8:
+@@ -1766,7 +1826,7 @@ int update_game_timer(void) {
          }
  
          timer = string_center_xy(
@@ -3089,7 +3139,7 @@ index 92b1c369..4d722693 100644
          if (timer != 0) {
              game_timer_item.object = timer;
              game_timer_item.instance = timer->instance;
-@@ -1838,6 +1872,28 @@ static struct LoadingScreenEntry* get_loading_table(void) {
+@@ -1838,6 +1898,28 @@ static struct LoadingScreenEntry* get_loading_table(void) {
      }
  }
  
@@ -3118,7 +3168,7 @@ index 92b1c369..4d722693 100644
  static float p_load_screen(void) {
      ScreenObj* last_image;
      struct LoadScreenPdata* pdata;
-@@ -1847,6 +1903,30 @@ static float p_load_screen(void) {
+@@ -1847,6 +1929,30 @@ static float p_load_screen(void) {
      pdata = (struct LoadScreenPdata*)apdata;
      meter = MK_LIVE(pdata->meter, pdata->meter_instance);
  
@@ -3149,7 +3199,7 @@ index 92b1c369..4d722693 100644
      if (meter == 0) {
          ScreenObj* image;
          ScreenObj* line;
-@@ -1868,7 +1948,11 @@ static float p_load_screen(void) {
+@@ -1868,7 +1974,11 @@ static float p_load_screen(void) {
              image->x = -50;
              image->y = -50;
              image->flag_bits.scaled = 1;
@@ -3161,7 +3211,7 @@ index 92b1c369..4d722693 100644
              image->scale_y = 40.0f;
          }
  
-@@ -1891,6 +1975,9 @@ static float p_load_screen(void) {
+@@ -1891,6 +2001,9 @@ static float p_load_screen(void) {
              pdata->section_slot, 0x2058,
              pdata->table[pdata->image_index].left_image, 0,
              x, 0x70, 0x34);
@@ -3171,7 +3221,7 @@ index 92b1c369..4d722693 100644
          if (last_image != 0) {
              mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
              if ((int)pdata->table[pdata->image_index].right_image != -1) {
-@@ -1898,6 +1985,9 @@ static float p_load_screen(void) {
+@@ -1898,6 +2011,9 @@ static float p_load_screen(void) {
                      pdata->section_slot, 0x2058,
                      pdata->table[pdata->image_index].right_image, 0,
                      x + 0x200, 0x70, 0x34);
@@ -3181,7 +3231,7 @@ index 92b1c369..4d722693 100644
                  if (last_image != 0) {
                      mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
                  }
-@@ -1908,7 +1998,7 @@ static float p_load_screen(void) {
+@@ -1908,7 +2024,7 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3190,7 +3240,7 @@ index 92b1c369..4d722693 100644
                  line->scale_y = 1.0f;
                  line->x = 0;
                  line->y = last_image->y - 3;
-@@ -1919,10 +2009,10 @@ static float p_load_screen(void) {
+@@ -1919,10 +2035,10 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3203,7 +3253,7 @@ index 92b1c369..4d722693 100644
              }
          }
  
-@@ -1943,7 +2033,11 @@ static float p_load_screen(void) {
+@@ -1943,7 +2059,11 @@ static float p_load_screen(void) {
      } else {
          if (g_game_info.flag_bits.load_complete) {
              meter->scale_x = 91.0f;
@@ -3215,7 +3265,7 @@ index 92b1c369..4d722693 100644
              aproc->vtbl->sleep();
              delete_screen_obj_oid(0x2058);
              unload_section_slot(pdata->section_slot);
-@@ -1951,7 +2045,11 @@ static float p_load_screen(void) {
+@@ -1951,7 +2071,11 @@ static float p_load_screen(void) {
              return -1.0f;
          }
  
@@ -3227,7 +3277,7 @@ index 92b1c369..4d722693 100644
  
          if (progress > 1.0f) {
              progress = 1.0f;
-@@ -1962,6 +2060,9 @@ static float p_load_screen(void) {
+@@ -1962,6 +2086,9 @@ static float p_load_screen(void) {
      return 1.0f;
  }
  
@@ -3237,7 +3287,7 @@ index 92b1c369..4d722693 100644
  int is_load_meter_active(void) {
      return g_game_info.flag_bits.high_res_path;
  }
-@@ -1998,6 +2099,11 @@ static int get_loading_image_offset(void) {
+@@ -1998,6 +2125,11 @@ static int get_loading_image_offset(void) {
          break;
      }
  
@@ -3249,7 +3299,7 @@ index 92b1c369..4d722693 100644
      if (table[*image_index].left_image == 0xFFFFFFFFu) {
          *image_index = 0;
      }
-@@ -2019,6 +2125,9 @@ void display_load_meter(int section_slot) {
+@@ -2019,6 +2151,9 @@ void display_load_meter(int section_slot) {
          return;
      }
  
@@ -3259,7 +3309,7 @@ index 92b1c369..4d722693 100644
      pdata->meter = 0;
      pdata->meter_instance = 0;
      pdata->image_index = get_loading_image_offset();
-@@ -2101,9 +2210,17 @@ int ck_fatality_available(void) {
+@@ -2101,9 +2236,17 @@ int ck_fatality_available(void) {
          if (fatality->primary_script == 0) {
              return 0;
          }
@@ -3277,7 +3327,7 @@ index 92b1c369..4d722693 100644
      if (mode_of_play == 8) {
          return 0;
      }
-@@ -2145,7 +2262,7 @@ static float p_say_finish_him(void) {
+@@ -2145,7 +2288,7 @@ static float p_say_finish_him(void) {
              first->x = -((float)combined_width * first->scale_x -
                           (float)(screen_width / 2));
              first->y = -((float)(first->pfx2d->tex_h / 2) *
@@ -3286,7 +3336,17 @@ index 92b1c369..4d722693 100644
              second->scale_x = scale;
              second->scale_y = scale;
              second->x = (float)first->pfx2d->tex_w * first->scale_x +
-@@ -2285,6 +2402,12 @@ static void ck_do_fatality(void) {
+@@ -2236,6 +2379,9 @@ static void ck_do_fatality(void) {
+                 break;
+             }
+             _mkproc_sleep_ticks = 1.0f;
++#ifdef MKD_NATIVE
++            if (!native_training)       /* there he waits as long as it takes */
++#endif
+             timeout--;
+             aproc->vtbl->sleep();
+         }
+@@ -2285,6 +2431,12 @@ static void ck_do_fatality(void) {
          }
          ending_ticks = plyr_ending_timings[timeout].defeated;
          break;
@@ -3299,7 +3359,7 @@ index 92b1c369..4d722693 100644
      default:
          ending_ticks = 0.0f;
          break;
-@@ -2484,6 +2607,9 @@ float p_game_loop(void) {
+@@ -2484,6 +2636,9 @@ float p_game_loop(void) {
  
      if (round_over() != 0) {
          game_loop_count++;
@@ -3309,7 +3369,7 @@ index 92b1c369..4d722693 100644
          game_save_loop_count++;
          force_bgnd_num = -1;
  
-@@ -2517,12 +2643,18 @@ float p_game_loop(void) {
+@@ -2517,12 +2672,18 @@ float p_game_loop(void) {
              break;
          }
  
@@ -3329,7 +3389,7 @@ index 92b1c369..4d722693 100644
                      fade_to_black(12, 1);
                      save_both_profiles(2);
                      game_save_loop_count = 0;
-@@ -2553,7 +2685,7 @@ float p_game_loop(void) {
+@@ -2553,7 +2714,7 @@ float p_game_loop(void) {
              }
              gamelogic_jump(0, p_attract_mode);
          }
@@ -3338,7 +3398,7 @@ index 92b1c369..4d722693 100644
              fade_to_black(12, 1);
              save_both_profiles(2);
              game_save_loop_count = 0;
-@@ -2619,27 +2751,36 @@ float p_gamelogic(void) {
+@@ -2619,27 +2780,36 @@ float p_gamelogic(void) {
      }
  
      g_game_info.pselect.round_number = 1;
@@ -3378,7 +3438,7 @@ index 92b1c369..4d722693 100644
      _mkproc_sleep_ticks = 6.0f;
      g_game_info.flag_bits.load_complete = 1;
      aproc->vtbl->sleep();
-@@ -2648,6 +2789,12 @@ float p_gamelogic(void) {
+@@ -2648,6 +2818,12 @@ float p_gamelogic(void) {
      aproc->vtbl->sleep();
      end_first_pass_render();
      turn_camera_off();
@@ -7430,7 +7490,7 @@ index dcf701a0..c8b08579 100644
 +OUTLIVES StorageDevice storage_status[STORAGE_MAX_DEVICES];
 +OUTLIVES ProfileUnlockSummary gp_data;
 diff --git a/src/game/menu.c b/src/game/menu.c
-index c3c33b3b..a13f0575 100644
+index c3c33b3b..6c57dcdc 100644
 --- a/src/game/menu.c
 +++ b/src/game/menu.c
 @@ -1,3 +1,4 @@
@@ -7580,30 +7640,32 @@ index c3c33b3b..a13f0575 100644
      pick_random_modesel_portrait();
  
      start_controller_watcher();
-@@ -1041,6 +1098,10 @@ static void load_main_menu(void) {
+@@ -1041,6 +1098,11 @@ static void load_main_menu(void) {
      load_screen("common/main_menu/m_mode_select", 0x90046, 0, 0);
  }
  
 +#ifdef MKD_NATIVE
++OUTLIVES int native_training;   /* practice of the finishing moves only (src/practice.c) */
 +OUTLIVES int native_single;     /* Versus with one player: the other fighter is the player's choice too, and the computer's to play */
 +#endif
 +
  float p_main_menu(void) {
      unsigned int switchTime;
      int konquestPort;
-@@ -1071,6 +1132,11 @@ float p_main_menu(void) {
+@@ -1071,6 +1133,12 @@ float p_main_menu(void) {
      }
  
      check_for_2_profile_in_main();
 +#ifdef MKD_NATIVE
 +    native_single = 0;
++    native_training = 0;
 +    saves_at_menu();
 +    profiles_at_menu();
 +#endif
  
      set_mode_of_play(0xD);
      push_game_state(9);
-@@ -1087,6 +1153,9 @@ float p_main_menu(void) {
+@@ -1087,6 +1155,9 @@ float p_main_menu(void) {
      init_plyr_info_struct(p2);
      init_bet_info_struct();
  
@@ -7613,7 +7675,7 @@ index c3c33b3b..a13f0575 100644
      setup_sound_banks(1);
      wait_for_sound_banks_to_load();
      unload_section_slot(0x90046);
-@@ -1098,8 +1167,14 @@ float p_main_menu(void) {
+@@ -1098,8 +1169,14 @@ float p_main_menu(void) {
  
      enable_main_menu_timeout();
      target_game_mode = MENU_TARGET_IDLE;
@@ -7628,7 +7690,7 @@ index c3c33b3b..a13f0575 100644
          mode = target_game_mode;
          if (mode != MENU_TARGET_IDLE) {
              pop_game_state();
-@@ -1127,7 +1202,12 @@ float p_main_menu(void) {
+@@ -1127,10 +1204,19 @@ float p_main_menu(void) {
                  gamelogic_jump(1, p_pselect);
                  break;
              case 7:
@@ -7641,7 +7703,14 @@ index c3c33b3b..a13f0575 100644
                  loaded_profile_to_active_player();
                  gamelogic_jump(1, p_pselect);
                  break;
-@@ -1178,6 +1258,28 @@ float p_main_menu(void) {
++#ifdef MKD_NATIVE
++            case 31:        /* FATALITY TRAINING, below PRACTICE (src/screens.cpp) */
++                native_training = 1;
++#endif
+             case 11:
+                 set_mode_of_play(4);
+                 loaded_profile_to_active_player();
+@@ -1178,6 +1264,28 @@ float p_main_menu(void) {
              case 5:
                  gamelogic_jump(6, p_main_menu);
                  break;
@@ -12819,7 +12888,7 @@ index 8bee04c9..ab97a521 100644
      int index;
  
 diff --git a/src/mw/mwScreenEngineGlue.cpp b/src/mw/mwScreenEngineGlue.cpp
-index 6cdebcdd..ab97002e 100644
+index 6cdebcdd..3ad64802 100644
 --- a/src/mw/mwScreenEngineGlue.cpp
 +++ b/src/mw/mwScreenEngineGlue.cpp
 @@ -1,3 +1,4 @@
@@ -12993,7 +13062,7 @@ index 6cdebcdd..ab97002e 100644
          reset_video_defaults();
          break;
      case 0x1f63:
-@@ -1703,14 +1753,70 @@ void mkScreenEngineClient::HandleAction(ScreenMgr* mgr, const ScreenAction* acti
+@@ -1703,14 +1753,72 @@ void mkScreenEngineClient::HandleAction(ScreenMgr* mgr, const ScreenAction* acti
      }
  }
  
@@ -13021,15 +13090,16 @@ index 6cdebcdd..ab97002e 100644
 +/* The main menu stays, and the bar says what is missing: a gamepad for a fight, Chess or Konquest, or the original's
 +   own profile for Konquest. The menu's line for Konquest always comes here (src/screens.cpp). */
 +extern "C" int native_menu_refuses(int mode) {
-+    int pad = (mode == 6 || mode == 7 || mode == 11 || mode == 8 || mode == 2) && !gamepad_here();
++    int pad = (mode == 6 || mode == 7 || mode == 11 || mode == 31 || mode == 8 || mode == 2) && !gamepad_here();
 +    int full = mode == 18 && count_all_profiles() >= STORAGE_MAX_SLOTS;
-+    if (!pad && !full && (mode != 2 || profile_code_state[0] == 7)) {
++    int bloodless = mode == 31 && get_blood_level() == 0;       /* without blood there are no fatalities */
++    if (!pad && !full && !bloodless && (mode != 2 || profile_code_state[0] == 7)) {
 +        return 0;
 +    }
 +    if (menu_mode_var >= 0x65 && menu_mode_var <= 0x68) {
 +        menu_mode_var = 1;      /* the list behind KOMBAT has already noted which of its lines was taken */
 +    }
-+    native_required_says(pad ? "GAMEPAD REQUIRED" : full ? "NO ROOM: DELETE ONE" : 0);
++    native_required_says(pad ? "GAMEPAD REQUIRED" : full ? "NO ROOM: DELETE ONE" : bloodless ? "BLOOD IS TURNED OFF" : 0);
 +    broadcast_screen_studio_event(0x927cf, 0);
 +    return 1;
 +}
@@ -13060,11 +13130,12 @@ index 6cdebcdd..ab97002e 100644
 +    case 27:        /* TEST YOUR MIGHT */
 +    case 28:        /* TEST YOUR SIGHT */
 +    case 29:        /* MINIGAMES */
++    case 31:        /* FATALITY TRAINING */
 +#endif
          if (menu_player_arg == 0) {
              set_player_state(&g_game_info.players[0], 1);
              set_player_state(&g_game_info.players[1], 0);
-@@ -1719,10 +1825,12 @@ void set_target_game_mode(int menu_player_arg, int mode) {
+@@ -1719,10 +1827,12 @@ void set_target_game_mode(int menu_player_arg, int mode) {
              set_player_state(&g_game_info.players[0], 0);
          }
          break;
@@ -13077,7 +13148,7 @@ index 6cdebcdd..ab97002e 100644
      case 10:
      case 12:
      case 13:
-@@ -1756,15 +1864,32 @@ mkScreenEngineResourceLibrary::~mkScreenEngineResourceLibrary() {
+@@ -1756,15 +1866,32 @@ mkScreenEngineResourceLibrary::~mkScreenEngineResourceLibrary() {
      hashtable_destroy(&this->strings);
  }
  
@@ -13110,7 +13181,7 @@ index 6cdebcdd..ab97002e 100644
      return result;
  }
  
-@@ -2281,6 +2406,28 @@ void ScreenPoly::GetPosition(int index, _MKV3D* pos) {
+@@ -2281,6 +2408,28 @@ void ScreenPoly::GetPosition(int index, _MKV3D* pos) {
      pos->z = 0.0f;
  }
  
@@ -13139,7 +13210,7 @@ index 6cdebcdd..ab97002e 100644
  void ScreenPoly::Render(ScreenRenderInfo* info) {
      Pfx2dVert* dst;
      mkScreenEngineMatrixStack* stack;
-@@ -2346,21 +2493,32 @@ void ScreenPoly::Render(ScreenRenderInfo* info) {
+@@ -2346,21 +2495,32 @@ void ScreenPoly::Render(ScreenRenderInfo* info) {
              dst->x = world.x;
          }
          dst->y = 480.0f - world.y;
@@ -13176,7 +13247,7 @@ index 6cdebcdd..ab97002e 100644
      pfx2d_render(pfx);
  }
  
-@@ -2520,6 +2678,9 @@ void ScreenModel::Dispose() {
+@@ -2520,6 +2680,9 @@ void ScreenModel::Dispose() {
      }
  }
  
@@ -13186,7 +13257,7 @@ index 6cdebcdd..ab97002e 100644
  void ScreenModel::Render(ScreenRenderInfo* info) {
      MkObj* mkobj;
  
-@@ -2536,6 +2697,10 @@ void ScreenModel::Render(ScreenRenderInfo* info) {
+@@ -2536,6 +2699,10 @@ void ScreenModel::Render(ScreenRenderInfo* info) {
  
      if (mkobj != 0) {
          mkobj->flags.hidden = 0;
@@ -13197,7 +13268,7 @@ index 6cdebcdd..ab97002e 100644
          render_mkobj(mkobj);
          render_transl_atomics();
          mkobj->flags.hidden = 1;
-@@ -4880,7 +5045,7 @@ int mkGameVariables::GetInt(int id) {
+@@ -4880,7 +5047,7 @@ int mkGameVariables::GetInt(int id) {
      if (id >= 0x1fbd && id <= 0x1fc3) {
          return controller_get_texture_index_for_button(1, id - 0x1fbd);
      }
@@ -13206,7 +13277,7 @@ index 6cdebcdd..ab97002e 100644
          return get_game_option(id);
      }
  
-@@ -4919,6 +5084,11 @@ int mkGameVariables::GetInt(int id) {
+@@ -4919,6 +5086,11 @@ int mkGameVariables::GetInt(int id) {
      case 0x238e:
          return menu_mode_sub_var;
      case 0x1fa4:
@@ -13218,7 +13289,7 @@ index 6cdebcdd..ab97002e 100644
          return mode_of_play;
      case 0x238c:
          return randu0(get_num_modeselect_portraits());
-@@ -4984,9 +5154,13 @@ int mkGameVariables::GetInt(int id) {
+@@ -4984,9 +5156,13 @@ int mkGameVariables::GetInt(int id) {
      case 0x3714:
          return get_contrast_value();
      case 0x3717:
@@ -13235,7 +13306,7 @@ index 6cdebcdd..ab97002e 100644
      case 0x371a:
          return get_brightness_value();
      case 0x3718:
-@@ -5020,7 +5194,7 @@ int mkGameVariables::GetInt(int id) {
+@@ -5020,7 +5196,7 @@ int mkGameVariables::GetInt(int id) {
  }
  
  void mkGameVariables::SetInt(int id, int value) {
@@ -13244,7 +13315,7 @@ index 6cdebcdd..ab97002e 100644
          set_game_option(id, value);
          return;
      }
-@@ -5117,6 +5291,36 @@ void mkGameVariables::SetInt(int id, int value) {
+@@ -5117,6 +5293,36 @@ void mkGameVariables::SetInt(int id, int value) {
      case 0x1ffa:
          controller_setup_p2_state(value);
          break;
@@ -13281,7 +13352,7 @@ index 6cdebcdd..ab97002e 100644
      case 0x3715:
          adjust_brightness(value);
          break;
-@@ -5176,7 +5380,7 @@ void set_popup_options_text(const char* text) {
+@@ -5176,7 +5382,7 @@ void set_popup_options_text(const char* text) {
  }
  
  char* mkGameVariables::GetString(int id) {
@@ -13290,7 +13361,7 @@ index 6cdebcdd..ab97002e 100644
      temp_string_buf[0] = 0;
  
      switch (id) {
-@@ -5312,6 +5516,10 @@ char* mkGameVariables::GetString(int id) {
+@@ -5312,6 +5518,10 @@ char* mkGameVariables::GetString(int id) {
          return get_current_soundtrack_description();
      case 0x1feb:
          return get_current_soundtrack_title();
@@ -13301,7 +13372,7 @@ index 6cdebcdd..ab97002e 100644
      case 0x47:
          break;
      case 0x1f96:
-@@ -5406,6 +5614,26 @@ int mkGameVariables::GetStringCollection(int id, char*** out) {
+@@ -5406,6 +5616,26 @@ int mkGameVariables::GetStringCollection(int id, char*** out) {
              strings[i] = get_string_by_id((i + 0xb) | 0x10000);
          }
          return 2;
@@ -13328,7 +13399,7 @@ index 6cdebcdd..ab97002e 100644
      case 0x37dc:
          strings = (char**)ScreenUtil::Malloc(2 * sizeof(char*), 0, "Game Options: Wide screen adjust");
          *out = strings;
-@@ -5506,13 +5734,13 @@ int mkGameVariables::GetStringMatrixCollection(int id, char*** out, int& rows) {
+@@ -5506,13 +5736,13 @@ int mkGameVariables::GetStringMatrixCollection(int id, char*** out, int& rows) {
          get_left_mcard_text_matrix(profile_test_matrix_a);
          *out = profile_test_matrix_a;
          rows = 1;
@@ -13344,7 +13415,7 @@ index 6cdebcdd..ab97002e 100644
          break;
      case 0x300c:
          get_storage_device_name_list(create_profile_storage_location_name_list);
-@@ -5669,7 +5897,7 @@ int mkGameVariables::GetTextureCollection(int id, GMTextureInfo_t* out,
+@@ -5669,7 +5899,7 @@ int mkGameVariables::GetTextureCollection(int id, GMTextureInfo_t* out,
          get_modeselect_portrait_list(pair);
          break;
      case 0x1fe2:
@@ -13353,7 +13424,7 @@ index 6cdebcdd..ab97002e 100644
          out->data = AllocateTextureCache(count);
          out->data->count = count;
          pair.colors = out->data->colors;
-@@ -5678,7 +5906,7 @@ int mkGameVariables::GetTextureCollection(int id, GMTextureInfo_t* out,
+@@ -5678,7 +5908,7 @@ int mkGameVariables::GetTextureCollection(int id, GMTextureInfo_t* out,
          columnsOut = 1;
          break;
      case 0x1fe3:
@@ -13362,7 +13433,7 @@ index 6cdebcdd..ab97002e 100644
          out->data = AllocateTextureCache(count);
          out->data->count = count;
          pair.colors = out->data->colors;
-@@ -5812,7 +6040,11 @@ static float p_screen_engine_tick(void) {
+@@ -5812,7 +6042,11 @@ static float p_screen_engine_tick(void) {
      dt = kMsPerSec / rr;
  
      if (screen_manager.m_activeCount < 0) {
@@ -13374,7 +13445,7 @@ index 6cdebcdd..ab97002e 100644
          screen_manager.Dispose(1);
          fxbanks_unload_by_owner(8);
          return kSleepNegOne;
-@@ -5955,6 +6187,9 @@ void* get_screen_pdata(void) {
+@@ -5955,6 +6189,9 @@ void* get_screen_pdata(void) {
      return MK_LIVE(screen_engine_client.share_pdata, screen_engine_client.share_instance);
  }
  
@@ -13384,7 +13455,7 @@ index 6cdebcdd..ab97002e 100644
  void screen_engine_render(void) {
      int saved_x;
      int saved_y;
-@@ -5967,6 +6202,12 @@ void screen_engine_render(void) {
+@@ -5967,6 +6204,12 @@ void screen_engine_render(void) {
      get_pfxsystem_widescreen_offset(&saved_x, &saved_y);
      pfxsystem_widescreen_offset(0, 0);
      current_render_state = 0;
@@ -13397,7 +13468,7 @@ index 6cdebcdd..ab97002e 100644
      screen_manager.Render();
  
      state = current_render_state;
-@@ -5980,6 +6221,9 @@ void screen_engine_render(void) {
+@@ -5980,6 +6223,9 @@ void screen_engine_render(void) {
  
      current_render_state = 0;
      pfxsystem_widescreen_offset(saved_x, saved_y);
@@ -13407,7 +13478,7 @@ index 6cdebcdd..ab97002e 100644
  }
  
  void screen_engine_cleanup(void) {
-@@ -6170,7 +6414,13 @@ void check_edge_event(int port, int switches, int player, int switchIndex, int e
+@@ -6170,7 +6416,13 @@ void check_edge_event(int port, int switches, int player, int switchIndex, int e
      }
  }
  
@@ -13421,7 +13492,7 @@ index 6cdebcdd..ab97002e 100644
      check_edge_event(port, switches, plyr_idx + 1, 0,
                       SE_EVT_L2, 0, 0);
      check_edge_event(port, switches, plyr_idx + 1, 1,
-@@ -6208,6 +6458,10 @@ void screen_engine_fire_switches(int port, unsigned int switches, int plyr_idx)
+@@ -6208,6 +6460,10 @@ void screen_engine_fire_switches(int port, unsigned int switches, int plyr_idx)
      check_stick_edge_event(port, plyr_idx + 1, 19, SE_EVT_CSTICK_LEFT);
  }
  
@@ -13432,7 +13503,7 @@ index 6cdebcdd..ab97002e 100644
  static float p_handle_screen_engine_controller(void) {
      ScreenCtrlPdata* ctrl;
      PlyrInfo* player;
-@@ -6235,6 +6489,9 @@ static float p_handle_screen_engine_controller(void) {
+@@ -6235,6 +6491,9 @@ static float p_handle_screen_engine_controller(void) {
              plyr_idx = player->plyr_num;
          }
          edge = g_game_info.pads[port].edge;

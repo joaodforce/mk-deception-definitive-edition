@@ -118,6 +118,7 @@ int touch_layout(void) {
 int weapon_near(void) {
     extern int native_weapon_near(PlyrInfo* player);
     PlyrInfo* p = &g_game_info.players[online_on() ? online_me() : 0];
+    if (training_shown()) return 1;      /* that button shows the move there */
     return p->player_state == 2 && native_weapon_near(p);
 }
 int fight_person(void) { return g_game_info.plyr0.player_state == 2 ? 0 : g_game_info.plyr1.player_state == 2 ? 1 : -1; }

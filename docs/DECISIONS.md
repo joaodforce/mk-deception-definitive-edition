@@ -811,6 +811,14 @@ Moves and their timing are the original's. A fatality has to be entered within 5
   fight was on. The state is remembered when the fighters can first move, and given up on the next screen. Only what changed is sent to the
   graphics chip again, and the music goes on. It takes 4 to 14 ms. The options stay as they were set, and so does time played. It does nothing in the pause menu, or
   if the player has given the button another meaning in fights. A phone's touch buttons do not have it.
+- **Fatality Training** (KOMBAT, below Practice) is practice in which the opponent is dizzy from the start and stays so. A finishing move can be tried again and again without a fight first. `src/practice.c`:
+  - The list below the life bar shows one move at a time: its buttons for the side the player stands on, and the distance, in gold once the fighters stand like that.
+  - The throw button goes to the next move. For the hara-kiri it is the player's own fighter who has lost, so the state goes back to the start of the match and the other one becomes dizzy.
+  - The inventory button lets the game do the move itself, after a step to the middle of the working distance. This starts the same function as the buttons do, so what is seen is the real move.
+  - After a move, or a hit that ends the match, all goes back to the dizzy opponent by itself. Select does so at once. This is the same snapshot as above, with a second one for this moment (`SNAPSHOT_FINISH`).
+  - The style button keeps its meaning: it turns to the fatality stance, in which the buttons do not strike.
+  - Without blood there are no fatalities, so with Blood Level at None the menu says that blood is turned off.
+  - Its mode number in the menu is 31. For tests, `--mode fatality` goes there through character select, and `--fatality` with `--fight` starts at once, but without the list's words, whose font comes with the menus.
 - **Another window in front.** Controllers go on playing (SDL's `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`), so that a player can take notes beside the game. The keyboard and the mouse do not, also when the mouse passes over the game's window. Nothing pauses or goes silent. A window that is covered or minimized gets no pictures, and the game keeps its speed without them.
 - **The choices belong to the device**, in `profiles.mkd.controls`, and are not shared through iCloud: another device has other controllers.
 - **Everybody is player one** until somebody joins from another device. Two players on one keyboard are not supported: they would be cramped, and many keyboards miss keys when several are held.

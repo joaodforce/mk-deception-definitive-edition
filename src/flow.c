@@ -127,7 +127,7 @@ static int fills_screen(MainProcEntryFn entry) {
 }
 
 static void begin(MainProcEntryFn entry) {
-    snapshot_drop(SNAPSHOT_PRACTICE);
+    snapshot_drop(SNAPSHOT_PRACTICE); snapshot_drop(SNAPSHOT_FINISH);
     fight_new_screen();
     puzzle = entry == p_puzzle_fighter; running = entry;
     in_3d = entry == p_gamelogic || entry == p_ladder_select || entry == p_mk_chess || entry == p_mk_chess_continue || entry == p_krypt_mode || entry == p_konquest_mode || entry == p_might_mode || entry == p_sight_mode || puzzle;
@@ -210,7 +210,7 @@ void flow_online(int mode, const OnlineRules* r, unsigned int seed, const unsign
     for (int i = 0; i <= 10; i++) { mark_as_unlocked(&p1_profile, 4, i); mark_as_unlocked(&p2_profile, 4, i); }      /* Shujinko's moves */
     give_keys(p1_temp_switch_map, keys[0]); give_keys(p2_temp_switch_map, keys[1]); p1_use_temp_switch_map = p2_use_temp_switch_map = 1;
     mode_of_play = mode == ONLINE_PUZZLE ? 6 : mode == ONLINE_CHESS ? 9 : 1;
-    native_single = 0;
+    native_single = native_training = 0;
     for (int i = 0; i < 2; i++) { bind_player_to_port(&g_game_info.players[i], i); g_game_info.players[i].player_state = 1; }
     g_game_info.assigned_player_count = 2;
     one_player_ladder_init();

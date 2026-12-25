@@ -171,7 +171,7 @@ In Konquest, you walk with the left stick or the movement keys, and turn the cam
 | Map | Left Ctrl | R1 |
 | Inventory | U | Triangle |
 
-Fatalities work as in the original: when the opponent is dizzy, enter the whole sequence within 0.83 seconds, from the right distance. Every fighter's fatalities and hara-kiri are on the last page of the move list in the pause menu; from the first page, press left.
+Fatalities work as in the original: when the opponent is dizzy, enter the whole sequence within 0.83 seconds, from the right distance. Every fighter's fatalities and hara-kiri are on the last page of the move list in the pause menu; from the first page, press left. To try them without a fight first, choose Fatality Training under Kombat: the opponent stays dizzy, and the inventory button shows the move.
 
 ## More
 

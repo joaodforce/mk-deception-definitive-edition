@@ -1198,10 +1198,10 @@ class OptionsMenu : LineCopy {
         }
     }
     /* What happens while Game Options is chosen, and one action for when it is not; `actions` leaves the first two places for the questions. */
-    static void add_event(SEObject_t* o, unsigned int id, SEAction_t* actions, int count, const SEAction_t* otherwise = 0) {
+    static void add_event(SEObject_t* o, unsigned int id, SEAction_t* actions, int count, const SEAction_t* otherwise = 0, int chosen = GAME_OPTIONS) {
         int all = count + (otherwise != 0);
         SEEvent_t* e = (SEEvent_t*)game_alloc(sizeof *e + all * sizeof(SEAction_t));
-        set(&actions[0], IF_NUMBER, 3, V(VARIABLE, LINE_CHOSEN), V(WHOLE, 0), V(WHOLE, GAME_OPTIONS));
+        set(&actions[0], IF_NUMBER, 3, V(VARIABLE, LINE_CHOSEN), V(WHOLE, 0), V(WHOLE, (size_t)chosen));
         set(&actions[1], ELSE_, 0);
         if (otherwise) actions[count] = *otherwise;
         for (int i = 1; i < all; i++) actions[i].startOfSubAction = all;
@@ -1215,16 +1215,40 @@ class OptionsMenu : LineCopy {
         o->events = more;
     }
 
+    static SEText_t* help_of(SEObject_t* line) {
+        for (int i = 0; line->events && i < line->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)line->events->events[i])
+            for (unsigned int k = 0; k < e->actionCount; k++) if (e->id == LIGHT_UP && e->actions[k].actionType == SET_TEXT) return (SEText_t*)e->actions[k].attrs->attributes[0]->value;
+        return 0;
+    }
+
 public:
+    /* FATALITY TRAINING, below PRACTICE in the same list, which hides that line behind KOMBAT (src/practice.c) */
+    static void training(SEScreen_t* s) {
+        enum { KOMBAT = 1, FOURTH = 3, KOMBAT_FOURTH = 0x68, MODE_TRAINING = 31 };
+        static SEAction_t to_do[8];
+        SEObject_t *all = list(s->objects), *line[LINES] = {0};
+        SEText_t *t[3], *help;
+        if (all == 0 || lines_of(all, line, 0) <= FOURTH || (help = help_of(line[0])) == 0) return;
+        int n = 2, parts = texts(line[FOURTH], t, 0);
+        for (int k = 0; k < parts; k++) set(&to_do[n++], SET_TEXT, 2, V(PART, (size_t)t[k]), V(NAME, (size_t)"FATALITY_TRAINING"));
+        set(&to_do[n++], VISIBLE, 2, V(PART, (size_t)line[FOURTH]), V(FLAG, 1));
+        set(&to_do[n++], ENABLED, 2, V(PART, (size_t)line[FOURTH]), V(FLAG, 1));
+        add_event(all, LIGHT_UP, to_do, n, 0, KOMBAT);
+        n = 2;
+        set(&to_do[n++], SET_TEXT, 2, V(PART, (size_t)help), V(NAME, (size_t)"FATALITY_TRAINING_HELP"));
+        add_event(line[FOURTH], LIGHT_UP, to_do, n, 0, KOMBAT);
+        n = 2;
+        set(&to_do[n++], SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, KOMBAT_FOURTH));
+        set(&to_do[n++], LEAVE_FOR, 2, V(WHOLE, MODE_TRAINING), V(FLAG, 0));
+        add_event(line[FOURTH], CHOOSE, to_do, n, 0, KOMBAT);
+    }
     /* chosen: what the main menu left when it was gone from. Coming back, the same line is chosen again. */
     static void make(SEScreen_t* s, int chosen) {
         static SEAction_t to_do[ACTIONS];
         SEObject_t *all = list(s->objects), *line[LINES] = {0};
-        SEText_t* help = 0;
         int n = 2, back = 0;
         if (all == 0 || lines_of(all, line, 0) < TOPIC_LINES) return;
-        for (int i = 0; line[0]->events && i < line[0]->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)line[0]->events->events[i])
-            for (unsigned int k = 0; k < e->actionCount; k++) if (e->id == LIGHT_UP && e->actions[k].actionType == SET_TEXT) help = (SEText_t*)e->actions[k].attrs->attributes[0]->value;
+        SEText_t* help = help_of(line[0]);
         if (help == 0) return;
         SEEvent_t* e = 0;
         branch(all, LIGHT_UP, &e);
@@ -1539,6 +1563,8 @@ extern "C" char* extra_option_text(const char* name) {
     if (!strcmp(name, "PAUSE_QUESTS")) return (char*)"QUESTS";
     if (!strcmp(name, "QUIT_GAME")) return (char*)"QUIT GAME";
     if (!strcmp(name, "MINIGAMES")) return (char*)"MINIGAMES";
+    if (!strcmp(name, "FATALITY_TRAINING")) return (char*)"FATALITY TRAINING";
+    if (!strcmp(name, "FATALITY_TRAINING_HELP")) return (char*)"Practice and watch\nthe finishing moves";
     if (!strcmp(name, "MINIGAMES_HELP")) return (char*)"Tests of might and sight";
     if (!strcmp(name, "QUIT_GAME_HELP")) return (char*)"Close the game";
     for (int i = 0; i < EXTRA_OPTIONS; i++) if (!strcmp(name, extra_options[i].name)) return (char*)extra_options[i].text;
@@ -1645,7 +1671,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         if (!strcmp(made->names[i], "bg_player_select") || !strcmp(made->names[i], "pf_player_select")) { int n = 0; join_text[0] = join_text[1] = 0; join_screen = *to; find_joins((SEBaseElement_t*)(*to)->objects, &n); }
         Places::edges(*to, made->names[i]);
         if (getenv("MKD_DUMP_SCREEN") && !strcmp(made->names[i], getenv("MKD_DUMP_SCREEN"))) { dump_part((SEBaseElement_t*)(*to)->objects, 0); dump_scenes(*to); }
-        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to); QuitLine::show_online(*to); QuitLine::add(*to); OptionsMenu::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
+        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to); QuitLine::show_online(*to); QuitLine::add(*to); OptionsMenu::training(*to); OptionsMenu::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
         game_free(r.seen);
         screen->m_data = *to;
         CreateScreen(screen, *to);

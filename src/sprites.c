@@ -388,6 +388,7 @@ void sprites_gather(void) {
     controls_draw();
     pause_options_draw();
     quests_draw();
+    training_draw();
     { extern void trader_draw(void); trader_draw(); extern void challenge_draw(void); challenge_draw(); }
     hdr_setup_draw();
 }

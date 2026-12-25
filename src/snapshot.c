@@ -97,7 +97,7 @@ int snapshot_restore(int which) {
 #if __has_feature(address_sanitizer)
     { void game_heap(void** from, size_t* size); void* at; size_t size; game_heap(&at, &size); __asan_unpoison_memory_region(at, size); }       /* less is caught from here on, but nothing falsely */
 #endif
-    for (int i = 0; i < PARTS; kept += all[which].size[i] / 8, i++) if (i < PARTS - 1 || which != SNAPSHOT_PRACTICE) copy(part[i].from, kept, all[which].size[i]); else copy_changed(part[i].from, kept, all[which].size[i]);
+    for (int i = 0; i < PARTS; kept += all[which].size[i] / 8, i++) if (i < PARTS - 1 || which < SNAPSHOT_PRACTICE) copy(part[i].from, kept, all[which].size[i]); else copy_changed(part[i].from, kept, all[which].size[i]);
     return 1;
 }
 
