@@ -307,7 +307,7 @@ class Fighter:
         return s.bytes()
     def specials(self, s, c, name):
         """Which special moves the computer has at each distance. Deadly Alliance keeps one list for each fighter and says with bits where a move
-        is good: 1 and 2 close by, 4 further away, 8 far away, 128 against someone in the air. Deception has a list for each of those."""
+        is good: 1 close by, 2 and 4 further away, 8 far away, 128 against someone in the air. Deception has a list for each of those; the bits are the last word of a row, so that ai.c can tell 2 from 4."""
         u = self.program.u; code = u(self.program.at['drone_ai_get_random_special_move'], 5)
         count, rows = u((((code[2] & 0xFFFF) << 16) + (code[4] & 0xFFFF) + 8 * self.row) & 0xFFFFFFFF, 2); lists = {0: [], 1: [], 2: [], 12: []}
         for i in range(u(count)):
@@ -317,8 +317,8 @@ class Fighter:
                 call = BY_CALL[self.program.name(which)]; s.functions.append([s.add_string(s.names, self.program.name(which).encode()), len(s.code) // 4, 0]); c.call('_ejb_call', call); s.code += bytes(8); which = len(s.functions)
             else: stop('a special move for the computer that is not known: %s' % self.program.name(which))
             row = ([] if locked == STAY else [0x40000000 | locked]) + [0x04000000 | which, STAY]
-            for at, bits in ((0, 3), (1, 4), (2, 8), (12, 128)):
-                if good & bits: lists[at].append((row + [0] * 16)[:16])
+            for at, bits in ((0, 1), (1, 6), (2, 8), (12, 128)):
+                if good & bits: lists[at].append((row + [0] * 15)[:15] + [good])
         s.types += b'\0\0\0\20' + bytes(16)
         kind = len(s.types) - 20; mine = next(t for t in s.defs if s.string(s.names, t[0]).endswith(b'_player_data'))
         for at, moves in lists.items():
@@ -400,6 +400,10 @@ def make(fighter, common_pictures, styles):
         s = Section(d); there = f.members(1 if f.who == 'subzerette' else 2); s.items = [i for i in s.items if i[0] not in (3, 4) and not i[1].startswith(b'DA_')]; at = next(i for i, x in enumerate(s.items) if x[0] == 2)
         s.items[at:at] = [[4, b'DA_%d' % n, x[:8] + chunks(x[8:])] for n, (kind, x) in enumerate(there) if kind == 4]
         s.items += [[kind, b'DA_%d' % n, picture(x)] for n, (kind, x) in enumerate(there) if kind == 3 or kind == 2 and common_pictures[x] < 4]
+        first = {'reptile': 7, 'cyrax': 9}.get(f.who)       # their blood is not red
+        if first:
+            for i in range(11): s.find(b'BLOOD%d' % (i + 1))[2] = s.find(b'DA_%d' % (first + i))[2]
+            s.items = [i for i in s.items if i[1] not in [b'DA_%d' % n for n in range(first, first + 11)]]
         s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C), *[(b'DA_MIST', 0x83)] * (f.who == 'subzerette'))]
         if f.face: lil = s.find(b'LILHEAD'); lil[2] = small_face(lil[2], *f.face)
         return s.bytes()

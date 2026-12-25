@@ -1215,7 +1215,7 @@ index e0c8d4de..cfe9c9e7 100644
      movelist_change_move(0);
  }
 diff --git a/src/game/ai.c b/src/game/ai.c
-index 9359200e..38ca98c8 100644
+index 9359200e..9619e1a5 100644
 --- a/src/game/ai.c
 +++ b/src/game/ai.c
 @@ -38,6 +38,9 @@
@@ -1228,7 +1228,30 @@ index 9359200e..38ca98c8 100644
  
  struct DroneAI {
      int movement_state;
-@@ -936,7 +939,7 @@ float go_into_major_pain(void) {
+@@ -475,6 +478,22 @@ static inline AiFightstyleAttack* drone_ai_get_random_special_move(unsigned int
+     row_index = randu0(table->usable_row_count);
+     row = table->rows;
+     row += row_index;
++#ifdef MKD_NATIVE
++    if (table->rows->commands[15] != 0) {       /* Deadly Alliance's fighters: one of the moves for this distance that he may use now */
++        int fits = category == 1 ? (drone->opponent_distance > 5.9457946f ? 4 : 2) : 0xFF;
++        int found = 0, wanted, i;
++#define FITS(r) (((r)->commands[15] & fits) != 0 && (((r)->commands[0] & 0xFFF00000) != 0x40000000 || \
++                 is_this_move_disabled_exec((r)->commands[0] & 0xFFFFF) == 0))
++        for (i = 0; i < table->usable_row_count; i++) found += FITS(&table->rows[i]);
++        if (found == 0) {
++            return 0;
++        }
++        wanted = row_index % found;
++        for (row = table->rows; !FITS(row) || wanted-- != 0; row++) {
++        }
++#undef FITS
++    }
++#endif
+     drone->ai_command = row->commands;
+     drone->ai_command_arg = 0;
+     drone->ai_command_target = drone->player->character_id;
+@@ -936,7 +955,7 @@ float go_into_major_pain(void) {
              plyr_obj->flags.launched = 0;
          }
          if (plyr_pdata->runtime_data->pain_voice != 0) {
@@ -1237,7 +1260,7 @@ index 9359200e..38ca98c8 100644
                  plyr_pdata->runtime_data->pain_voice);
          }
          plyr_anim_pdata->step = 0.6f;
-@@ -959,7 +962,7 @@ float go_into_major_pain(void) {
+@@ -959,7 +978,7 @@ float go_into_major_pain(void) {
              tightrope_restrictions_off();
              plyr_anim_pdata->step = 0.6f;
              if (plyr_pdata->runtime_data->pain_voice != 0) {
@@ -1246,7 +1269,7 @@ index 9359200e..38ca98c8 100644
                      plyr_pdata->runtime_data->pain_voice);
              }
              plyr_anim_pdata->transition_weight = 0.5f;
-@@ -5560,6 +5563,15 @@ int drone_ai_victim_dizzy(void) {
+@@ -5560,6 +5579,15 @@ int drone_ai_victim_dizzy(void) {
          if (delta < range) {
              if (delta > -2.0f) {
                  drone->fatality_decision = 3;
@@ -1262,7 +1285,7 @@ index 9359200e..38ca98c8 100644
                  if (randu0(100) < 95) {
                      AI_XFER_PLAYER_PROC(do_my_fatality);
                  } else {
-@@ -5610,6 +5622,12 @@ static int drone_ai_im_dizzy(void) {
+@@ -5610,6 +5638,12 @@ static int drone_ai_im_dizzy(void) {
          if (mode_of_play == 10) {
              drone->fatality_decision = 1;
          }

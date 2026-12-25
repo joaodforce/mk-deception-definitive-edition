@@ -576,6 +576,8 @@ For polishing one by one later.
 - **Quan Chi:** nothing else known.
 - **Drahmin:** the pieces and the burst of blood when the head goes are Deception's own.
 - **Kano:** the handfuls that he tears out are Deception's own pieces, and the blood that runs from them is Deception's too.
+- **Mavado:** the pieces that stick to the hooks on his boots in the fatality are Deception's own, and so is the blood.
+- **Reptile:** his blood is green as there, but the flesh that flies when a finishing move tears him apart is red. How fast his acid's steam and splashes fade in the fatality is set by eye.
 
 ### A third fatality
 

@@ -17,7 +17,7 @@ static float ends_still(void) { idle(plyr_anim_proc); return react_ends(); }
 static void he_shakes(int ticks, int hit, int voice, float hard) { swap_active_plyr_proc(); shake_hit_voice(ticks, hard, hit, voice); swap_active_plyr_proc(); }
 
 /* something that is held to a bone, turned by its own angles if it has any */
-typedef struct Held { MkHdr hdr; MkObj *obj, *to; unsigned int life, to_life; int bone, turned; Vec from; } Held;
+typedef struct Held { MkHdr hdr; MkObj *obj, *to; unsigned int life, to_life; int bone, turned; Vec from; float size; } Held;
 static float p_held(void) {
     Held* h = (Held*)pdata_of_proc(aproc); MkObj *o = MK_HDR_LIVE(h->obj, h->life), *to = MK_HDR_LIVE(h->to, h->to_life); Vec at;
     if (o == 0 || to == 0) return -1;
@@ -26,13 +26,14 @@ static float p_held(void) {
     if (h->turned) { YXZ_angles_to_MKMATRIX(&o->ang, &turn); mat_x_mat(mine, &turn, bone); }
     else { mine->right = bone->right; mine->up = bone->up; mine->at = bone->at; }
     v3_x_mat_add_v3(&o->pos.value, &h->from, bone, &at);
+    if (h->size != 1) { scale_v3(&mine->right, &mine->right, h->size); scale_v3(&mine->up, &mine->up, h->size); scale_v3(&mine->at, &mine->at, h->size); }
     o->flags.airborne = 1; update_mkobj(o);
     return 1;
 }
 static Held* held(MkObj* o, MkObj* to, int bone, Vec from, int turned) {
     Held* h = 0;
     if (_create_mkproc_generic_tinystack(0x601C, 0x1B, p_held, sizeof *h, &h) == 0 || h == 0) return 0;
-    h->obj = o; h->life = o->hdr.instance; h->to = to; h->to_life = to->hdr.instance; h->bone = bone; h->turned = turned; h->from = from;
+    h->obj = o; h->life = o->hdr.instance; h->to = to; h->to_life = to->hdr.instance; h->bone = bone; h->turned = turned; h->from = from; h->size = 1;
     return h;
 }
 
@@ -559,4 +560,171 @@ static void kano(void) {
     ani_to_frame_x(705); ka_drips(one); ka_drips(other); ka_drops(third, a, 0.02f, 0.08f); ka_drops(second, b, 0.02f, 0.11f);
     ani_to_end(); while (reacting) rest(1);
     rest(60);
+}
+
+/* ---- Reptile: acid over the head, and his tongue fetches the skull that is left ---- */
+
+enum { BARF = 400, SPLATS = 120, FUMES = 100, TONGUE = 150 };
+typedef struct Barf { MkHdr hdr; MkObj *obj, *on; unsigned int life, on_life; float ticks, steams; Cloud acid, splats, fumes; Flame a[BARF], b[SPLATS], c[FUMES]; } Barf;
+static float p_barf(void) {                 /* out of his mouth and down to the floor, and what it does to the head */
+    Barf* b = (Barf*)pdata_of_proc(aproc); MkObj* on = MK_HDR_LIVE(b->on, b->on_life);
+    if (MK_HDR_LIVE(b->obj, b->life) == 0) return -1;
+    for (int i = 0; i < b->acid.count; i++) {
+        Flame* f = &b->acid.flame[i]; f->speed.y -= 0.003f * game_speed;
+        if (f->at.y >= g_game_info.ground_height) continue;
+        Vec at = f->at; at.y = g_game_info.ground_height + 0.01f; if (b->splats.count < SPLATS) flame(&b->splats, at, 0.25f, 40)->angle = 0;
+        b->acid.flame[i--] = b->acid.flame[--b->acid.count];
+    }
+    if (b->ticks > 0) {
+        Vec at, no = {0, 0, 0}; b->ticks -= game_speed; get_bone_world_pos(b->obj, HEAD, &at); calc_bone_world_mat(b->obj, HEAD); MKMATRIX* m = &b->obj->bones[HEAD]->matrix;
+        for (int i = 0; i < 10; i++) {
+            Vec from = {sfrand(0.01f), 0.05f + sfrand(0.01f), 0.15f + sfrand(0.01f)}, way = {sfrand(0.02f), frand(0.03f), frand(0.02f)};
+            v3_x_mat_add_v3(&from, &from, m, &at); v3_x_mat_add_v3(&way, &way, m, &no);
+            Flame* f = flame(&b->acid, from, 0.2f, 1000); f->speed = way; f->r = f->g = f->b = 155; f->angle = 0;
+        }
+    }
+    if (b->steams > 0 && on) {
+        b->steams -= game_speed; Vec at = on->pos.value; at.y += 0.03f + frand(0.06f);
+        Flame* f = flame(&b->fumes, near_to(at, 0.01f, 0, 0.01f), 0.25f, 60); f->speed = (Vec){sfrand(0.01f), frand(0.02f), sfrand(0.01f)}; f->r = f->b = 50; f->g = 150; f->alpha = 128;
+    }
+    for (int i = 0; i < b->fumes.count; i++) b->fumes.flame[i].alpha -= 2 * game_speed;
+    for (int i = 0; i < b->splats.count; i++) if (b->splats.flame[i].age > 20) b->splats.flame[i].alpha -= 12 * game_speed;
+    cloud_tick(&b->acid); cloud_tick(&b->splats); cloud_tick(&b->fumes);
+    return b->ticks > 0 || b->steams > 0 || b->acid.count || b->splats.count || b->fumes.count ? 1 : -1;
+}
+static Barf* barf(MkObj* on) {
+    Barf* b = 0; int art = art_of(plyr_pdata);
+    if (_create_mkproc_generic_nostack(0xA04F, 0x1F, p_barf, sizeof *b, &b) == 0 || b == 0) return 0;
+    b->obj = plyr_obj; b->life = plyr_obj->hdr.instance; b->on = on; b->on_life = on ? on->hdr.instance : 0; b->ticks = 88; b->steams = 0;
+    flames_start(&b->hdr, &b->acid, b->a, BARF, art, "DA_19", 64, 16, 16, 2, -1000);
+    flames_start(&b->hdr, &b->splats, b->b, SPLATS, art, "DA_20", 64, 32, 4, 2, -800);
+    flames_start(&b->hdr, &b->fumes, b->c, FUMES, art, "DA_21", 0, 0, 1, 1, -1000);
+    return b;
+}
+typedef struct Tongue { MkHdr hdr; MkObj *obj, *to; unsigned int life, to_life; float far; Cloud cloud; Flame flames[TONGUE]; } Tongue;
+static float p_tongue(void) {
+    Tongue* t = (Tongue*)pdata_of_proc(aproc); MkObj *me = MK_HDR_LIVE(t->obj, t->life), *to = MK_HDR_LIVE(t->to, t->to_life); Vec at, way;
+    if (me == 0 || to == 0) return -1;
+    get_bone_world_pos(me, HEAD, &at); at.y += 0.05f; way = to->pos.value; way.y += 0.1f; v3_sub_v3(&way, &way, &at);
+    float all = normalize_v3_length(&way), step = 0.25f * game_speed;
+    t->far = all > t->far + step ? t->far + step : all < t->far - step ? t->far - step : all;
+    t->cloud.count = 0;
+    for (float d = 0; d < t->far && t->cloud.count < TONGUE; d += 0.0375f) { Vec knot = at; v3_x_v_add_v3(&knot, &way, d); flame(&t->cloud, knot, 0.05f, 1000)->angle = 0; }
+    return 1;
+}
+static void tongue(MkObj* to) {
+    Tongue* t = 0;
+    if (to == 0 || _create_mkproc_generic_tinystack(0xA050, 0x1F, p_tongue, sizeof *t, &t) == 0 || t == 0) return;
+    t->obj = plyr_obj; t->life = plyr_obj->hdr.instance; t->to = to; t->to_life = to->hdr.instance; t->far = 0;
+    flames_start(&t->hdr, &t->cloud, t->flames, TONGUE, art_of(plyr_pdata), "DA_6", 0, 0, 1, 1, -1000);
+}
+typedef struct Fetched { MkHdr hdr; MkObj *obj, *to; unsigned int life, to_life; int ticks; } Fetched;
+static float p_fetched(void) {              /* the skull goes into his mouth */
+    Fetched* s = (Fetched*)pdata_of_proc(aproc); MkObj *o = MK_HDR_LIVE(s->obj, s->life), *to = MK_HDR_LIVE(s->to, s->to_life); Vec way;
+    if (o == 0 || to == 0) return -1;
+    get_bone_world_pos(to, HEAD, &way); v3_sub_v3(&way, &way, &o->pos.value);
+    if (s->ticks <= 0 || length_v3(&way) < 0.2f) { o->hdr.typed_vtbl->destroy(&o->hdr); return -1; }
+    v3_x_v_add_v3(&o->pos.value, &way, 1.0f / s->ticks--); update_mkobj(o);
+    return 1;
+}
+static void reptile(void) {
+    int side = plyr_obj->flags.bit0A_6 ? 1 : 2; Vec at; MkObj* skull = own_model("DA_5", 0x8225); Held* h = 0;
+    if (skull) { hide_obj(skull); h = held(skull, his_obj, NECK, none, 0); if (h) h->size = 1.25f; }
+    plyr_anim_pdata->step = 0.75f; old(1078);
+    ani_to_frame_x(66); plyr_anim_pdata->step = 1;
+    ani_to_frame_x(74); plyr_obj->flags.launched = 0; random_voice(11); transition_to_anim_script(victim_anim, OWN(38), 11, 0.25f);
+    ani_to_blend_frame(5);
+    MkObjFlags mine = plyr_obj->flags, his = his_obj->flags;
+    idle(victim_anim_proc); plyr_grab_other_flip_states(side, side);
+    blend_to_ani(OWN(34), 3, 0.2f);
+    ani_to_frame_x(124); Barf* b = barf(skull); old(369);
+    ani_to_frame_x(130); if (b) b->steams = 120; old(368); random_voice_him(16);
+    ani_to_frame_x(175); if (skull) unhide_obj(skull); obj_set_bone_collapse_flag(his_obj, HEAD);
+    ani_to_end();
+    release_other_player(); random_voice(11);
+    xfer_proc(victim_anim_proc, p_animate); plyr_obj->flags = mine; his_obj->flags = his;
+    set_anim_script(victim_anim, OWN(39), 3); set_anim_script(plyr_anim_pdata, OWN(35), 3);
+    ani_to_frame_x(24); plyr_obj->flags.launched = 1; random_voice(12); random_foot(2);
+    ani_to_frame_x(124); tongue(skull); old(365);
+    ani_to_frame_x(138); old(366);
+    ani_to_frame_x(175); old(367); shards(his_obj, CHUNKS, (Shards){NECK, 100, 0, {0, 0.05f, 0}, 0.05f, 3});
+    if (h) h->to_life = 0;
+    stream(0, his_pdata, his_obj, CHEST, none, (Vec){0, 0.75f, 0}); plyr_bleed_large_ext(his_pdata, 6, his_pdata); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
+    Fetched* s = 0;
+    if (skull && _create_mkproc_generic_tinystack(0x810A, 0x1E, p_fetched, sizeof *s, &s) && s) { s->obj = skull; s->life = skull->hdr.instance; s->to = plyr_obj; s->to_life = plyr_obj->hdr.instance; s->ticks = 10; }
+    ani_to_frame_x(185); old(370);
+    ani_to_frame_x(220); transition_to_anim_script(victim_anim, OWN(40), 3, 0.1f); victim_anim->step = 0.5f;
+    ani_to_frame_x(320); old(371);
+    ani_to_frame_x(390); get_bone_offset_world_pos(his_obj, NECK, &(Vec){0, 0.25f, 0}, &at); big_pool(at, 0.6f, 9);
+    f_fatality_finished = 1; xfer_player_proc(victim, player_sleep_forever);
+    ani_to_end(); rest(60);
+}
+
+/* ---- Mavado: he pulls himself back on his ropes and comes with both boots, a hook on each ---- */
+
+extern void rope_to(PlyrPdata* me, MkObj* obj, int bone, Vec to, float takes), rope_in(PlyrPdata* me, int bone, float takes);
+static void ma_rope(int bone) {
+    Vec way, to; uv_v3_to_v3(&way, &plyr_obj->pos.value, &his_obj->pos.value); get_bone_world_pos(plyr_obj, bone, &to);
+    v3_x_v_add_v3(&to, &way, 1.3f); to.y = g_game_info.ground_height; old(257); rope_to(plyr_pdata, plyr_obj, bone, to, 6);
+}
+static void ma_steps(int bone) { Vec at; random_foot(1); get_bone_world_pos(plyr_obj, bone, &at); big_pool(at, 0.3f, 4); }
+static void ma_tears(int bone, int sound) {
+    old(sound); random_voice_him(3); spray(LARGE | BURST, plyr_obj, bone, his_pdata); spray(SPRAY | BURST_FAST, plyr_obj, bone, his_pdata);
+}
+static void ma_drops(MkObj* o, Held* h) { if (h) h->to_life = 0; if (o) thrown(o, (Vec){0, -0.04f, 0}, (Vec){0.01f, -0.02f, 0}, -0.004f, 0.7f, 0.08f, ka_lands); }
+static void ma_gone(MkObj* o, Held* h) { if (h) h->to_life = 0; if (o) hide_obj(o); }
+static void mavado(void) {
+    int flipped = am_i_flipped() != 0, first = flipped ? HAND_L : HAND_R, second = flipped ? HAND_R : HAND_L; Vec at;
+    MkObj *hook[2] = {own_model("DA_6", 0x6005), own_model("DA_6", 0x6005)}, *flesh = handful(MEAT_LARGE, 0x6007), *more = handful(MEAT_MEDIUM, 0x6008); Held *on[2] = {0, 0}, *h; const Vec sole = {0, -0.1f, 0.07f}, under = {0, -0.2f, 0};
+    for (int i = 0; i < 2; i++) if (hook[i]) hide_obj(hook[i]);         /* the one for bone 7, and the one for bone 8 */
+    ani_to_frame_x(25); ma_rope(first);
+    ani_to_frame_x(30); old(258);
+    ani_to_frame_x(77); ma_rope(second);
+    ani_to_frame_x(82); old(258);
+    ani_to_blend_frame(10); blend_to_ani(OWN(40), 0, 0.1f);
+    ani_to_blend_frame(10); old(259); transition_to_anim_script_frame(plyr_anim_pdata, OWN(34), 0, 0.1f, 40); plyr_anim_pdata->step = 0.75f;
+    ani_to_frame_x(105); old(259); ani_to_end(); ani_1_frame(); rest(1);
+    ani_to_frame_x(40); old(259);
+    ani_to_frame_x(105); old(259); ani_to_end(); ani_1_frame(); rest(1);
+    ani_to_frame_x(22); blend_to_ani(OWN(41), 0, 0.1f); plyr_anim_pdata->step = 0.5f; ani_to_end(); ani_1_frame(); rest(1);
+    plyr_anim_pdata->step = 0.75f;
+    ani_to_blend_frame(10); blend_to_ani(OWN(35), 3, 0.1f); plyr_anim_pdata->step = 1;
+    ani_to_blend_frame(10); blend_to_ani(OWN(42), 0, 0.1f);
+    for (int i = 0; i < 2; i++) {
+        int which = i ^ flipped;
+        if (i == 0) ani_to_frame_x(20);
+        if (hook[which]) { unhide_obj(hook[which]); on[which] = held(hook[which], plyr_obj, 7 + which, sole, 0); }
+        old(258); plyr_anim_pdata->step = i ? 1 : 0.3f; ani_to_end();
+        if (i) break;
+        blend_to_ani(OWN(36), 3, 0.1f); plyr_anim_pdata->step = 0.2f; plyr_obj->flags.launched = 0; ani_to_end();
+        set_anim_script(plyr_anim_pdata, OWN(37), 0); myvel_my_angle_y(0, -0.05f, -0.05f);
+    }
+    plyr_anim_pdata->frame = 0; old(260); old(422); random_voice(1);
+    myvel_my_angle_y(0, 0.2f, 0.2f);
+    for (float far = xz_distance_between_players(), now;; far = now) { now = xz_distance_between_players(); if (now > far) break; rest(1); if (now <= 1.25f) break; }
+    stop_me();
+    idle(victim_anim_proc); plyr_grab_other_flip_states(2, 0);
+    set_anim_script(plyr_anim_pdata, OWN(39), 3); plyr_anim_pdata->step = 0.5f; old(256); random_voice_him(16);
+    spray(RAIN, plyr_obj, 10, his_pdata);
+    stream(0, plyr_pdata, plyr_obj, 10, none, (Vec){0.5f, 0, 0.5f}); stream(1, plyr_pdata, plyr_obj, 11, none, (Vec){-0.5f, 0, 0.5f});
+    do { spray(LARGE, his_obj, CHEST, his_pdata); rest(4); } while (plyr_anim_pdata->frame < 9);
+    spray(BURST_FAST, his_obj, CHEST, his_pdata); old(427); stream_stops(0); stream_stops(1);
+    his_obj->flags.launched = 1; plyr_obj->pos.value.y -= 0.175f;
+    rope_in(plyr_pdata, HAND_L, 10); rope_in(plyr_pdata, HAND_R, 10);
+    plyr_anim_pdata->step = 1; spray(BURST | BURST_FAST, his_obj, CHEST, his_pdata);
+    get_bone_world_pos(his_obj, 6, &at); big_pool(at, 1, 10); old(252);
+    ani_to_frame_x(244);
+    f_fatality_finished = 1; xfer_player_proc(victim, player_sleep_forever);
+    ma_tears(11, 250); if (flesh) unhide_obj(flesh); h = flesh ? held(flesh, plyr_obj, 8, under, 1) : 0;
+    ani_to_frame_x(275); ma_drops(flesh, h); plyr_anim_pdata->step = 0.25f; old(436);
+    ani_to_frame_x(280); plyr_anim_pdata->step = 0.75f;
+    ani_to_frame_x(300); ma_gone(hook[1], on[1]); plyr_anim_pdata->step = 1; old(258);
+    ani_to_frame_x(314); ma_steps(11); plyr_obj->flags.launched = 1; plyr_obj->flags.bit09_6 = 1; his_obj->flags.launched = 1;
+    ani_to_frame_x(342); ma_tears(10, 248); if (more) unhide_obj(more); h = more ? held(more, plyr_obj, 7, under, 1) : 0;
+    ani_to_frame_x(370); ma_drops(more, h); plyr_anim_pdata->step = 0.25f; old(436);
+    ani_to_frame_x(375); plyr_anim_pdata->step = 0.75f;
+    ani_to_frame_x(385); ma_gone(hook[0], on[0]); plyr_anim_pdata->step = 1; old(258);
+    ani_to_frame_x(397); ma_steps(10);
+    ani_to_frame_x(444); ma_steps(11);
+    ani_to_end(); rest(60);
 }

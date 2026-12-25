@@ -28,7 +28,7 @@ static void scan_fatality(int button) {     /* the third fatality of those who a
 /* That game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
    scripts' functions follow those that Deception has for the same fighter: OF is how many. */
 static float x_gun(void);
-float frost_slide(void), kano_ball(void), kano_eye_laser(void);
+float frost_slide(void), kano_ball(void), kano_eye_laser(void), mavado_switch(void);
 #define OWN(state, pause, function) state, OWN_SCRIPT | pause, function
 #define CODE(state, pause, function) state, 0x01000000 | pause, (unsigned int)(uintptr_t)function
 void deadly_scan(int button) {
@@ -36,7 +36,7 @@ void deadly_scan(int button) {
     if (!deadly_style(plyr_pdata)) return;
     unsigned int list[16] = {NONE};
 #define SCAN(who, which, ...) if (plyr_pdata->character_id == who && button == which) memcpy(list, ((unsigned int[]){__VA_ARGS__, NONE}), sizeof (unsigned int[]){__VA_ARGS__, NONE})
-    enum { OF_KUNG_LAO = 6, OF = 3 };
+    enum { OF_KUNG_LAO = 6, OF = 3, LATE = 8 };    /* the files of the last ones are made from Cage's, whose five come first */
     SCAN(JAX, 1, OWN(0, 30, 7), DOWN, TOWARDS); SCAN(JAX, 3, OWN(0, 30, 6), TOWARDS, TOWARDS, DOWN); SCAN(JAX, 4, CODE(0, 27, x_gun), AWAY, TOWARDS);
     SCAN(SHANG_TSUNG, 1, OWN(0, 25, 9), AWAY, TOWARDS, OWN(0, 25, 8), TOWARDS, AWAY, OWN(0, 25, 6), DOWN, AWAY); SCAN(SHANG_TSUNG, 3, OWN(0x1220, 25, 4), DOWN, AWAY);
     SCAN(KUNG_LAO, 1, OWN(0x1209, 30, OF_KUNG_LAO), AWAY, TOWARDS); SCAN(KUNG_LAO, 4, OWN(0, 25, OF_KUNG_LAO + 1), DOWN, AWAY);
@@ -48,6 +48,8 @@ void deadly_scan(int button) {
     SCAN(QUAN_CHI, 1, OWN(0x1208, 25, OF + 1), DOWN, AWAY); SCAN(QUAN_CHI, 4, OWN(0, 25, OF + 3), AWAY, DOWN);
     SCAN(DRAHMIN, 1, OWN(0, 25, OF + 4), DOWN, AWAY); SCAN(DRAHMIN, 2, OWN(0, 25, OF + 5), TOWARDS, TOWARDS, OWN(0x1218, 25, OF + 3), AWAY, TOWARDS); SCAN(DRAHMIN, 4, OWN(0x1221, 25, OF), AWAY, DOWN);
     SCAN(KANO, 1, CODE(0, 25, kano_ball), AWAY, TOWARDS); SCAN(KANO, 2, CODE(0, 25, kano_eye_laser), TOWARDS, TOWARDS);
+    SCAN(MAVADO, 2, CODE(0x420E, 30, mavado_switch), DOWN, UP); SCAN(MAVADO, 3, OWN(0, 25, LATE), TOWARDS, TOWARDS);
+    SCAN(REPTILE, 1, OWN(0, 30, LATE + 1), AWAY, TOWARDS); SCAN(REPTILE, 4, OWN(0, 30, LATE + 2), TOWARDS, DOWN);
     if (list[0] != NONE) scan_switch_sequences(list);
 }
 
@@ -406,6 +408,10 @@ void flames_start(MkHdr* owner, Cloud* c, Flame* flame, int most, int slot, cons
     if (frames > 1) { pfx_texture_animate(&fx->vm, wide, one, one, frames, ticks); fx->vm.texture_anim.mode = 0; }
     fx->depth_bias = depth; fx->tracked_object = (MkObj*)owner; fx->tracked_object_instance = owner->instance; fx->effect_state = (int)((char*)c - (char*)owner);
     c->pfx = fx; c->life = fx->hdr.instance;
+}
+void cloud_flat(Cloud* c) {                         /* on the ground, not turned to the camera */
+    if (c->pfx == 0) return;
+    PfxVm* vm = &c->pfx->vm; vm->flag150_10 = 1; vm->geometry_axis0 = (PfxVec3){1, 0, 0}; vm->geometry_axis1 = (PfxVec3){0, 0, 1};
 }
 Flame* flame(Cloud* c, Vec at, float size, float life) {
     static Flame none;

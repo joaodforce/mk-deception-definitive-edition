@@ -625,6 +625,7 @@ static void skull(void) {
 }
 
 #include "deadly_moves_later.h"
+#include "deadly_moves_last.h"
 
 /* ---- which number is which ---- */
 
@@ -642,7 +643,8 @@ int deadly_moves(int n) {
     static const struct { int fighter, number; void (*what)(void); } calls[] = {
         {KUNG_LAO, 200 + 14, hat_throw}, {CAGE, 22, cage_zap}, {CAGE, 37, cage_taunt}, {CAGE, 200 + 15, cage_shadow}, {CAGE, 200 + 16, cage_uppercut}, {SONYA, 24, sonya_kiss}, {SONYA, 200 + 21, sonya_kick},
         {KITANA, 27, fans_throw}, {KITANA, 28, wind_lifts}, {FROST, 3, slide_leaves_ice}, {FROST, 26, hill}, {FROST, 102, computer_slide}, {NITARA, 18, blood_ball}, {NITARA, 200 + 5, blood_ball}, {QUAN_CHI, 200 + 13, skull},
-        {DRAHMIN, 16, swarm_ball}, {DRAHMIN, 109, quake}, {KANO, 103, computer_ball}, {KANO, 104, computer_ray}};
+        {DRAHMIN, 16, swarm_ball}, {DRAHMIN, 109, quake}, {KANO, 103, computer_ball}, {KANO, 104, computer_ray},
+        {MAVADO, 6, rope_out_l}, {MAVADO, 7, rope_out_r}, {MAVADO, 8, rope_in_l}, {MAVADO, 9, rope_in_r}, {MAVADO, 107, computer_switch}, {REPTILE, 11, reptile_roll}, {REPTILE, 19, reptile_spit}};
     int who = plyr_pdata->character_id;
     if (n == STARTS && who == KUNG_LAO) { holds(hat_place(plyr_pdata)); hair(plyr_obj, outfit_look(plyr_pdata->plyr_info) == LOOK_DEADLY_2); return 1; }
     if (n == STARTS && who == FROST) { mist(); return 1; }
