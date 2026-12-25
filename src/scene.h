@@ -300,6 +300,9 @@ int renderer_width(void);
 void renderer_narrow(float widest, int exact);     /* exact: a narrower window shows it with bars above and below; a wider window shows the picture in its middle, this wide for its height; 0: all of it */
 float renderer_shape(void);
 void renderer_resize(float shape);                       /* width over height */
+void renderer_part(float part);                         /* so much of the lines asked for, at the same shape */
+unsigned int arena_place(void);                         /* a number for the arena that was loaded last */
+void ease_step(unsigned int place, float picture_ms, float ours_ms);
 void renderer_follow_window(void);
 float screen_laid_for(void);                            /* sprites.c: the shape the game placed its flat things for */
 void renderer_point(float* x, float* y);     /* from a place in the window to one in the picture, both 0 to 1 */

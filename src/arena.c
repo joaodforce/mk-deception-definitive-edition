@@ -979,7 +979,10 @@ static void light_place(SceneLights* lights) {
     sight = lights->far_clip;
 }
 
+static unsigned int place;
+unsigned int arena_place(void) { return place; }
 int arena_load(const char* path, SceneLights* lights) {
+    place = 2166136261u; for (const char* p = path; *p; p++) place = (place ^ (unsigned char)*p) * 16777619u;
     unsigned char *keep = asset_file, *data = 0;
     unsigned int* head;
     size_t size;

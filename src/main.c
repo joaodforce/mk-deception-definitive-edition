@@ -772,7 +772,8 @@ int main(int argc, char** argv) {
             Uint64 now = SDL_GetTicksNS(), stepped, gathered;
             float step = SDL_min(steady((now - last) / 1e9f) * 60, 4);
             if (window_test && ticks > 60) { float ms = (now - last) / 1e6f; pictures++; late += ms > 25; uneven += moved != 1; longest = SDL_max(longest, ms); }
-            last = now; moved = ticks;
+            float since_last = (now - last) / 1e6f; static float ours; last = now; moved = ticks;
+            if ((ON_TV && !sized) || getenv("MKD_EASE")) { extern int mode_of_play; if (fighting) ease_step(arena_place() * 31 + mode_of_play, since_last, ours); }
             if (fighting) {
                 static float owed;
                 if (online_busy() && !online_on()) online_wait();
@@ -812,7 +813,7 @@ int main(int argc, char** argv) {
             if (in_arena) arena_update(eye_matrix);
             models = scene(&model_count);
             if (fighting) sprites_gather();
-            gathered = SDL_GetTicksNS();
+            gathered = SDL_GetTicksNS(); ours = (gathered - now) / 1e6f;
             renderer_draw(models, model_count, lights, vp);
             if (window_test && ticks > 60) {
                 float ms[3] = {(stepped - now) / 1e6f, (gathered - stepped) / 1e6f, (SDL_GetTicksNS() - gathered) / 1e6f};

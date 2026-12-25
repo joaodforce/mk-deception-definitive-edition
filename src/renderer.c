@@ -49,6 +49,7 @@ static SDL_GPUGraphicsPipeline* clear_pipelines[2][2][2];     /* see-through mod
 static SDL_GPUShader *scenery_vertex, *scenery_fragments[2][3], *solid_fragments[2][3];       /* without and with HDR; and how much they can do */
 enum { PLAIN, LIT, ALL };       /* see shaders.glsl */
 static float baked = 1;      /* for tests: how much of the painted light to keep */
+static float part_asked = 1;
 static int width, height, asked_w, asked_h;      /* the picture's size, and the one it was asked for at 16:9 */
 
 #ifdef _WIN32
@@ -1373,7 +1374,7 @@ static void inset(float at[2], float by[2]) {
 
 /* The picture takes the window's shape, from 4:3 on: as fine as it was asked to be, and more of it at the sides or in height. */
 void renderer_resize(float shape) {
-    int w = asked_w, h = asked_h;
+    int w = (int)(asked_w * part_asked / 2 + 0.5f) * 2, h = (int)(asked_h * part_asked / 2 + 0.5f) * 2;
     shape = SDL_max(shape, 4 / 3.0f);
     if (shape * h > w * 1.002f) w = (int)(shape * h / 2 + 0.5f) * 2; else if (shape * h < w * 0.998f) h = (int)(w / shape / 2 + 0.5f) * 2;
     if (w == width && h == height) return;
@@ -1386,6 +1387,7 @@ void renderer_resize(float shape) {
     depth = surface(SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, 4);
     if (!depth || !start_picture()) { fail("render surfaces"); exit(1); }
 }
+void renderer_part(float part) { if (part != part_asked) { part_asked = part; renderer_resize((float)width / height); } }
 /* Before each picture. While somebody drags the window's edge, the old picture is shown in it, as large as fits. */
 void renderer_follow_window(void) {
     static int last_w, last_h, still = 6;       /* the first time at once */
