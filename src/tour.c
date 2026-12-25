@@ -420,8 +420,9 @@ static void parade(void) {
         for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) if (p->instance == p->hdr->instance) {
             KonquestNpc* k = (KonquestNpc*)p->hdr; int own = k->data->events[7].script_function == 1;
             if (k == MK_HDR_LIVE(konquest_pdata->hero_grounding, konquest_pdata->grounding_instance)) continue;
-            if (!listed) printf("lives here: %s %s %d\n", k->name, (char*)AT(k->data->model_name), own);
-            if (one ? !strcmp(k->name, one) && n++ == at : !own && n++ == at + (getenv("MKD_PARADE_FROM") ? atoi(getenv("MKD_PARADE_FROM")) : 0)) who = k;
+            if (!listed) printf("lives here: %s %s %d %s\n", k->name, (char*)AT(k->data->model_name), own, AT(k->data->texture_name) ? (char*)AT(k->data->texture_name) : "-");
+            char tag[80]; snprintf(tag, sizeof tag, ",%s,", k->name);
+            if (one ? (*one == ',' ? strstr(one, tag) != 0 : !strcmp(k->name, one)) && n++ == at : !own && n++ == at + (getenv("MKD_PARADE_FROM") ? atoi(getenv("MKD_PARADE_FROM")) : 0)) who = k;
         }
         listed = 1;
         if (!who) { printf("parade over: %d\n", at); fflush(stdout); exit(0); }
@@ -437,6 +438,13 @@ float konquest_hour(void) { return konquest_pdata ? konquest_pdata->time_of_day 
 void tour_visit(void) {
     static OUTLIVES int set; if (getenv("MKD_HOUR") && !set && mode_of_play == 7 && konquest_pdata && exec_tick_ctr >= 500) { set = 1; konquest_pdata->time_of_day = atof(getenv("MKD_HOUR")); }     /* for tests */
     stand();
+    {   /* MKD_DUEL=mission,who,flags,arena,script: the fight that a Konquest script would start, with its own numbers */
+        static OUTLIVES int fought; int m, who, flags = 2, arena = 1; char name[40] = "";
+        if (getenv("MKD_DUEL") && !fought && mode_of_play == 7 && konquest_pdata && exec_tick_ctr >= 700 && sscanf(getenv("MKD_DUEL"), "%d,%d,%d,%d,%39s", &m, &who, &flags, &arena, name) >= 2) {
+            extern void konquest_map_setup_fight(int, int, int, int, int, int, int, int, const char*), konquest_transition_to_fight(int);
+            fought = 1; konquest_map_setup_fight(m, 5, 0, who, flags, 9, 9, arena, name[0] ? name : 0); konquest_transition_to_fight(1);
+        }
+    }
     if (getenv("MKD_PARADE")) { parade(); return; }
     if (!getenv("MKD_VISIT")) return;
     static int at, t, settled; float near = getenv("MKD_NEAR") ? atof(getenv("MKD_NEAR")) : 2.8f; int all = atoi(getenv("MKD_VISIT"));

@@ -14,7 +14,7 @@ enum { CHEST = 3, HEAD = 10 };                                       /* in the g
 static const float NEAR_M = 4.5f, LEAVES = 6.0f;           /* he is noticed at one distance and let go at another */
 static const float SIDE = 0.95f, UP = 0.3f, BEHIND = 1.9f; /* how far a neck turns, and from where nobody notices him */
 static const float QUICK = 0.045f;                         /* at most, each 60th of a second */
-typedef struct Look { MkObj* who; unsigned int life; int tick, looks; float side, up; } Look;
+typedef struct Look { MkObj* who; unsigned int life; int tick, looks; float side, up, way; } Look;
 static Look looks[24];
 extern int exec_tick_ctr;
 extern MkObj* konquest_hero(void);
@@ -39,6 +39,9 @@ static int busy(const MkObj* o) {
     return 0;
 }
 
+void native_look_of(const MkObj* o, float* side, float* up, float* way) {
+    for (int i = 0; i < 24; i++) if (looks[i].who == o && looks[i].life == o->hdr.instance) { *side = looks[i].side; *up = looks[i].up; *way = looks[i].way; }
+}
 /* bones: from the model's rest to its pose, in its own space, column vectors, as they go to the renderer; head: which one. */
 void native_look_at_hero(MkObj* o, float (*bones)[4][4], int head) {
     MkObj* hero = konquest_hero();
@@ -62,7 +65,7 @@ void native_look_at_hero(MkObj* o, float (*bones)[4][4], int head) {
         }
     } else l->looks = 0;
     for (int late = exec_tick_ctr - l->tick, i = 0; i < late && i < 30; i++) { l->side = towards(l->side, to_side); l->up = towards(l->up, to_up); }
-    l->tick = exec_tick_ctr;
+    l->tick = exec_tick_ctr; l->way = now_side;
     if (getenv("MKD_LOOK_SAY")) printf("look %p neck %.2f %.2f facing %.2f, head %.2f %.2f, away %.2f, looks %d, wants %.2f %.2f, is %.2f %.2f\n", (void*)o, neck[0], neck[2], o->ang.y, now_side, now_up, hero ? hypotf(hero->pos.value.x - o->pos.value.x, hero->pos.value.z - o->pos.value.z) : -1, l->looks, to_side, to_up, l->side, l->up);
     if (fabsf(l->side) + fabsf(l->up) < 0.002f) return;
     /* up or down about the line between the ears, then round */

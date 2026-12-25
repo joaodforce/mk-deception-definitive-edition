@@ -281,7 +281,7 @@ void fight_step(void) {
     if (getenv("MKD_WHERE")) tour_where();
     if (getenv("MKD_OBJECTS")) tour_objects();
     if (getenv("MKD_SPOTS")) tour_spots();
-    if (getenv("MKD_VISIT") || getenv("MKD_STAND") || getenv("MKD_PARADE")) tour_visit();
+    if (getenv("MKD_VISIT") || getenv("MKD_STAND") || getenv("MKD_PARADE") || getenv("MKD_DUEL")) tour_visit();
     if (camera_mat && Camera) RwFrameUpdateObjects(Camera->object.object.parent);       /* moves with a camera of their own write its place straight in; particles look it up to face it */
     _rwFrameSyncDirty();
     stage_publish();

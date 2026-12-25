@@ -385,7 +385,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 |---|---|
 | Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
-| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light, Glowing Chests, Wet Ground, Smoke, Lava Glow, Birds and Crickets, Footprints |
+| Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Playable Fighters, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light, Glowing Chests, Wet Ground, Smoke, Lava Glow, Birds and Crickets, Footprints |
 | General | Skip Loading, and Top Shelf on the Apple TV |
 
 - `option_topic` in `settings.c` says which page a setting is on. A new setting needs a line there and in `extra_options` (`src/screens.cpp`).
@@ -404,6 +404,7 @@ These lines are not in the original:
 | Treasure on Map | On | [Treasure in Konquest](#konquest) |
 | Village Gate | On | [The way back to the village](#konquest) |
 | Playable Shujinko | On | [Shujinko's fighter model in Konquest](#konquest). Off is the original's small one |
+| Playable Fighters | On | [The other fighters in Konquest as they are in fights](#konquest). Off is the original's small ones |
 | Detailed People | On | [Rounder people who look at Shujinko](#konquest). Off is the original's |
 | Warm Lamps | On | [Lanterns, lamps and fires that give light](#konquest). Off is the original's |
 | Soft Picture | Off | [A picture as soft as a PS2 on a television](#konquest), in Konquest only |
@@ -669,6 +670,13 @@ It is the game's own code, with the scripts, people and realms of whichever disc
 - **Playable Shujinko** (`src/standins.c`). The boy and the old man are drawn with the model they have in fights. The discs have no such model for his three ages in between; those get the rounder shapes below.
   - The small figure stays what the game moves, and is only not drawn. The full model takes over its joints each tick, and the turn of its head when he looks around, so walking, talking and story scenes are unchanged. Its clothes and hair move by themselves.
   - Meditating speeds up the game's clock. The clothes stay at normal speed then, or hair and robe would fly up.
+- **Playable Fighters** (`src/standins.c`). The realms show 43 small models of fighters that exist in full, from this game or from Deadly Alliance. The nearest four within 40 metres are drawn in full, two on the Apple TV and the iPhone, because each takes about 80 MB. Whoever is in both games is this game's version.
+  - The table `fighters` says who takes the place of which small model and in what outfit: the one that looks like the small model. Smoke is the robot, Noob is masked, and Raiden from before Onaga wears his Deadly Alliance clothes. Reptile was a masked ninja in the small model; the full one is the lizard he is in Deadly Alliance.
+  - Each is scaled so that shoulders and feet are where the small figure has them. The joint of the head is no measure: it sits lower in a full head.
+  - Only Shujinko and Bo' Rai Cho have mouth shapes for speech. The others borrow Shujinko's: how far each shape moves the jaw, lips and lids is read once, scaled to the width of the mouth, and added to the fighter's own face.
+  - Liu Kang's ghost is so thin in fights that he could hardly be found here, so his pictures are twice as dense. Baraka's blades are always out, as on the small model.
+  - Without a full model and still small: Blaze, Mokap, Moloch, Fujin, Jarek, Kai, Kid Goro, Kintaro, Meat, Motaro, Rain, Reiko, Sareena, Sektor, Shinnok, Stryker and the Tarkatans and soldiers.
+- **Fights against the old fighters** (`native_konquest_opponent`). The PS2 scripts number Jax, Raiden, Quan Chi, Kung Lao, Cage, Sonya and Shang Tsung right after Onaga. Our list is the GameCube's, with Goro, Shao Kahn and "random" in between, so Jax was Goro and Shang Tsung was Cage. The numbers are now moved, and the ported fighters are used in place of the unfinished ones on Deception's disc. Raiden is this game's, in his Deadly Alliance clothes.
 - **Detailed people** (`src/smooth.c`, `src/people.c`). Two things for everybody who walks about in Konquest, animals included.
   - Rounder shapes: each triangle becomes nine that follow a curve through the same corners (curved PN triangles), made when a figure is first drawn. Pictures, joints and corners stay. Corners at the same place share one direction, so no gaps open.
   - A new point hangs on the bones of all its corners, and a plain mix of them left the triangle as soon as a joint bent: elbows became hoses, and shoulders sank in. Each new point therefore also keeps where every bone's share of the corners lies, and stays on the triangle in every pose (`posed()` in the shaders). It needs no more memory, because it uses fields that people leave empty. There is room for three bones; where corners hang on more, about one place in fifty, the edge stays straight.
