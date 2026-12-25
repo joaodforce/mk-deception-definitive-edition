@@ -737,11 +737,13 @@ public:
     static SEObject_t* line(SEScreen_t* s, unsigned int option, bool in_water) { return row(s->objects, option, in_water); }
 
     ExtraOption(SEScreen_t* s, unsigned int number, const char* name) : LineCopy(s, LIKE, number, "DEATH_TRAPS", name) {
+        enum { EVERY_WORDS = 0x37DF };
         SEObject_t *parents[2] = {0, 0}, *like[2], *last[2], *added[2], *top = row(s->objects, FIRST, false);
         for (int i = 0; i < 2; i++) { like[i] = row(s->objects, LIKE, i, &parents[i]); last[i] = row(s->objects, number - 1, i); }
         if (s->animScenes == 0 || top == 0 || like[0] == 0 || last[0] == 0) return;
         for (int i = 0; i < 2; i++) added[i] = like[i] && last[i] ? (SEObject_t*)copy((SEBaseElement_t*)like[i]) : 0;
         wire();
+        for (int i = 0; i < 2 && !strcmp(name, "MINIGAME_EVERY"); i++) if (added[i]) added[i]->classInfo->params->attributes[1]->value = EVERY_WORDS;
         for (int i = 0; i < 2; i++) if (added[i]) { parents[i]->children = with(parents[i]->children, (SEBaseElement_t*)added[i]); join(like[i], added[i]); show_again(s->objects, like[i], added[i]); }
         lead(added[0], UP, last[0]); lead(added[0], DOWN, top); lead(last[0], DOWN, added[0]); lead(top, UP, added[0]);
         keep_scenes();
@@ -1125,6 +1127,7 @@ struct PageLines : LineCopy { static void lead_to(SEObject_t* o, SEObject_t* up,
 const struct { const char *name, *text; } extra_options[] = {      /* numbers 0x3334 on, in settings.c */
     {"DARK_FATALITIES", "DARK FATALITIES"}, {"SKIP_LOADING", "SKIP LOADING"}, {"DETAILED_TOWER", "DETAILED TOWER"}, {"PUZZLE_IN_FRONT", "PUZZLE IN FRONT"}, {"WAYPOINTS", "WAYPOINTS"}, {"RANDOM_TOWER", "RANDOM TOWER"}, {"DETAILED_CHESS", "DETAILED CHESS"},
     {"TREASURE_ON_MAP", "TREASURE ON MAP"}, {"VILLAGE_GATE", "VILLAGE GATE"}, {"PLAYABLE_SHUJINKO", "PLAYABLE SHUJINKO"}, {"DETAILED_PEOPLE", "DETAILED PEOPLE"}, {"WARM_LAMPS", "WARM LAMPS"}, {"SOFT_PICTURE", "SOFT PICTURE"}, {"LIT_WINDOWS", "LIT WINDOWS"}, {"LEAVES_AND_EMBERS", "LEAVES AND EMBERS"}, {"SOFT_SHADOWS", "SOFT SHADOWS"}, {"GRASS", "GRASS"}, {"WAYPOINT_LIGHT", "WAYPOINT LIGHT"}, {"GLOWING_CHESTS", "GLOWING CHESTS"}, {"WET_GROUND", "WET GROUND"}, {"SMOKE", "SMOKE"}, {"LAVA_GLOW", "LAVA GLOW"}, {"BIRDS", "BIRDS AND CRICKETS"}, {"FOOTSTEPS", "FOOTPRINTS"}, {"PLAYABLE_FIGHTERS", "PLAYABLE FIGHTERS"}, {"LIVED_IN_HOMES", "LIVED-IN HOMES"}, {"KOIN_TRADER", "KOIN TRADER"}, {"DOOR_CHALLENGES", "DOOR CHALLENGES"},
+    {"MINIGAME_EVERY", "MINIGAME EVERY"},
     {"TOP_SHELF", "TOP SHELF"},      /* the last, because only an Apple TV has it */
 };
 enum { EXTRA_OPTIONS = sizeof extra_options / sizeof *extra_options };

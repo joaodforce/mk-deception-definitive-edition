@@ -6,7 +6,7 @@ int might_there(void);                              /* the player's Deadly Allia
 void might_from_konquest(int first);                 /* a door there leads to it, and back */
 void might_begin(void);                             /* chosen in the main menu */
 MainProcEntryFn might_instead(MainProcEntryFn next);
-float p_might_mode(void);
+float p_might_mode(void), p_gamelogic(void);
 int might_on(void);                                 /* one of the two is played */
 int sight_there(void);
 void sight_begin(void);
@@ -15,4 +15,12 @@ int sight_on(void);
 unsigned int sight_tap(float x);                    /* by touch */
 extern int sight_level;
 void might_draw(void);
+/* src/between.c: both of them between two fights */
+MainProcEntryFn between_instead(MainProcEntryFn next);
+int between_there(void);
+int between_fights(void);                           /* one is played there, and pays koins */
+int between_in(int player);
+int between_level(int sight);
+void between_keep(int sight, int level);
+enum { KOIN_SILVER, KOIN_ONYX };                    /* the game's own numbers */
 #endif

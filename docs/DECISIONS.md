@@ -394,7 +394,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 
 | Page | Lines |
 |---|---|
-| Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower |
+| Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower, Minigame Every |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
 | Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Playable Fighters, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light, Glowing Chests, Wet Ground, Smoke, Lava Glow, Birds and Crickets, Footprints |
 | General | Skip Loading, and Top Shelf on the Apple TV |
@@ -411,6 +411,7 @@ These lines are not in the original:
 | Skip Loading | Off | On goes through a short black screen in place of the loading pictures, which the original keeps up for a set time |
 | Detailed Tower | On | [The arcade tower with full models](#the-arcade-tower). Off is the original's |
 | Random Tower | Off | [Other opponents each time](#the-arcade-tower). Off keeps the original's 14 towers |
+| Minigame Every | 5 fights | [Test Your Might and Test Your Sight between fights](#minigames-test-your-might-and-test-your-sight). Only with Deadly Alliance's files |
 | Waypoints | On | [Fast travel in Konquest](#konquest) |
 | Treasure on Map | On | [Treasure in Konquest](#konquest) |
 | Village Gate | On | [The way back to the village](#konquest) |
@@ -438,7 +439,7 @@ These lines are not in the original:
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
 
 - The lines are copies of the Death Traps line, made when the screen is loaded (`ExtraOption` in `src/screens.cpp`), so they look, sound and light up like the others. A page has the original's eight places. With more lines than that, they move through them as the player goes up and down. The game's own small arrow, turned, shows where there is more. The water reflects the lowest three lines on the page, as in the original.
-- They are saved in places in the profile file that the original leaves at zero, and zero means the default. Older files therefore stay valid.
+- They are saved in places in the profile file that the original leaves at zero, and zero means the default. Older files therefore stay valid. Minigame Every is where the console kept its colour setting for red, which is 50 in every older file and also means the default. It takes only the first 8 bits there, as the Konquest options are above them.
 
 The Video page set up a television: contrast, brightness, widescreen, progressive scan and the picture's position. The port sets the picture's shape from the window, and the others did nothing, so they are gone. The page now holds four lines: Deep Blacks, off by default, which leaves out the PS2's lighter picture, [CRT Look](#crt-look), [Texture Filter](#texture-filter) and [HDR](#hdr).
 
@@ -536,6 +537,9 @@ It is the game's own code, with the PS2's numbers for pictures and sounds where 
 - **Not skippable there, but here:** a button ends the camera's flight and the opening words of Test Your Sight.
 - **Deception's fighters** do the movements of Deadly Alliance's. In Test Your Might, those who are new move like the one there who is most like them.
 - **Two players** stand side by side. The second one joins at character select, as in arcade mode.
+- **Between fights** (`src/between.c`), as in that game: in Arcade and Versus one of the two comes before the next fight once enough fights are over, Test Your Might first, then in turns. A lost fight counts too. MINIGAME EVERY in Game Options, Kombat, goes from 3 to 10 fights or off; that game's 5 is the default. The players keep their fighters, and only people play, not the computer's fighter. Never online.
+- **Koins only there,** and behind Konquest's door. Each win between fights pays silver or onyx koins, by chance, as many as that game gives. In Test Your Might each of two players has a chance of their own, in Test Your Sight both play for the same. Played on their own from the menu they pay nothing, and the boards show none.
+- **The level between fights** is kept in the profile, as in that game, one for each of the two (two bytes of the profile that Deception leaves at zero). Of two players, the one who has come further decides. That game's counter starts at -1, so its first one comes a fight later than the setting says; ours does not.
 - `might_begin()` or `sight_begin()` and the select screen are all it takes to start one, so that they can be opened from other places later.
 
 ### Deadly Alliance's stages
@@ -902,6 +906,7 @@ If the router does not open the port, the game asks a public STUN server (Google
 - Tests save nothing. `MKD_SAVES=folder` lets them, in a folder of their own. `MKD_WAV=file.wav` keeps the sound a test would have made.
 - `MKD_PROFILE=0` to `7` makes that saved profile player one's from the start. The main menu lets go of it again, as in the original.
 - `MKD_WIN=0` or `1` lets that side win every round, which is the quick way up the tower, also Puzzle Kombat's. `MKD_PUZZLE=place,super` picks one of its six places (-1 for any) and gives the first player that super move.
+- `MKD_BETWEEN=5` starts as if so many fights were over, and prints when a minigame comes between two fights and what koins there are.
 - `MKD_LADDER=list,beaten` starts the arcade tower with that one of its 14 lists of opponents and so many of them already beaten. List -1 is a random tower, and `MKD_TOWER="fighter,outfit,arena ..."` puts those on it from the bottom up.
 - `MKD_FINISH=who,kind` ends a test fight quickly with a finishing move: fighter 0 or 1, then 1 or 2 for a fatality and 3 for a hara-kiri. 4 is the third fatality of those who have one. 11 to 14 do the same by pressing the buttons; give the winner to a person then, with `--input`, as a computer would press others.
 - `MKD_CLOSE=1` keeps the loser of such a fight within reach, and `MKD_PICK=1` keeps the first fighter beside the arena's weapon until someone picks it up. With `--shot`, `MKD_SHOTS=60` saves a picture every 60 ticks from then on.
