@@ -80,6 +80,8 @@ int motor_there(void) {
     return there;
 }
 int motor_on(void) { return g.on; }
+/* The options for racing by touch are there on an iPhone or iPad with the disc. */
+int motor_by_touch(void) { extern int by_touch(void); return by_touch() && motor_there(); }
 int motor_stage(void) { return !g.on ? MOTOR_AWAY : g.flies ? MOTOR_FLIES : g.race.over ? MOTOR_OVER : MOTOR_DRIVES; }
 /* Whose presses the pause menu gets besides player one's, a bit for each: it is his, or player two's, and fight.c passes on to it what the third or the
    fourth press who asked for it; and what anybody presses when he has no controller left. */

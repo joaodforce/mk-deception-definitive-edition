@@ -210,6 +210,7 @@ int gamepad_here(void) {
     return !ON_TV || input_pads();
 }
 /* The Apple TV's home screen has shortcuts to the game (src/shortcut.c), and an option for them. For tests, MKD_TOP_SHELF=1 has the option elsewhere. */
+int by_touch(void) { return ON_PHONE || getenv("MKD_BY_TOUCH"); }     /* the options for it are there */
 int has_top_shelf(void) { return ON_TV || getenv("MKD_TOP_SHELF"); }
 /* A test does not change the player's home screen, unless it asks to. */
 void set_top_shelf(int shown) {
@@ -282,6 +283,7 @@ static void touched(void) {
 #ifdef MKD_PHONE
     float left[2], right[2];
     if (getenv("MKD_FINGERS")) touch_pretend(getenv("MKD_FINGERS"), ticks_done);
+    if (getenv("MKD_TILT")) tilt_pretend(getenv("MKD_TILT"), ticks_done);
     touch_step(input_pads());
     if (touch_menu(&mouse, mouse_at)) mouse_seen = 0;
     touch_sticks(left, right);
