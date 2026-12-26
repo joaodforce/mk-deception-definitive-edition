@@ -14,8 +14,8 @@ elif [[ $TARGET = appletv ]]; then       # only the objects: Xcode links them, b
   else CC="xcrun -sdk appletvos clang -target arm64-apple-tvos17.0"; OBJ+=-appletv; fi; WINFLAGS=()
   SDLFLAGS=-F$TVSDL; LIBS="-F$TVSDL -framework SDL3 -framework CoreFoundation -framework Foundation -framework Security -framework TVServices -framework AVFoundation"      # stubs.py would make placeholders for what is not named here
 elif [[ $TARGET = ios ]]; then       # the same for an iPhone or iPad
-  if [[ -n ${MKD_SIMULATOR:-} ]]; then CC="xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator"; OBJ+=-ios-simulator
-  else CC="xcrun -sdk iphoneos clang -target arm64-apple-ios17.0"; OBJ+=-ios; fi; WINFLAGS=()
+  if [[ -n ${MKD_SIMULATOR:-} ]]; then CC="xcrun -sdk iphonesimulator clang -target arm64-apple-ios15.0-simulator"; OBJ+=-ios-simulator
+  else CC="xcrun -sdk iphoneos clang -target arm64-apple-ios15.0"; OBJ+=-ios; fi; WINFLAGS=()
   SDLFLAGS="-F$IOSSDL -DMKD_PHONE=1"; LIBS="-F$IOSSDL -framework SDL3 -framework CoreFoundation -framework Foundation -framework Metal -framework CoreGraphics -framework CoreText"      # as for the Apple TV
 else SDLFLAGS=$(pkg-config --cflags sdl3); LIBS="$(pkg-config --libs sdl3) -Wl,-exported_symbol,_main -framework Foundation"; WINFLAGS=(); fi       # the game's own C++ new and delete must stay its own: seen from outside, they would replace the system's
 [[ $TARGET = windows ]] || LIBS+=" -framework GameController -framework CoreHaptics"

@@ -5,7 +5,7 @@ targets:
   MKDeception:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "15.0"
     sources:
       - path: Assets.xcassets
       - path: empty.c

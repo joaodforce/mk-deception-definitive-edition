@@ -164,7 +164,7 @@ We ran the same fights on a Mac and on a Windows 10 PC with a GeForce GTX 960, a
 
 ## iPhone and iPad
 
-The same program as on the Apple TV, built by `ios/build.sh` for iOS 17 and later. The picture has the screen's own shape, with at most 1440 lines, as more would only cost battery. A screen with 120 pictures a second still gets 60, because the game moves 60 times a second. An iPad can be held upright; the picture is then above the buttons.
+The same program as on the Apple TV, built by `ios/build.sh` for iOS 15 and later. The picture has the screen's own shape, with at most 1440 lines, as more would only cost battery. A screen with 120 pictures a second still gets 60, because the game moves 60 times a second. An iPad can be held upright; the picture is then above the buttons.
 
 `src/touch.c` turns fingers into the original controller's buttons, and `src/touchart.c` draws the signs with the system's fonts:
 - The buttons only show while no controller is connected. Touch is one more device of player one in `src/input.c`.
@@ -180,6 +180,11 @@ The same program as on the Apple TV, built by `ios/build.sh` for iOS 17 and late
 - In the menus a tap is a click of the mouse, so everything the mouse can do works by touch.
 
 When the app goes to the background the game stops, and a fight is paused when you come back.
+
+**Old iPhones** (`how_weak` in `src/main.c`). iOS 15 is the last system of the iPhone 6s, whose A9 is also the oldest chip that SDL's graphics can use. iPads with an A8 have iOS 15 too, but the game cannot start there.
+- With a chip up to the A11 (iPhone 6s to X) the picture has at most 750 lines, edges are smoothed with 2 dots instead of 4, and pictures on slanted ground are looked up less carefully. The texture filter, the CRT look, Detailed Chess and Konquest's Playable Fighters, Detailed People, Warm Lamps, Soft Shadows, Tall Grass, Wet Ground and Lava Glow start turned off (`settings_for_weak` in `game/src/game/settings.c`). Everything can be turned on in the options, and RESET goes back to this.
+- Where that is still too slow, `src/ease.c` goes down to 625, 562 and 500 lines, as on the Apple TV. An A12 or A13 gets only this, from its usual lines. Newer chips stay as they were.
+- `MKD_WEAK=2` or `1` does the same elsewhere, for tests. On a Mac the lighter level took at most 484 MB. No old iPhone has run the game yet, so its speed is not known.
 
 The simulator's graphics report too few features for SDL, so `ios/simulator.m`, which is only in simulator builds, claims the missing ones.
 
