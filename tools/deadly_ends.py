@@ -13,14 +13,16 @@ def main():
             kind, _, first = struct.unpack_from('<3I', b, at + 60 + 12 * (n - 1)); zero, none, end = struct.unpack_from('<3I', b, at + 60 + 12 * n)
             step = SIZE.get(kind & 0xFF)
             if (zero, none) != (0, 0) or not step: unknown += 1; continue
-            o, last = at + first, -1                    # its pictures go up to the animation's length
+            o, last, stops = at + first, -1, set()                    # its pictures go up to the animation's length
             while o + 2 <= len(b):
                 f, = struct.unpack_from('<H', b, o)
                 if f <= last: break
-                last = f; o += step
+                last = f; o += step; stops.add(o - at)
                 if f >= frames: break
             if end == o - at: right += 1
             elif end == o - at - 16: struct.pack_into('<I', b, at + 60 + 12 * n + 8, o - at); done += 1
+            elif step % 16 and step > 16 and end in stops: right += 1        # what comes after a short track can look like more of it
+            elif step % 16 and step > 16 and end + 16 in stops: struct.pack_into('<I', b, at + 60 + 12 * n + 8, end + 16); done += 1
             else: unknown += 1
         if done: open(path, 'wb').write(b)
         if done or '-v' in sys.argv: print(os.path.basename(path), 'repaired', done, 'right', right, 'not known', unknown)
