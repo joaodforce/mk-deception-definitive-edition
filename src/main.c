@@ -717,7 +717,8 @@ int main(int argc, char** argv) {
             if (motornet_on()) { if (i % 600 == 599) motornet_report(); goto alone; }
             if (!online_on()) { online_wait(); if (asked_at_start && !motornet_on()) { i--; continue; } if (online_on()) { i--; continue; } goto alone; }
             if (made_pad[0]) made_step(made_pad, made_keys, i);
-            if (!online_step(scripted(input[0], i) | (made_pad[0] ? input_buttons(0) | input_buttons(1) : 0))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
+            static int clicked = -1; unsigned int clicks = made_mouse && clicked != i ? scripted_mouse(made_mouse, i) : 0; clicked = i;       /* once, however long this tick waits */
+            if (!online_step(clicks | scripted(input[0], i) | (made_pad[0] ? input_buttons(0) | input_buttons(1) : 0))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
             if (i % 600 == 599) online_report();
             input_feel();
             goto stepped;

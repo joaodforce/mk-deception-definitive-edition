@@ -95,12 +95,14 @@ int stage_pick(void) {
     for (pick.left = SECONDS * 60; pick.left > 0 && !(pick.ready[0] && pick.ready[1]); pick.left--) rest();
     pick.ready[0] = pick.ready[1] = 1;       /* when the time is up, what is marked counts */
     go(OPENS);
+    int good[2];
     while ((heard[0].n < SECRET_PRINT || heard[1].n < SECRET_PRINT) && pick.since < PATIENCE) rest();
-    if (heard[0].n >= SECRET_PRINT && heard[1].n >= SECRET_PRINT) {
+    for (int p = 0; p < 2; p++) good[p] = heard[p].n >= SECRET_PRINT;       /* whoever keeps back even the fingerprint has lost the draw already */
+    if (good[0] && good[1]) {
         online_secret_open();
         while ((heard[0].n < (int)sizeof heard[0].is || heard[1].n < (int)sizeof heard[1].is) && pick.since < PATIENCE) rest();
+        for (int p = 0; p < 2; p++) good[p] = honest(p);
     }
-    int good[2] = {honest(0), honest(1)};
     unsigned int dice = good[0] && good[1] ? online_secret_sum(heard[0].is + SECRET_PRINT, heard[1].is + SECRET_PRINT) : genlrand();
     pick.who = !pick.both ? kept.picker : good[0] != good[1] ? good[1] : (int)(dice & 1);
     int arena = arena_of(pick.box[pick.who], dice >> 1);
