@@ -22,6 +22,7 @@
 #define net_peer_heard N(net_peer_heard)
 #define net_drop N(net_drop)
 #define net_ns N(net_ns)
+#define net_random N(net_random)
 #define net_ms N(net_ms)
 #define net_own_address N(net_own_address)
 #define net_tailscale_address N(net_tailscale_address)
