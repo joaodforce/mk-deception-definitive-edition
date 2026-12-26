@@ -217,14 +217,20 @@ static void learn(MkObj* on) {      /* he lends his bones for it, and gets them 
         f->obj = on; f->obj_instance = on->hdr.instance;
         for (int k = 0; k < POSES; k++) if (poses[PLYR_ANI_COUNT + k]) {
             set_anim_script(f, poses[PLYR_ANI_COUNT + k], 3);
+            for (int i = 0; i < n; i++) if (on->bones[i]) on->bones[i]->field_60 = on->bones[i]->field_64 = 0;       /* or it is averaged with every pose before it in this tick */
             f->frame = f->high_frame; pose_anim(f, 1);         /* it takes a few frames to get there */
             for (int i = 0; i < FACE_BONES; i++) {
                 bone_says(on->bones[JAW + i], k == REST ? rest[i] : now);
-                if (k != REST) for (int c = 0; c < 6; c++) spoken[k][i][c] = now[c] - rest[i][c];
+                if (k == REST) continue;
+                Quat to = {now[3], now[4], now[5], now[6]}, back = {-rest[i][3], -rest[i][4], -rest[i][5], rest[i][6]}, d;        /* d after rest makes now */
+                gxQuatMul(&d, &to, &back);
+                float g = d.w < 0 ? -1 : 1;
+                for (int c = 0; c < 3; c++) spoken[k][i][c] = now[c] - rest[i][c];
+                spoken[k][i][3] = d.x * g; spoken[k][i][4] = d.y * g; spoken[k][i][5] = d.z * g;
             }
         }
         teacher_mouth = rest[2][0] - rest[1][0];
-        for (int i = 0; i < n; i++) if (on->bones[i]) { on->bones[i]->rotation = kept[i].turn; on->bones[i]->translation.value = kept[i].at; }
+        for (int i = 0; i < n; i++) if (on->bones[i]) { on->bones[i]->rotation = kept[i].turn; on->bones[i]->translation.value = kept[i].at; on->bones[i]->field_60 = on->bones[i]->field_64 = 0; }
         p->vtbl->destroy(p);
         learnt = teacher_mouth > 0.02f ? 1 : -1;
         if (getenv("MKD_LIPS_SAY")) for (int k = 0; k < POSES; k++) for (int i = 0; i < FACE_BONES; i++) { float* v = spoken[k][i]; printf("spoken %d %d: %.3f %.3f %.3f  %.3f %.3f %.3f\n", k, JAW + i, v[0], v[1], v[2], v[3], v[4], v[5]); }
@@ -235,31 +241,66 @@ static void learn(MkObj* on) {      /* he lends his bones for it, and gets them 
 static void find_mouth(Standin* s) {
     MkBone** b = &s->full->bones[JAW];
     s->speaks = 0;
-    if ((int)s->full->bone_count < JAW + FACE_BONES || !b[1] || !b[2] || !b[3] || !b[4]) return;
+    if ((int)s->full->bone_count < JAW + FACE_BONES) return;
+    if (b[0] && b[0]->tag == 1 && !b[1] && !b[2] && !b[3] && !b[4]) {        /* a skull, or a mask: only the jaw */
+        s->mouth = teacher_mouth; s->in_jaw = s->speaks = 1;
+        bone_says(b[0], s->base[0]); memset(s->wrote[0], 0, sizeof s->wrote[0]);
+        return;
+    }
+    if (!b[1] || !b[2] || !b[3] || !b[4]) return;
     s->mouth = b[2]->translation.value.x - b[1]->translation.value.x;
     s->in_jaw = b[0] && b[1]->transform_parent == b[0];
     if (s->mouth < 0.02f || s->mouth > 0.2f || fabsf(b[3]->translation.value.x) > 0.02f || b[3]->translation.value.z < 0.05f) return;
     s->speaks = 1;
     for (int i = 0; i < FACE_BONES; i++) if (b[i]) { bone_says(b[i], s->base[i]); memset(s->wrote[i], 0, sizeof s->wrote[i]); }
 }
+/* The others' sounds, in metres on Shujinko's face. His own poses fit him alone: on others the jaw of an "ah" was a shout with hanging corners,
+   and the twisted corners of an "oo" let the teeth through the cheeks. Here the jaw does less, the lips more. */
+static void shape(int pose, int bone, float open, float to[6]) {
+    static const struct { float jaw, wide, corners, forward, upper, lower, curl; } sounds[] = {        /* up is more, but for curl: in is more */
+        [9]  = {0.035f, 0.005f, 0.004f, 0, 0.002f, -0.004f, 0},           /* ee */
+        [10] = {0.070f, -0.002f, 0.008f, 0, 0.001f, -0.004f, 0},          /* ah */
+        [11] = {0.035f, -0.008f, 0.002f, 0.010f, -0.008f, 0.003f, 0.15f}, /* oo */
+        [12] = {0.025f, -0.008f, 0, 0.010f, -0.012f, 0.006f, 0.15f},
+        [15] = {0.020f, 0.002f, 0.001f, 0, 0.003f, 0.006f, 0},            /* f: the lower lip at the teeth */
+        [16] = {0.050f, 0.002f, 0.006f, 0, 0.001f, -0.004f, 0},           /* eh */
+        [17] = {0.020f, 0.002f, 0.002f, 0, 0.002f, -0.006f, 0},           /* s */
+        [18] = {0, 0, -0.001f, 0, -0.002f, 0.003f, 0},                    /* m */
+        [19] = {0.035f, 0.005f, 0.004f, 0, 0.002f, -0.004f, 0}};
+    memset(to, 0, 6 * sizeof *to);
+    if (pose >= (int)(sizeof sounds / sizeof *sounds)) return;
+    switch (bone) {
+        case 0: to[3] = sounds[pose].jaw * open; break;
+        case 1: case 2: to[0] = bone == 1 ? -sounds[pose].wide : sounds[pose].wide; to[1] = sounds[pose].corners * open; to[2] = sounds[pose].forward; break;
+        case 3: to[1] = sounds[pose].upper; to[2] = sounds[pose].forward; to[3] = -sounds[pose].curl; break;
+        case 4: to[1] = sounds[pose].lower; to[2] = sounds[pose].forward; to[3] = sounds[pose].curl; break;
+    }
+}
+/* How far a mouth opens for the same turn of the jaw differs from face to face: thin lips show it at once, Ashrah's full ones hide it. */
+static float opens(const Standin* s) {
+    static const char* const wide[] = {"KIRA", "DARRIUS", "DAIROU", "QUAN", "KANO", "NIGHTWOLF", "BARAKA"};
+    const char* name = global_player_data[s->who].name;
+    for (unsigned i = 0; i < sizeof wide / sizeof *wide; i++) if (strstr(name, wide[i])) return 1;
+    return strstr(name, "ASHRAH") ? 1.8f : 1.35f;
+}
 static void speak(Standin* s, int pose, int blink) {
     if (s->speaks < 0 && ++s->speaks == 0) find_mouth(s);
     if (s->speaks < 1 || learnt != 1) return;
-    float by = s->mouth / teacher_mouth;
+    float by = s->mouth / teacher_mouth, open = opens(s);
     for (int i = 0; i < FACE_BONES; i++) {
         MkBone* b = s->full->bones[JAW + i];
         float to[6] = {0}, now[7];
         if (!b) continue;
         if (pose > 0 && i != LIDS) {
-            memcpy(to, spoken[pose][i], sizeof to);
+            shape(pose, i, open, to);
             if (!s->in_jaw && (i == 1 || i == 2 || i == 4)) {       /* no jaw to carry them: they go where it would have taken them */
-                const float *j = spoken[pose][0], *at = s->base[i];
-                float x = at[0] / by, y = at[1] / by, z = at[2] / by, a = 2 * j[3];      /* it only ever nods */
-                (void)x; to[0] += j[0]; to[1] += j[1] + y * (cosf(a) - 1) - z * sinf(a); to[2] += j[2] + z * (cosf(a) - 1) + y * sinf(a);
+                float j[6]; const float* at = s->base[i]; shape(pose, 0, open, j);
+                float y = at[1] / by, z = at[2] / by, a = 2 * j[3];      /* it only ever nods */
+                to[1] += y * (cosf(a) - 1) - z * sinf(a); to[2] += z * (cosf(a) - 1) + y * sinf(a);
             }
         }
         if (blink && i == LIDS) memcpy(to, spoken[BLINK][i], sizeof to);
-        for (int c = 0; c < 6; c++) s->said[i][c] += (to[c] * (c < 3 ? by : 1) - s->said[i][c]) * (i == LIDS ? 0.5f : 0.35f);
+        for (int c = 0; c < 6; c++) s->said[i][c] += (to[c] * (c < 3 ? by : 1) - s->said[i][c]) * 0.5f;
         bone_says(b, now);
         if (memcmp(now, s->wrote[i], sizeof now)) memcpy(s->base[i], now, sizeof now);          /* his own face moved it since */
         const float *o = s->base[i], *d = s->said[i];
