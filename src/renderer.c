@@ -202,12 +202,12 @@ static SDL_GPUSampler* sampler_for(int flags) {
 
 /* ---- the fighters' shadows ---- */
 
-#define OUTLINE 512                 /* the original draws 256 and halves it */
-#define SOFT 256
+#define OUTLINE 256                 /* as large as the original draws it; it halves it then */
+#define SOFT 256                    /* soft_fragment counts on both being 256 */
 #define SHADOW_REACH 1.7f           /* how far around the fighter's middle the lamp looks */
 #define SHADOW_ORDER 0xC            /* after the ground, before the rest of the scenery */
 static SDL_GPUGraphicsPipeline *outline_pipeline, *soft_pipeline, *floor_pipelines[2];
-static SDL_GPUTexture *outline_target, *outline, *shadow_maps[STAGE_FIGHTERS];
+static SDL_GPUTexture *outline_target, *outline, *softened, *shadow_maps[STAGE_FIGHTERS];
 
 static int start_shadows(const SDL_GPUGraphicsPipelineCreateInfo* fighter) {
     SDL_GPUGraphicsPipelineCreateInfo p = *fighter;     /* the same vertices as the fighters */
@@ -219,7 +219,7 @@ static int start_shadows(const SDL_GPUGraphicsPipelineCreateInfo* fighter) {
     outline_target = SDL_CreateGPUTexture(gpu, &t);
     t.usage |= SDL_GPU_TEXTUREUSAGE_SAMPLER; t.sample_count = SDL_GPU_SAMPLECOUNT_1;
     outline = SDL_CreateGPUTexture(gpu, &t);
-    t.width = t.height = SOFT;
+    t.width = t.height = SOFT; softened = SDL_CreateGPUTexture(gpu, &t);
     for (int i = 0; i < STAGE_FIGHTERS; i++) if ((shadow_maps[i] = SDL_CreateGPUTexture(gpu, &t)) == 0) return 0;
 
     p.vertex_shader = shader("outline_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 4, 0);
@@ -238,7 +238,7 @@ static int start_shadows(const SDL_GPUGraphicsPipelineCreateInfo* fighter) {
     if (!p.vertex_shader || !p.fragment_shader) return 0;
     soft_pipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
 
-    return outline_pipeline && soft_pipeline && outline_target && outline;
+    return outline_pipeline && soft_pipeline && outline_target && outline && softened;
 }
 
 static void middle(SDL_GPURenderPass* pass);
@@ -969,6 +969,7 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
 }
 
 /* Before the scene: the outline of one fighter from the lamp's side. */
+static int small_step(SDL_GPUCommandBuffer* c, SDL_GPUGraphicsPipeline** made, const char* name, SDL_GPUTextureFormat format, SDL_GPUTexture* to, SDL_GPUTexture* from, const float how[4]);
 static void draw_outline(SDL_GPUCommandBuffer* c, SceneModel* model, const SceneLights* lights, SDL_GPUTexture* to) {
     static VertexFrame frame;
     SDL_GPUColorTargetInfo color = {0};
@@ -996,12 +997,17 @@ static void draw_outline(SDL_GPUCommandBuffer* c, SceneModel* model, const Scene
 
     SDL_GPUTextureSamplerBinding t = {outline, sampler_for(0x3300)};
     color = (SDL_GPUColorTargetInfo){0};
-    color.texture = to; color.load_op = SDL_GPU_LOADOP_DONT_CARE; color.store_op = SDL_GPU_STOREOP_STORE;
+    color.texture = lights->soft_shadows ? softened : to; color.load_op = SDL_GPU_LOADOP_DONT_CARE; color.store_op = SDL_GPU_STOREOP_STORE;
     pass = SDL_BeginGPURenderPass(c, &color, 1, 0);
     SDL_BindGPUGraphicsPipeline(pass, soft_pipeline);
     SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pass);
+    if (lights->soft_shadows) {
+        static SDL_GPUGraphicsPipeline* made;
+        const float (*axis)[4] = lights->shadow_axes; float up = lights->shadow_floor - model->world[3][1];
+        small_step(c, &made, "far_fragment", SDL_GPU_TEXTUREFORMAT_R8_UNORM, to, softened, (float[4]){0, 0.5f + 0.5f * up * axis[0][1] / SHADOW_REACH, 0.5f - 0.5f * up * axis[1][1] / SHADOW_REACH, 0.5f / SHADOW_REACH});
+    }
 }
 
 /* Before the scene: all of them as the camera sees them. Tells whether there are any. */
@@ -1096,10 +1102,6 @@ static void draw_shadow(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const 
     struct { float vp[4][4], corner[4][4]; } floor;
     const float (*axis)[4] = lights->shadow_axes;
     float settings[4] = {lights->shadow_strength, 0, 0, 0};
-    if (lights->soft_shadows) {
-        float up = lights->shadow_floor - model->world[3][1];
-        settings[1] = 0.5f + 0.5f * up * axis[0][1] / SHADOW_REACH; settings[2] = 0.5f - 0.5f * up * axis[1][1] / SHADOW_REACH; settings[3] = 0.5f / SHADOW_REACH;
-    }
     SDL_GPUTextureSamplerBinding t = {map, sampler_for(0x3300)};
     memcpy(floor.vp, vp, sizeof floor.vp);
     for (int i = 0; i < 4; i++) {
@@ -2008,6 +2010,40 @@ static void follow_screen(void) {
 
 /* What a television's tube spreads around bright places: the picture as light, a quarter as large and in ever smaller copies,
    and from those the glow. */
+static SDL_GPUTexture* tones;
+static SDL_GPUSampler* tone_sampler;
+/* The light that a screen gives for each colour, in a cube of 32 by 32 by 32, as working it out takes six powers for each dot of the picture. A television
+   with a tube was set to be vivid. tube: how much more light it gives in the middle shades and how much stronger colours are, black and white stay;
+   how a screen without HDR darkens its own shades; how much of all this. Kept as its square root, which comes closest to what the eye sees. */
+static int make_tones(SDL_GPUCommandBuffer* c, const float tube[4]) {
+    enum { SIDE = 32 }; static float made_for[4] = {-1}; const float K[3] = {0.299f, 0.587f, 0.114f};
+    if (tones && !memcmp(made_for, tube, sizeof made_for)) return 1;
+    if (!tones) {
+        SDL_GPUTextureCreateInfo t = {0}; SDL_GPUSamplerCreateInfo s = {0};
+        t.type = SDL_GPU_TEXTURETYPE_3D; t.format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UNORM; t.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER; t.width = t.height = t.layer_count_or_depth = SIDE; t.num_levels = 1;
+        s.min_filter = s.mag_filter = SDL_GPU_FILTER_LINEAR; s.address_mode_u = s.address_mode_v = s.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+        tones = SDL_CreateGPUTexture(gpu, &t); tone_sampler = SDL_CreateGPUSampler(gpu, &s);
+        if (!tones || !tone_sampler) return fail("tones");
+    }
+    SDL_GPUTransferBufferCreateInfo b = {SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, SIDE * SIDE * SIDE * 8, 0};
+    SDL_GPUTransferBuffer* sent = SDL_CreateGPUTransferBuffer(gpu, &b); Uint16* to = sent ? SDL_MapGPUTransferBuffer(gpu, sent, false) : 0;
+    if (!to) return fail("tones");
+    for (int i = 0; i < SIDE * SIDE * SIDE; i++) {
+        float v[3] = {i % SIDE / (SIDE - 1.0f), i / SIDE % SIDE / (SIDE - 1.0f), i / SIDE / SIDE / (SIDE - 1.0f)}, light[3], most = 0, grey = v[0] * K[0] + v[1] * K[1] + v[2] * K[2];
+        for (int k = 0; k < 3; k++) { light[k] = powf(SDL_clamp(grey + (v[k] - grey) * tube[1], 0, 1), 2.4f); most = fmaxf(most, light[k]); }
+        for (int k = 0; k < 3; k++) {
+            float plain = tube[2] > 0 ? powf(v[k], tube[2]) : v[k] > 0.04045f ? powf((v[k] + 0.055f) / 1.055f, 2.4f) : v[k] / 12.92f;
+            float vivid = light[k] * tube[0] / (1 + (tube[0] - 1) * most), all = tube[3] > 0 ? plain + (vivid - plain) * tube[3] : plain;
+            to[i * 4 + k] = (Uint16)(sqrtf(SDL_clamp(all, 0, 1)) * 65535 + 0.5f);
+        }
+        to[i * 4 + 3] = 65535;
+    }
+    SDL_UnmapGPUTransferBuffer(gpu, sent);
+    SDL_GPUTextureTransferInfo from = {sent, 0, SIDE, SIDE}; SDL_GPUTextureRegion where = {.texture = tones, .w = SIDE, .h = SIDE, .d = SIDE};
+    SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(c); SDL_UploadToGPUTexture(pass, &from, &where, false); SDL_EndGPUCopyPass(pass);
+    SDL_ReleaseGPUTransferBuffer(gpu, sent); memcpy(made_for, tube, sizeof made_for);
+    return 1;
+}
 static SDL_GPUTexture* tube_glow(SDL_GPUCommandBuffer* c, SDL_GPUSampler* edge, const float how[16]) {
     static SDL_GPUTexture* small[2]; static SDL_GPUGraphicsPipeline* pipelines[2]; static int w, h;
     static const char* const names[2] = {"spread_fragment", "around_fragment"};
@@ -2027,18 +2063,18 @@ static SDL_GPUTexture* tube_glow(SDL_GPUCommandBuffer* c, SDL_GPUSampler* edge, 
             SDL_GPUGraphicsPipelineCreateInfo p = {0};
             SDL_GPUColorTargetDescription color = {SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT};
             p.vertex_shader = shader("soft_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
-            p.fragment_shader = shader(names[i], SDL_GPU_SHADERSTAGE_FRAGMENT, i == 0, 1);
+            p.fragment_shader = shader(names[i], SDL_GPU_SHADERSTAGE_FRAGMENT, i == 0, i ? 1 : 2);
             p.target_info.color_target_descriptions = &color; p.target_info.num_color_targets = 1;
             pipelines[i] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
             SDL_ReleaseGPUShader(gpu, p.vertex_shader); SDL_ReleaseGPUShader(gpu, p.fragment_shader);
         }
         if (small[i] == 0 || pipelines[i] == 0) { fail("the glow around bright places"); return 0; }
         SDL_GPUColorTargetInfo to = {0};
-        SDL_GPUTextureSamplerBinding t = {i ? small[0] : resolved, edge};
+        SDL_GPUTextureSamplerBinding t[2] = {{i ? small[0] : resolved, edge}, {tones, tone_sampler}};
         to.texture = small[i]; to.load_op = SDL_GPU_LOADOP_DONT_CARE; to.store_op = SDL_GPU_STOREOP_STORE; to.cycle = true;
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(c, &to, 1, 0);
         SDL_BindGPUGraphicsPipeline(pass, pipelines[i]);
-        SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
+        SDL_BindGPUFragmentSamplers(pass, 0, t, i ? 1 : 2);
         if (i == 0) SDL_PushGPUFragmentUniformData(c, 0, how, 20 * sizeof *how);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL_EndGPURenderPass(pass);
@@ -2059,7 +2095,7 @@ static void finish(SDL_GPUCommandBuffer* c, SDL_GPUTexture* to, SDL_GPUTextureFo
         SDL_GPUColorTargetDescription color = {format};
         SDL_GPUSamplerCreateInfo s = {0};
         p.vertex_shader = shader("soft_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
-        p.fragment_shader = shader(bright ? "bright_fragment" : "finish_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2);
+        p.fragment_shader = shader(bright ? "bright_fragment" : "finish_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 3);
         p.target_info.color_target_descriptions = &color; p.target_info.num_color_targets = 1;
         made[which] = SDL_CreateGPUGraphicsPipeline(gpu, &p); made_for[which] = format;
         SDL_ReleaseGPUShader(gpu, p.vertex_shader); SDL_ReleaseGPUShader(gpu, p.fragment_shader);
@@ -2075,15 +2111,16 @@ static void finish(SDL_GPUCommandBuffer* c, SDL_GPUTexture* to, SDL_GPUTextureFo
     float how[20] = {level[0], level[1], level[2], level[3], film_on || !bright ? 0 : hdr_strength, screen_room, window ? SDL_GetFloatProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1) : 1, bright && format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
         view.x + view.w * 0.5f, view.y + view.h * 0.48f, view.h * 0.15f, square, tube[0], tube[1], bright ? 0 : SCREEN_POWER, tube[3],
         soft_picture ? 0.75f / 448 * height / width : 0, soft_picture ? 0.75f / 448 : 0, soft_picture && !film_on ? 0.8f : 0, 0};
+    if (!make_tones(c, how + 12)) return;
     SDL_GPUTexture* glow = tube[3] > 0 ? tube_glow(c, edge, how) : 0;
     if (glow == 0) how[3] = how[15] = 0;
-    SDL_GPUTextureSamplerBinding t[2] = {{resolved, edge}, {glow ? glow : resolved, edge}};
+    SDL_GPUTextureSamplerBinding t[3] = {{resolved, edge}, {glow ? glow : resolved, edge}, {tones, tone_sampler}};
     target_info.texture = to; target_info.load_op = SDL_GPU_LOADOP_CLEAR; target_info.store_op = SDL_GPU_STOREOP_STORE;
     target_info.clear_color.a = 1;
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(c, &target_info, 1, 0);
     SDL_SetGPUViewport(pass, &view);
     SDL_BindGPUGraphicsPipeline(pass, made[which]);
-    SDL_BindGPUFragmentSamplers(pass, 0, t, 2);
+    SDL_BindGPUFragmentSamplers(pass, 0, t, 3);
     SDL_PushGPUFragmentUniformData(c, 0, how, sizeof how);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pass);

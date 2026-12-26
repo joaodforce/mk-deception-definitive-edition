@@ -384,7 +384,7 @@ void main() { at = f.corner[gl_VertexIndex].xyz; gl_Position = f.vp * vec4(at, 1
 layout(location = 0) out vec2 uv;
 void main() { gl_Position = f.vp * vec4(f.corner[gl_VertexIndex].xyz, 1); uv = vec2(gl_VertexIndex & 1, 1 - (gl_VertexIndex >> 1)); }
 #endif
-#if defined(floor_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment) || defined(haze_fragment) || defined(dull_fragment)
+#if defined(floor_fragment) || defined(far_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment) || defined(haze_fragment) || defined(dull_fragment)
 layout(set = 2, binding = 0) uniform sampler2D picture;
 #ifdef marks_fragment
 layout(location = 0) in vec3 at;
@@ -393,22 +393,21 @@ layout(location = 0) in vec2 uv;
 #endif
 layout(location = 0) out vec4 result;
 #endif
-#if defined(floor_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)
+#if defined(floor_fragment) || defined(far_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)
 layout(set = 3, binding = 0) uniform Level { vec4 level, room, square, tube, soft; };
 #endif
 // a shadow is sharp at the feet, and softer and lighter the farther what casts it is from the ground. Twenty places in a spiral.
-#if defined(floor_fragment) || defined(marks_fragment)
+#if defined(far_fragment) || defined(marks_fragment)
 vec2 place(int i) { float a = 2.39996 * float(i); return vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 20.0); }
 #endif
 #ifdef floor_fragment
+void main() { result = vec4(0, 0, 0, level.x * texture(picture, uv).r); }
+#endif
+#ifdef far_fragment         // a shadow's edge is softer the farther it falls from the feet. Also worked out once, small. level.yz: the feet; level.w: how many of the picture's widths a metre is
 void main() {
-    float dark = texture(picture, uv).r;
-    if (level.w > 0) {      // level.yz: the feet; level.w: how many of the picture's widths a metre is
-        float far = min(distance(uv, level.yz) / level.w, 2.0), wide = (0.01 + 0.075 * far) * level.w; dark = 0;
-        for (int i = 0; i < 20; i++) dark += textureLod(picture, uv + place(i) * wide, 0).r / 20.0;
-        dark *= 1.0 - 0.22 * far;
-    }
-    result = vec4(0, 0, 0, level.x * dark);
+    float far = min(distance(uv, level.yz) / level.w, 2.0), wide = (0.01 + 0.075 * far) * level.w, dark = 0;
+    for (int i = 0; i < 20; i++) dark += textureLod(picture, uv + place(i) * wide, 0.0).r / 20.0;
+    result = vec4(dark * (1.0 - 0.22 * far));
 }
 #endif
 #ifdef marks_fragment       // shadows drawn beforehand as the camera sees them
@@ -470,14 +469,12 @@ layout(location = 0) in vec3 uv;
 layout(location = 0) out vec4 result;
 void main() { result = texture(picture, uv.xy) * uv.z; }
 #endif
-#ifdef soft_fragment        // softened once, small, so that it costs the same at any window size
+#ifdef soft_fragment        // softened once, small, so that it costs the same at any window size: 7 by 7 dots, the nearest e^(-r^2/4) strongest, two by two in one go
 void main() {
-    float sum = 0, all = 0;
-    for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
-        float w = exp(-0.25 * float(x * x + y * y)); all += w;
-        sum += w * textureLod(picture, uv + vec2(x, y) / 256.0, 0).r;
-    }
-    result = vec4(sum / all);
+    const vec4 at = vec4(-2.2227, -0.4378, 1.3208, 3.0) / 256.0, much = vec4(0.4733, 1.7788, 1.1467, 0.1054) / 3.5042;
+    float sum = 0;
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) sum += much[x] * much[y] * textureLod(picture, uv + vec2(at[x], at[y]), 0.0).r;
+    result = vec4(sum);
 }
 #endif
 #ifdef haze_fragment        // the picture through the hot air over lava. The way of each dot's sight; what is before the air, the hero, stays still
@@ -501,18 +498,16 @@ void main() {
 #if defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)
 // level: how much the PS2 made the picture flatter and lighter, what its 5 bits per colour lost, and how much light a tube spreads, 0 for none
 vec3 shades(vec3 c) { return clamp(max(c - level.z, 0.0) * level.x + level.y, 0.0, 1.0); }
-vec3 plain(vec3 v) { return tube.z > 0 ? pow(v, vec3(tube.z)) : mix(v / 12.92, pow((v + 0.055) / 1.055, vec3(2.4)), step(0.04045, v)); }      // the light a screen gives
-// a television with a tube was set to be vivid. tube: how much more light it gives in the middle shades and how much stronger colours are, black and white stay;
-// how a screen without HDR darkens its own shades; how much of all this
-vec3 amount(vec3 v) {
-    vec3 as_is = plain(v);
-    if (tube.w <= 0) return as_is;
-    vec3 light = pow(clamp(mix(vec3(dot(v, vec3(0.299, 0.587, 0.114))), v, tube.y), 0.0, 1.0), vec3(2.4));
-    return mix(as_is, light * tube.x / (1.0 + (tube.x - 1.0) * peak(light)), tube.w);
-}
+#ifdef spread_fragment
+layout(set = 2, binding = 1) uniform sampler3D tones;
+#else
+layout(set = 2, binding = 2) uniform sampler3D tones;
+#endif
+// the light a screen gives for a colour, a television with a tube its own; looked up, see make_tones in renderer.c
+vec3 amount(vec3 v) { vec3 root = textureLod(tones, v * (31.0 / 32.0) + 0.5 / 32.0, 0.0).rgb; return root * root; }
 float brighter(vec4 c) {        // room: how strong, the brightest the screen can do, its white, and for tests an ordinary picture
     float most = peak(c.rgb), above = room.y - 1.0;
-    return room.x > 0 && above > 0 ? 1.0 + above * (1.0 - exp(-room.x * c.a / UNIT * most * most / above)) : 1.0;
+    return c.a > 0 && room.x > 0 && above > 0 ? 1.0 + above * (1.0 - exp(-room.x * c.a / UNIT * most * most / above)) : 1.0;
 }
 #endif
 #ifdef spread_fragment      // the light of bright places, a quarter as large, for what a tube spreads
