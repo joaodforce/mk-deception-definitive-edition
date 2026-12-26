@@ -267,19 +267,21 @@ layout(location = 4) in vec2 spot;
 layout(location = 5) in vec3 at;
 layout(location = 0) out vec4 result;
 // the street lanterns of Konquest, dot by dot because the ground is made of large triangles
-vec3 lantern(int i, vec3 n) {
-    vec3 to = f.lantern[i].xyz - at; float d2 = max(dot(to, to), 1e-6), by = inversesqrt(d2), d = d2 * by;
-    float far = max(0.0, 1.0 - d / max(f.lantern[i].w, 1e-3));
-    float body = 1.0 - smoothstep(0.35, 0.8, d);      // the lantern itself glows from within
-    return f.lantern_color[i].rgb * (far * far * mix(0.25 + 0.75 * max(0.0, dot(n, to) * by), 1.6, body));
+vec3 two_lanterns(int i, vec3 n) {
+    vec3 a = f.lantern[i].xyz - at, b = f.lantern[i + 1].xyz - at; vec2 d2 = max(vec2(dot(a, a), dot(b, b)), vec2(1e-6)), wide = vec2(f.lantern[i].w, f.lantern[i + 1].w);
+    if (all(greaterThanEqual(d2, wide * wide))) return vec3(0);     // most dots of a large piece are out of reach
+    vec2 by = inversesqrt(d2), d = d2 * by, far = max(vec2(0), 1.0 - d / max(wide, vec2(1e-3)));
+    vec2 body = 1.0 - smoothstep(vec2(0.35), vec2(0.8), d);      // the lantern itself glows from within
+    far *= far * mix(0.25 + 0.75 * max(vec2(0), vec2(dot(n, a), dot(n, b)) * by), vec2(1.6), body);
+    return f.lantern_color[i].rgb * far.x + f.lantern_color[i + 1].rgb * far.y;
 }
 vec3 lanterns() {       // without a loop, which costs a graphics chip several times as much as the light itself
     vec3 n = cross(dFdy(at), dFdx(at));
     n = f.window.z > 0 ? vec3(0, 1, 0) : n * inversesqrt(max(dot(n, n), 1e-20));
     if (f.lantern[0].w <= 0 || f.lantern_color[0].w > 0) return vec3(0);
-    vec3 sum = lantern(0, n) + lantern(1, n);
-    if (f.lantern[2].w > 0) sum += lantern(2, n) + lantern(3, n);
-    if (f.lantern[4].w > 0) sum += lantern(4, n) + lantern(5, n);
+    vec3 sum = two_lanterns(0, n);
+    if (f.lantern[2].w > 0) sum += two_lanterns(2, n);
+    if (f.lantern[4].w > 0) sum += two_lanterns(4, n);
     return sum;
 }
 // the glow of lava on what stands beside it. lava: how strong, a clock, how many of the map a metre is. The map, see lava.c: how much, and how high it lies
@@ -432,7 +434,7 @@ void main() {
         }
         dark *= 1.0 - 0.22 * up;
     }
-    result = vec4(0, 0, 0, dark);
+    result = vec4(dark * many.z, 0, 0, dark);
 }
 #endif
 #ifdef soft_vertex          // a triangle over the whole picture

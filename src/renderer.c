@@ -244,8 +244,8 @@ static int start_shadows(const SDL_GPUGraphicsPipelineCreateInfo* fighter) {
 static void middle(SDL_GPURenderPass* pass);
 /* ---- the shadows of Konquest's townspeople: flat copies of them on the ground, the same darkness where parts overlap ---- */
 
-static SDL_GPUTexture *surface(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, int samples), *marks_target, *marks;
-static SDL_GPUGraphicsPipeline *marks_pipeline, *ground_pipelines[2];
+static SDL_GPUTexture *surface(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, int samples), *marks_target, *marks, *marks_blurred;
+static SDL_GPUGraphicsPipeline *marks_pipeline, *ground_pipelines[2], *blur_pipeline;
 static SDL_GPUGraphicsPipelineCreateInfo like_fighter;
 static SDL_GPUVertexBufferDescription fighter_buffer;
 static SDL_GPUVertexAttribute fighter_attributes[8];
@@ -275,8 +275,9 @@ surfaces:
     int w = width, h = height; width = (int)ceilf(w * marks_part); height = (int)ceilf(h * marks_part);
     marks_target = surface(SDL_GPU_TEXTUREFORMAT_R8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, 4);
     marks = surface(SDL_GPU_TEXTUREFORMAT_R8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, 1);
+    marks_blurred = marks_soft ? surface(SDL_GPU_TEXTUREFORMAT_R8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, 1) : 0;
     width = w; height = h;
-    return marks_pipeline && marks_target && marks;
+    return marks_pipeline && marks_target && marks && (!marks_soft || marks_blurred);
 }
 
 static SDL_GPUTexture* surface(SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, int samples) {
@@ -337,6 +338,10 @@ static int start_picture(void) {
     p.fragment_shader = shader("marks_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
     if (!p.vertex_shader || !p.fragment_shader) return fail("shaders");
     ground_pipelines[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+    SDL_GPUColorTargetDescription blurred = {SDL_GPU_TEXTUREFORMAT_R8_UNORM};
+    p.target_info.color_target_descriptions = &blurred; p.target_info.has_depth_stencil_target = false; p.depth_stencil_state.enable_depth_test = false;
+    p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    if (!blur_pipeline && !(blur_pipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p))) return fail("soft shadows");
     return floor_pipelines[hdr] && ground_pipelines[hdr] ? 1 : fail("shadows");
 }
 
@@ -991,7 +996,8 @@ static void follow_soft(int soft) {
     marks_soft = soft;
     if (marks_target) SDL_ReleaseGPUTexture(gpu, marks_target);
     if (marks) SDL_ReleaseGPUTexture(gpu, marks);
-    marks_target = marks = 0;
+    if (marks_blurred) SDL_ReleaseGPUTexture(gpu, marks_blurred);
+    marks_target = marks = marks_blurred = 0;
 }
 static int draw_marks(SDL_GPUCommandBuffer* c, SceneModel** models, int count, const float vp[4][4]) {
     static VertexFrame frame;
@@ -1021,10 +1027,9 @@ static int draw_marks(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
 }
 
 /* And on the ground, where nothing stands before it. */
-static struct { float feet[24][4], many[4]; } standing;      /* many: how many, and marks_part */
-static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const float eye[3], const float vp[4][4]) {
-    struct { float vp[4][4], corner[4][4]; } ground;
-    SDL_GPUTextureSamplerBinding t = {marks, sampler_for(0x3300)};
+static struct { float feet[24][4], many[4]; } standing;      /* many: how many, marks_part, and 1 while softening */
+static struct { float vp[4][4], corner[4][4]; } ground;
+static int find_ground(const float eye[3], const float vp[4][4]) {
     memcpy(ground.vp, vp, sizeof ground.vp);
     for (int i = 0; i < 4; i++) {
         ground.corner[i][0] = eye[0] + (i & 1 ? 60 : -60); ground.corner[i][1] = 0.02f; ground.corner[i][2] = eye[2] + (i & 2 ? 60 : -60); ground.corner[i][3] = 1;
@@ -1038,12 +1043,33 @@ static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const fl
             for (int k = 0; k < 2; k++) { low[k] = fminf(low[k], f[k * 2] - 6); high[k] = fmaxf(high[k], f[k * 2] + 6); }
         }
         standing.many[0] = n;
-        if (n == 0) return;
+        if (n == 0) return 0;
         for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) {
             float *to = &ground.corner[i][k * 2]; *to = fminf(fmaxf(*to, low[k]), high[k]);
         }
     }
-    glare(pass, 0); standing.many[1] = marks_part;
+    return 1;
+}
+/* Soft shadows are softened in a picture of their own, so that a 4K picture has that worked out for a quarter of its dots. */
+static int blur_marks(SDL_GPUCommandBuffer* c, const float eye[3], const float vp[4][4]) {
+    if (!find_ground(eye, vp)) return 0;
+    if (!marks_soft) return 1;
+    SDL_GPUTextureSamplerBinding t = {marks, sampler_for(0x3300)};
+    SDL_GPUColorTargetInfo color = {.texture = marks_blurred, .load_op = SDL_GPU_LOADOP_CLEAR, .store_op = SDL_GPU_STOREOP_STORE};
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(c, &color, 1, 0);
+    middle_part(pass, marks_part);
+    standing.many[1] = 1; standing.many[2] = 1;
+    SDL_PushGPUFragmentUniformData(c, 0, &standing, sizeof standing);
+    SDL_BindGPUGraphicsPipeline(pass, blur_pipeline);
+    SDL_PushGPUVertexUniformData(c, 0, &ground, sizeof ground);
+    SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
+    SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
+    SDL_EndGPURenderPass(pass);
+    return 1;
+}
+static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass) {
+    SDL_GPUTextureSamplerBinding t = {marks_soft ? marks_blurred : marks, sampler_for(0x3300)};
+    glare(pass, 0); standing.many[0] = 0; standing.many[1] = marks_part; standing.many[2] = 0;
     SDL_PushGPUFragmentUniformData(c, 0, &standing, sizeof standing);
     SDL_BindGPUGraphicsPipeline(pass, ground_pipelines[hdr]);
     SDL_PushGPUVertexUniformData(c, 0, &ground, sizeof ground);
@@ -1619,7 +1645,8 @@ void renderer_resize(float shape) {
     SDL_ReleaseGPUTexture(gpu, depth);
     if (marks_target) SDL_ReleaseGPUTexture(gpu, marks_target);
     if (marks) SDL_ReleaseGPUTexture(gpu, marks);
-    marks_target = marks = 0; forget_mirror();
+    if (marks_blurred) SDL_ReleaseGPUTexture(gpu, marks_blurred);
+    marks_target = marks = marks_blurred = 0; forget_mirror();
     depth = surface(SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, 4);
     if (!depth || !start_picture()) { fail("render surfaces"); exit(1); }
 }
@@ -1782,9 +1809,7 @@ static void draw_view(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, SceneMod
         }
         if (i == n) break;
         if (sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) while (laid < shadows) { draw_shadow(c, pass, casters[laid], lights, shadow_maps[laid], vp); laid++; }
-        if (marked_ground && sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) { standing.many[0] = 0;
-            for (int k = 0; k < count && lights->soft_shadows; k++) if (models[k]->flat_shadow && !models[k]->hidden && standing.many[0] < 24) memcpy(standing.feet[(int)standing.many[0]++], models[k]->feet, 12);
-            lay_marks(c, pass, lights->eye_from, vp); marked_ground = 0; }
+        if (marked_ground && sorted[i].model->order > SHADOW_ORDER && !sorted[i].model->sky) { lay_marks(c, pass); marked_ground = 0; }
         if (sorted[i].model->over_sprites && !sprites_drawn) { draw_sprites(c, pass, particles, vp); sprites_drawn = 1; }
         (sorted[i].model->scenery ? draw_scenery : draw_fighter)(c, pass, sorted[i].model, sorted[i].model->lights ? sorted[i].model->lights : lights, vp);
     }
@@ -1813,6 +1838,11 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
         }
 
     int marked_ground = (follow_soft(lights->soft_shadows), draw_marks(c, models, count, vp));
+    if (marked_ground) {
+        standing.many[0] = 0;
+        for (int k = 0; k < count && marks_soft; k++) if (models[k]->flat_shadow && !models[k]->hidden && standing.many[0] < 24) memcpy(standing.feet[(int)standing.many[0]++], models[k]->feet, 12);
+        marked_ground = blur_marks(c, lights->eye_from, vp);
+    }
     color = (SDL_GPUColorTargetInfo){0};
     color.texture = target; color.resolve_texture = resolved;
     color.load_op = SDL_GPU_LOADOP_CLEAR; color.store_op = SDL_GPU_STOREOP_RESOLVE;
