@@ -3,7 +3,9 @@
 #include "deadly.h"
 #include "tables.h"
 #include "game/fatality.h"
+#include "game/bgnd.h"
 #include "game/game_info.h"
+#include "game/pfxscript.h"
 #include "game/plyr.h"
 #include "game/plyr_globals.h"
 #include "game/projectile.h"
@@ -27,10 +29,20 @@
 #include <string.h>
 
 enum { F = 1, B, U, D };
-enum { JAX = 33, QUAN_CHI = 35, KANO = 45, KIRA = 18, DARRIUS = 24 };
-enum { LENT_SCRIPT = 46 };          /* after those of the full models, src/fullmodel.h */
-static const struct { int fighter, lender, second, button, directions[4]; } seconds[] = {
-    {QUAN_CHI, -1, 0, 3, {F, D, F}}, {JAX, DARRIUS, 0, 3, {B, D, B}}, {KANO, KIRA, 0, 2, {F, D, B}}};
+enum { FIRST_ONE, SECOND_ONE };
+#include "deadly_own.h"
+enum { SCORPION, SUBZERO = 3, NIGHTWOLF = 5, LIMEI = 9, BORAICHO, KENSHI = 12, LIU_KANG = 16, KIRA = 18, KABAL, KOBRA, RAIDEN = 23, DARRIUS, SHAO_KAHN = 31 };
+/* What goes with a move besides its script and its animations comes from the lender's files when `more` is set: things and effects. */
+static const struct { int fighter, lender, which, more, button, directions[4]; } seconds[] = {
+    {QUAN_CHI, -1, 0, 0, 3, {F, D, F}},
+    {JAX, DARRIUS, FIRST_ONE, 0, 3, {B, D, B}}, {KANO, KIRA, FIRST_ONE, 0, 2, {F, D, B}},
+    {SHANG_TSUNG, LIU_KANG, SECOND_ONE, 1, 3, {D, F, D}}, {KUNG_LAO, NIGHTWOLF, SECOND_ONE, 1, 2, {B, D, F}},
+    {SONYA, LIMEI, SECOND_ONE, 1, 3, {D, D, F}}, {NITARA, KABAL, SECOND_ONE, 1, 2, {D, F, F}},
+    {FROST, SUBZERO, FIRST_ONE, 1, 1, {D, B, B}}, {KITANA, KIRA, SECOND_ONE, 1, 2, {F, F, B}},
+    {DRAHMIN, SHAO_KAHN, SECOND_ONE, 1, 0, {D, D, F}}, {CYRAX, LIMEI, FIRST_ONE, 0, 0, {D, F, D}},
+    {MAVADO, KABAL, FIRST_ONE, 1, 3, {B, F, B}}, {HSU_HAO, KOBRA, SECOND_ONE, 1, 1, {F, D, F}},
+    {DA_SCORPION, SCORPION, FIRST_ONE, 1, 2, {D, F, F}}, {DA_SUBZERO, SUBZERO, SECOND_ONE, 1, 3, {D, F, D}}, {DA_RAIDEN, RAIDEN, SECOND_ONE, 1, 3, {D, B, F}},
+    {DA_KENSHI, KENSHI, SECOND_ONE, 1, 1, {D, D, F}}, {DA_LIMEI, LIMEI, FIRST_ONE, 1, 1, {B, D, F}}, {DA_BORAICHO, BORAICHO, FIRST_ONE, 1, 2, {D, F, D}}};
 static int second_of(int fighter) { for (int i = 0; i < (int)(sizeof seconds / sizeof *seconds); i++) if (seconds[i].fighter == fighter) return i; return -1; }
 
 int deadly_2nd_inputs(int fighter, int* directions, float* to) {
@@ -43,15 +55,25 @@ int deadly_2nd_inputs(int fighter, int* directions, float* to) {
 ScriptSlot* lent_fatality(int fighter, const char** animations, unsigned int* his, unsigned int* victims) {
     int n = second_of(fighter);
     if (n < 0 || seconds[n].lender < 0) return 0;
+    int lender = seconds[n].lender, which = seconds[n].which, more = seconds[n].more;
+    const char* other = getenv("MKD_LEND");      /* a test tries another one: a fighter's number, and 0 or 1 */
+    if (other && sscanf(other, "%d,%d", &lender, &which) == 2) more = 1;
     const MkFileEntry* was = get_current_ssf_file();
-    load_ssf(global_player_data[seconds[n].lender].model_files);
-    ScriptSlot* script = cmdscript_loadfile_by_name(LENT_SCRIPT, global_player_data[seconds[n].lender].model_script);
+    load_ssf(global_player_data[lender].model_files);
+    ScriptSlot* script = cmdscript_loadfile_by_name(LENT_SCRIPT, global_player_data[lender].model_script);
+    FighterRuntimeData* r = script && script->table_count ? native_fighter(get_data_table(script, script->table_count)) : 0;
+    if (r && more) {
+        LoadBgndCtx with = {LENT_ART, plyr_obj, plyr_pdata->plyr_info};
+        load_art_section_by_name(LENT_ART, r->primary_art_section);
+        if (r->shared_art_section) add_art_section_by_name_async(LENT_ART, r->shared_art_section);
+        for (char** e = (char**)r->effect_banks; e && *e; e++) load_effect_bank_with_context(*e, &with);
+    } else unload_section_slot(LENT_ART);
     if (was) load_ssf(was);
-    if (script == 0 || script->table_count == 0) return 0;
-    const FatalityDefinition* d = native_fighter(get_data_table(script, script->table_count))->fatality_definition;
-    *animations = seconds[n].second ? d->secondary_section : d->primary_section;
-    *his = seconds[n].second ? d->secondary_script : d->primary_script;
-    *victims = seconds[n].second ? d->secondary_victim_script : d->primary_victim_script;
+    if (r == 0) return 0;
+    const FatalityDefinition* d = r->fatality_definition;
+    *animations = which ? d->secondary_section : d->primary_section;
+    *his = which ? d->secondary_script : d->primary_script;
+    *victims = which ? d->secondary_victim_script : d->primary_victim_script;
     return script;
 }
 
@@ -130,7 +152,6 @@ static float roar(Walk* w, MkObj* o) {
         AnimScript* own = deadly_fatality_clip(KANO);
         if (own == 0 || own->frame_count <= STANDS) return -1;
         learn(w, o, own, RISES, STANDS, EVERY, 0, 0); w->ready = 3; w->hips.y = 0;
-        if (getenv("MKD_WALK")) for (int i = 0; i <= DONE; i++) printf("roar %d high %.2f yaw %.2f\n", RISES + i * EVERY, steps[i].high, quat_extract_ang_y(&steps[i].turn[0]));
     }
     Step s; MkObj* camera = MK_HDR_LIVE(camera_item.obj, camera_item.instance);
     if (camera == 0) return 1;
@@ -174,11 +195,11 @@ static float p_walk(void) {
     }
     w->feet[0] = s.feet[0]; w->feet[1] = s.feet[1];
     const float in = smooth(t / 24) * (1 - smooth((a->frame - THERE + 14) / 20));
-    if (getenv("MKD_WALK")) printf("walk %.1f went %.1f in %.2f off %.3f %.3f high %.3f %.3f\n", a->frame, went, in, w->hips.x - hips.x, w->hips.z - hips.z, s.high, hips.y);
     pose_as(w, o, &s, in, (Vec){w->hips.x - hips.x, 0, w->hips.z - hips.z});
     return 1;
 }
 void lent_fatality_starts(void) {
+    if (plyr_pdata->character_id == CYRAX) cyrax_leaves_bomb();
     if (plyr_pdata->character_id != KANO) return;
     extern const MkFileEntry fatalityanims_file_table[];
     AnimScript* clip = clip_load(fatalityanims_file_table, "fat_anims_subzero2.sec", 1); Walk* w = 0;

@@ -35,7 +35,7 @@ void deadly_slide(int which, int back), deadly_slides_forget(void);
 int deadly_slides_step(void);
 struct RwTexture *deadly_standing(int slot, const char* name), *deadly_portrait(int fighter);        /* the same for Chess Kombat; the second may change the current file */
 /* the fatalities of the fighters who are in both games: src/deadly_fatal.c */
-enum { THIRD_FATALITY = 4, DEADLY_2ND = 5, FATALITY_SLOT = 0x7E00 };    /* what g_game_info.field_200 is during one; where src/sections.c has its files */
+enum { THIRD_FATALITY = 4, DEADLY_2ND = 5, FATALITY_SLOT = 0x7E00, LENT_ART };    /* what g_game_info.field_200 is during one; where src/sections.c has its files */
 struct AnimScript; struct MkProc; struct AnimPdata; struct PlyrInfo;
 int fatality_load(int which, struct AnimScript** clips, int most, const unsigned int** camera);
 int deadly_fatality_inputs(int fighter, int* directions, float* to);        /* -1: none; else the button, and the furthest it works from */
@@ -48,8 +48,11 @@ int leg_beat_load(struct AnimScript** clip);
 void leg_beat(struct MkProc* his_proc, struct MkProc* his_anim_proc, struct AnimPdata* his_anim, struct PlyrInfo* him, struct AnimScript* overhead);
 /* the other fighters of Deadly Alliance have one that a fighter of Deception lends them: src/lent_fatal.c */
 int deadly_2nd_inputs(int fighter, int* directions, float* to);             /* as deadly_fatality_inputs; Quan Chi's too */
+enum { LENT_SCRIPT = 46, LENT_EFFECTS };          /* scripts' slots, after those of the full models in src/fullmodel.h */
+struct ScriptSlot* fatality_scripts_of(struct PlyrPdata* player);
 struct ScriptSlot* lent_fatality(int fighter, const char** animations, unsigned int* his, unsigned int* victims);      /* 0: nobody lends him any */
 void lent_fatality_starts(void);
+void cyrax_leaves_bomb(void);
 struct AnimScript* clip_load(const void* files, const char* section, int which);        /* one of a section's, in FATALITY_SLOT */
 float start_deadly_2nd(void), do_my_deadly_2nd(void);
 void run_camera_words(const unsigned int* words, int count);

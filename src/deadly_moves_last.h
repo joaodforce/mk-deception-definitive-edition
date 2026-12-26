@@ -437,6 +437,35 @@ static void bomb(float fast) {
 static void bomb_far(void) { bomb(0.12f); }
 static void bomb_near(void) { bomb(0.045f); }
 
+/* In his second fatality, with Li Mei's animations: the last of the blows to the chest leaves one of his bombs there, and it goes off as his victim bursts. */
+typedef struct Planted { MkHdr hdr; PlyrPdata* me; AnimPdata* anim; MkObj *obj, *model; unsigned int life, model_life; int slot; float ticks; } Planted;
+static float p_planted(void) {
+    enum { LEAVES = 362, BURSTS = 259 };
+    Planted* b = (Planted*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(b->obj, b->life);
+    const int own = b->anim->script == b->me->animation_data[PLYR_ANI_FATALITY];
+    if (o == 0) return -1;
+    if (b->model == 0) {
+        if (!own || b->anim->frame < LEAVES) return 1;
+        if ((b->model = own_thing(b->me, "DA_5", 0x600B, 1)) == 0) return -1;
+        b->model_life = b->model->hdr.instance; mk_insert(&b->model->hdr, &aproc->pdata_list_b); noise(219);
+    }
+    MkObj* m = MK_HDR_LIVE(b->model, b->model_life);
+    if (m == 0) return -1;
+    RwMatrix breast = bone_frame(o, 9);
+    m->pos.value = *(Vec*)&breast.pos; v3_x_v_add_v3(&m->pos.value, (Vec*)&breast.at, 0.15f);
+    if (!own && b->anim->frame >= BURSTS) { blast(m->pos.value, b->slot); thing_gone(m); return -1; }
+    b->ticks += game_speed;
+    const float hurry = own ? 30 : 30 - 22 * b->anim->frame / BURSTS, beat = 0.8f + 0.16f * (b->ticks < hurry / 2);      /* it beats, faster and faster */
+    if (b->ticks >= hurry) { b->ticks = 0; noise(218); }
+    m->scale = (Vec){beat, beat, beat}; m->flags.scale_active = 1; m->flags.transform_dirty = 1; update_mkobj(m);
+    return 1;
+}
+void cyrax_leaves_bomb(void) {
+    Planted* b = 0;
+    if (_create_mkproc_generic_nostack(0xA043, 0xE, p_planted, sizeof *b, &b) == 0 || b == 0) return;
+    b->me = plyr_pdata; b->anim = plyr_anim_pdata; b->obj = his_obj; b->life = his_obj->hdr.instance; b->model = 0; b->slot = get_shared_art_section_for_plyr_pdata(plyr_pdata); b->ticks = 0;
+}
+
 /* ---- Hsu Hao: he claps so hard that it hurts from afar, and stamps on who lies ---- */
 
 enum { WIND = 750, SPLINTERS = 49 };

@@ -13,6 +13,7 @@
 #include "files.h"
 #include "outfits.h"
 #include "deadly.h"
+#include "game/game_info.h"
 #include "rw/rwstream.h"
 #include "rw/batextur.h"
 #include <stdio.h>
@@ -438,8 +439,8 @@ MkObj* load_named_model_for_player(const char* name, PLYR_NUM player, int type, 
     extern MkObj* plyr_obj;
     if (plyr_obj && IS_FULL_MODEL(plyr_obj)) return 0;      /* they carry nothing */
     int slot = player == 0 ? 0x3000A : 0x4000A;
-    for (int k = 0; k < 2; k++) {
-        Section* s; int i = look(slot + k, name, &s);
+    for (int k = 0; k < 3; k++) {
+        Section* s; int i = look(k < 2 ? slot + k : g_game_info.field_200 == DEADLY_2ND ? LENT_ART : -1, name, &s);         /* a fatality can be another fighter's */
         if (i < 0) continue;
         fighters_light = 1;
         MkObj* o = add_scene_object(load_model_from(s->data, s->members, s->count, i), type);
