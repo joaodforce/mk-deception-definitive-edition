@@ -24,7 +24,7 @@ It runs on Macs with Apple silicon and on 64-bit Windows 10 and 11. Windows is n
 | PS2 | Optional, for the best result: sharper textures and clearer music and voices |
 | PS2, *Mortal Kombat: Deadly Alliance* | Optional: adds its Test Your Might and Test Your Sight to Kontent in the main menu, for one or two players, fifteen of its stages to the arena choice, two outfits and a third fatality each for six fighters, and fifteen more fighters to play as, plus its own versions of six who are in both games (they need that game's GameCube disc too) |
 | PS2, *Mortal Kombat: Armageddon* | Optional: adds Motor Kombat, its kart racing, to the main menu, for up to four players on one screen or eight online |
-| PlayStation, *Mortal Kombat 4* | Optional: with the Deadly Alliance disc, gives Johnny Cage and Reptile the second fatality they had in that game. The other fighters from Deadly Alliance have theirs without it |
+| PlayStation, *Mortal Kombat 4* | Optional: with the Deadly Alliance disc, gives Johnny Cage and Reptile the second fatality they had in that game, with its sounds. The other fighters from Deadly Alliance have theirs without it |
 
 With both, everything you see and hear comes from the PS2 disc, except Goro and Shao Kahn, who are only on the GameCube disc. You can play as them either way. [More about the two discs](docs/DECISIONS.md#two-discs).
 

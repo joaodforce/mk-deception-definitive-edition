@@ -52,6 +52,13 @@ int deadly_2nd_inputs(int fighter, int* directions, float* to) {
     return seconds[n].button;
 }
 
+int deadly_lender(int fighter, int* lender, int* which, float* later) {
+    int n = second_of(fighter);
+    if (n < 0 || seconds[n].lender < 0) return 0;
+    *lender = seconds[n].lender; *which = seconds[n].which; *later = fighter == KANO ? -40 : 0;      /* he walks faster than Kira */
+    return 1;
+}
+
 ScriptSlot* lent_fatality(int fighter, const char** animations, unsigned int* his, unsigned int* victims) {
     int n = second_of(fighter);
     if (n < 0 || seconds[n].lender < 0) return 0;
@@ -206,4 +213,20 @@ void lent_fatality_starts(void) {
     MkProc* p = MK_LIVE(his_pdata->anim_proc, his_pdata->anim_proc_instance);
     if (clip == 0 || p == 0) return;
     if (_create_mkproc_generic_tinystack(0xA042, 0xC, p_walk, sizeof *w, &w) && w) { w->clip = clip; w->anim = plyr_anim_pdata; w->his = (AnimPdata*)pdata_of_proc(p); }
+}
+/* A finishing move from another fighter asks for that one's own sounds, and only those of the two who fight are loaded.
+   They are small, and stay once they were asked for. */
+void* deadly_borrows_sounds(const char* bank) {
+    extern int f_fatality_was_done; extern void mslBankLoadAsync(void*, unsigned, const char*, void*);
+    static struct { char name[32]; void* bank; } borrowed[16];
+    if (bank == 0 || strncmp(bank, "c_", 2) || !f_fatality_was_done || !g_game_info.plyr0.pdata || !g_game_info.plyr1.pdata || !(deadly_style(g_game_info.plyr0.pdata) || deadly_style(g_game_info.plyr1.pdata))) return 0;      /* any part of the scene may ask */
+    for (int i = 0; i < 16; i++) {
+        if (borrowed[i].name[0] == 0) {
+            struct { void (*callback)(void*); int status; void* result; } r = {0};
+            snprintf(borrowed[i].name, sizeof borrowed[i].name, "%s", bank);
+            mslBankLoadAsync(0, 0, bank, &r); borrowed[i].bank = r.status ? 0 : r.result;
+        }
+        if (strncmp(borrowed[i].name, bank, sizeof borrowed[i].name - 1) == 0) return borrowed[i].bank;
+    }
+    return 0;
 }

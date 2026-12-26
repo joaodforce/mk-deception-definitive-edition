@@ -429,7 +429,7 @@ done:
     if (say) {
         printf("sound %s %d%s: volume %.2f pan %.2f pitch %.2f", b->name, id, handle ? "" : " has no room", volume, pan, pitch);
         if (everything.volume != 1 || duck.volume != 1) printf(", all %.2f, ducked %.2f", everything.volume, duck.volume);
-        puts("");
+        if (which >= 0) printf(", at %.0f for %d", now, lasts(b->commands + b->sounds[which].first, b->sounds[which].count)); puts("");
     }
     return handle;
 }

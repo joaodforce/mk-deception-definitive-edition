@@ -250,8 +250,9 @@ static void take_over(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_an
 }
 
 static void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, AnimScript* limp) {
-    enum { HITS = 268, BLOW = 30, BLOWS = 60, ENOUGH = 5 };
+    enum { HITS = 268, BLOW = 30, BLOWS = 60, ENOUGH = 0 };
     take_over(his_proc, his_anim_proc, his_anim, him, him_frames[0], pose_both, watch);
+    beat.rate = 0.7f;           /* that game takes a frame a tick here too, but with these bodies the leg comes off too fast to follow; the beating keeps its time */
     until(38); snd_req(SOUND_GRIP); random_voice_him(5); shake_camera(1, 0.01f);
     until(77); random_hit(4); random_voice_him(5); shake_camera(2, 0.015f);
     for (int i = 0; i < 3; i++) { until(86 + i * 10); snd_req(SOUND_GRIP); start_blood_particles(SPRAY, THIGH, his_pdata, his_obj); }
@@ -268,6 +269,7 @@ static void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
     if (leg && leg->bones[HIPS] && leg->bones[HIPS] != his_obj->bones[HIPS]) leg->bones[HIPS]->translation.value = plus((Vec){0}, hip, -1);      /* the torn end is drawn towards them */
     if (leg) { beat.leg.o = leg; beat.leg.life = leg->hdr.instance; beat.leg.bent = 0.06f; stream(1, his_pdata, leg, THIGH, none, (Vec){0, 0.5f, 0}); pose_both(0); }
 
+    until(SEVERED + 12); beat.rate = 0.85f; until(150); beat.rate = 1;
     until(179.5f); struck(1); random_voice_him(5); for (int i = 0; i < 3; i++) piece(MEAT_SMALL, his_obj, HEAD, 0.04f); plyr_bleed_large_ext(his_pdata, HEAD, his_pdata);
     until(188); random_hit(9); shake_camera(2, 0.02f); pool(joint(his_obj, THIGH));
     until(241.4f); struck(1); pool(joint(his_obj, CHEST));

@@ -799,10 +799,16 @@ void deadly_call(int n) {
 
 void deadly_says(int which) { heard(OF_FIGHTS + which, which == REVERSAL ? 3 : 4, 1); }
 static float p_wins(void) { deadly_says(((Later*)pdata_of_proc(aproc))->sound); return -1; }
-int deadly_wins(const PlyrPdata* who) {
+/* Deception names the winner as soon as the victim is finished, whatever else its fatalities show: each has a time for it. So have those here that go on for long afterwards */
+float deadly_named_after(int fighter) {
+    static const short after[][2] = {{KUNG_LAO, 420}, {NITARA, 735}, {SHANG_TSUNG, 600}, {DRAHMIN, 570}, {KANO, 590}, {CYRAX, 575}, {REPTILE, 650}, {MAVADO, 655}, {DA_BORAICHO, 560}};
+    for (int i = 0; i < (int)(sizeof after / sizeof *after); i++) if (after[i][0] == fighter) return after[i][1];
+    return 3600;        /* the others say themselves when it is time */
+}
+int deadly_wins(const PlyrPdata* who, int at_once) {
     if (!deadly_style(who)) return 0;
     for (int i = 0; i < HEARD_AS; i++) if (heard_as[i].fighter == who->character_id) {
-        Later* l = 0; MkProc* p = _create_mkproc_generic_tinystack(0xA05F, 0x27, p_wins, sizeof *l, &l);     /* half a second after the words, as there */
+        Later* l = 0; MkProc* p = at_once ? 0 : _create_mkproc_generic_tinystack(0xA05F, 0x27, p_wins, sizeof *l, &l);     /* half a second after the words, as there; not after a fatality, where more is said */
         if (p && l) { l->sound = heard_as[i].wins; p->sleep_ticks = 30 * inverse_game_speed; } else deadly_says(heard_as[i].wins);
     }
     return 1;

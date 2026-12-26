@@ -22,7 +22,9 @@ void deadly_place(int place, int* column, int* row);    /* where a place is on t
 int native_step(int place, int way);                     /* pselect.c: the same, also without them */
 int deadly_step(int place, int way);                    /* the place beside it: 0 left, 1 right, 2 up, 3 down */
 void deadly_says(int which);                            /* the announcer, by the number of a sound in Deadly Alliance */
-int deadly_wins(const struct PlyrPdata* who);            /* the announcer says who won; 0: he is not one of them */
+int deadly_wins(const struct PlyrPdata* who, int at_once);    /* the announcer says who won; 0: he is not one of them */
+float deadly_named_after(int fighter);                 /* ticks from the start of his own fatality until the winner is named */
+int deadly_lender(int fighter, int* lender, int* which, float* later);      /* whose his second fatality is; 0: nobody's */
 float deadly_victory(void);                             /* the winner's pose */
 void deadly_caught(void);                               /* the running fighter has caught a hit */
 /* on the character select */

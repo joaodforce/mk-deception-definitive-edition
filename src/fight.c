@@ -405,6 +405,7 @@ static void finish_for_tests(void) {
         RwV3d *a = &p[who]->mirror_a->pos.value, *b = &p[!who]->mirror_a->pos.value;
         b->x += (a->x - b->x) * 0.1f; b->z += (a->z - b->z) * 0.1f;
     }
+    { extern int f_fatality_finished; static int over; if (finishing_since && !over && f_fatality_finished) { over = 1; printf("finish move over after %d\n", exec_tick_ctr - finishing_since); } }
     if (f_fatality_was_done || !f_fatality_available) return;
     if (kind == 9) { extern int has_suicide(const PlyrPdata* who); static int told; if (!told++) printf("fighter %d: hara-kiri %d\n", p[!who]->pdata->character_id, has_suicide(p[!who]->pdata));
         g_game_info.pads[who].buttons = g_game_info.pads[who].edge = 0; return; }       /* the winner only waits */
