@@ -512,7 +512,7 @@ static SDL_GPUTexture* make_dice(void) {
 typedef struct Known {
     const unsigned char* pixels; SDL_GPUTexture *texture, *finer;
     int w, h, sampling;
-    char changed, full, moving, cut;     /* full: no dot lets anything through; moving: a video; cut: a shape with nothing around it, such as leaves */
+    char changed, full, moving, cut, whole;     /* full: no dot lets anything through that one would see; whole: nor anything at all; moving: a video; cut: a shape with nothing around it, such as leaves */
 } Known;
 static Known* known;
 static int known_count, filtering;
@@ -617,6 +617,8 @@ static int shared_texture(const unsigned char* pixels, int w, int h, int samplin
     int none = 0, whole = 0;
     for (int i = 0; pixels && i < w * h; i++) { none += pixels[i * 4 + 3] < 8; whole += pixels[i * 4 + 3] > 247; }
     k->cut = none > w * h / 50 && whole > w * h / 10 && (none + whole) * 20 > w * h * 13;     /* a glow or a beam is mostly in between */
+    int strong = 0; for (int i = 0; pixels && i < w * h; i++) strong += pixels[i * 4 + 3] == 255;
+    k->whole = strong == w * h;
     int faint = 0, holes = 0;       /* many walls and roofs have a few dots just below full strength, which nobody sees; drawn as solid they hide what is behind them */
     for (int i = 0; pixels && i < w * h; i++) { faint += pixels[i * 4 + 3] < 248; holes += pixels[i * 4 + 3] < 200; }
     k->full = holes == 0 && faint * 18 <= w * h;
@@ -1445,7 +1447,23 @@ static SDL_GPUGraphicsPipeline* sprite_pipeline(int which, int from, int to) {
 
 static void inset(float at[2], float by[2]);
 
-/* Before any drawing: this frame's corners, and pictures not seen before. */
+/* The part of the picture's height that no bar covers, as talks and fatalities have them above and below. What is beneath those is not worked out. */
+static float bare[2] = {0, 1};
+static void find_bars(const SpriteList* l, const SpriteVertex* sent) {
+    for (int i = 0; i < l->batch_count; i++) {
+        const SpriteBatch* b = &l->batches[i];
+        if (b->blend_from != 5 || b->blend_to != 6 || (b->pixels && !known[shared_texture(b->pixels, b->width, b->height, b->sampling)].whole)) continue;
+        for (int q = 0; q < b->quads; q++) {
+            const SpriteVertex *was = &l->corners[(b->first + q) * 4], *v = &sent[(b->first + q) * 4]; float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f}; int fits = 1;
+            for (int k = 0; k < 4; k++) if (was[k].color[3] < 255) fits = 0;
+            for (int k = 0; k < 4 && fits; k++) for (int a = 0; a < 2; a++) { low[a] = fminf(low[a], v[k].pos[a]); high[a] = fmaxf(high[a], v[k].pos[a]); }
+            if (!fits || low[0] > 0 || high[0] < 1) continue;
+            for (int k = 0; k < 4; k++) if ((v[k].pos[0] != low[0] && v[k].pos[0] != high[0]) || (v[k].pos[1] != low[1] && v[k].pos[1] != high[1]) || (v[k].pos[0] == v[(k + 2) % 4].pos[0]) || (v[k].pos[1] == v[(k + 2) % 4].pos[1])) fits = 0;
+            if (fits && low[1] <= 0) bare[0] = fmaxf(bare[0], high[1]);
+            if (fits && high[1] >= 1) bare[1] = fminf(bare[1], low[1]);
+        }
+    }
+}
 /* Rain, sparks and shafts of light are thin things in the middle of large pictures with nothing around them: a raindrop is 4 of its picture's
    64 dots wide. All that nothing would be worked out four times for each dot of the screen, so each quad is cut down to what shows. */
 typedef struct Filled { const unsigned char* pixels; unsigned int age; float from[2], to[2]; int low[2], high[2]; } Filled;     /* the part of the picture that was asked about, and where in it something is, in dots */
@@ -1491,6 +1509,7 @@ static int trim(const Known* k, SpriteVertex v[4], const float vp[4][4]) {
     }
     return 1;
 }
+/* Before any drawing: this frame's corners, and pictures not seen before. */
 static void send_sprites(SDL_GPUCommandBuffer* c, int which, const float vp[4][4]) {
     SpriteList* l = sprites(which);
     Uint32 size = l->quad_count * 4 * sizeof *l->corners;
@@ -1548,6 +1567,7 @@ static void send_sprites(SDL_GPUCommandBuffer* c, int which, const float vp[4][4
             else if (large) to_card[i + j].pos[k] = p < 0.5f ? fminf(p, 0) : fmaxf(p, 1);
         }
     }
+    if (which == 1) find_bars(l, to_card);
     SDL_UnmapGPUTransferBuffer(gpu, sprite_upload[which]);
     SDL_GPUTransferBufferLocation from = {sprite_upload[which], 0};
     SDL_GPUBufferRegion to = {sprite_vertices[which], 0, size};
@@ -1827,6 +1847,7 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
     }
     for (int i = 0; i < count; i++) models[i]->mesh->moved = 0;
 
+    bare[0] = 0; bare[1] = 1;
     for (int i = 0; i < SPRITE_LISTS + (share_count > 1 ? share_count - 1 : 0); i++) send_sprites(c, i, share_count ? (const float (*)[4])shared[i < SPRITE_LISTS ? 0 : i - SPRITE_LISTS + 1].view_projection : vp);
     follow_lava(lights);
     SceneModel* casters[STAGE_FIGHTERS];
@@ -1851,6 +1872,10 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
     if (lights->wet > 0 && share_count == 0 && start_mirror()) { const Order o = in_order(models, count, lights, vp, 0); draw_mirror(c, o.models, o.count, lights, vp); }
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(c, &color, 1, &z);
     middle(pass);
+    if (share_count == 0 && lights->lava <= 0 && (bare[0] > 0 || bare[1] < 1)) {       /* the air over lava takes its picture from a little beside */
+        float wide = shape_width(), high = shape_height(); int above = (int)((height - high) / 2), from = (int)floorf(fminf(bare[0], 1) * high), to = (int)ceilf(fmaxf(bare[1], 0) * high);
+        SDL_SetGPUScissor(pass, &(SDL_Rect){(int)((width - wide) / 2), above + SDL_min(from, (int)high - 1), (int)wide, SDL_max(SDL_min(to, (int)high) - from, 1)});
+    }
     int over = boards_in_front();
     draw_sprites(c, pass, 2, flat);
     for (int i = 3; i <= 4 && !over; i++) draw_sprites(c, pass, i, flat);
