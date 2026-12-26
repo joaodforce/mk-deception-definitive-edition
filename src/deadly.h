@@ -45,7 +45,8 @@ void deadly_fatality(struct MkProc* his_proc, struct MkProc* his_anim_proc, stru
 float start_3rd_fatality(void), do_my_3rd_fatality(void);
 /* Quan Chi's second is the one he had in Mortal Kombat 4, made of what this disc has: Havik tears off a leg, and Shao Kahn's hammer comes down */
 int leg_beat_load(struct AnimScript** clip);
-void leg_beat(struct MkProc* his_proc, struct MkProc* his_anim_proc, struct AnimPdata* his_anim, struct PlyrInfo* him, struct AnimScript* overhead);
+void older_fatality(struct MkProc* his_proc, struct MkProc* his_anim_proc, struct AnimPdata* his_anim, struct PlyrInfo* him, struct AnimScript* overhead);     /* one from Mortal Kombat 4 */
+int older_there(void);          /* the player's disc of that game was read; Quan Chi's does not need it */
 /* the other fighters of Deadly Alliance have one that a fighter of Deception lends them: src/lent_fatal.c */
 int deadly_2nd_inputs(int fighter, int* directions, float* to);             /* as deadly_fatality_inputs; Quan Chi's too */
 enum { LENT_SCRIPT = 46, LENT_EFFECTS };          /* scripts' slots, after those of the full models in src/fullmodel.h */

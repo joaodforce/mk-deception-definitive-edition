@@ -56,7 +56,7 @@ static Pose both(Pose a, Pose b, float k) {
 /* ---- one of the two ---- */
 typedef struct Body { MkObj* o; Quat was[BONES]; Vec from; float tall; Pose p; } Body;
 static struct { Body he, his; Vec origin; float heading, frame, rate, stop, jolt, going; Quat face, fist[22];
-                struct { MkObj* o; unsigned int life; int begun; Vec shaft, turn, end, going; float bent; } leg; } beat;
+                struct { MkObj* o; unsigned int life; int begun; Vec shaft, turn, end, going; float bent; } leg; void (*poses)(float time), (*watches)(void); } beat;
 
 static Quat* bone_turn(MkObj* o, int bone) { return (Quat*)&o->bones[bone]->rotation; }
 static int before(int bone) { for (int i = 0; i < MOVED; i++) if (moved[i] == bone) return moved_by[i]; return -1; }
@@ -209,7 +209,7 @@ static void until(float frame) {
         if (beat.stop > 0) { beat.stop -= time; time *= 0.12f; }        /* a blow is felt for a moment */
         beat.frame = fminf(frame, beat.frame + beat.rate * time);
         beat.going += (-beat.jolt * 0.10f - beat.going * 0.22f) * time; beat.jolt += beat.going * time;
-        pose_both(time); watch();
+        beat.poses(time); beat.watches();
     }
 }
 static void struck(int hard) {
@@ -219,28 +219,32 @@ static void struck(int hard) {
     start_blood_particles(SPRAY | LARGE, CHEST, his_pdata, his_obj); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
 }
 
-void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, AnimScript* limp) {
-    enum { HITS = 268, BLOW = 30, BLOWS = 60, ENOUGH = 5 };
+/* What is ours for as long as one of these goes on: both bodies and the camera */
+static void take_over(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, const short* first, void (*poses)(float), void (*watches)(void)) {
     victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0;
-    memset(streams, 0, sizeof streams); memset(&beat, 0, sizeof beat);
+    memset(streams, 0, sizeof streams); memset(&beat, 0, sizeof beat); beat.poses = poses; beat.watches = watches;
     xfer_player_proc(victim, player_sleep_forever);
     /* he faces his victim, and they stand as far apart as that game had them */
     Vec way; xz_unit_vector(&way, &plyr_obj->pos.value, &his_obj->pos.value);
     beat.heading = gxMathArcTanYX(-way.x, -way.z);          /* the victim is at the back of those axes */ beat.face = about((Vec){0, 1, 0}, beat.heading); beat.rate = 1;         /* a frame a tick, as there */
     begin(&beat.he, plyr_obj); begin(&beat.his, his_obj);
-    /* fingers that go round an ankle: the even bones are the left hand's; knuckles, then the thumb, then the joints after them */
+    /* fingers that go round an ankle or a neck: the even bones are the left hand's; knuckles, then the thumb, then the joints after them */
     for (int i = 0; i < 22; i++) {
         float side = i & 1 ? 1 : -1, bend = i < 8 ? 0.95f : i < 10 ? 0.25f : i < 18 ? 1.25f : 0.35f;
         beat.fist[i] = about((Vec){0, 0, 1}, side * bend); if ((i > 7 && i < 10) || i > 17) beat.fist[i] = after(beat.fist[i], about((Vec){0, 1, 0}, -side * 0.45f));
     }
     plyr_anim_pdata->step = victim_anim->step = 0;
     xfer_proc(plyr_anim_proc, player_sleep_forever); xfer_proc(victim_anim_proc, player_sleep_forever);
-    beat.origin = plus(plyr_obj->pos.value, turned(beat.face, (Vec){him_frames[0][0] / 4096.0f, 0, him_frames[0][2] / 4096.0f}), -1); beat.origin.y = g_game_info.ground_height;
+    beat.origin = plus(plyr_obj->pos.value, turned(beat.face, (Vec){first[0] / 4096.0f, 0, first[2] / 4096.0f}), -1); beat.origin.y = g_game_info.ground_height;
     plyr_obj->flags.launched = his_obj->flags.launched = 1;
 
     extern void xfer_camera(MkProcEntryFn entry, int reset_projection); extern float p_hold_camera_in_place(void);
     xfer_camera(p_hold_camera_in_place, 1);
+}
 
+static void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, AnimScript* limp) {
+    enum { HITS = 268, BLOW = 30, BLOWS = 60, ENOUGH = 5 };
+    take_over(his_proc, his_anim_proc, his_anim, him, him_frames[0], pose_both, watch);
     until(38); snd_req(SOUND_GRIP); random_voice_him(5); shake_camera(1, 0.01f);
     until(77); random_hit(4); random_voice_him(5); shake_camera(2, 0.015f);
     for (int i = 0; i < 3; i++) { until(86 + i * 10); snd_req(SOUND_GRIP); start_blood_particles(SPRAY, THIGH, his_pdata, his_obj); }

@@ -39,6 +39,7 @@
 #include "files.h"
 #include "outfits.h"
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 enum { F = 1, B, U, D };
@@ -779,3 +780,4 @@ void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
 }
 
 #include "leg_beat.h"
+#include "older_fatal.h"

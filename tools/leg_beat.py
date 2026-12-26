@@ -36,7 +36,7 @@ def angles(x, y, z, hips):
 
 
 def clips(table, data):
-    table, data, at, found = open(table, 'rb').read()[0x200:], open(data, 'rb').read(), 0, {}
+    table, at, found = table[0x200:], 0, {}
     for i in range(0, len(table) - 3, 4):
         n, size = struct.unpack_from('<2H', table, i)
         if n == 0xFFFF: break
@@ -107,7 +107,7 @@ def leg(P): return unit(add(P[14], P[16], -1))
 
 
 def main():
-    found = clips(*sys.argv[1:3]); cut = lambda n: [found[n][i:i + 72] for i in range(0, len(found[n]), 72)]
+    found = clips(*(open(p, 'rb').read() for p in sys.argv[1:3])); cut = lambda n: [found[n][i:i + 72] for i in range(0, len(found[n]), 72)]
     his = [pose(b)[0] for b in cut(HIS)]; out = []
     def shaft(i):
         def at(P, R):              # held by both fists, thumbs to the knee

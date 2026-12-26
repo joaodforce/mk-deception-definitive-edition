@@ -29,12 +29,12 @@
 #include <string.h>
 
 enum { F = 1, B, U, D };
-enum { FIRST_ONE, SECOND_ONE };
+enum { FIRST_ONE, SECOND_ONE, OLD = -1 };
 #include "deadly_own.h"
 enum { SCORPION, SUBZERO = 3, NIGHTWOLF = 5, LIMEI = 9, BORAICHO, KENSHI = 12, LIU_KANG = 16, KIRA = 18, KABAL, KOBRA, RAIDEN = 23, DARRIUS, SHAO_KAHN = 31 };
-/* What goes with a move besides its script and its animations comes from the lender's files when `more` is set: things and effects. */
+/* OLD is one that he had in Mortal Kombat 4 (src/older_fatal.h), and `more` that it needs the player's disc of that game. What goes with a lent move besides its script and its animations comes from the lender's files when `more` is set: things and effects. */
 static const struct { int fighter, lender, which, more, button, directions[4]; } seconds[] = {
-    {QUAN_CHI, -1, 0, 0, 3, {F, D, F}},
+    {QUAN_CHI, OLD, 0, 0, 3, {F, D, F}}, {CAGE, OLD, 0, 1, 2, {F, D, D}}, {REPTILE, OLD, 0, 1, 0, {D, F, F}},
     {JAX, DARRIUS, FIRST_ONE, 0, 3, {B, D, B}}, {KANO, KIRA, FIRST_ONE, 0, 2, {F, D, B}},
     {SHANG_TSUNG, LIU_KANG, SECOND_ONE, 1, 3, {D, F, D}}, {KUNG_LAO, NIGHTWOLF, SECOND_ONE, 1, 2, {B, D, F}},
     {SONYA, LIMEI, SECOND_ONE, 1, 3, {D, D, F}}, {NITARA, KABAL, SECOND_ONE, 1, 2, {D, F, F}},
@@ -47,7 +47,7 @@ static int second_of(int fighter) { for (int i = 0; i < (int)(sizeof seconds / s
 
 int deadly_2nd_inputs(int fighter, int* directions, float* to) {
     int n = second_of(fighter);
-    if (n < 0) return -1;
+    if (n < 0 || (seconds[n].lender == OLD && seconds[n].more && !older_there())) return -1;
     memcpy(directions, seconds[n].directions, sizeof seconds[n].directions); *to = 4;
     return seconds[n].button;
 }
