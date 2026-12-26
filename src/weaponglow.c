@@ -8,7 +8,7 @@
 enum { SIDE = 64 };
 /* Where the light's outline is, from the handle to the point: along the model's z, and how far to the sides; its colour; how much of the light sits in the blade itself, and how wide that is there; and how much is around it. */
 static const struct { const char* name; int rows, steps; float outline[6][2], color[3], core, thin, around; } all[] = {
-    {"light_saber", 5, 4, {{0.31f, 0.10f}, {0.452f, 0.205f}, {0.605f, 0.155f}, {1.195f, 0.095f}, {1.305f, 0.05f}}, {0.45f, 0.25f, 1}, 1, 0.16f, 0.62f},      /* Cyrax's Pulse Blade: round, widest over the handle, pointed. Its edge is at 0.36 of the picture all the way */
+    {"light_saber", 5, 4, {{0.31f, 0.10f}, {0.452f, 0.205f}, {0.605f, 0.155f}, {1.195f, 0.095f}, {1.305f, 0.05f}}, {0.45f, 0.25f, 1}, 0.22f, 0.22f, 0.24f},      /* Cyrax's Pulse Blade: round, widest over the handle, pointed. Its edge is at 0.36 of the picture all the way */
     {"ice_sword", 2, 1, {{0.2f, 0.27f}, {1.12f, 0.27f}}, {0.30f, 0.68f, 1}, 0.12f, 0.3f, 0.30f},        /* Sub-Zero's Kori Blade */
     {"ice_dagger", 2, 1, {{0.12f, 0.17f}, {0.64f, 0.17f}}, {0.30f, 0.68f, 1}, 0.12f, 0.3f, 0.32f}};     /* Frost's */
 enum { KINDS = sizeof all / sizeof *all };
@@ -20,7 +20,7 @@ static float smooth(float from, float to, float x) { x = (x - from) / (to - from
 static void make_picture(int k) {
     for (int y = 0; y < SIDE; y++) for (int x = 0; x < SIDE; x++) {
         float dx = (x + 0.5f) / SIDE * 2 - 1, dy = (y + 0.5f) / SIDE * 2 - 1, r = sqrtf(dx * dx + dy * dy), left = r < 1 ? 1 - r : 0;
-        float core = all[k].core * expf(-r * r / (all[k].thin * all[k].thin)), around = all[k].around * left * left * left + (k ? 0 : 0.5f * (1 - smooth(0.34f, 0.56f, r))), much = fminf(core + around, 1);
+        float core = all[k].core * expf(-r * r / (all[k].thin * all[k].thin)), around = all[k].around * left * left * left + (k ? 0 : 0.1f * (1 - smooth(0.34f, 0.56f, r))), much = fminf(core + around, 1);
         unsigned char* p = &glow[k][(y * SIDE + x) * 4];
         for (int c = 0; c < 3; c++) p[c] = 255 * (all[k].color[c] + (1 - all[k].color[c]) * 0.8f * core);       /* nearly white in the middle */
         p[3] = 255 * much + 0.5f;

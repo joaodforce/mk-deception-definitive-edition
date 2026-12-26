@@ -290,7 +290,7 @@ void refresh_material(SceneMaterial* s, RpMaterial* m) {
 static float glare_of(const char* name) {
     static const struct { const char* name; float much; } some[] = {
         {"katana_trail", 6},        /* Scorpion's, made of flames */
-        {"pulse_blade_trail", 5}, {"light_saber", 1.5f}, {"ice_sword", 0.6f}, {"ice_dagger", 0.6f},      /* see weaponglow.c too */
+        {"light_saber", 0.6f}, {"ice_sword", 0.6f}, {"ice_dagger", 0.6f},      /* see weaponglow.c too */
         {"st_bolt", 2}, {"st_lightning01", 2}, {"pt_bolt", 2}, {"qfc_webbeam", 1}, {"qfc_weblaser", 1}, {"tv_sun", 1}, {"lw_glow", 1},
         {"hf_liquidmetl", 0.7f}, {"hf_liquidpour", 1}, {"hf_farslab", 0.7f}, {"bl_coals", 0.7f}, {"kt_bowlember", 0.7f}, {"rd_ember", 0.7f}, {"rd_ember_lod", 0.7f},
         {"cy_potember", 0.7f}, {"lw_lavam", 0.5f}, {"kp_lava", 0.5f}, {"kp_lavatop", 0.5f}, {"lm_lava", 0.5f}};
