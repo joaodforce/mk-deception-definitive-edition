@@ -23,7 +23,7 @@ typedef struct Burst { int bounces; float sinks, life, whole, banner, u14, wheel
 typedef struct Piece { MkSobj* s; V3 pos, vel, ang, turn; int still, wheel; } Piece;
 typedef struct Wreck { MkObj* o[WHEELS]; Piece piece[PIECES + WHEELS]; int pieces; const Burst* b; float life, ground; unsigned int trail[2]; int heard; MkObj* mark; float marked; } Wreck;
 typedef struct Body { MkObj *car, *driver, *burnt, *man; AnimPdata *flies, *clip; const RwMatrix* pose; float root, object, his; int tumbling, black; } Body;
-static struct { const Burst* burst; Body of[MOTOR_KARTS]; Wreck wreck[WRECKS]; int next; AnimScript** clip; uint32_t dice; MkObj* mark[2][WRECKS]; } s;
+static struct { const Burst* burst; Body of[MOTOR_KARTS]; Wreck wreck[WRECKS]; int next, own; AnimScript** clip; uint32_t dice; MkObj* mark[2][WRECKS]; } s;
 static const int car_bones[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0 };
 
 static float up_to(float most) { s.dice = s.dice * 1103515245u + 12345u; return most * (float)(s.dice >> 16) / 65536; }
@@ -67,7 +67,7 @@ extern void motorsound_piece(void);
 static void bursts(const Kart* k, const Burst* b, const char* const effects[3], const V3* to) {
     Wreck* x = &s.wreck[s.next++ % WRECKS]; V3 none = { 0, 0, 0 }, way = { b->way[0], b->way[1], b->way[2] };
     if (to) way = *to; else if (b == s.burst) { float side = k->speed < 0 ? -1 : k->speed > 0; way = (V3){ sinf(k->car.ang.y) * side, 0, cosf(k->car.ang.y) * side }; }      /* on it goes, as it went */
-    x->b = b; x->life = b->life; x->ground = k->body.ground; x->heard = k->here;
+    x->b = b; x->life = b->life; x->ground = k->body.ground; x->heard = k->here && (s.own < 0 || s.own == k->index);
     for (int i = 0; i < x->pieces; i++) {
         Piece* p = &x->piece[i]; float a = p->wheel ? (float)(p->wheel - 2) * b->wheel_spin * 0.017453292f : either_way(b->spread), out = b->out_least + up_to(b->out_most - b->out_least), size = p->wheel ? b->wheel_size : b->size;
         p->pos = k->car.pos; p->vel = (V3){ (way.x * cosf(a) + way.z * sinf(a)) * out, b->up + up_to(b->up_more), (way.z * cosf(a) - way.x * sinf(a)) * out }; p->still = 0;
@@ -128,6 +128,7 @@ static void pose(AnimPdata* a, AnimScript* script, float frame) {
 
 void motorwreck_step(const MotorWorld* w, const Race* r) {
     static const char* const blown[3] = { "kart_k_expl_gore", "kart_k_expl", "kart_k_smoke" }; static const char* const sunk[3] = { 0, "kart_k_expl2", 0 };
+    s.own = r->together ? r->eye[0].kart : -1;
     for (int i = 0; i < r->said_count; i++) {
         const MotorSaid* m = &r->said[i]; if (!s.burst) break;
         if (m->what == SAY_BURST) bursts(&r->kart[m->kart], &s.burst[0], blown, 0);

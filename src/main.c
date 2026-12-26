@@ -31,6 +31,7 @@ enum { IN_APP = ON_TV || ON_PHONE };      /* always the whole screen, and files 
 #include "tailnet.h"
 #include "touch.h"
 #include "online.h"
+#include "motornet.h"
 #include "center.h"
 #include "rewind.h"
 #include "input.h"
@@ -533,7 +534,7 @@ void online_tick(const unsigned int buttons[2]) {
     fight_step();
     if (moved_on()) sent_afresh = 1;
 }
-/* MKD_HOST=0, 1 or 2 waits for another player as soon as the main menu is there, for versus, Puzzle or Chess, and prints an invite;
+/* MKD_HOST=0, 1 or 2 waits for another player as soon as the main menu is there, for versus, Puzzle or Chess, and prints an invite; 3 opens a room for Motor Kombat;
    MKD_JOIN=invite, or MKD_JOIN=lan for the first one on the local network. MKD_LINE makes the line between them worse (net.c).
    MKD_TAILNET=only: they meet over the built-in Tailscale and no other way. */
 static int asked_at_start;
@@ -551,7 +552,7 @@ static void online_begin(void) {
         return;
     }
     if (only) { tailnet_start(1); for (int i = 0; i < 1500 && tailnet_state() != TAILNET_ON; i++) { SDL_Delay(20); tailnet_step(); } }
-    if (host ? !online_host(SDL_clamp(atoi(host), 0, ONLINE_MODES - 1), name) : !online_join(strcmp(to, "lan") ? to : 0, name)) { fprintf(stderr, "%s\n", online_said()); return; }
+    if (host && atoi(host) == ONLINE_RACE ? !motornet_host(name) : host ? !online_host(SDL_clamp(atoi(host), 0, ONLINE_MODES - 1), name) : !online_join(strcmp(to, "lan") ? to : 0, name)) { fprintf(stderr, "%s\n", online_said()); return; }
     if (host && getenv("MKD_AT_ADDRESS")) SDL_strlcpy(address[0], getenv("MKD_AT_ADDRESS"), 16);
     if (host && only && !tailnet_address(address[0])) { fprintf(stderr, "Tailscale is not on\n"); return; }
     if (host && (address[0][0] ? net_invite((const char(*)[16])address, code) : online_invite(code))) printf("invite: %s\n", code), fflush(stdout);
@@ -707,10 +708,11 @@ int main(int argc, char** argv) {
     if (back || agreeing) sound_by_ticks(1);
     if (fighting) online_begin();
     for (int i = 0; fighting && i < before; i++) {
-        if (online_busy() || getenv("MKD_PACED")) {        /* at the real speed, as there is another computer */
+        if (online_busy() || motornet_on() || getenv("MKD_PACED")) {        /* at the real speed, as there is another computer */
             static Uint64 due; if (due == 0) due = net_ns();
             due += 16666667; while (due > net_ns() + 200000) SDL_DelayNS(100000); if (due + 100000000 < net_ns()) due = net_ns();
-            if (!online_on()) { online_wait(); if (asked_at_start) { i--; continue; } if (online_on()) { i--; continue; } goto alone; }
+            if (motornet_on()) { if (i % 600 == 599) motornet_report(); goto alone; }
+            if (!online_on()) { online_wait(); if (asked_at_start && !motornet_on()) { i--; continue; } if (online_on()) { i--; continue; } goto alone; }
             if (made_pad[0]) made_step(made_pad, made_keys, i);
             if (!online_step(scripted(input[0], i) | (made_pad[0] ? input_buttons(0) | input_buttons(1) : 0))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
             if (i % 600 == 599) online_report();
@@ -884,6 +886,7 @@ int main(int argc, char** argv) {
         if (window_test) printf("%dx%d, %zu MB left\n", renderer_width(), renderer_height(), os_proc_available_memory() >> 20);
 #endif
     }
+    if (window_test) motornet_report();
     online_end();       /* the other player is told */
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     renderer_stop();

@@ -11,6 +11,7 @@
 #include <string.h>
 #include "agree.h"
 #include "door.h"
+#include "motornet.h"
 #include "msl.h"
 #include "net.h"
 #include "tailnet.h"
@@ -18,9 +19,9 @@
 #include "rewind.h"
 #include "scene.h"
 
-enum { VERSION = 32 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
+enum { VERSION = 33 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
 enum { PLAY = 1, LEFT, DRIFTED };
-enum { FINE, OTHER_VERSION, OTHER_FILES };
+enum { FINE, OTHER_VERSION, OTHER_FILES, OTHER_TRACKS, FULL };
 
 static int hosting, on, mode, searching, me;
 _Static_assert(ONLINE_FOUND == NET_FOUND, "the same list");
@@ -47,26 +48,27 @@ static uint32_t get32(const uint8_t** p) { uint32_t v = 0; for (int i = 0; i < 4
 
 /* ---- before a match ---- */
 /* The names and sizes of the files that a fight is made of: both need the same ones. Motor Kombat's, motor*.ssf, are not among them,
-   so those who have Armageddon's disc and those who do not can fight each other. */
+   so those who have Armageddon's disc and those who do not can fight each other. For a race only those count: Deception's own may be another disc's. */
 static SDL_EnumerationResult SDLCALL add_file(void* to, const char* folder, const char* file) {
     size_t n = strlen(file); SDL_PathInfo info; char path[1536]; uint32_t h = 2166136261u;
     if (n < 4 || (strcmp(file + n - 4, ".ssf") && strcmp(file + n - 4, ".SSF"))) return SDL_ENUM_CONTINUE;
     SDL_snprintf(path, sizeof path, "%s/%s", folder, file);
     if (*file == '.') return SDL_ENUM_CONTINUE;      /* what a Mac leaves next to files it copies elsewhere, as ._outfits.ssf */
-    if (!SDL_strncasecmp(file, "motor", 5)) return SDL_ENUM_CONTINUE;
+    int motor = !SDL_strncasecmp(file, "motor", 5);
+    if (motor && !SDL_strncasecmp(file, "motor_screens", 13)) return SDL_ENUM_CONTINUE;       /* only pictures */
     if (!SDL_GetPathInfo(path, &info)) return SDL_ENUM_CONTINUE;
     for (const char* c = file; *c; c++) h = (h ^ (uint8_t)SDL_tolower(*c)) * 16777619u;
-    *(uint32_t*)to += (h ^ (uint32_t)info.size) * 16777619u;        /* in any order */
+    ((uint32_t*)to)[motor] += (h ^ (uint32_t)info.size) * 16777619u;        /* in any order */
     return SDL_ENUM_CONTINUE;
 }
-static uint32_t files(void) {
-    static uint32_t sum;
-    if (sum) return sum;
+static uint32_t files(int motor) {      /* 0: the fights', 1: Motor Kombat's, which is 0 without it */
+    static uint32_t sum[2];
+    if (sum[0]) return sum[motor];
     /* the whole path: on an iPhone and an Apple TV, SDL looks for a short one among the app's documents and not where the program is */
     char* here = SDL_GetCurrentDirectory(); char folder[1024];
     SDL_snprintf(folder, sizeof folder, "%sdata", here ? here : ""); SDL_free(here);
-    if (!SDL_EnumerateDirectory(folder, add_file, &sum) || sum == 0) fprintf(stderr, "online: cannot list the game's files: %s\n", SDL_GetError());
-    return sum;
+    if (!SDL_EnumerateDirectory(folder, add_file, sum) || sum[0] == 0) fprintf(stderr, "online: cannot list the game's files: %s\n", SDL_GetError());
+    return sum[motor];
 }
 
 static void begin(void) {
@@ -89,20 +91,31 @@ static void over(const char* why) {
 static void take_keys(uint8_t to[ONLINE_KEYS], const uint8_t* from) { for (int i = 0; i < ONLINE_KEYS; i++) to[i] = from[i] <= 16 ? from[i] : 0; }
 static void put_greeting(void) {
     uint8_t g[NET_HELLO] = {0}, *p = g;
-    put32(&p, VERSION); put32(&p, files()); memcpy(p, name, NET_NAME - 1);
+    put32(&p, VERSION); put32(&p, files(0)); memcpy(p, name, NET_NAME - 1);
     flow_keys(keys[1]); memcpy(p + NET_NAME, keys[1], ONLINE_KEYS);
+    p += NET_NAME + ONLINE_KEYS; put32(&p, files(1));
     net_greeting(g);
 }
-void online_answer(const uint8_t t[NET_HELLO], uint8_t a[NET_HELLO]) {
+int online_answer(const uint8_t t[NET_HELLO], uint8_t a[NET_HELLO], int who) {
     const uint8_t* p = t; uint32_t version = get32(&p), sum = get32(&p);
-    a[0] = version != VERSION ? OTHER_VERSION : sum != files() ? OTHER_FILES : FINE; a[1] = (uint8_t)mode;
+    if (motornet_hosts()) {
+        const uint8_t* q = p + NET_NAME + ONLINE_KEYS;
+        a[0] = version != VERSION ? OTHER_VERSION : get32(&q) != files(1) ? OTHER_TRACKS : FINE; a[1] = ONLINE_RACE;
+        if (a[0] == FINE && !motornet_answer(p, a + 2, who)) a[0] = FULL;
+        return a[0] == FINE;
+    }
+    a[0] = version != VERSION ? OTHER_VERSION : sum != files(0) ? OTHER_FILES : FINE; a[1] = (uint8_t)mode;
     memcpy(a + 2, &rules, sizeof rules);
     uint8_t* q = a + 2 + sizeof rules; put32(&q, seed); memcpy(q, name, NET_NAME - 1); memcpy(q + NET_NAME, keys[0], ONLINE_KEYS);
     take_keys(keys[1], p + NET_NAME);
+    return 1;
 }
 void online_answered(const uint8_t a[NET_HELLO]) {
     if (a[0] == OTHER_VERSION) { over("The other player has another version of the game"); return; }
     if (a[0] == OTHER_FILES) { over("The other player's game was made from other discs"); return; }
+    if (a[0] == OTHER_TRACKS) { over(files(1) ? "The host's Motor Kombat was made from another disc" : "For this race you need the disc of Mortal Kombat Armageddon"); return; }
+    if (a[0] == FULL) { over("There is no place left in that race"); return; }
+    if (a[0] == FINE && a[1] == ONLINE_RACE && files(1) && motornet_answered(a + 2)) { said = 0; return; }
     if (a[0] != FINE || a[1] >= ONLINE_MODES) { over("The other player's game answered nonsense"); return; }
     mode = a[1]; memcpy(&rules, a + 2, sizeof rules);
     if (!flow_rules_good(&rules)) { over("The other player's game answered nonsense"); return; }
@@ -114,7 +127,7 @@ static uint64_t hosted_at;
 int online_host(int m, const char* n) {
     online_leave(); said = 0;
     take_name(n); mode = m; hosting = 1; flow_rules(&rules); flow_keys(keys[0]); seed = SDL_rand_bits();
-    if (net_host(name)) { hosted_at = SDL_GetTicks(); door_open(net_port()); return 1; }
+    if (net_host(name)) { online_opened(); return 1; }
     said = "Another program is using the network ports";
     return 0;
 }
@@ -170,12 +183,14 @@ int online_reach(void) {
     if (t == TAILNET_ON && (d == DOOR_NO || d == DOOR_SHARED)) return REACH_TAILNET;
     return d == DOOR_ASKING ? REACH_ASKING : d == DOOR_OPEN ? REACH_ALL : d == DOOR_SHARED ? REACH_NEAR : REACH_BY_HAND;
 }
-void online_end(void) { online_leave(); door_wait(); tailnet_end(); }
+void online_end(void) { online_leave(); motornet_leave(); door_wait(); tailnet_end(); }
 int online_waits_for_answer(void) { return !hosting; }
 void online_quiet(void) { said = 0; }
 int online_on(void) { return on; }
-int online_busy(void) { return on || searching || net_state() != NET_OFF; }
+int online_busy(void) { return on || searching || (net_state() != NET_OFF && !motornet_on()); }
 const char* online_said(void) { return said; }
+void online_say(const char* what) { said = what; }
+void online_opened(void) { hosted_at = SDL_GetTicks(); door_open(net_port()); }
 
 /* ---- packets ---- */
 static int known_to(void) { return SDL_min(last, now - 1); }        /* both players' buttons are known up to this tick, and it was played with them */
@@ -251,6 +266,7 @@ void online_wait(void) {
     }
     int heard = 0;
     while (net_receive(packet)) heard = 1;
+    if (motornet_on()) return;      /* it was the host of a race who answered */
     if (net_state() == NET_JOINING && net_heard() > SILENCE) { over(net_by_center() ? "The connection was lost" : "Nobody answered at that address"); return; }
     if (net_state() == NET_HOSTING && net_by_center() && net_heard() > 2 * SILENCE) { over("The connection was lost"); return; }
     if (net_state() == NET_TOGETHER) { (void)heard; begin(); }

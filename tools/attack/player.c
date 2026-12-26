@@ -2,7 +2,7 @@
 #include "../../src/online.c"
 static int together, ticks, backs;
 static uint8_t next[NET_PLAIN]; static int have;
-int net_host(const char* n) { return 1; } int net_port(void) { return 1; } int net_join(const char* c) { return 1; } void net_look(void) {}
+int net_host(const char* n) { return 1; } int net_host_many(const char* n, int m, NetAnswer a) { return 1; } int net_receive_from(uint8_t p[NET_WIDE], int* n) { return 0; } void net_send_to(int w, const uint8_t* p, int n) {} int net_peer(int w) { return 0; } uint64_t net_peer_heard(int w) { return 0; } void net_drop(int w) {} int net_port(void) { return 1; } int net_join(const char* c) { return 1; } void net_look(void) {}
 int net_host_center(const char* n) { return 1; } int net_join_center(void) { return 1; } int net_by_center(void) { return 0; }
 int net_invite(const char a[NET_WAYS][16], char c[NET_CODE]) { return 0; }
 int net_found(int i, char n[NET_NAME]) { return 0; } int net_join_found(int i) { return 0; } void net_close(void) {} int net_state(void) { return NET_TOGETHER; }
@@ -20,6 +20,8 @@ void flow_keys(unsigned char k[ONLINE_KEYS]) { memset(k, 3, ONLINE_KEYS); } int 
 void flow_online(int m, const OnlineRules* r, unsigned int s, const unsigned char k[2][ONLINE_KEYS]) { for (int i = 0; i < 2 * ONLINE_KEYS; i++) if (k[i / ONLINE_KEYS][i % ONLINE_KEYS] > 16) exit(1); if (m < 0 || m >= ONLINE_MODES || r->rounds > 3) exit(1); together = 1; } void flow_online_over(void) { together = 0; }
 int flow_online_left(void) { return 0; } static int guess_now = 1; int flow_moving(void) { return 0; } int flow_can_guess(void) { return guess_now; }
 
+/* races have a test of their own, room.c */
+int motornet_on(void) { return 0; } int motornet_hosts(void) { return 0; } int motornet_answer(const uint8_t* t, uint8_t* a, int w) { return 0; } int motornet_answered(const uint8_t* a) { return 0; } void motornet_leave(void) {}
 static uint32_t r32(void) { static const uint32_t odd[] = {0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFFFF00, 255, 256, 257}; int k = SDL_rand(4); return k == 0 ? odd[SDL_rand(9)] : k == 1 ? SDL_rand_bits() : (uint32_t)(now + SDL_rand(41) - 20); }
 static int their_planned;
 int net_receive(uint8_t p[NET_PLAIN]) { if (!have) return 0; have--; memcpy(p, next, NET_PLAIN);
@@ -33,7 +35,7 @@ int main(int argc, char** argv) {
     while (SDL_GetTicks() < end) {
         uint8_t a[NET_HELLO]; for (int i = 0; i < NET_HELLO; i++) a[i] = (uint8_t)SDL_rand(SDL_rand(3) ? 4 : 256);
         hosting = SDL_rand(2);
-        if (!hosting) { said = 0; online_answered(a); if (said) continue; } else { uint8_t t[NET_HELLO]; flow_rules(&rules); mode = SDL_rand(ONLINE_MODES); online_answer(a, t); }
+        if (!hosting) { said = 0; online_answered(a); if (said) continue; } else { uint8_t t[NET_HELLO]; flow_rules(&rules); mode = SDL_rand(ONLINE_MODES); online_answer(a, t, 0); }
         begin(); matches++; their_planned = 0;
         for (int i = 0; i < 2000 && on; i++) {
             uint8_t* q = next; int n = SDL_rand(SDL_rand(2) ? 3 : 2), wild = SDL_rand(40) == 0;

@@ -37,6 +37,8 @@
 #include "game/konquest.h"
 #include "saves.h"
 #include "online.h"
+#include "motorgame.h"
+#include "motornet.h"
 #include "tailnet.h"
 #include "center.h"
 #include <stdio.h>
@@ -53,12 +55,13 @@ extern int online_page_ready(void), *native_menu_mode(void), gamepad_here(void);
 extern void set_mode_of_play(int mode), push_game_state(int state), load_main_menu(void), unload_section_slot(int slot), setup_sound_banks(int which), wait_for_sound_banks_to_load(void);
 
 enum { BACK = 0x3FF, CHOSEN = 0x400, SLOT = 0x90046, MOST = 10 };
-enum { HOST, INVITED = HOST + ONLINE_MODES, NEAR, LEAVE = 100, COPY, CANCEL, TAILNET, CENTER, CENTER_BACK, FRIEND };
+enum { HOST, INVITED = HOST + ONLINE_MODES, NEAR, LEAVE = 100, COPY, CANCEL, TAILNET, CENTER, CENTER_BACK, HOST_RACE, START_RACE, CLOSE_ROOM, SEAT, FRIEND = SEAT + MOTOR_KARTS };
 static int does[MOST], lines, was_busy, leaving, begun;
 static OUTLIVES int connecting;
 static int friends, wants_friends;      /* the page of Game Center's lines is shown, or will be once it is on */
 static OUTLIVES int friend_mode;
 static char copied;
+static int removes;     /* the seat of whoever goes when his line is chosen once more */
 static OUTLIVES const char* note;       /* why the last match ended, or did not begin */
 
 /* The main menu's screen for a page of its own lines */
@@ -82,6 +85,27 @@ static void line(int what, const char* text, const char* help) {
     if (lines == MOST) return;
     does[lines] = what; online_page_line(lines++, text, note && lit ? note : help, lit);
 }
+static const char* invite_help(int others) {
+    int reach = online_reach();
+    if (!TARGET_OS_TV && reach != REACH_ASKING && !copied) copied = (char)online_copy_invite();
+    return reach == REACH_ASKING ? "Asking the router to let the others in" : !copied ? "Waiting for players on your network" : reach == REACH_ALL ? "Invite copied. Send it to the others and wait here"
+        : reach == REACH_TAILNET ? "Invite copied. It works for players on your Tailscale network" : reach == REACH_NEAR ? "Invite copied. It works only on your own network" : "Invite copied. Over the internet, forward UDP port 26004 first";
+}
+/* The room where up to eight meet for Motor Kombat */
+static void put_room(void) {
+    static char about[MOTOR_KARTS][64], start[64]; int n = motornet_people(), hosts = motornet_hosts();
+    if (hosts) {
+        const char* invite = invite_help(n - 1);
+        if (n > 1) { snprintf(start, sizeof start, "%d players are here. Up to 8 can race", n); line(START_RACE, "START RACE", start); }
+        if (copied) line(COPY, "COPY INVITE", invite);
+        line(CLOSE_ROOM, "CLOSE ROOM", n > 1 || copied ? "Send everybody away" : invite);
+    } else line(CLOSE_ROOM, "LEAVE ROOM", motornet_busy() ? "The others are in a race. You are in the next one" : "Wait here until the host starts the race");
+    for (int i = 0; i < MOTOR_KARTS; i++) {
+        const MotorSeat* s = motornet_seat(i); if (!s->there || i == motornet_me()) continue;
+        if (hosts) snprintf(about[i], sizeof about[i], removes == i ? "Choose this line again to send %s away" : "%s is here", s->name); else snprintf(about[i], sizeof about[i], i ? "%s is here" : "%s is the host", s->name);
+        line(SEAT + i, s->name, about[i]);
+    }
+}
 static void put_lines(void) {
     static const char* const names[] = {"HOST KOMBAT", "HOST PUZZLE", "HOST CHESS"};
     static const char* const helps[] = {"Host a match of Mortal Kombat fighting", "Host a match of Puzzle Kombat", "Host a match of Chess Kombat"};
@@ -89,7 +113,8 @@ static void put_lines(void) {
     static const char* const about[] = {"Invite a friend to Mortal Kombat fighting", "Invite a friend to Puzzle Kombat", "Invite a friend to Chess Kombat"};
     int before = lines, center = center_state();
     lines = 0;
-    if (center_connecting() || (online_busy() && online_by_center())) line(CANCEL, "CANCEL", "Connecting to the other player");
+    if (motornet_on()) put_room();
+    else if (center_connecting() || (online_busy() && online_by_center())) line(CANCEL, "CANCEL", "Connecting to the other player");
     else if (friends && !online_busy()) {
         for (int i = 0; i < ONLINE_MODES; i++) line(FRIEND + i, invites[i], about[i]);
         line(CENTER_BACK, "BACK", "Other ways to play online");
@@ -103,9 +128,10 @@ static void put_lines(void) {
         line(CANCEL, "CANCEL", copied ? "Stop waiting" : waiting);
     } else {
         for (int i = 0; i < ONLINE_MODES; i++) line(HOST + i, names[i], helps[i]);
+        if (motor_there()) line(HOST_RACE, "HOST MOTOR KOMBAT", "Host a race for up to 8 players");
         if (!TARGET_OS_TV) line(INVITED, "JOIN WITH INVITE", "Copy the invite you were sent, then choose this line");
         char who[16], text[24];
-        for (int i = 0, n = 0; i < ONLINE_FOUND && n < (center == CENTER_NONE ? 4 : 3); i++) if (online_found(i, who)) { n++; snprintf(text, sizeof text, "JOIN %s", who[0] ? who : "PLAYER"); line(NEAR + i, text, "Join this player on your network"); }
+        for (int i = 0, n = 0; i < ONLINE_FOUND && n < (center == CENTER_NONE ? 4 : 3) - motor_there(); i++) if (online_found(i, who)) { n++; snprintf(text, sizeof text, "JOIN %s", who[0] ? who : "PLAYER"); line(NEAR + i, text, "Join this player on your network"); }
         if (center != CENTER_NONE) line(CENTER, "GAME CENTER", center == CENTER_STARTING ? "Connecting to Game Center" : center == CENTER_ASKING ? "Sign in to Game Center to invite friends"
             : center == CENTER_FAILED ? "Game Center did not work. Choose this line to try again" : "Invite a friend with an Apple device");
         int t = tailnet_state();
@@ -118,6 +144,10 @@ static void put_lines(void) {
 }
 static void choose(int what) {
     note = 0; online_quiet();
+    if (what >= SEAT && what < SEAT + MOTOR_KARTS) { int i = what - SEAT; if (motornet_hosts() && removes == i) { motornet_remove(i); removes = 0; } else removes = i; return; }
+    removes = 0;
+    if (what == START_RACE) { motornet_to(MEET_PICK); return; }
+    if (what == CLOSE_ROOM) { motornet_leave(); online_quiet(); return; }
     if (what == LEAVE) { leaving = 1; return; }
     if (what == TAILNET) { int t = tailnet_state(); if (t == TAILNET_ON) tailnet_sign_out(); else if (t == TAILNET_ASKING) tailnet_page(); else if (t != TAILNET_STARTING) tailnet_start(1); return; }
     if (what == CANCEL) { online_leave(); center_leave(); online_quiet(); return; }
@@ -126,39 +156,41 @@ static void choose(int what) {
     if (what == COPY) { online_copy_invite(); return; }
     if (!gamepad_here()) { note = "A gamepad is required"; return; }
     copied = 0;
+    if (what == HOST_RACE) { motornet_host(own_name()); return; }
     if (what >= FRIEND) { friend_mode = what - FRIEND; if (!center_invite()) note = "Game Center does not allow this now"; return; }
     if (what < HOST + ONLINE_MODES) online_host(what - HOST, own_name());
     else if (what == INVITED) online_join_copied(own_name());
     else online_join_found(what - NEAR, own_name());
 }
 
-int lobby_left(void) { int l = leaving; leaving = 0; if (l) { connecting = 0; online_leave(); online_quiet(); tailnet_end(); note = 0; *native_menu_mode() = 5; } return l; }
+int lobby_left(void) { int l = leaving; leaving = 0; if (l) { connecting = 0; online_leave(); motornet_leave(); online_quiet(); tailnet_end(); note = 0; *native_menu_mode() = 5; } return l; }
 void lobby_step(void) {
     int* at = native_menu_mode();
-    static int lit;
+    static int lit, moved;      /* moved: somebody chose what is lit */
     if (!online_page_ready()) return;
     if (!begun) { begun = 1; lines = 0; lit = *at; }
     if (!connecting) { connecting = 1; tailnet_start(0); }      /* if this computer has signed in before */
     tailnet_step();
-    if (*at >= 1 && *at <= MOST && *at != lit) { lit = *at; note = 0; online_quiet(); }        /* read, once another line is lit */
+    if (*at >= 1 && *at <= MOST && *at != lit) { lit = *at; note = 0; removes = 0; moved = 1; online_quiet(); }        /* read, once another line is lit */
     if (*at >= BACK) {
         int chosen = *at;
         *at = lit;
-        if (chosen == BACK) choose(online_busy() || center_connecting() ? CANCEL : friends ? CENTER_BACK : LEAVE); else if (chosen - CHOSEN < lines) choose(does[chosen - CHOSEN]);
+        if (chosen == BACK) choose(motornet_on() ? CLOSE_ROOM : online_busy() || center_connecting() ? CANCEL : friends ? CENTER_BACK : LEAVE); else if (chosen - CHOSEN < lines) choose(does[chosen - CHOSEN]);
         if (leaving) return;
     }
     if (wants_friends && center_state() == CENTER_ON) { wants_friends = 0; friends = 1; }
-    if (!online_busy() && !center_connecting() && center_invited()) { note = 0; center_accept(); }
+    if (!online_busy() && !motornet_on() && !center_connecting() && center_invited()) { note = 0; center_accept(); }
     switch (center_found()) {
     case CENTER_HOST: online_host_center(friend_mode, own_name()); break;
     case CENTER_GUEST: online_join_center(own_name()); break;
     }
     if (online_said()) note = online_said();
-    if (!online_busy()) online_look();
+    if (!online_busy() && !motornet_on()) online_look();
     int had = lines, on = lit >= 1 && lit <= lines ? does[lit - 1] : -1, to = 1;
     put_lines();
-    int busy = online_busy() || center_connecting() ? 1 : friends ? 2 : 0;
-    if (busy == was_busy && had && !(was_busy == 1 && lines != had)) {         /* players come and go in the list: what was lit stays lit, or else the line above it */
+    int busy = motornet_on() ? 3 : online_busy() || center_connecting() ? 1 : friends ? 2 : 0;
+    if (busy != was_busy) moved = 0;
+    if (busy == was_busy && had && !(was_busy == 1 && lines != had) && !(busy == 3 && !moved && lines != had)) {         /* players come and go in the list: what was lit stays lit, or else the line above it */
         if ((on < 0 && lit <= lines) || (on >= 0 && lit <= lines && does[lit - 1] == on)) return;
         to = on < 0 ? 1 : lit - 1 > lines ? lines : lit > 1 ? lit - 1 : 1;        /* on < 0: a line that was chosen by mouse and is gone now was lit once more */
         for (int i = 0; i < lines; i++) if (does[i] == on) to = i + 1;

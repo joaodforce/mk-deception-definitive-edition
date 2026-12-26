@@ -260,6 +260,7 @@ void flow_step(void) {
     if (running) set_top_shelf(!(game_settings.extras & EXTRA_NO_SHELF));
     if (rematch) { if (match_again()) changed = 1; rematch = 0; return; }
     if (next == 0 && running && !together && shortcut_step(flow_place(), running == p_main_menu)) next = p_main_menu;
+    if (!together && !only_fights) { MainProcEntryFn to = motor_meets(); if (to && next == 0) next = to; }
     if (next == 0 && running == p_online_page && !together) { lobby_step(); if (lobby_left()) next = p_main_menu; }
     if (next == 0 && running == p_main_menu && !together && renderer_height()) {      /* the window has another shape now: the main menu is placed again for it */
         float laid = fminf((float)renderer_width() / renderer_height(), 16 / 9.0f) / screen_laid_for();

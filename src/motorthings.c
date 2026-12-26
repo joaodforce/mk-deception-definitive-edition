@@ -175,7 +175,7 @@ static void show_lightning(const MotorWorld* w, const Race* r) {
             MkSobj* b = (MkSobj*)p->hdr; RpGeometry* g = b->atomic->geometry; int part = b->id_flags & 0xFFF; if (part < 1 || part > 6) continue;
             RwTexture* t = s.bolt[((int)((float)(r->tick % 8000) * RULE(0x2F8)) + part * 5 % 3) & 7]; if (t) for (int i = 0; i < g->matList.numMaterials; i++) g->matList.materials[i]->texture = t;
         }
-        const Kart* k = &r->kart[m->owner]; if (!k->here || r->views > 1) continue;
+        const Kart* k = &r->kart[m->owner]; if (!k->here || r->views > 1 || (r->together && m->owner != r->eye[0].kart)) continue;
         if (!s.glow) { struct LightDefPoint lamp = { {2, 0, 3, {1, 1, 1, 1}}, RULE(0x300), {0, 0, 0} }; s.glow = load_light((LightDef*)&lamp.def, &point_light_list, 0); s.flickers = 0; if (!s.glow) continue; }
         const MotorBody* c = &k->car; V3 to = { c->pos.x - c->ahead[0], c->pos.y - c->ahead[1] + 1, c->pos.z - c->ahead[2] }; memcpy(&s.glow->pos.value, &to, 12); update_mkobj(s.glow); lit = 1;
         if (s.flickers-- <= 0) { s.flickers = 2 + (int)chance(5); s.glows = !s.glows; arena_glow_shines(s.glow, (float)s.glows); }

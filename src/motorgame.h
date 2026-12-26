@@ -7,6 +7,7 @@ void motor_begin(void);                             /* chosen in the main menu *
 MainProcEntryFn motor_instead(MainProcEntryFn next);
 float p_motor_mode(void);
 int motor_sees(int view, const float at[3], float* x, float* y);        /* where that is in the picture, 0 to 1 from the left and the bottom; 0: not in that player's part */
+MainProcEntryFn motor_meets(void);                  /* once per tick between ticks: goes on with the race online, and says where its players are to be instead, or 0 */
 int motor_on(void);                                 /* a race is on the screen */
 /* src/motorhud.c */
 struct MotorWorld; struct Race;

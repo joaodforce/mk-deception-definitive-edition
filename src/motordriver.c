@@ -173,7 +173,7 @@ void motordriver_step(const MotorWorld* w, const Race* r) {
     for (int i = 0; i < r->count; i++) {
         const Kart* k = &r->kart[i]; Figure* f = &d.of[i]; if (f->a == 0) continue;
         if (!r->going || f->mood == GREETS) { greets(f, r->going, r->seed); if (!r->going) continue; }
-        if (f->tilting && !k->tilting) { change(f, SPIN_END, ONCE, d.pace->look, 0, REACTS); if (k->here) motorsound_dropped(); }      /* back on its wheels */
+        if (f->tilting && !k->tilting) { change(f, SPIN_END, ONCE, d.pace->look, 0, REACTS); if (k->here && (!r->together || i == r->eye[0].kart)) motorsound_dropped(); }      /* back on its wheels */
         f->tilting = k->tilting;
         if (k->does == DOES_DRIVE ? !k->pushed : k->does == DOES_SLIDE && !k->spin_b) {
             float stick = k->does == DOES_DRIVE ? k->stick : r->pad[i].steer; if (stick > 0.5f) leans(f, RIGHT); else if (stick < -0.5f) leans(f, LEFT); else at_wheel(f);

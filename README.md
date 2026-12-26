@@ -8,7 +8,7 @@ This is an unofficial fan project, not connected to or endorsed by the owners of
 
 Arcade mode, from the main menu up the opponent tower to the ending and credits, plus versus and practice. All 26 fighters and all 22 arenas are open, with weapons, throws, blood, fatalities, hara-kiris, sound and music. Chess Kombat and Puzzle Kombat work too, against the computer or a second player. In the Krypt you can spend the koins you win, and see what you found under Kontent. Player profiles, options, the pause menu, move lists and the title videos work, and your progress is saved.
 
-With the *Armageddon* disc you can race in Motor Kombat: five tracks, ten drivers, against the computer or with up to four players on a split screen. It has no touch controls yet, and it can't be played online.
+With the *Armageddon* disc you can race in Motor Kombat: five tracks, ten drivers, against the computer or with up to four players on a split screen. Up to eight players can race online. It has no touch controls yet.
 
 Konquest can be played from the first lesson to the ending, with its realms, quests, training, chests and krypt keys. It is new and has mostly been played by an automatic test, so expect rough edges. It needs a player profile: the first start offers to create one. Press Change style in the main menu to choose another, and set the one to start with under Profiles, View Profile.
 
@@ -23,7 +23,7 @@ It runs on Macs with Apple silicon and on 64-bit Windows 10 and 11. Windows is n
 | GameCube | Required, and enough to play |
 | PS2 | Optional, for the best result: sharper textures and clearer music and voices |
 | PS2, *Mortal Kombat: Deadly Alliance* | Optional: adds its Test Your Might and Test Your Sight to Kontent in the main menu, for one or two players, fifteen of its stages to the arena choice, two outfits and a third fatality each for six fighters, and fifteen more fighters to play as, plus its own versions of six who are in both games (they need that game's GameCube disc too) |
-| PS2, *Mortal Kombat: Armageddon* | Optional: adds Motor Kombat, its kart racing, to the main menu, for up to four players on one screen |
+| PS2, *Mortal Kombat: Armageddon* | Optional: adds Motor Kombat, its kart racing, to the main menu, for up to four players on one screen or eight online |
 
 With both, everything you see and hear comes from the PS2 disc, except Goro and Shao Kahn, who are only on the GameCube disc. You can play as them either way. [More about the two discs](docs/DECISIONS.md#two-discs).
 

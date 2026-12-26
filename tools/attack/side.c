@@ -15,6 +15,12 @@
 #define net_receive N(net_receive)
 #define net_send N(net_send)
 #define net_heard N(net_heard)
+#define net_host_many N(net_host_many)
+#define net_receive_from N(net_receive_from)
+#define net_send_to N(net_send_to)
+#define net_peer N(net_peer)
+#define net_peer_heard N(net_peer_heard)
+#define net_drop N(net_drop)
 #define net_ns N(net_ns)
 #define net_ms N(net_ms)
 #define net_own_address N(net_own_address)
@@ -23,11 +29,11 @@
 #define online_answered N(online_answered)
 #include <sys/types.h>
 #include <sys/socket.h>
-extern ssize_t test_send(int host, const void* p, size_t n);
+extern ssize_t test_send(int host, const struct sockaddr* to, const void* p, size_t n);
 extern ssize_t test_receive(int host, void* p, size_t n, struct sockaddr* from);
 #include "../../src/udp.h"
 #define udp_prepare(s) (void)(s)
-#define udp_send(s, from, to, p, n) test_send(IS_HOST, p, n)
+#define udp_send(s, from, to, p, n) test_send(IS_HOST, (const struct sockaddr*)(to), p, n)
 #define udp_receive(s, p, n, from, at) (int)test_receive(IS_HOST, p, n, (struct sockaddr*)(from))
 #include "../../src/tailnet.h"
 #define tailnet_door() 0

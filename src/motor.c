@@ -70,7 +70,7 @@ static int beside_face(int at, int by, int count) { int n = (at >= 2 ? at : coun
 /* What is under a point. A kart that has just been somewhere is looked for there first. */
 Ground motor_ground(const MotorTrack* t, Kart* k, int part, int next, int list, int at, V3 p) {
     int special = k && k->on_special; MotorFaces f = { 0, 0 };
-    if (special) { if (!k->given_up) f = t->specials[list]; } else if (part == next) f = t->roads[part][list];
+    if (special) { if (!k->given_up) f = t->specials[list]; } else if (part == next && list < MOTOR_ROADS) f = t->roads[part][list];       /* it may still say the special one of a moment ago */
     if (f.at) {
         int surface = special ? list + 0x1F4 : list + 1;
         if (at < f.count && over_face(&f.at[at], p, 0.075f)) return (Ground){ &f.at[at], surface, list, at };
@@ -699,21 +699,21 @@ static void slide(const MotorWorld* w, Race* r, Kart* k) {
 }
 
 /* The race is over for a player: from here on the computer drives. */
-static void retire(const MotorWorld* w, Kart* k) {
+void motor_retire(const MotorWorld* w, Kart* k) {
     k->retires = k->does != DOES_DRIVE; if (k->retires) return;
     k->here = 0; k->squeal = k->scrape = 0; k->rise = 0; k->gate = motor_gate_near(w->track, k->body.pos); k->top = w->kinds[k->index]->top;
 }
 static void ranks(const MotorWorld* w, Race* r);
 static void finish(const MotorWorld* w, Race* r, Kart* k) {     /* whoever is first ends it for all */
     if (r->over) return;
-    r->over = 1; r->winner = k->index; ranks(w, r); for (int i = 0; i < r->count; i++) retire(w, &r->kart[i]);
+    r->over = 1; r->winner = k->index; ranks(w, r); for (int i = 0; i < r->count; i++) motor_retire(w, &r->kart[i]);
 }
 
 /* What befalls a kart that its driver cannot help. */
 static int helpless(const MotorWorld* w, Race* r, Kart* k) {
     if (k->does == DOES_DRIVE) return 0;
     if (motor_suffers(w, r, k) || motor_carries(w, r, k)) ; else if (k->does == DOES_FALL) fall(w, r, k); else if (k->does == DOES_SINK) sink(w, r, k); else slide(w, r, k);
-    if (k->does == DOES_DRIVE && k->retires) retire(w, k);
+    if (k->does == DOES_DRIVE && k->retires) motor_retire(w, k);
     return 1;
 }
 static void drive_on(const MotorWorld* w, Race* r, Kart* k) {

@@ -4,6 +4,7 @@
 #include "motor.h"
 #include <math.h>
 #include <string.h>
+#include <stddef.h>
 #include <float.h>
 
 #define PI 3.1415927f
@@ -50,6 +51,7 @@ extern int motor_part(const MotorTrack* t, V3 p, int part), motor_gate_near(cons
 extern void motor_put(const MotorWorld* w, Kart* k, V3 at, float shadow);
 extern void motor_move(const MotorWorld* w, Race* r, Kart* k, float turn), motor_settle(const MotorWorld* w, Kart* k), motor_wheels(const MotorWorld* w, Kart* k, float stick);
 extern void motor_again(const MotorWorld* w, Race* r, Kart* k), motor_eye_settle(const MotorWorld* w, Race* r, Kart* k), motor_shake(Race* r, const Kart* k, int times, int every, float x);
+extern void motor_retire(const MotorWorld* w, Kart* k);
 extern float motor_steer(const MotorWorld* w, Race* r, Kart* k, int coasting, float stick);
 extern void motor_leans(const MotorWorld* w, Race* r, Kart* k);
 extern V3 motor_seen_at(const MotorWorld* w, Race* r, Kart* k), motor_seen_falling(const MotorKind* d, Kart* k);
