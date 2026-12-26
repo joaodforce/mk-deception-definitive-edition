@@ -526,8 +526,8 @@ unsigned int pointer_back(void) {
 unsigned int pointer_usual_back(void) { return BACK_BUTTON; }
 
 /* Whether the screen itself has something to tap for going back: the sign of that button, or a line that says so. */
-static bool says_back(const char* text) {        /* RESUME in a pause menu, and the last line of the main menu, or of the page MK ONLINE, which is part of it */
-    static const char* const lines[] = {"Resume", "QUIT_GAME", "MAIN MENU"};
+static bool says_back(const char* text) {        /* RESUME in a pause menu, and the last line of the main menu, or of the pages of MK ONLINE, which are part of it */
+    static const char* const lines[] = {"Resume", "QUIT_GAME", "MAIN MENU", "CLOSE ROOM", "LEAVE ROOM", "CANCEL", "BACK"};
     for (const char* line : lines) if (!strcmp(text, line)) return true;
     return false;
 }
