@@ -32,6 +32,7 @@ enum { IN_APP = ON_TV || ON_PHONE };      /* always the whole screen, and files 
 #include "touch.h"
 #include "online.h"
 #include "motornet.h"
+int motor_tracks_hides(void), motor_tracks_up(void);       /* motormenu.cpp */
 #include "center.h"
 #include "rewind.h"
 #include "input.h"
@@ -120,6 +121,7 @@ static SceneModel** scene(int* count) {
     int n;
     SceneModel* parts = arena_parts(&n);
     int k = 0;
+    if (motor_tracks_hides()) n = 0;
     if (alone >= 0) { SceneLights* l = stage_lights(); n = 0; l->back[0] = l->back[1] = l->back[2] = alone; }
     if (n + STAGE_FIGHTERS + 1 > room) all = realloc(all, (room = n + 64) * sizeof *all);
     for (int i = 0; i < (alone >= 0 ? 1 : STAGE_FIGHTERS) && !empty; i++) if (stage_model(i)) all[k++] = stage_model(i);
@@ -457,7 +459,8 @@ static void game_view(float vp[4][4], SceneLights* lights, float shape) {
 
 /* The view, or those of all who share the screen in Motor Kombat. */
 static void game_views(float vp[4][4], SceneLights* lights) {
-    Share s[SHARES]; int n = motor_shares();
+    Share s[SHARES]; int n = motor_shares(); static int track;
+    if (track != motor_tracks_up()) { track = !track; renderer_narrow(track ? 0 : flow_shape(), !track && flow_shape() != 0); }      /* the track behind that page goes on to the window's edges */
     for (int i = n - 1; i >= 0; i--) {      /* the first one last: it stays */
         const float* part = motor_place_of(i); s[i].x = part[0]; s[i].y = part[1]; s[i].w = part[2]; s[i].h = part[3];
         motor_look_from(i); fight_look(); game_view(vp, lights, renderer_shape() * part[2] / part[3]);

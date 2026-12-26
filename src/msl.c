@@ -276,7 +276,7 @@ void sound_forget(void) {
 }
 
 /* A practice fight that starts again (practice.c). The game then knows its sounds by the numbers they had. */
-static struct { Playing playing[SOUNDS]; Levels everything, duck; double now; } thens[2];      /* the fight, and the finishing moves */
+static struct { Playing playing[SOUNDS]; Levels everything, duck; double now; } thens[3];      /* the fight, the finishing moves, and the page with Motor Kombat's tracks */
 void sound_remember(int which) {
     enter();
     memcpy(thens[which].playing, playing, sizeof playing); thens[which].everything = everything; thens[which].duck = duck; thens[which].now = now;

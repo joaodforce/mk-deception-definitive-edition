@@ -30,6 +30,9 @@ extern "C" {
 #include "input.h"
 #include "runtime/fonts.h"
 #include "scene.h"
+#include "snapshot.h"
+#include "runtime/outlive.h"
+#include "runtime/mtRand2.h"
 extern int motor_running(void), motor_asks_track(void), screen_width, screen_height, exec_tick_ctr;
 void motor_dress(int slot); float motor_band_scale(void);        /* screens.cpp */
 extern const MkFileEntry screen_engine_file_table[], loading_images_file_table[];
@@ -43,6 +46,7 @@ void motorsound_menu(const void* rows, int bytes), motorsound_say(int id);
 float p_main_menu(void), p_motor_mode(void), p_online_page(void);
 unsigned short randu0(unsigned short max);
 char* getenv(const char*);
+unsigned long long SDL_GetTicksNS(void); void game_heap(void** from, size_t* size);
 }
 #include <stdio.h>
 #include <string.h>
@@ -97,6 +101,7 @@ static struct {
     int lit, turned;                                            /* whether our own part of the screen is up, and since which tick */
     int more[SEATS];                                            /* the state of the third and the fourth, for whom the screen itself has no place */
     int own;                                                    /* the seat of the player here, when the others are elsewhere */
+    int last, still, shown; float seen;                  /* the page with the tracks: which was marked, for how long now, and how much of the track itself is seen */
     int says[SEATS], told, wait, called;                      /* drivers still to be called, how many were, for how long none other is, and whose name comes after his engine */
 } m;
 
@@ -193,7 +198,126 @@ static void others(void) {
     if (state(m.own) == READY && wait) words(0, "Waiting for the others", m.own ? 480 : 160, 398, 170);
     native_menu_layer(0);
 }
+/* Online there is one player here, and only the host is asked for the track: for the others that window closes by itself. */
+static int passes_window(void) { return motornet_on() && !motornet_hosts() && motor_asks_track(); }
+
+/* ---- the page with the tracks: the marked one itself, with the camera's flight over it, and below it all five to choose from ----
+   Armageddon's window is still there behind it and does what it does, but is not drawn.
+   A track is an arena, and nothing in the game takes one down again without leaving the screen. So all is remembered before the first one is
+   read, and put back before the next (snapshot.c), but for what was chosen meanwhile. If somebody has joined since, the screen begins afresh. */
+enum { SETTLES = 14, SHOWS = 16 };       /* so long one track has to be marked before it is read, and so long it takes to appear */
+static OUTLIVES struct { int wants, reads, taken, there, players; unsigned long long took; } live;     /* there: which track is read, plus one; players: who was here as all was remembered */
+static int who_is_here(void) { int all = 0; for (int i = 0; i < SEATS; i++) all = all * 4 + state(i); return all; }
+static int opened, read_all;       /* read_all: everything of this screen is up, so that it can be remembered */
+extern "C" int motor_tracks_up(void) { return motor_running() == 1 && read_all && !passes_window() && motor_asks_track(); }
+extern "C" int motor_tracks_hides(void) { return motor_running() == 1 && !(motor_tracks_up() && live.there); }
+extern "C" void motor_tracks_forget(void) { snapshot_drop(SNAPSHOT_TRACK); memset(&live, 0, sizeof live); }
+extern "C" void renderer_unlink(void); extern "C" void renderer_put_back(void); extern "C" void sound_remember(int); extern "C" void sound_recall(int);
+extern "C" void motor_tracks_between(void) {
+    if (!live.wants) return;
+    live.wants = 0; live.took = SDL_GetTicksNS();
+    if (!live.taken) { renderer_unlink(); snapshot_take(SNAPSHOT_TRACK); sound_remember(2); live.taken = 1; live.players = who_is_here(); live.reads = 1; live.took = SDL_GetTicksNS() - live.took; return; }
+    static OUTLIVES char kept[sizeof m]; memcpy(kept, &m, sizeof m);
+    int seconds = g_game_info.elapsed_seconds, all_seconds = g_game_info.play_seconds, ticks = exec_tick_ctr; unsigned int seed = genlrand(), down[2] = {g_game_info.pads[0].buttons, g_game_info.pads[1].buttons};
+    if (!snapshot_restore(SNAPSHOT_TRACK)) return;
+    memcpy(&m, kept, sizeof m); exec_tick_ctr = ticks;
+    g_game_info.elapsed_seconds = seconds; g_game_info.play_seconds = all_seconds; sgenrand(seed); reload_rnd_tbl();
+    for (int i = 0; i < 2; i++) g_game_info.pads[i].buttons = down[i];       /* what is held was not pressed just now */
+    renderer_put_back(); sound_recall(2);
+    live.reads = 1; live.there = 0; live.took = SDL_GetTicksNS() - live.took;
+}
+/* -> whether the screen has to begin afresh */
+static int look_at_track(void) {
+    if (!motor_tracks_up()) return 0;
+    for (int i = 0; i < 2; i++) if (g_game_info.pads[i].player) { unsigned int now = g_game_info.pads[i].edge; m.track = around(m.track + !!(now & PAD_RIGHT) - !!(now & PAD_LEFT), TRACKS_HERE); }
+    if (++opened < SETTLES) return 0;
+    if (live.reads) {
+        unsigned long long began = SDL_GetTicksNS(); live.reads = 0; motor_track(m.track); live.there = motor_preview_load() ? m.track + 1 : 0;
+        if (getenv("MKD_KSEL")) { void* at; size_t size; game_heap(&at, &size); printf("track %d read in %.1f ms, remembered and put back in %.1f ms, the game has %zu MB\n", m.track, (SDL_GetTicksNS() - began) / 1e6, live.took / 1e6, size >> 20); }
+        m.shown = 0; m.still = -100000 * !live.there;
+    }
+    if (live.there == m.track + 1) { m.still = 0; m.seen = motor_preview_step(); if (m.shown < SHOWS) m.shown++; return 0; }
+    if (m.shown) m.shown--;
+    if (live.there && m.shown) motor_preview_step();
+    if (m.last != m.track) { m.last = m.track; m.still = 0; }
+    if (++m.still == SETTLES) { if (live.taken && who_is_here() != live.players) return 1; live.wants = 1; }
+    return 0;
+}
+
+/* Where things are, in the menus' own 640 by 480. On a wider screen the page goes on to the sides, as far as 16 to 9. */
+struct Place { float l, t, r, b; };
+static Place box(float l, float t, float r, float b) { Place p = {l, t, r, b}; return p; }
+static float beyond(void) { float side = (screen_width - 640) / 2; return side < 106 ? side : 106; }
+static Place card(int i) { enum { GAP = 8, EDGE = 22, LOW = 424 }; float whole = 640 + 2 * beyond() - 2 * EDGE, w = (whole - (TRACKS_HERE - 1) * GAP) / TRACKS_HERE, l = EDGE - beyond() + i * (w + GAP); return box(l, LOW - w / 2, l + w, LOW); }
+static Place plate(int right) { Place c = card(right ? TRACKS_HERE - 1 : 0); return box(c.l, 431, c.r, 469); }
+static int in(Place p, float x, float y, float more) { return x >= p.l - more && x <= p.r + more && y >= p.t - more && y <= p.b + more; }
+extern "C" unsigned int motor_tracks_click(float x, float y) {
+    if (in(plate(0), x, y, 3)) return PAD_2;
+    if (in(plate(1), x, y, 3)) return PAD_3;
+    for (int i = 0; i < TRACKS_HERE; i++) if (in(card(i), x, y, 4)) { if (i == m.track) return PAD_3; m.track = i; motorsound_say(S_TURNS); return 0; }
+    return 0;
+}
+static void shade(float l, float t, float r, float b, int above, int below) {      /* how dark, of 255 */
+    SpriteVertex v[4]; memset(v, 0, sizeof v); float x[4] = {l, l, r, r}, y[4] = {b, t, t, b};
+    for (int i = 0; i < 4; i++) { v[i].pos[0] = (x[i] + (screen_width - 640) / 2) / screen_width; v[i].pos[1] = y[i] / screen_height; v[i].color[3] = i == 0 || i == 3 ? below : above; }
+    sprite_add(1, 0, 5, 6, v);
+}
+static void piece(int slot, const char* name, Place at, float u0, float v0, float u1, float v1, int bright, int alpha) {
+    RwTexture* p = name ? load_named_tga_from_slot(slot, name) : 0; if (name && p == 0) return;
+    float x[4] = {at.l, at.l, at.r, at.r}, y[4] = {at.b, at.t, at.t, at.b}, u[4] = {u0, u0, u1, u1}, w[4] = {v1, v0, v0, v1}; SpriteVertex v[4]; memset(v, 0, sizeof v);
+    for (int i = 0; i < 4; i++) {
+        v[i].pos[0] = (x[i] + (screen_width - 640) / 2) / screen_width; v[i].pos[1] = y[i] / screen_height; v[i].uv[0] = u[i]; v[i].uv[1] = w[i];
+        v[i].color[0] = v[i].color[1] = v[i].color[2] = bright; v[i].color[3] = alpha;
+    }
+    sprite_add(1, p, 5, 6, v);
+}
+static void rim(Place p, float thick, int red, int green, int blue) {
+    Place side[4] = {{p.l - thick, p.t - thick, p.r + thick, p.t}, {p.l - thick, p.b, p.r + thick, p.b + thick}, {p.l - thick, p.t, p.l, p.b}, {p.r, p.t, p.r + thick, p.b}};
+    for (auto& s : side) {
+        SpriteVertex v[4]; memset(v, 0, sizeof v); float x[4] = {s.l, s.l, s.r, s.r}, y[4] = {s.b, s.t, s.t, s.b};
+        for (int i = 0; i < 4; i++) { v[i].pos[0] = (x[i] + (screen_width - 640) / 2) / screen_width; v[i].pos[1] = y[i] / screen_height; v[i].color[0] = red; v[i].color[1] = green; v[i].color[2] = blue; v[i].color[3] = 255; }
+        sprite_add(1, 0, 5, 6, v);
+    }
+}
+static void name_plate(Place p, int bright) {     /* the arenas' name plate, whose picture is its right half */
+    float middle = (p.l + p.r) / 2;
+    piece(WINDOW, "ARENANAME_BKGD", box(middle, p.t, p.r, p.b), 0, 0, 1, 1, bright, 255); piece(WINDOW, "ARENANAME_BKGD", box(p.l, p.t, middle, p.b), 1, 0, 0, 1, bright, 255);
+}
+static void tracks_draw(void) {
+    enum { ACROSS = 381, DOWN = 188, SIGN = 180 };          /* so much of a track's picture is filled; and half the title's width */
+    float side = (screen_width - 640) / 2; Place all = {-side, 0, 640 + side, 480}; char text[40];
+    int cover = 255 - (int)(255 * m.seen * m.shown / SHOWS);
+    native_menu_layer(1);
+    if (cover) {            /* until the track itself is there, its picture, over the whole screen */
+        float high = ACROSS / (all.r - all.l) * 480, from = high < DOWN ? (DOWN - high) / 2 : 0, wide = high < DOWN ? ACROSS : DOWN / 480.0f * (all.r - all.l), left = (ACROSS - wide) / 2;
+        if (high > DOWN) high = DOWN;
+        piece(SLOT, track_pictures[m.track], all, left / 512, from / 256, (left + wide) / 512, (from + high) / 256, m.shown ? 0 : 120, cover);
+    }
+    shade(all.l, 0, all.r, 90, 170, 0); shade(all.l, 250, all.r, 360, 0, 190); shade(all.l, 360, all.r, 480, 190, 235);
+    /* the title stands in the arenas' window, whose middle is left out */
+    static const float cut[2][2] = {{0, 0.2f}, {0.9f, 1}}; float at = 12;
+    for (int i = 0; i < 2; i++) {
+        float high = (cut[i][1] - cut[i][0]) * SIGN;
+        piece(WINDOW, "ARENAPIECE2", box(320, at, 320 + SIGN, at + high), 0, cut[i][0], 1, cut[i][1], 255, 255); piece(WINDOW, "ARENAPIECE2", box(320 - SIGN, at, 320, at + high), 1, cut[i][0], 0, cut[i][1], 255, 255);
+        at += high;
+    }
+    words(1, "Select A Track", 320, 49, 255);
+    Place name = box(180, 262, 460, 322);
+    name_plate(name, 255); words(1, track_names[m.track], 320, (name.t + name.b) / 2 + 8, 255);
+    for (int i = 0; i < TRACKS_HERE; i++) {
+        Place c = card(i); int on = i == m.track;
+        rim(c, on ? 3 : 1, on ? 226 : 90, on ? 178 : 84, on ? 84 : 70);
+        piece(SLOT, track_pictures[i], c, 0, 0, ACROSS / 512.0f, DOWN / 256.0f, on ? 255 : 120, 255);
+    }
+    for (int i = 0; i < 2; i++) {
+        Place p = plate(i); name_plate(p, 255); int sign = __builtin_ctz(i ? PAD_3 : PAD_2);
+        snprintf(text, sizeof text, i ? "SELECT %c" : "%c BACK", "]>[<+={}"[sign]); words(0, text, (p.l + p.r) / 2, (p.t + p.b) / 2 + 6, 255);
+    }
+    native_menu_layer(0);
+}
+
 extern "C" void motor_seats_draw(void) {
+    if (motor_tracks_up()) { tracks_draw(); return; }
     if (motor_running() != 1 || light() == 0 || motor_asks_track()) return;
     if (motornet_on()) { others(); return; }
     int open = motor_seat_open(); char text[40];
@@ -238,7 +362,7 @@ public:
     }
     int GetInt(int id) { return id == READ ? m.read : id == TRACK ? m.track : id >= NAME && id < NAME + PLAYERS ? m.driver[id - NAME] : id >= DRIVER && id < DRIVER + PLAYERS ? m.driver[id - DRIVER] : 0; }
     void SetInt(int id, int value) {
-        if (id == TRACK) m.track = around(value, TRACKS_HERE);
+        if (id == TRACK && !motor_tracks_up()) m.track = around(value, TRACKS_HERE);       /* its own count goes back with the snapshot: see look_at_track */
         if (id >= DRIVER && id < DRIVER + PLAYERS) m.driver[id - DRIVER] = around(value, DRIVERS);
     }
     float GetFloat(int) { return 0; }
@@ -296,8 +420,6 @@ static ScreenObj* meter_up(void) {
     return meter;
 }
 
-/* Online there is one player here, and only the host is asked for the track: for the others that window closes by itself. */
-static int passes_window(void) { return motornet_on() && !motornet_hosts() && motor_asks_track(); }
 extern "C" void motor_online_buttons(unsigned int held[4]) {
     if (motor_running() != 1 || !motornet_on()) return;
     for (int i = 0; i < 4; i++) if (i != m.own) held[i] = 0;
@@ -349,10 +471,14 @@ extern "C" float p_motor_select(void) {
     turn_controllers_on();
     int online = motornet_on(), asked = 0;
     if (online && !motornet_hosts()) for (int i = 0; i < 120 && asked < 10; i++) { rest(); asked = motor_asks_track() ? 0 : asked + 1; }
-    asked = 0; m.lit = 1; m.turned = exec_tick_ctr;
+    asked = 0; read_all = 1; m.last = -1; m.lit = 1; m.turned = exec_tick_ctr;
     fade_from_black(8, 0);
     for (;;) {
         call_drivers(); step_more();
+        if (look_at_track()) {        /* with everybody who is here now */
+            motor_track(m.track); for (int i = 0; i < SEATS; i++) motor_picks(i, state(i) != GONE ? m.driver[i] : -1);
+            fade_to_black(8, 1); gamelogic_jump(6, p_motor_select); return -1;
+        }
         if (online && motornet_on()) {
             if (!motornet_hosts()) { m.track = motornet_track(); if (motor_asks_track()) target_game_mode = BACK; }       /* back from the drivers: out of the room */
             if (getenv("MKD_ROOM") && ++asked == 60) { if (getenv("MKD_KART")) m.driver[here] = getenv("MKD_KART")[0] - '0'; set_state(here, READY); }        /* for tests: a player without hands */

@@ -585,9 +585,12 @@ It is the game's own code, with the PS2's numbers for pictures and sounds where 
 
 ### Motor Kombat's screens
 
-The window where one picks the track, and what is shown while it is read, are Armageddon's screens in this game's look:
+The page where one picks the track, and what is shown while it is read, are Armageddon's screens in this game's look:
 
-- **The tracks' window** has the frame, the arrows and the name plate of the window with the arenas, in the same places (`motor_window` in `src/screens.cpp`). Armageddon's own pieces are used again for them, so what the window does, its sounds and the mouse stay as they were.
+- **The page with the tracks** shows the marked track itself, drawn live over the whole screen, with the flight over it that comes before a race, again and again (`motor_preview_load` in `src/motorgame.c`). Its lifts, flames, water and snow move; karts and sounds are left out. Below are all five tracks as cards, with BACK and SELECT as large buttons, so that a finger can hit them: a tap on a card marks that track, another takes it. Buttons do what they always did. The frame of the title and the name plate are the arena window's.
+- **One track after the other.** Nothing in the game takes an arena down again without leaving the screen. So the page is remembered before the first track is read, and put back before the next (`motor_tracks_between` in `src/motormenu.cpp`, with a snapshot of its own). A track is read once it has been marked for a quarter of a second; until then its picture covers the screen. If somebody has joined since, the screen begins afresh. On a Mac the change takes about a tenth of a second at most, and the page costs less to draw than a race.
+- **Armageddon's window** is still behind that page and does what it does, but is not drawn (`motor_window` in `src/screens.cpp`). Only its count of left and right is not used, as it goes back with the snapshot.
+- **Online** only the host sees the page. The others go straight to the drivers, as before.
 - **The loading screen** keeps the drivers passing by. The band is as high as the pictures before a fight, between the same two lines, with the same bar (`motor_wait`, and `meter_up` in `src/motormenu.cpp`). It gets darker towards the bottom, because the bar can't be read on snow otherwise.
 - With only the GameCube's disc, the letters and the pictures of buttons go by that disc's names.
 

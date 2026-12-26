@@ -130,7 +130,7 @@ static int fills_screen(MainProcEntryFn entry) {
 }
 
 static void begin(MainProcEntryFn entry) {
-    snapshot_drop(SNAPSHOT_PRACTICE); snapshot_drop(SNAPSHOT_FINISH);
+    snapshot_drop(SNAPSHOT_PRACTICE); snapshot_drop(SNAPSHOT_FINISH); motor_tracks_forget();
     fight_new_screen();
     puzzle = entry == p_puzzle_fighter; running = entry;
     in_3d = entry == p_gamelogic || entry == p_ladder_select || entry == p_mk_chess || entry == p_mk_chess_continue || entry == p_krypt_mode || entry == p_konquest_mode || entry == p_might_mode || entry == p_sight_mode || entry == p_motor_mode || puzzle;
@@ -266,7 +266,7 @@ void flow_step(void) {
         float laid = fminf((float)renderer_width() / renderer_height(), 16 / 9.0f) / screen_laid_for();
         if (laid < 0.99f || laid > 1.01f) next = p_main_menu;
     }
-    if (next == 0) return;
+    if (next == 0) { motor_tracks_between(); return; }
     if (together && next == p_main_menu && mode_of_play == 12) { mode_of_play = 9; next = p_bg_pselect; }      /* after a match of chess, which ends in the menu, comes the next */
     if (together && (next == p_main_menu || next == p_attract_mode)) { left = 1; return; }
     MainProcEntryFn entry = there_is(next);

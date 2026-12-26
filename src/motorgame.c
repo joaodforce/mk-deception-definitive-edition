@@ -349,6 +349,34 @@ static void fly(void) {
 }
 static float p_eye(void) { for (;;) rest(); return -1; }
 
+/* ---- the track alone, to look at while one chooses (motormenu.cpp) ---- */
+static int flown, flight;       /* how far the camera is, and how far it goes */
+static void more_of_the_track(void);
+int motor_preview_load(void) {
+    memset(&g, 0, sizeof g);
+    if (!arena_load(track_file(), stage_lights()) || !read_track(&g.track) || !read_world()) return 0;
+    more_of_the_track(); motorfx_load();
+    Race* r = &g.race; const MotorKind* kinds = block("KINDS");
+    r->count = MOTOR_KARTS; r->views = 1; r->laps = g.track.laps; r->reach = 1.2f; r->level = 2; r->seed = 1;
+    for (int i = 0; i < 10; i++) if (kinds[i].top > r->mean_top) r->mean_top = kinds[i].top;
+    for (int i = 0; i < r->count; i++) { g.world.kinds[i] = &kinds[i]; motor_place(&g.world, r, i, g.grid[i], g.faces[i]); r->kart[i].kind = i; r->order[i] = i; }
+    motor_start(&g.world, r);
+    motorthings_load(g.file, &g.world, r); motorscene_load(&g.world, r); motorhud_load(g.file);
+    if (g.track.id == TRACK_LINKUEI) motorfx_snows(camera_obj);
+    const int32_t* all = arena_block("MOTOR_FLIGHT", 0); flight = all ? all[0] : 0; flown = 0;
+    return flight > 0 && fly_to(0);
+}
+float motor_preview_step(void) {
+    enum { SOFTLY = 24 };
+    if (flight == 0) return 0;
+    Race* r = &g.race; memset(r->pad, 0, sizeof r->pad); r->said_count = 0;
+    motor_step(&g.world, r); r->said_count = 0;
+    motorthings_step(&g.world, r); motorscene_step(&g.world, r); motorfx_step(&g.world, r);
+    fly_to(flown); int left = flight - 1 - flown, near = flown < left ? flown : left;
+    flown = (flown + 1) % flight;
+    return near < SOFTLY ? (float)near / SOFTLY : 1;
+}
+
 /* ---- the controllers: R2 and L2 are the pedals, as in the original ---- */
 static uint32_t holds(const GcPadSlot* pad) {
     const SwitchMapEntry* map = pad->switch_map; uint32_t does = 0;
@@ -425,6 +453,11 @@ static void before_start(Race* r) {
     show_eye(); rest(); memcpy(r->eye, kept, sizeof kept);
 }
 
+static void more_of_the_track(void) {
+    static const char* const more[] = {"ROAD", "DANGERSTRIPS", "LAVA"};
+    for (int i = 0; i < 3; i++) { MkObj* o = load_arena_model(more[i], TRACK_PARTS + i); if (o) o->light_flags = g_game_info.bgnd_obj->light_flags; if (i == 1) motorscene_strips(o); }
+}
+
 float p_motor_mode(void) {
     PlyrInfo* players = g_game_info.players;
     turn_controllers_off();
@@ -439,8 +472,7 @@ float p_motor_mode(void) {
     set_game_switch_maps();
     preload_screen_data(get_pause_menu_name(), get_pause_menu_ssh());
     if (!arena_load(track_file(), stage_lights()) || !read_track(&g.track) || !read_world()) { chosen = 0; gamelogic_jump(6, p_main_menu); return -1; }
-    static const char* const more[] = {"ROAD", "DANGERSTRIPS", "LAVA"};
-    for (int i = 0; i < 3; i++) { MkObj* o = load_arena_model(more[i], TRACK_PARTS + i); if (o) o->light_flags = g_game_info.bgnd_obj->light_flags; if (i == 1) motorscene_strips(o); }
+    more_of_the_track();
 
     Race* r = &g.race;
     const MotorKind* kinds = block("KINDS");
