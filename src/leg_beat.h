@@ -182,6 +182,13 @@ static void pose_both(float time) {
             Vec foot = joint(his, ANKLE); shaft = unit(plus(joint(his, SHIN), foot, -1)); middle = mix(middle, plus(foot, shaft, 0.05f), grip);
         }
     }
+    if (f > 225) {          /* the blow goes down onto the back, wherever that is */
+        const float hit = f < HIMS ? 241.4f : HIMS + 17.4f + BLOW * floorf((f - HIMS) / BLOW), down = smooth((f - hit + 5) / 5) * (1 - smooth((f - hit - 3) / 7));
+        if (down > 0) {
+            Vec back = mix(joint(his, CHEST), joint(his, HIPS), 0.3f); back.y += 0.17f; middle.y -= 0.16f * down;
+            shaft = unit(mix(shaft, unit(plus(back, plus(middle, shaft, -0.1f), -1)), down));
+        }
+    }
     float much = f < SEVERED ? grip : 1;
     if (much > 0) { hand_to(he, 1, plus(middle, shaft, f < SEVERED ? -0.03f : -0.09f * torn), much); hand_to(he, -1, plus(middle, shaft, 0.06f + 0.05f * torn), much); }
     for (int i = FINGERS; i < FINGERS + 22; i++) *bone_turn(he, i) = halfway(beat.he.was[i], beat.fist[i - FINGERS], smooth((f - 28) / 9));
@@ -193,10 +200,10 @@ static void watch(void) {
         {0,   {2.85f, 1.35f, 0.25f}, {0, 0.95f, 0.55f},    {2.55f, 1.15f, 0.35f}, {0, 0.95f, 0.55f}},
         {70,  {2.35f, 0.8f, -0.95f}, {0, 1.0f, 0.5f},      {2.05f, 0.9f, -0.95f}, {0, 1.05f, 0.45f}},
         {SEVERED - 2, {3.05f, 1.2f, 0.2f}, {0, 0.95f, 0.6f}, {2.75f, 1.05f, 0.4f}, {0, 0.95f, 0.6f}},
-        {172, {-2.4f, 1.0f, 2.1f}, {-0.2f, 0.8f, 1.0f},    {-2.2f, 0.9f, 2.5f}, {-0.3f, 0.75f, 1.2f}},
-        {252 + 26, {-0.95f, 0.4f, 3.35f}, {-0.3f, 0.95f, 1.1f}, {-1.15f, 0.4f, 3.2f}, {-0.3f, 0.95f, 1.1f}},
-        {252 + 86, {-2.6f, 1.25f, 1.3f}, {-0.3f, 0.75f, 1.3f},  {-2.4f, 1.1f, 1.7f}, {-0.3f, 0.75f, 1.3f}},
-        {252 + 176, {-0.95f, 0.4f, 3.35f}, {-0.3f, 0.95f, 1.1f}, {-1.35f, 0.4f, 3.0f}, {-0.3f, 0.95f, 1.1f}}, {252 + 600}};
+        {172, {-2.8f, 1.15f, 2.1f}, {-0.2f, 1.0f, 0.95f},   {-2.6f, 1.0f, 2.6f}, {-0.3f, 0.95f, 1.05f}},
+        {252 + 26, {-1.5f, 0.55f, 3.75f}, {-0.3f, 1.0f, 1.0f}, {-1.75f, 0.6f, 3.5f}, {-0.3f, 0.98f, 1.0f}},
+        {252 + 86, {-2.9f, 1.4f, 1.1f}, {-0.3f, 0.98f, 1.1f},  {-2.7f, 1.2f, 1.5f}, {-0.3f, 0.95f, 1.1f}},
+        {252 + 176, {-1.5f, 0.55f, 3.75f}, {-0.3f, 1.0f, 1.0f}, {-1.9f, 0.65f, 3.4f}, {-0.3f, 0.98f, 1.0f}}, {252 + 600}};
     extern void set_camera_position(Vec*), look_at_target(Vec*); int n = 0;
     while (n < 6 && beat.frame >= shots[n + 1].from) n++;
     float k = fminf(1, (beat.frame - shots[n].from) / (shots[n + 1].from - shots[n].from));
@@ -215,7 +222,7 @@ static void until(float frame) {
 static void struck(int hard) {
     beat.stop = hard ? 3 : 2; beat.going = 0.085f;
     random_hit(hard ? 13 : 4); snd_req(SOUND_RIP + 1); shake_camera(hard ? 4 : 3, hard ? 0.045f : 0.03f);
-    if (hard) meat(his_obj, CHEST);         /* two blows a second: more would hide them */
+    for (int i = 0; i < (hard ? 3 : 1); i++) piece(MEAT_SMALL, his_obj, CHEST, 0.035f);        /* two blows a second: more would hide them */
     start_blood_particles(SPRAY | LARGE, CHEST, his_pdata, his_obj); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
 }
 
@@ -261,7 +268,7 @@ static void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
     if (leg && leg->bones[HIPS] && leg->bones[HIPS] != his_obj->bones[HIPS]) leg->bones[HIPS]->translation.value = plus((Vec){0}, hip, -1);      /* the torn end is drawn towards them */
     if (leg) { beat.leg.o = leg; beat.leg.life = leg->hdr.instance; beat.leg.bent = 0.06f; stream(1, his_pdata, leg, THIGH, none, (Vec){0, 0.5f, 0}); pose_both(0); }
 
-    until(179.5f); struck(1); random_voice_him(5); meat(his_obj, HEAD); plyr_bleed_large_ext(his_pdata, HEAD, his_pdata);
+    until(179.5f); struck(1); random_voice_him(5); for (int i = 0; i < 3; i++) piece(MEAT_SMALL, his_obj, HEAD, 0.04f); plyr_bleed_large_ext(his_pdata, HEAD, his_pdata);
     until(188); random_hit(9); shake_camera(2, 0.02f); pool(joint(his_obj, THIGH));
     until(241.4f); struck(1); pool(joint(his_obj, CHEST));
     for (int blow = 0; blow < BLOWS; blow++) {

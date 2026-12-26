@@ -199,7 +199,7 @@ static void bite(int hard) {
 }
 static void reptile_older(void) {
     memset(&feast, 0, sizeof feast); feast.skull = own_model("DA_5", 0x8225);
-    if (feast.skull) { hide_obj(feast.skull); feast.face = held(feast.skull, his_obj, NECK, none, 0); if (feast.face) feast.face->size = 1.25f; obj_set_color_for_all_materials(feast.skull, &(RwRGBA){225, 120, 105, 255}); }
+    if (feast.skull) { hide_obj(feast.skull); feast.face = held(feast.skull, his_obj, NECK, none, 0); if (feast.face) feast.face->size = 1.25f; obj_set_color_for_all_materials(feast.skull, his_pdata->character_id == 47 ? &(RwRGBA){170, 190, 95, 255} : &(RwRGBA){225, 120, 105, 255}); }
     until(4); old(1078); until(HE_LEAPS); random_voice(1); random_foot(1);
     until(HE_LANDS); random_hit(4); random_voice_him(5); shake_camera(3, 0.025f); snd_req(SOUND_GRIP);
     until(60); random_voice(12); until(74); bite(0); random_voice_him(14); until(88); bite(1); piece(MEAT_MEDIUM, his_obj, HEAD, 0.04f);
