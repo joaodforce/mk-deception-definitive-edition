@@ -1121,7 +1121,7 @@ index 26a015c7..3f266ef7 100644
  
  #endif
 diff --git a/src/game/acb.c b/src/game/acb.c
-index e0c8d4de..0f184952 100644
+index e0c8d4de..91cd2b08 100644
 --- a/src/game/acb.c
 +++ b/src/game/acb.c
 @@ -26,7 +26,18 @@
@@ -1153,11 +1153,11 @@ index e0c8d4de..0f184952 100644
 +enum { FINISHERS = 4 };
 +/* which: as finisher_inputs has them, and from: the least distance it gives */
 +const char* finisher_name(PlyrPdata* pdata, int which) {
-+    extern int leg_beat_inputs(int fighter, int* directions, float* to);
++    extern int deadly_2nd_inputs(int fighter, int* directions, float* to);
 +    static const char* const names[2][5] = {{"FATALITY 1", "FATALITY 2", "HARA-KIRI", "FATALITY 3", "FATALITY 2"}, {"FATALITY AS NOOB", "FATALITY AS SMOKE", "HARA-KIRI", 0, 0}};
 +    int directions[12];
 +    float to;
-+    if (which == 3 && pdata->runtime_data->fatality_definition == 0) return leg_beat_inputs(pdata->character_id, directions, &to) >= 0 ? "FATALITY 1" : "FATALITY";
++    if (which == 3 && pdata->runtime_data->fatality_definition == 0) return deadly_2nd_inputs(pdata->character_id, directions, &to) >= 0 ? "FATALITY 1" : "FATALITY";
 +    return names[pdata->character_id == 27][which];
 +}
 +const char* finisher_distance(int which, float from) {      /* every fatality has one of three: 0 to 2, 2 to 4 or 5 to 9 */
@@ -1232,7 +1232,7 @@ index e0c8d4de..0f184952 100644
      movelist_change_move(0);
  }
 diff --git a/src/game/ai.c b/src/game/ai.c
-index 9359200e..26468414 100644
+index 9359200e..7f6562ab 100644
 --- a/src/game/ai.c
 +++ b/src/game/ai.c
 @@ -38,6 +38,9 @@
@@ -1356,7 +1356,7 @@ index 9359200e..26468414 100644
 +                {
 +                    int way[12]; float furthest;
 +                    if (deadly_fatality_inputs(plyr_pdata->character_id, way, &furthest) >= 0 && (plyr_pdata->runtime_data->fatality_definition == 0 || randu0(3) == 0)) {
-+                        AI_XFER_PLAYER_PROC(leg_beat_inputs(plyr_pdata->character_id, way, &furthest) >= 0 && randu0(2) ? do_my_leg_beat : do_my_3rd_fatality);
++                        AI_XFER_PLAYER_PROC(deadly_2nd_inputs(plyr_pdata->character_id, way, &furthest) >= 0 && randu0(2) ? do_my_deadly_2nd : do_my_3rd_fatality);
 +                        return 1;
 +                    }
 +                }
@@ -2606,7 +2606,7 @@ index 89a1a42c..57afaab5 100644
      } else {
          screen_x = -0x40;
 diff --git a/src/game/fatality.c b/src/game/fatality.c
-index 2526bd84..4070749f 100644
+index 2526bd84..140f4c93 100644
 --- a/src/game/fatality.c
 +++ b/src/game/fatality.c
 @@ -1,5 +1,9 @@
@@ -2629,7 +2629,7 @@ index 2526bd84..4070749f 100644
  #include "game/ejb.h"
  #include "game/fx.h"
  #include "game/pfxscript_api.h"
-@@ -310,7 +317,7 @@ typedef struct FatalityEmitterBind {
+@@ -310,13 +317,59 @@ typedef struct FatalityEmitterBind {
      Vec position;
  } FatalityEmitterBind;
  
@@ -2638,10 +2638,18 @@ index 2526bd84..4070749f 100644
  int _veil_flipped_bones[9] = {6, 7, 8, 3, 4, 5, 0, 1, 2};
  MkFlippedBoneMap veil_flipped_bones = {
      9, _veil_flipped_bones
-@@ -318,6 +325,44 @@ MkFlippedBoneMap veil_flipped_bones = {
+ };
  
  static FatalityState fatality_state;
- 
++#ifdef MKD_NATIVE
++#include "deadly.h"
++static ScriptSlot* fatality_script;     /* where the move's functions are: the fighter's own script, or that of who lends it to him */
++static int fatality_is_lent(void) { return fatality_script != 0 && fatality_state.player != 0 && fatality_script != fatality_state.player->cmo; }
++ScriptSlot* fatality_scripts_of(PlyrPdata* player) {        /* where a missile he let go finds what it does as it hits */
++    return g_game_info.field_200 == DEADLY_2ND && fatality_is_lent() && player == fatality_state.player ? fatality_script : player->cmo;
++}
++#endif
++
 +#include "runtime/wide.h"
 +/* Scripts read the state by its 32-bit layout and keep things of their own in its later words. */
 +static unsigned int script_state[0xD4 / 4];
@@ -2679,11 +2687,10 @@ index 2526bd84..4070749f 100644
 +    memcpy(state_told, script_state, sizeof state_told);
 +    return script_state;
 +}
-+
+ 
  static float p_3d_distance_handler(void);
  
- static void start_3d_projectile_iceball(MkProcEntryFn entry);
-@@ -355,11 +400,15 @@ extern void fx_resume_emit(unsigned int handle);
+@@ -355,11 +408,15 @@ extern void fx_resume_emit(unsigned int handle);
          aproc->vtbl->sleep();                          \
      } while (0)
  
@@ -2700,7 +2707,7 @@ index 2526bd84..4070749f 100644
  
      if (fatality_state.player == g_game_info.plyr0.pdata) {
          slot = 0x4000C;
-@@ -372,14 +421,25 @@ static void start_loading_fatality_anims(int secondary) {
+@@ -372,14 +429,25 @@ static void start_loading_fatality_anims(int secondary) {
          unload_section_slot_file(fatality_anim_slot, file_count);
      }
      load_ssf(fatalityanims_file_table);
@@ -2726,7 +2733,7 @@ index 2526bd84..4070749f 100644
  static inline void fatality_ground_bounce_sound(int count) {
      if (count != 0) {
          if (count > 2) {
-@@ -522,6 +582,62 @@ float start_2nd_fatality(void) {
+@@ -522,6 +590,71 @@ float start_2nd_fatality(void) {
      return 0.0f;
  }
  
@@ -2765,13 +2772,22 @@ index 2526bd84..4070749f 100644
 +#endif
 +
 +#ifdef MKD_NATIVE
-+/* Quan Chi's from Mortal Kombat 4 starts as Havik's first does. */
-+float start_leg_beat(void) {
++/* The second one of Deadly Alliance's fighters: Quan Chi's from Mortal Kombat 4, which starts as Havik's first does, or a lent one. */
++float start_deadly_2nd(void) {
 +    AnimScript* overhead;
++    const char* animations;
++    unsigned int his, victims;
++    ScriptSlot* script;
 +
-+    g_game_info.field_200 = LEG_BEAT;
++    g_game_info.field_200 = DEADLY_2ND;
 +    if (init_fatality_world() == 0) {
 +        g_game_info.field_200 = 0;
++    } else if ((script = lent_fatality(plyr_pdata->character_id, &animations, &his, &victims)) != 0) {
++        load_fatality_anims(animations);
++        post_init_fatality_world();
++        lent_fatality_starts();
++        fatality_script = script;
++        run_fatality_sequence(his, victims);
 +    } else {
 +        load_fatality_anims("fat_anims_legrip_1.sec");
 +        post_init_fatality_world();
@@ -2789,7 +2805,7 @@ index 2526bd84..4070749f 100644
  float start_suicide(void) {
      BgndMisc* section_script;
      AnimScript* camera_script;
-@@ -542,7 +658,7 @@ float start_suicide(void) {
+@@ -542,7 +675,7 @@ float start_suicide(void) {
              if (section_script != 0 && section_script->fatality_script != 0 &&
                  g_game_info.misc->fatality_script != 0) {
                  cmdscript_set_parameters(
@@ -2798,7 +2814,7 @@ index 2526bd84..4070749f 100644
                  cmdscript_setup_execution(
                      g_game_info.cmdscript, g_game_info.misc->fatality_script);
                  cmdscript_execute(g_game_info.cmdscript);
-@@ -582,7 +698,7 @@ float start_suicide(void) {
+@@ -582,7 +715,7 @@ float start_suicide(void) {
              FATALITY_SLEEP(1.0f);
              fatality_state.player_info = fatality_state.context;
              cmdscript_set_parameters(
@@ -2807,7 +2823,13 @@ index 2526bd84..4070749f 100644
              if (plyr_pdata->character_id == 0x1B) {
                  if (plyr_pdata->sidekick_active == 0) {
                      cmdscript_setup_execution(
-@@ -649,6 +765,8 @@ static int init_fatality_world(void) {
+@@ -646,9 +779,14 @@ static int init_fatality_world(void) {
+     fatality_state.victim_anim_proc = process;
+     fatality_state.victim_anim_pdata = (AnimPdata*)pdata_of_proc(process);
+     fatality_state.opponent = plyr_pdata->his_plyr_pdata;
++#ifdef MKD_NATIVE
++    fatality_script = plyr_pdata->cmo;
++#endif
      memset(fatality_state.range34.reset34, 0, sizeof(fatality_state.range34.reset34));
      memset(fatality_state.reset84, 0, sizeof(fatality_state.reset84));
      memset(fatality_state.resetAC, 0, sizeof(fatality_state.resetAC));
@@ -2816,7 +2838,7 @@ index 2526bd84..4070749f 100644
  
      if (fatality_state.victim_proc != 0 &&
          fatality_state.victim_anim_proc != 0 &&
-@@ -701,7 +819,7 @@ static void run_fatality_sequence(
+@@ -701,7 +839,7 @@ static void run_fatality_sequence(
      section_script = g_game_info.section->misc;
      if (section_script != 0 && section_script->fatality_script != 0 &&
          g_game_info.misc->fatality_script != 0) {
@@ -2825,7 +2847,7 @@ index 2526bd84..4070749f 100644
          cmdscript_setup_execution(
              g_game_info.cmdscript,
              g_game_info.misc->fatality_script);
-@@ -743,7 +861,7 @@ static void run_fatality_sequence(
+@@ -743,7 +881,7 @@ static void run_fatality_sequence(
  
      if (victim_script != 0) {
          victim_cmdscript = get_cmdscript_for_proc(fatality_state.victim_proc);
@@ -2834,7 +2856,7 @@ index 2526bd84..4070749f 100644
          victim_cmdscript->unk28 = victim_script;
          xfer_player_proc(
              fatality_state.victim_proc,
-@@ -753,7 +871,12 @@ static void run_fatality_sequence(
+@@ -753,15 +891,36 @@ static void run_fatality_sequence(
          }
      }
  
@@ -2845,10 +2867,16 @@ index 2526bd84..4070749f 100644
 +    }
 +#endif
 +    cmdscript_set_parameters(active_cmdscript, 1, state_for_scripts());
++#ifdef MKD_NATIVE
++    cmdscript_setup_execution(fatality_script, main_script);
++    cmdscript_execute(fatality_script);
++#else
      cmdscript_setup_execution(plyr_pdata->cmo, main_script);
      cmdscript_execute(plyr_pdata->cmo);
++#endif
  }
-@@ -762,6 +885,17 @@ void fade_fatality_screen(void) {
+ 
+ void fade_fatality_screen(void) {
      float far_clip;
      float step;
  
@@ -2866,7 +2894,7 @@ index 2526bd84..4070749f 100644
      g_game_info.sky = 0;
      background_color.red = 0;
      background_color.alpha = 0;
-@@ -837,6 +971,13 @@ int fatality_check_distance(unsigned int action) {
+@@ -837,6 +996,13 @@ int fatality_check_distance(unsigned int action) {
          }
          return 0;
      }
@@ -2880,7 +2908,7 @@ index 2526bd84..4070749f 100644
      return 1;
  }
  
-@@ -925,6 +1066,9 @@ void clone_weapon_to_secondary(
+@@ -925,6 +1091,9 @@ void clone_weapon_to_secondary(
      GlobalMoveset* style;
  
      style = source->pdata->weapon_styles[2];
@@ -2890,7 +2918,7 @@ index 2526bd84..4070749f 100644
      weapon = load_weapon(definition, source->mirror_a);
      if (weapon != 0) {
          style->mirror_slots.weapon[1].primary.obj = weapon;
-@@ -945,6 +1089,9 @@ MkObj* clone_my_weapon(
+@@ -945,6 +1114,9 @@ MkObj* clone_my_weapon(
      WeaponDefinition* definition, PlyrInfo* source) {
      MkObj* weapon;
  
@@ -2900,7 +2928,31 @@ index 2526bd84..4070749f 100644
      weapon = load_weapon(definition, source->mirror_a);
      if (weapon != 0) {
          obj_create_sobjs(weapon);
-@@ -1653,6 +1800,11 @@ void fkbm_obj_face_obj(
+@@ -957,8 +1129,13 @@ MkObj* show_single_weapon(PlyrPdata* player, int secondary) {
+     MkObj* weapon;
+     MkObj* reflection;
+ 
++#ifdef MKD_NATIVE
++    for (int tries = 0; tries < 3 && is_weapon_style(player->fighter_definition) == 0; tries++) {       /* Drahmin has none */
++        player->player_slot++;
++#else
+     while (is_weapon_style(player->fighter_definition) == 0) {
+         player->player_slot++;
++#endif
+         if (player->player_slot >= 3) {
+             player->player_slot = 0;
+         }
+@@ -1118,6 +1295,9 @@ void bone_matcher_reset_dest_mat_rot(MkObj* object, int bone_index) {
+ void obj_hide_material_by_id(MkObj* object, int id) {
+     RpMaterial* material;
+ 
++#ifdef MKD_NATIVE
++    if (object == fatality_state.attacker_object && fatality_is_lent()) return;      /* the numbers are those of the lender's body */
++#endif
+     material = obj_find_material_by_id(object, id);
+     if (material != 0) {
+         hide_material(material);
+@@ -1653,6 +1833,11 @@ void fkbm_obj_face_obj(
  
  static float end_of_fatality(void) {
      xfer_proc(plyr_anim_proc, p_anim_idle);
@@ -2912,7 +2964,7 @@ index 2526bd84..4070749f 100644
      if (g_game_info.field_200 != 3) {
          xfer_proc(fatality_state.victim_anim_proc, p_anim_idle);
          xfer_proc(fatality_state.victim_proc, player_sleep_forever);
-@@ -1987,6 +2139,9 @@ void start_bodyslam_bodysplat(
+@@ -1987,6 +2172,9 @@ void start_bodyslam_bodysplat(
      MkObj* object;
      int slot;
  
@@ -2922,7 +2974,19 @@ index 2526bd84..4070749f 100644
      if (_create_mkproc_generic_nostack(
              0x601D, FAT_PROC_PRIORITY, p_bodyslam_bodysplat,
              sizeof(FatalityBodySplatPdata),
-@@ -2047,7 +2202,7 @@ static float call_fatality_script_function(void) {
+@@ -2040,14 +2228,19 @@ float p_bodyslam_bodysplat(void) {
+ }
+ 
+ static float call_fatality_script_function(void) {
++#ifdef MKD_NATIVE
++    cmdscript_setup_execution(fatality_script, active_cmdscript->unk28);
++    cmdscript_execute(fatality_script);
++#else
+     cmdscript_setup_execution(fatality_state.player->cmo, active_cmdscript->unk28);
+     cmdscript_execute(fatality_state.player->cmo);
++#endif
+     aproc->vtbl->jump_sleep(player_sleep_forever, 0.0f);
+     return 0.0f;
  }
  
  FatalityState* get_fatality_state_ptr(void) {
@@ -2931,7 +2995,7 @@ index 2526bd84..4070749f 100644
  }
  
  MkObj* fatality_ashrah_get_doll(
-@@ -2072,6 +2227,7 @@ MkObj* fatality_ashrah_get_doll(
+@@ -2072,6 +2265,7 @@ MkObj* fatality_ashrah_get_doll(
              doll, fatality_state.attacker_object, destination_bone,
              angles, scale, offset, 1, 0.0f);
          fatality_state.fake_bone_matcher = matcher;
@@ -2939,7 +3003,7 @@ index 2526bd84..4070749f 100644
      }
      return doll;
  }
-@@ -2081,7 +2237,7 @@ MkObj* fatality_boraicho_get_torch(
+@@ -2081,7 +2275,7 @@ MkObj* fatality_boraicho_get_torch(
      MkObj* torch = load_named_model_for_player(
          "TORCH", fatality_state.player->plyr_num,
          fatality_state.player->plyr_num, 0);
@@ -2948,7 +3012,7 @@ index 2526bd84..4070749f 100644
      RpMaterial* material;
      FatalityFakeBoneMatcher* matcher;
      int destination_bone;
-@@ -2100,6 +2256,7 @@ MkObj* fatality_boraicho_get_torch(
+@@ -2100,6 +2294,7 @@ MkObj* fatality_boraicho_get_torch(
              torch, fatality_state.attacker_object, destination_bone,
              angles, 0, offset, 1, 0.0f);
          fatality_state.fake_bone_matcher = matcher;
@@ -2956,7 +3020,7 @@ index 2526bd84..4070749f 100644
          if (fatality_state.context->flags_14_bits.alternate_costume) {
              obj_create_sobjs(torch);
              material = obj_find_material_by_id(torch, 1);
-@@ -2134,8 +2291,8 @@ int fatality_boraicho_light_fart_torch(MkObj* torch) {
+@@ -2134,8 +2329,8 @@ int fatality_boraicho_light_fart_torch(MkObj* torch) {
  }
  
  MkObj* fatality_boraicho_get_jug(Vec* angles, Vec* offset) {
@@ -2967,7 +3031,7 @@ index 2526bd84..4070749f 100644
      const int* bone_tags;
      MkObj* jug;
      RpMaterial* material;
-@@ -2208,6 +2365,7 @@ MkObj* fatality_boraicho_get_jug(Vec* angles, Vec* offset) {
+@@ -2208,6 +2403,7 @@ MkObj* fatality_boraicho_get_jug(Vec* angles, Vec* offset) {
              0,
              0.0f);
          fatality_state.range34.fields34.bone_matcher = matcher;
@@ -9600,7 +9664,7 @@ index 6d5eb8d6..5a42f3be 100644
          Vec beam_position;
          gxVectCopy(&beam_position, &cell->position); beam_position.y = 0.0f;
 diff --git a/src/game/moves.c b/src/game/moves.c
-index 678b5d20..97b19490 100644
+index 678b5d20..207957bd 100644
 --- a/src/game/moves.c
 +++ b/src/game/moves.c
 @@ -151,6 +151,9 @@ static float do_my_2nd_fatality_remote(void);
@@ -9713,11 +9777,11 @@ index 678b5d20..97b19490 100644
 +    aproc->vtbl->jump_sleep(j_exit, 0.0f);
 +    return 0.0f;
 +}
-+float do_my_leg_beat(void) {
++float do_my_deadly_2nd(void) {
 +    if ((f_fatality_available != 0 && his_pdata->state == 0x4203) ||
 +        g_game_info.feature_flags.online_game != 0) {
 +        f_fatality_was_done = 1;
-+        aproc->vtbl->jump_sleep(start_leg_beat, 0.0f);
++        aproc->vtbl->jump_sleep(start_deadly_2nd, 0.0f);
 +        return 0.0f;
 +    }
 +    aproc->vtbl->jump_sleep(j_exit, 0.0f);
@@ -9904,7 +9968,7 @@ index 678b5d20..97b19490 100644
 +    }
 +    if (which == 4) {
 +        *from = 0.0f;
-+        *button = leg_beat_inputs(pdata->character_id, directions, to);
++        *button = deadly_2nd_inputs(pdata->character_id, directions, to);
 +        return *button >= 0 && is_special_move_available(pdata, 0x4243);
 +    }
 +    if (tables == 0 || definition == 0 || !is_special_move_available(pdata, unlocked_by[which])) return 0;
@@ -10320,7 +10384,7 @@ index f354ceb7..7b374369 100644
  #define NIS_WAIT_OVERRIDE_ACTIVE 0
  #endif
 diff --git a/src/game/pfxscript.c b/src/game/pfxscript.c
-index 053332cb..e5230d22 100644
+index 053332cb..8ff9f368 100644
 --- a/src/game/pfxscript.c
 +++ b/src/game/pfxscript.c
 @@ -25,6 +25,15 @@
@@ -10438,7 +10502,32 @@ index 053332cb..e5230d22 100644
          build_parametric_effect_from_table(
              active_cmdscript->mko, effect, 1);
      }
-@@ -2780,6 +2823,9 @@ static void resolve_pfx_handle(
+@@ -2033,6 +2076,10 @@ int load_effect_bank(char* name) {
+     return PFX_EFFECT_BANK_HANDLE;
+ }
+ 
++#ifdef MKD_NATIVE
++#include "deadly.h"
++#include "game/plyr.h"
++#endif
+ struct PfxLoadScriptLatch {
+     CmdScript* command;
+     ScriptSlot* script;
+@@ -2159,6 +2206,13 @@ void load_effect_bank_with_context(char* name, LoadBgndCtx* context) {
+ 
+     if (init_script_environment(&load) != 0) {
+         switch (context->art_id) {
++#ifdef MKD_NATIVE
++        case LENT_ART:          /* what a lent fatality uses: the fighter's from now on */
++            language = LENT_EFFECTS;
++            owner = ((PlyrInfo*)context->field_08)->plyr_num == 0 ? 1 : 2;
++            parent = context->bgnd_obj;
++            break;
++#endif
+         case 0x3000B:
+             language = 0x10;
+             owner = 1;
+@@ -2780,6 +2834,9 @@ static void resolve_pfx_handle(
      int effect_index;
      int handle_type;
  
@@ -10881,10 +10970,35 @@ index 4f2ad904..f5b87174 100644
              scan_cards_timer = statusChanged - 1;
              if (statusChanged == 0) {
 diff --git a/src/game/projectile.c b/src/game/projectile.c
-index aa136118..fd0a422d 100644
+index aa136118..194c58aa 100644
 --- a/src/game/projectile.c
 +++ b/src/game/projectile.c
-@@ -366,7 +366,7 @@ static float p_projectile_downward(void) {
+@@ -59,6 +59,9 @@ static inline float projectile_length_squared(const Vec* velocity) {
+            velocity->z * velocity->z;
+ }
+ 
++#ifdef MKD_NATIVE
++#include "deadly.h"
++#endif
+ static float p_proj_end_run_script(void) {
+     struct ProjectileScriptPdata* pdata =
+         (struct ProjectileScriptPdata*)pdata_of_proc(aproc);
+@@ -66,9 +69,14 @@ static float p_proj_end_run_script(void) {
+     if (pdata->script_index == 0) {
+         return -1.0f;
+     }
++#ifdef MKD_NATIVE
++    cmdscript_setup_execution(fatality_scripts_of(pdata->owner), pdata->script_index);
++    cmdscript_execute(fatality_scripts_of(pdata->owner));
++#else
+     cmdscript_setup_execution(
+         pdata->owner->cmo, pdata->script_index);
+     cmdscript_execute(pdata->owner->cmo);
++#endif
+     return -1.0f;
+ }
+ 
+@@ -366,7 +374,7 @@ static float p_projectile_downward(void) {
          call_projectile_hit_gnd_script(proj_pdata);
  
          if (proj_pdata->flight_sound != 0) {
@@ -10893,7 +11007,7 @@ index aa136118..fd0a422d 100644
          }
          aproc->vtbl->jump_sleep(p_projectile_die, 0.0f);
          return 0.0f;
-@@ -390,12 +390,12 @@ static float p_projectile_downward(void) {
+@@ -390,12 +398,12 @@ static float p_projectile_downward(void) {
              if (projectile->target.impaled_target->his_plyr_pdata->collision_result ==
                  1) {
                  if (projectile->flight_sound != 0) {
@@ -10908,7 +11022,7 @@ index aa136118..fd0a422d 100644
              }
              aproc->vtbl->jump_sleep(p_projectile_die, 0.0f);
              return 0.0f;
-@@ -423,7 +423,7 @@ static float p_projectile_launch_upward(void) {
+@@ -423,7 +431,7 @@ static float p_projectile_launch_upward(void) {
          object->pos_vel.z = -1.0f * object->pos_vel.z;
          proj_pdata->max_ticks = 300.0f;
          if (proj_pdata->down_sound != 0) {
@@ -10917,7 +11031,7 @@ index aa136118..fd0a422d 100644
          }
          aproc->vtbl->jump_sleep(p_projectile_downward, 0.0f);
          return 0.0f;
-@@ -517,7 +517,7 @@ static float p_ground_target(void) {
+@@ -517,7 +525,7 @@ static float p_ground_target(void) {
          object->pos.value.z;
      if (object->pos.value.y < g_game_info.ground_height) {
          if (proj_pdata->flight_sound != 0) {
@@ -10926,7 +11040,7 @@ index aa136118..fd0a422d 100644
          }
          call_projectile_hit_script(proj_pdata);
  
-@@ -676,7 +676,7 @@ static float p_projectile_handler(void) {
+@@ -676,7 +684,7 @@ static float p_projectile_handler(void) {
                      0, target == g_game_info.plyr0.mirror_a);
                  call_projectile_hit_gnd_script(proj_pdata);
                  if (proj_pdata->flight_sound != 0) {
@@ -10935,7 +11049,7 @@ index aa136118..fd0a422d 100644
                  }
              } else {
                  if (collision == 0 &&
-@@ -729,11 +729,11 @@ static float p_projectile_handler(void) {
+@@ -729,11 +737,11 @@ static float p_projectile_handler(void) {
                      }
                      if (collision_result == 1) {
                          if (proj_pdata->flight_sound != 0) {
@@ -10949,7 +11063,7 @@ index aa136118..fd0a422d 100644
                          }
                          call_projectile_block_script(proj_pdata);
                      }
-@@ -1357,7 +1357,7 @@ void set_active_projectile_sound(
+@@ -1357,7 +1365,7 @@ void set_active_projectile_sound(
      int start_sound, int flight_sound, int impact_sound) {
      if (proj_pdata != 0) {
          if (start_sound != 0) {
@@ -14176,7 +14290,7 @@ index da9d738d..50c86508 100644
          return;
      }
 diff --git a/src/platform/io.c b/src/platform/io.c
-index 968307d6..a2bdb13b 100644
+index 968307d6..28eb3633 100644
 --- a/src/platform/io.c
 +++ b/src/platform/io.c
 @@ -1,5 +1,12 @@
@@ -14253,7 +14367,7 @@ index 968307d6..a2bdb13b 100644
                      (action == (unsigned int)do_my_fatality &&
                       !is_special_move_available(plyr_pdata, 0x4243)) ||
 +#ifdef MKD_NATIVE
-+                    ((action == (unsigned int)do_my_3rd_fatality || action == (unsigned int)do_my_leg_beat) &&
++                    ((action == (unsigned int)do_my_3rd_fatality || action == (unsigned int)do_my_deadly_2nd) &&
 +                     !is_special_move_available(plyr_pdata, 0x4243)) ||
 +#endif
                      (action == (unsigned int)do_my_2nd_fatality &&
@@ -14486,7 +14600,7 @@ index a3c5b48b..ecfc92c0 100644
                          render_screen_obj(obj);
                          end_2d_render();
 diff --git a/src/runtime/mk_anim.c b/src/runtime/mk_anim.c
-index 4c300202..04ceb8ba 100644
+index 4c300202..c3c89532 100644
 --- a/src/runtime/mk_anim.c
 +++ b/src/runtime/mk_anim.c
 @@ -595,6 +595,22 @@ struct MorphState* obj_start_morph(
@@ -14525,7 +14639,17 @@ index 4c300202..04ceb8ba 100644
          RwFrameUpdateObjects(child_obj->frame);
      }
  
-@@ -1109,11 +1131,20 @@ static inline void unpack_quat64_frame(
+@@ -942,6 +964,9 @@ static float p_bone_matcher(void) {
+ 
+ void bone_matcher_child_set_offset(
+     BoneMatcherState* matcher, Vec* offset) {
++#ifdef MKD_NATIVE
++    if (matcher == 0) return;           /* a lent fatality, by a fighter without a weapon */
++#endif
+     matcher->child_offset.x = offset->x;
+     matcher->child_offset.y = offset->y;
+     matcher->child_offset.z = offset->z;
+@@ -1109,11 +1134,20 @@ static inline void unpack_quat64_frame(
  
      out->x = scale * (float)(short)frame->packed_xy.x;
      word = frame->packed_yzw;
@@ -14546,7 +14670,7 @@ index 4c300202..04ceb8ba 100644
  }
  
  static inline void anim_run_tag_frames(
-@@ -3111,7 +3142,7 @@ static void process_obj_bones(MkObj* obj, int* tags) {
+@@ -3111,7 +3145,7 @@ static void process_obj_bones(MkObj* obj, int* tags) {
              int tag;
  
              bone->bone_index = i;
