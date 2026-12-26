@@ -37,6 +37,7 @@ static SDL_GPUTexture* make_low(void);
 static SDL_Window* window;
 static SDL_GPUDevice* gpu;
 static int hdr;             /* the picture has room for light brighter than white, see shaders.glsl; each kind of picture has its own pipelines */
+int renderer_glows(void) { return hdr; }
 static SDL_GPUGraphicsPipeline* skin_pipelines[2];
 static SDL_GPUTexture *target, *resolved, *depth;
 static SDL_GPUTexture *mirror_target, *mirrored, *mirror_depth, *dull, *rings, *nothing, *low_ground;       /* what wet ground reflects; the last: for ground that is dry */
@@ -946,7 +947,7 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         if (glows) for (int k = 0; k < 4; k++) s.ambient[k] = 1;
         memcpy(s.eyes, m->eyes, 16); memcpy(s.gaze, m->gaze, 16); memcpy(s.around, m->around, 16); memcpy(s.slide, m->slide, 16);
         s.glare[0] = m->glare > 0 ? m->glare : 1; s.glare[1] = glows ? 1 : model->fades && !m->blended ? -1 : 0; s.glare[2] = m->eye_kind; s.glare[3] = m->limb == 0 ? b->chin : 1000;
-        if (hdr) glare(pass, 0);
+        if (hdr) glare(pass, m->glow ? m->glare : 0);
         SDL_PushGPUVertexUniformData(c, 1, &s, sizeof s);
         s.mirrors[2] = !marked_turn ? 0 : j < pieces ? -1 : 1;      /* here: which side to draw */
         memset(s.face, 0, sizeof s.face); memcpy(s.lamp_at, frame.light_dir, sizeof s.lamp_at); memcpy(s.lamp_shade, frame.light_color, sizeof s.lamp_shade); s.lamp_at[0][3] = 0;

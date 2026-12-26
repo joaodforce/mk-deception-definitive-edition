@@ -30,6 +30,7 @@ typedef struct SceneMaterial {
     float glare;                    /* HDR: shines by itself, this many times as strong as added light does; flames, lava, weapon trails */
     float eyes[4], gaze[4], around[4];         /* HDR: the part of the picture that eyes are painted on (from u, v to u, v), their colour, how strong, and the part with the skin that they light up */
     int eye_kind;                   /* and how they are painted there, see give_eyes in assets.c */
+    int glow;                       /* HDR: a weapon with light around it: 1 more than its kind in weaponglow.c */
     int unlit, full_at_255;         /* scenery: only the colours painted on it (2: and cut at the screen's edge as usual); those have 255 as full strength and not 128 */
 } SceneMaterial;
 
@@ -273,6 +274,8 @@ void renderer_say(const char* words);
 int renderer_knows_room(void);      /* whether the screen says how much brighter than white it gets; hdr_room() is what the player says */
 int renderer_bright(void);          /* HDR is on, and the screen has it */
 void renderer_hdr_square(float level);      /* the setup's square of this brightness in the brightest white; 0: none */
+int renderer_glows(void);           /* whether the picture has HDR now */
+int weapon_glow(const char* picture); void weapon_glows_draw(const float eye[3]);      /* weaponglow.c */
 float hdr_room(void), hdr_glow(void);       /* hdrsetup.c */
 void hdr_setup_open(void), hdr_setup_draw(void), native_menu_layer(int on);
 unsigned int hdr_setup(unsigned int held);
