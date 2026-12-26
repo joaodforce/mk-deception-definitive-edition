@@ -182,7 +182,7 @@ The same program as on the Apple TV, built by `ios/build.sh` for iOS 15 and late
 When the app goes to the background the game stops, and a fight is paused when you come back.
 
 **Old iPhones** (`how_weak` in `src/main.c`). iOS 15 is the last system of the iPhone 6s, whose A9 is also the oldest chip that SDL's graphics can use. iPads with an A8 have iOS 15 too, but the game cannot start there.
-- With a chip up to the A11 (iPhone 6s to X) the picture has at most 750 lines, edges are smoothed with 2 dots instead of 4, and pictures on slanted ground are looked up less carefully. The texture filter, the CRT look, Detailed Chess and Konquest's Playable Fighters, Detailed People, Warm Lamps, Soft Shadows, Tall Grass, Wet Ground and Lava Glow start turned off (`settings_for_weak` in `game/src/game/settings.c`). Everything can be turned on in the options, and RESET goes back to this.
+- With a chip up to the A11 (iPhone 6s to X) the picture has at most 750 lines, edges are smoothed with 2 dots instead of 4, and pictures on slanted ground are looked up less carefully. The texture filter, the CRT look, Detailed Chess and Konquest's Playable Fighters, Detailed People, Warm Lamps, Soft Shadows, Grass, Wet Ground and Lava Glow start turned off (`settings_for_weak` in `game/src/game/settings.c`). Everything can be turned on in the options, and RESET goes back to this.
 - Where that is still too slow, `src/ease.c` goes down to 625, 562 and 500 lines, as on the Apple TV. An A12 or A13 gets only this, from its usual lines. Newer chips stay as they were.
 - `MKD_WEAK=2` or `1` does the same elsewhere, for tests. On a Mac the lighter level took at most 484 MB. No old iPhone has run the game yet, so its speed is not known.
 
