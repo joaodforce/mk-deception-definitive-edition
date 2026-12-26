@@ -178,6 +178,7 @@ static void quarter(int i, int open) {
     words(1, names[m.driver[i]], x, y + 146, 255);
     if (state(i) == PICKS) for (int side = 0; side < 2; side++) quad("ARROW_TOGGLE", x + (side ? 88 : -106), y + 122, x + (side ? 106 : -88), y + 153, !side, 0.91f, 255);
 }
+extern "C" int motor_own_side(void) { return motornet_on() ? m.own : -1; }
 /* Online the other half has everybody else: with what they drive, and whether they are ready. */
 static void others(void) {
     float side = (screen_width - 640) / 2, l = m.own ? -side : 322, r = m.own ? 320 : 640 + side; int n = 0, wait = 0;
@@ -189,7 +190,7 @@ static void others(void) {
         one_kart(s->driver, x + 38, y - 5, 0.3f, 1);
         words(2, s->name, x + 150, y + 26, 255); words(0, s->ready ? "READY" : "CHOOSING", x + 268, y + 24, s->ready ? 255 : 110);
     }
-    if (state(m.own) == READY && wait) words(0, "Waiting for the others", 321, 440, 170);
+    if (state(m.own) == READY && wait) words(0, "Waiting for the others", m.own ? 480 : 160, 398, 170);
     native_menu_layer(0);
 }
 extern "C" void motor_seats_draw(void) {

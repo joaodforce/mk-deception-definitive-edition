@@ -362,6 +362,7 @@ int motornet_show(Race* to) {
     memcpy(to->said, news, sizeof to->said); to->said_count = news_count; news_count = 0;
     return 1;
 }
+int motornet_won(int kind) { return t.on && m.up.me >= 0 ? sure.kart[m.up.me].won[kind] : 0; }
 void motornet_finished(void) { if (m.hosting) motornet_to(MEET_PICK); else { t.ended = 1; close_race(); } }
 
 /* ---- every tick ---- */

@@ -166,12 +166,12 @@ static void choose(int what) {
 int lobby_left(void) { int l = leaving; leaving = 0; if (l) { connecting = 0; online_leave(); motornet_leave(); online_quiet(); tailnet_end(); note = 0; *native_menu_mode() = 5; } return l; }
 void lobby_step(void) {
     int* at = native_menu_mode();
-    static int lit;
+    static int lit, moved;      /* moved: somebody chose what is lit */
     if (!online_page_ready()) return;
     if (!begun) { begun = 1; lines = 0; lit = *at; }
     if (!connecting) { connecting = 1; tailnet_start(0); }      /* if this computer has signed in before */
     tailnet_step();
-    if (*at >= 1 && *at <= MOST && *at != lit) { lit = *at; note = 0; removes = 0; online_quiet(); }        /* read, once another line is lit */
+    if (*at >= 1 && *at <= MOST && *at != lit) { lit = *at; note = 0; removes = 0; moved = 1; online_quiet(); }        /* read, once another line is lit */
     if (*at >= BACK) {
         int chosen = *at;
         *at = lit;
@@ -189,7 +189,8 @@ void lobby_step(void) {
     int had = lines, on = lit >= 1 && lit <= lines ? does[lit - 1] : -1, to = 1;
     put_lines();
     int busy = motornet_on() ? 3 : online_busy() || center_connecting() ? 1 : friends ? 2 : 0;
-    if (busy == was_busy && had && !(was_busy == 1 && lines != had)) {         /* players come and go in the list: what was lit stays lit, or else the line above it */
+    if (busy != was_busy) moved = 0;
+    if (busy == was_busy && had && !(was_busy == 1 && lines != had) && !(busy == 3 && !moved && lines != had)) {         /* players come and go in the list: what was lit stays lit, or else the line above it */
         if ((on < 0 && lit <= lines) || (on >= 0 && lit <= lines && does[lit - 1] == on)) return;
         to = on < 0 ? 1 : lit - 1 > lines ? lines : lit > 1 ? lit - 1 : 1;        /* on < 0: a line that was chosen by mouse and is gone now was lit once more */
         for (int i = 0; i < lines; i++) if (does[i] == on) to = i + 1;

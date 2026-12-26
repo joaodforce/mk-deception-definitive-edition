@@ -35,6 +35,7 @@ void motornet_loaded(const MotorWorld* w, const Race* start);       /* all is re
 void motornet_begin(void);                          /* the host has seen enough of the track; it begins once the others are there too */
 int motornet_started(void);
 int motornet_show(Race* to);                        /* how it stands, with what is to be heard since the last time. 0: it was ended */
+int motornet_won(int kind);                          /* koins that the player here has surely taken in this race */
 void motornet_finished(void);                       /* this player has seen the end */
 extern MotorPress motor_hands(void);                /* motorgame.c: what the player here does now */
 void motornet_report(void);

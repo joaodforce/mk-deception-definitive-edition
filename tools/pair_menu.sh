@@ -6,8 +6,8 @@ cd ${0:A:h}/..; mkdir -p tmp/nosaves
 export SDL_AUDIODRIVER=dummy MKD_ROUTER=${MKD_ROUTER:-none} MKD_LINE=${4:-0,0,0} MKD_PACED=1 MKD_CLIPBOARD=$PWD/tmp/clipboard.txt MKD_SAVES=$PWD/tmp/nosaves
 rm -f tmp/clipboard.txt
 steps() { local t=$1; shift; for b in $@; do print -n "$t:$b,$((t+4)):-,"; t=$((t+14)); done }
-online="d d d d 3"
-to=(d d d 3); [[ ${HOW:-invite} = lan ]] && to=(d d d d 3)
+online="d d d d d 3"
+to=(d d d d 3); [[ ${HOW:-invite} = lan ]] && to=(d d d d d 3)
 later() { python3 -c 'import sys; print(",".join("%d:%s" % (int(p.split(":")[0]) + 620, p.split(":")[1]) for p in sys.argv[1].split(",") if p))' "$1"; }
 host=(); repeat ${KIND:-0} host+=(d); host+=(3)
 A="$(steps 100 ${=online})$(steps 330 $host)$(later "$2")"

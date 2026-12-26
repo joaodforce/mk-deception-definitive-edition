@@ -37,6 +37,7 @@ static struct { SEPoly_t* picture; const char* name; } motor_dressed[24];      /
 static int motor_dresses;
 static SEText_t* motor_text[3];
 static const char* const motor_fonts[3] = {"minionCond_14", "minionCond_18", "MadeInChina_22"};
+extern "C" int motor_own_side(void);       /* motormenu.cpp: online, the side of the player here; or -1 */
 extern "C" PfxFontSlot* motor_font(int which) { SEText_t* t = motor_text[which]; return t && t->liveObject ? t->liveObject->font : 0; }
 
 extern "C" int screen_width;
@@ -227,11 +228,16 @@ public:
         if (o->typeTag == kScreenTagOBJ || o->typeTag == kScreenTagGROP) for (int i = 0; o->children && i < o->children->count; i++) gamecube((SEObject_t*)o->children->entries[i]);
     }
 #endif
+    static void headings(SEObject_t* o) {       /* online the second half is everybody else's */
+        if (o->typeTag == kScreenTagTEXT) { SEText_t* t = (SEText_t*)o; if (t->string0) { if (!strcmp(t->string0, "PLAYER_1")) t->string0 = (char*)"MOTOR_SIDE_1"; else if (!strcmp(t->string0, "PLAYER_2")) t->string0 = (char*)"MOTOR_SIDE_2"; else if (!strcasecmp(t->string0, "Press_START_Button")) t->string0 = (char*)"MOTOR_JOINS"; } }
+        if (o->typeTag == kScreenTagOBJ || o->typeTag == kScreenTagGROP) for (int i = 0; o->children && i < o->children->count; i++) headings((SEObject_t*)o->children->entries[i]);
+    }
     static void motor(SEScreen_t* s, SEObject_t* all) {
         memset(motor_text, 0, sizeof motor_text); letters(all);
         motor_dresses = 0;
         for (int i = 0; all->children && i < all->children->count; i++) {
             SEObject_t* o = (SEObject_t*)all->children->entries[i];
+            headings(o);
             if (o->typeTag == kScreenTagTEXT) { SEText_t* t = (SEText_t*)o; if ((t->string0 && !strcmp(t->string0, "PROFILE")) || (t->string1 && !strcmp(t->string1, "PROFILE"))) t->posY = 600; }
             if (o->typeTag != kScreenTagOBJ || !o->transform) continue;
             float& x = o->transform->translation.x;
@@ -1879,6 +1885,9 @@ extern "C" char* extra_option_text(const char* name) {
     if (!strcmp(name, "PAUSE_SAVE")) return (char*)"SAVE";
     if (!strcmp(name, "QUIT_GAME")) return (char*)"QUIT GAME";
     if (!strcmp(name, "MOTOR_KOMBAT")) return (char*)"MOTOR KOMBAT";
+    if (!strcmp(name, "MOTOR_JOINS")) return (char*)(motor_own_side() < 0 ? "Press START button" : "");
+    if (!strcmp(name, "MOTOR_SIDE_1")) return (char*)(motor_own_side() < 0 ? "PLAYER 1" : motor_own_side() == 0 ? "YOU" : "OTHERS");
+    if (!strcmp(name, "MOTOR_SIDE_2")) return (char*)(motor_own_side() < 0 ? "PLAYER 2" : motor_own_side() == 1 ? "YOU" : "OTHERS");
     if (!strcmp(name, "SELECT_TRACK")) return (char*)"Select A Track";
     if (!strcmp(name, "MOTOR_KOMBAT_HELP")) return (char*)"Race karts against\nthe other fighters";
     for (int i = 0; i < 2; i++) { if (!strcmp(name, tests[i].name)) return (char*)tests[i].text; if (!strcmp(name, tests[i].help_name)) return (char*)tests[i].help; }

@@ -108,6 +108,7 @@ static MainProcEntryFn together_instead(MainProcEntryFn next) {
 MainProcEntryFn motor_meets(void) {
     static OUTLIVES int met; int at = motor_running();
     motornet_step();
+    if (met && unsaved && at != 2) { unsaved = 0; save_both_profiles(2); }
     if (!motornet_on()) { if (met) { met = 0; chosen = 0; nobody_else(); if (at) return p_online_page; } return 0; }
     if (!met) { met = 1; if (picks[0] < 0) picks[0] = 8; nobody_else(); motor_begin(); }
     if (getenv("MKD_ROOM") && motornet_hosts() && motornet_place() == MEET_ROOM && motornet_people() >= atoi(getenv("MKD_ROOM"))) motornet_to(MEET_PICK);      /* for tests: as soon as so many are there */
@@ -397,6 +398,11 @@ static void pay(const Race* r) {
     }
 }
 
+/* Online they are his once it is certain that he took them. */
+static void pay_certain(int paid[KOIN_KINDS]) {
+    for (int i = 0; i < KOIN_KINDS && g.seat[0] <= 1; i++) { int more = motornet_won(i) - paid[i]; if (more > 0) { award_koins_to_player(g.seat[0], more, i); paid[i] += more; unsaved = 1; } }
+}
+
 /* What the player here does, for a race online: nothing while he is in the pause menu, or does not see the race yet. */
 static MotorPad hands(int i) { return getenv("MKD_MOTOR_DRIVE") ? drives_itself(&g.race.kart[g.race.eye[i].kart]) : read_pad(g.plyr[i] && g.plyr[i]->pad_index >= 0 ? &g_game_info.pads[g.plyr[i]->pad_index] : g.pad[i]); }
 MotorPress motor_hands(void) {
@@ -499,14 +505,15 @@ float p_motor_mode(void) {
         while (!motornet_started() && motornet_on()) rest();
     } else if (!getenv("MKD_MOTOR_AT") && !getenv("MKD_MOTOR_WAIT")) { fly(); motor_near(&g.world, r); }
     g.shared = r->views > 1; if (!up) before_start(r);
-    int counts = 0;
+    aproc->flags_bits.skip_if_paused = up != 0;       /* the others do not wait for a player in the pause menu: what he sees goes on behind it */
+    int counts = 0, paid[KOIN_KINDS] = { 0 };
     int wait = getenv("MKD_MOTOR_WAIT") ? atoi(getenv("MKD_MOTOR_WAIT")) : 120;     /* until the countdown */
     for (;;) {
         rest();
         if (up) {
             if (!motornet_show(r)) break;
             if (!counts && r->tick >= MOTORNET_COUNTS) { uint32_t now = r->tick; counts = 1; r->tick = MOTORNET_COUNTS; motorhud_count(r); r->tick = now; }
-            goto shows;
+            pay_certain(paid); goto shows;
         }
         for (int i = 0; i < r->count; i++) r->pad[i] = getenv("MKD_MOTOR_DRIVE") ? drives_itself(&r->kart[i]) : i < r->views && g.pad[i] ? hands(i) : (MotorPad){0, 0};
         if (!r->going && --wait == 0 && !motorhud_count(r)) motor_go(&g.world, r);
