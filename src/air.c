@@ -152,14 +152,18 @@ static void smoke(const Frame* f, int s, float t, float hour, float day) {
         put(puffs[me % 3], 6, at, right, up, how[kind].from + (how[kind].to - how[kind].from) * sqrtf(p), color, much * smooth(0, 0.1f, p) * smooth(1, 0.25f, p) * smooth(0.5f, 2, ahead));
     }
 }
-/* Netherrealm: from the lava below, everywhere around the camera. They stay where they are in the world as it moves. */
+/* Netherrealm: from the lava below, everywhere around the camera. They stay where they are in the world as it moves. ground: where the hero stands,
+   which goes up and down with every step of theirs, so each ember keeps what it was when it appeared there. */
 static void rise(const Frame* f, float t, float ground) {
-    enum { WIDE = 28 };
-    for (int i = 0; i < 140; i++) {
+    enum { WIDE = 28, EMBERS = 140 };
+    static OUTLIVES struct { int turn, place[2], known; float ground; } from[EMBERS];
+    for (int i = 0; i < EMBERS; i++) {
+        int place[2];
         float lasts = 7 + 5 * chance(i, 1), p = t / lasts + chance(i, 2), turn = floorf(p); p -= turn;
         unsigned me = i * 101u + (unsigned)turn * 7919u; float q = p * lasts, a = 6.283f * chance(me, 1), at[3];
-        for (int c = 0; c < 3; c += 2) { float w = WIDE * chance(me, 3 + c) + (c ? 0.10f : 0.22f) * q + 0.3f * sinf(q * 1.3f + a + c), middle = f->eye[c] + f->ahead[c] * WIDE * 0.4f; at[c] = w - WIDE * floorf((w - middle) / WIDE + 0.5f); }
-        at[1] = ground - 0.3f + 3.5f * chance(me, 6) * chance(me, 7) + q * (0.35f + 0.25f * chance(me, 8));
+        for (int c = 0; c < 3; c += 2) { float w = WIDE * chance(me, 3 + c) + (c ? 0.10f : 0.22f) * q + 0.3f * sinf(q * 1.3f + a + c), middle = f->eye[c] + f->ahead[c] * WIDE * 0.4f; place[c / 2] = (int)floorf((w - middle) / WIDE + 0.5f); at[c] = w - WIDE * place[c / 2]; }
+        if (!from[i].known || from[i].turn != (int)turn || from[i].place[0] != place[0] || from[i].place[1] != place[1]) { from[i].known = 1; from[i].turn = (int)turn; from[i].place[0] = place[0]; from[i].place[1] = place[1]; from[i].ground = ground; }
+        at[1] = from[i].ground - 0.3f + 3.5f * chance(me, 6) * chance(me, 7) + q * (0.35f + 0.25f * chance(me, 8));
         ember(f, at, me, t, p, 1, 18);
     }
 }
@@ -174,12 +178,14 @@ void air_draw(const float right[3], const float up[3], const float eye[3], const
     if (!leaf[16 * 128 + 66]) make_pictures();
     Frame f; memcpy(f.right, right, 12); memcpy(f.up, up, 12); memcpy(f.eye, eye, 12); memcpy(f.ahead, ahead, 12);
     float hour = konquest_hour(), day = hour < 12 ? smooth(5.5f, 7.5f, hour) : smooth(19.5f, 17.5f, hour), night = hour < 12 ? smooth(5, 4, hour) : smooth(19, 20, hour), ground = konquest_hero()->pos.value.y;
+    static OUTLIVES float even;     /* the same without the steps, for what flies there */
+    even = fabsf(ground - even) > 2 ? ground : even + (ground - even) * fminf(1, passed * 0.7f);
     steps_draw(right, up, eye, ahead, passed, day);
     birds_draw(right, up, eye, ahead, passed, day, night);
     if (native_smoke()) for (int s = 0; s < smoke_count; s++) smoke(&f, s, t, hour, day);
     if (!native_full_air()) return;
     for (int s = 0; s < source_count; s++) if (sources[s].kind >= 0) fall(&f, s, t, day);
-    if (night > 0 && konquest_pdata->weather_type == 0) for (int s = 0; s < source_count; s++) if (sources[s].kind >= 0) fly(&f, s, t, night, ground);
+    if (night > 0 && konquest_pdata->weather_type == 0) for (int s = 0; s < source_count; s++) if (sources[s].kind >= 0) fly(&f, s, t, night, even);
     for (int s = 0; s < source_count; s++) if (sources[s].kind < 0) sparks(&f, s, t);
     if (konquest_pdata->region_index == 3) rise(&f, t, ground);
     if (getenv("MKD_AIR_SAY")) { for (int s = 0; s < smoke_count; s++) printf("  smoke %d at %.0f %.1f %.0f\n", smokes[s].kind, smokes[s].at[0], smokes[s].at[1], smokes[s].at[2]); printf("air: %d smokes, %d sources, ground %.1f, %d quads\n", smoke_count, source_count, ground, sprites(0)->quad_count); for (int s = 0; s < source_count; s++) printf("  %d at %.0f %.1f %.0f wide %.1f high %.1f\n", sources[s].kind, sources[s].at[0], sources[s].at[1], sources[s].at[2], sources[s].wide, sources[s].high); }
