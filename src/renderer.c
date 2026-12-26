@@ -1286,6 +1286,19 @@ static Box in_world(const Box* b, const float world[4][4]) {
     Box o; for (int k = 0; k < 3; k++) { o.low[k] = o.high[k] = world[3][k]; for (int a = 0; a < 3; a++) { float p = world[a][k] * b->low[a], q = world[a][k] * b->high[a]; o.low[k] += fminf(p, q); o.high[k] += fmaxf(p, q); } }
     return o;
 }
+/* What lies past an edge of the picture, or behind the eye. The console's game leaves out whole objects that way; here the copies of one, which
+   used to go one at a time, are drawn together. */
+typedef struct { float side[5][4]; } Edges;
+static Edges edges_of(const float vp[4][4]) {
+    Edges o; for (int e = 0; e < 5; e++) for (int k = 0; k < 4; k++) o.side[e][k] = vp[k][3] + (e == 4 ? 0 : e & 1 ? vp[k][e >> 1] : -vp[k][e >> 1]);
+    return o;
+}
+static int out_of_view(const Edges* edges, const ModelBuffers* b, int piece, const float world[4][4]) {
+    if (b->resent) return 0;
+    const Box box = in_world(&b->boxes[piece], world);
+    for (int e = 0; e < 5; e++) { const float* s = edges->side[e]; float most = s[3]; for (int k = 0; k < 3; k++) most += fmaxf(s[k] * box.low[k], s[k] * box.high[k]); if (most < 0) return 1; }
+    return 0;
+}
 /* A see-through piece that fills in the depth, and so keeps out what is drawn after it and lies behind it. near: how close it comes to the eye,
    -1 until somebody asks. */
 typedef struct Veil { Box box; const SceneModel* model; int piece; const float (*world)[4]; float near; } Veil;
@@ -1325,7 +1338,7 @@ static int may_cover(Veil* veil, const Box* box, const float eye[3]) {
    that was there before keeps the wall itself out: through a pool, one sees what was painted before the pool, and not what came later. */
 static void draw_depths(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const Sorted* sorted, int n, const float vp[4][4]) {
     enum { VEILS = 96 }; static Veil veils[VEILS]; int veil_count = 0;
-    const float* eye = scene->eye_from;
+    const float* eye = scene->eye_from; const Edges edges = edges_of(vp);
     SceneryFrame frame; int behind = 0, bound = -1; memset(&frame, 0, sizeof frame); memcpy(frame.view_projection, vp, sizeof frame.view_projection);
     for (int i = 0; i < n; i++) {
         SceneModel* model = sorted[i].model;
@@ -1337,21 +1350,23 @@ static void draw_depths(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const 
             if (lies_open || !is_solid(model, p)) {
                 behind = 1;
                 if (!model->no_depth_write) for (int k = 0; k < copies; k++) {
-                    if (veil_count == VEILS || b->resent) return;
                     const float (*w)[4] = (const float (*)[4])(model->copy_count ? model->copies[k] : model->world);
+                    if (out_of_view(&edges, b, p, w)) continue;
+                    if (veil_count == VEILS || b->resent) return;
                     veils[veil_count++] = (Veil){in_world(&b->boxes[p], w), model, p, w, -1};
                 }
                 continue;
             }
             if (!behind || m->unlit == 1 || m->upright || b->resent) continue;
             int both = model->two_sided != 0;
-            if (!with_mesh) { bind_mesh(pass, model->mesh->gpu); with_mesh = 1; }
-            if (bound != both) { SDL_BindGPUGraphicsPipeline(pass, depth_pipeline(both)); bound = both; }
             for (int k = 0; k < copies; k++) {
                 memcpy(frame.world, model->copy_count ? model->copies[k] : model->world, sizeof frame.world);
+                if (out_of_view(&edges, b, p, frame.world)) continue;
                 const Box box = in_world(&b->boxes[p], frame.world); int covered = 0;
                 for (int v = 0; v < veil_count && !covered; v++) covered = may_cover(&veils[v], &box, eye);
                 if (covered) continue;
+                if (!with_mesh) { bind_mesh(pass, model->mesh->gpu); with_mesh = 1; }
+                if (bound != both) { SDL_BindGPUGraphicsPipeline(pass, depth_pipeline(both)); bound = both; }
                 SDL_PushGPUVertexUniformData(c, 0, &frame, offsetof(SceneryFrame, lantern));
                 SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0);
             }
@@ -1391,7 +1406,8 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     memcpy(lamps[0], frame.lamp_color, 16); memcpy(lamps[1], frame.lamp2_color, 16);
     aim_highlight(share_count ? scene->eye_at : lights->eye_at, lights->scenery_shine_dir, frame.half_right, frame.half_up);
     bind_mesh(pass, b);
-    enum { KEPT = 512 }; static struct { float at[6][4], color[6][4]; } kept[KEPT]; int kept_all = 0;     /* the lamps of each copy, for its other pictures */
+    enum { KEPT = 512 }; static struct { float at[6][4], color[6][4]; } kept[KEPT]; static unsigned char kept_yet[KEPT], gone[KEPT]; memset(kept_yet, 0, sizeof kept_yet);     /* the lamps of each copy, for its other pictures, and whether it is out of view */
+    const Edges edges = edges_of(vp);
     int bound = -1;
     for (int i = 0; i < model->mesh->sub_count; i++) {
         NativeSubMesh* sub = &model->mesh->subs[i];
@@ -1399,6 +1415,8 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         if (m->hidden || sub->index_count == 0 || m->color[3] <= 0 || (upside_down && m->grass)) continue;       /* the third: nothing of it would be seen */
         int cut = cut_picture(model, i);
         if (soft_turn && !cut) continue;
+        int any = 0; for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) { int out = out_of_view(&edges, b, i, model->copy_count ? model->copies[k] : model->world); if (k < KEPT) gone[k] = out; any |= !out; }
+        if (!any) continue;
         memcpy(frame.color, m->color, sizeof frame.color); memcpy(frame.slide, m->slide, sizeof frame.slide);
         for (int k = 0; k < 4; k++) frame.ambient[k] = (model->lights ? lights->ambient : lights->scenery_ambient)[k] * m->ambient[k];
         if (model->sky && model->lights == 0) memset(frame.ambient, 0, 12);
@@ -1424,16 +1442,17 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
                                              {soaks ? rings : nothing, sampler_for(0)}, {soaks ? dull : nothing, sampler_for(0x3300)}};
         SDL_BindGPUFragmentSamplers(pass, 0, t, 7);
         for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) {
+            if (k < KEPT && gone[k]) continue;
             if (model->copy_count) {
                 if (upside_down && !model->sky && !reflected(model->mesh, model->copies[k])) continue;
                 float was_at[6][4], was_lit = frame.window[1]; memcpy(was_at, frame.lantern, sizeof was_at);
                 memcpy(frame.world, model->copies[k], sizeof frame.world);
                 if (m->paned > 0) frame.window[1] = at_home(lights->evening, frame.world);
                 if (lights->lantern_count && !model->sky) {
-                    if (k < KEPT && kept_all) { memcpy(all_at, kept[k].at, sizeof all_at); memcpy(all_color, kept[k].color, sizeof all_color); }
+                    if (k < KEPT && kept_yet[k]) { memcpy(all_at, kept[k].at, sizeof all_at); memcpy(all_color, kept[k].color, sizeof all_color); }
                     else {
                         memset(all_at, 0, sizeof all_at); near_lanterns(lights, model->mesh, frame.world, all_at, all_color);
-                        if (k < KEPT) { memcpy(kept[k].at, all_at, sizeof all_at); memcpy(kept[k].color, all_color, sizeof all_color); }
+                        if (k < KEPT) { memcpy(kept[k].at, all_at, sizeof all_at); memcpy(kept[k].color, all_color, sizeof all_color); kept_yet[k] = 1; }
                     }
                     pick_lamps(b, i, frame.world, all_at, all_color, frame.lantern, frame.lantern_color);
                     frame.lantern_color[0][3] = m->burns;
@@ -1450,7 +1469,6 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
                 from = at + 3;
             }
         }
-        kept_all = 1;
     }
 }
 
@@ -1825,6 +1843,21 @@ static void follow_lava(const SceneLights* lights) {
     if (lava_map) fill_texture(lava_map, lights->lava_map, 512, 512, 1); else lava_map = make_texture(lights->lava_map, 512, 512);
     known_version = lights->lava_version;
 }
+static SDL_Rect shaken[LAVA_PARTS]; static int shaken_count;       /* where the picture moves in hot air, if that is not nearly everywhere */
+/* Those parts of it, back into the picture */
+static void draw_shaken(SDL_GPURenderPass* pass) {
+    static SDL_GPUGraphicsPipeline* made[2];
+    if (made[hdr] == 0) {
+        SDL_GPUGraphicsPipelineCreateInfo p = {0}; SDL_GPUColorTargetDescription d = {0};
+        d.format = FINE;
+        p.vertex_shader = shader("soft_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0); p.fragment_shader = shader("same_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
+        p.target_info.color_target_descriptions = &d; p.target_info.num_color_targets = 1;
+        if (!p.vertex_shader || !p.fragment_shader || (made[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p)) == 0) { fail("the picture in hot air"); return; }
+    }
+    SDL_BindGPUGraphicsPipeline(pass, made[hdr]);
+    SDL_BindGPUFragmentSamplers(pass, 0, &(SDL_GPUTextureSamplerBinding){hazed, sampler_for(0x3300)}, 1);
+    for (int i = 0; i < shaken_count; i++) { SDL_SetGPUScissor(pass, &shaken[i]); SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0); }
+}
 static void draw_haze(SDL_GPUCommandBuffer* c, SceneModel** models, int count, const SceneLights* lights, const float vp[4][4]) {
     static SDL_GPUGraphicsPipeline* made[2];
     struct { float eye[4], ahead[4], right[4], up[4], hero[4]; } way;
@@ -1840,6 +1873,14 @@ static void draw_haze(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
     for (int k = 0; k < 3; k++) { r2 += vp[k][0] * vp[k][0]; u2 += vp[k][1] * vp[k][1]; a2 += vp[k][3] * vp[k][3]; }
     for (int k = 0; k < 3; k++) { way.eye[k] = lights->eye_from[k]; way.ahead[k] = vp[k][3] / a2; way.right[k] = vp[k][0] / r2; way.up[k] = vp[k][1] / u2; }
     way.eye[3] = lights->lava_clock; way.ahead[3] = 1 / 500.0f; way.right[3] = (float)height / width; way.up[3] = 0;
+    float parts[LAVA_PARTS][4], share = 0;
+    int many = lava_seen(way.eye, way.ahead, way.right, way.up, parts);
+    if (many == 0) return;
+    for (int i = 0; i < many; i++) {
+        int x = (int)(parts[i][0] * width + 0.5f), y = (int)(parts[i][1] * height + 0.5f);
+        shaken[i] = (SDL_Rect){x, y, (int)(parts[i][2] * width + 0.5f) - x, (int)(parts[i][3] * height + 0.5f) - y}; share += (float)shaken[i].w * shaken[i].h / width / height;
+    }
+    int whole = share > 0.75f;
     way.hero[0] = way.hero[1] = -9; way.hero[2] = way.hero[3] = 0.01f;
     float nearest = 1e9f;
     for (int i = 0; i < count; i++) if (models[i]->casts_shadow && !models[i]->hidden) {        /* whoever stands nearest before the camera */
@@ -1856,9 +1897,9 @@ static void draw_haze(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
     SDL_BindGPUGraphicsPipeline(pass, made[hdr]);
     SDL_PushGPUFragmentUniformData(c, 0, &way, sizeof way);
     SDL_BindGPUFragmentSamplers(pass, 0, t, 2);
-    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    for (int i = 0; i < (whole ? 1 : many); i++) { if (!whole) SDL_SetGPUScissor(pass, &shaken[i]); SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0); }
     SDL_EndGPURenderPass(pass);
-    SDL_GPUTexture* was = resolved; resolved = hazed; hazed = was;
+    if (whole) { SDL_GPUTexture* was = resolved; resolved = hazed; hazed = was; } else shaken_count = many;
 }
 
 typedef struct { Sorted* models; int count, room; } Order;
@@ -1979,11 +2020,13 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
     if (share_count) middle(pass);
     for (int i = 3; i <= 4 && over; i++) draw_sprites(c, pass, i, flat);
     SDL_EndGPURenderPass(pass);
+    shaken_count = 0;
     if (lights->lava > 0) draw_haze(c, models, count, lights, vp);
-    if (sprites(1)->quad_count) {
+    if (sprites(1)->quad_count || shaken_count) {
         color = (SDL_GPUColorTargetInfo){0};
         color.texture = resolved; color.load_op = SDL_GPU_LOADOP_LOAD; color.store_op = SDL_GPU_STOREOP_STORE;
         pass = SDL_BeginGPURenderPass(c, &color, 1, 0);
+        if (shaken_count) draw_shaken(pass);
         middle(pass);
         draw_sprites(c, pass, 1, flat);
         SDL_EndGPURenderPass(pass);

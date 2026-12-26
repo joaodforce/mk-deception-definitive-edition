@@ -92,3 +92,35 @@ float lava_near(const float at[3], float from[3]) {
     from[0] = at[0] + x / l * 2; from[1] = y + 0.3f; from[2] = at[2] + z / l * 2;
     return h;
 }
+
+/* Which parts of the picture show hot air, as left, top, right and bottom from 0 to 1. How many, at most LAVA_PARTS, one under the other and beside
+   each other, never over each other. The same steps along each way of sight as in haze_fragment, for a few ways only, so with room to spare in
+   every measure. */
+int lava_seen(const float eye[3], const float ahead[3], const float right[3], const float up[3], float parts[LAVA_PARTS][4]) {
+    enum { ACROSS = 48, DOWN = 27, APART = 4 };
+    unsigned char hot[DOWN + 1][ACROSS + 1]; int count = 0, any = 0;
+    memset(hot, 0, sizeof hot);
+    for (int j = 0; j <= DOWN; j++) for (int i = 0; i <= ACROSS; i++) {
+        float x = 2.0f * i / ACROSS - 1, y = 1 - 2.0f * j / DOWN, way[3];
+        for (int k = 0; k < 3; k++) way[k] = ahead[k] + x * right[k] + y * up[k];
+        for (int n = 0; n < 6; n++) {
+            float far = 9 + 5.5f * n + 1.2f * n * n; int at = dot_of(eye[0] + way[0] * far, eye[2] + way[2] * far);
+            if (at < 0 || map[at * 4] < 20) continue;
+            float above = eye[1] + way[1] * far - (map[at * 4 + 1] / 4.0f - 56);
+            if (above > -1.2f && above < 5) { hot[j][i] = 1; any = 1; break; }
+        }
+    }
+    if (!any) return 0;
+    for (int j = 0; j < DOWN; j++) {        /* each square of the picture, with the ways round it and the next ones */
+        int from = -1, to = -1;
+        for (int i = 0; i <= ACROSS; i++) {
+            int is = 0;
+            if (i < ACROSS) for (int b = j ? j - 1 : 0; b <= j + 2 && b <= DOWN; b++) for (int a = i ? i - 1 : 0; a <= i + 2 && a <= ACROSS; a++) is |= hot[b][a];
+            if (is && from < 0) from = i;
+            if (is) to = i;
+            if (from < 0 || (i < ACROSS && i - to < APART)) continue;
+            float* p = parts[count++]; p[0] = (float)from / ACROSS; p[1] = (float)j / DOWN; p[2] = (to + 1.0f) / ACROSS; p[3] = (j + 1.0f) / DOWN; from = -1;
+        }
+    }
+    return count;
+}

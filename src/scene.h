@@ -128,6 +128,8 @@ int grass_ground_at(float at[3], float up[3], float color[3], int* under);
 int grass_places(float (*out)[3], int most, float x, float z, float reach, float apart);
 void birds_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3], float passed, float day, float night);
 float lava_near(const float at[3], float from[3]);
+#define LAVA_PARTS 324
+int lava_seen(const float eye[3], const float ahead[3], const float right[3], const float up[3], float parts[LAVA_PARTS][4]);
 void air_begin(const SceneLights* s);
 int air_smokes(const char* picture, float wide, float deep);
 void air_smoke(int kind, const float at[3], const float eye[3]);

@@ -389,7 +389,7 @@ void main() {
 layout(location = 0) out vec2 uv;
 void main() { gl_Position = f.vp * vec4(f.corner[gl_VertexIndex].xyz, 1); uv = vec2(gl_VertexIndex & 1, 1 - (gl_VertexIndex >> 1)); }
 #endif
-#if defined(floor_fragment) || defined(far_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment) || defined(haze_fragment) || defined(dull_fragment)
+#if defined(floor_fragment) || defined(far_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment) || defined(haze_fragment) || defined(same_fragment) || defined(dull_fragment)
 layout(set = 2, binding = 0) uniform sampler2D picture;
 #ifdef marks_fragment
 layout(location = 0) in vec3 at;
@@ -481,6 +481,9 @@ void main() {
     for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) sum += much[x] * much[y] * textureLod(picture, uv + vec2(at[x], at[y]), 0.0).r;
     result = vec4(sum);
 }
+#endif
+#ifdef same_fragment        // the same dot of another picture
+void main() { result = texelFetch(picture, ivec2(uv * vec2(textureSize(picture, 0))), 0); }       // Direct3D wants uv to be used
 #endif
 #ifdef haze_fragment        // the picture through the hot air over lava. The way of each dot's sight; what is before the air, the hero, stays still
 layout(set = 2, binding = 1) uniform sampler2D lava_map;
