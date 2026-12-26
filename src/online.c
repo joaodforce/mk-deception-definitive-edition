@@ -21,7 +21,7 @@
 #include "stagepick.h"
 #include "monocypher/monocypher.h"
 
-enum { VERSION = 34 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
+enum { VERSION = 35 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
 enum { PLAY = 1, LEFT, DRIFTED };
 enum { FINE, OTHER_VERSION, OTHER_FILES, OTHER_TRACKS, FULL };
 
@@ -75,11 +75,17 @@ static uint32_t files(int motor) {      /* 0: the fights', 1: Motor Kombat's, wh
     return sum[motor];
 }
 
+/* The two fatalities from Mortal Kombat 4 need the player's disc of it. Who has it can play who has not, and then they are left out. */
+extern unsigned int older_sum(void);
+static int with_older;
+int online_leaves_older(void) { return on && !with_older; }
+
 static void begin(void) {
     memset(mine, 0, sizeof mine); memset(theirs, 0, sizeof theirs); memset(&count, 0, sizeof count);
     now = 0; planned = DELAY; last = DELAY - 1; has_mine = -1; wrong = -1; marking = held_back = 0; check_at = -1; check_waits = 0; waiting_buttons = 0; waiting_place = -1; to_tell = told = 0;
     trip = lead = 0; their_now = 0; their_clock = 0;
     me = hosting ? 0 : 1; on = 1; searching = 0; said = 0;
+    if (getenv("MKD_AGREE")) printf("online: the fatalities from Mortal Kombat 4 are %s\n", with_older ? "in" : "left out");
     save_shut(1);
     flow_online(mode, &rules, seed, keys);
     sound_by_ticks(1);
@@ -97,7 +103,7 @@ static void put_greeting(void) {
     uint8_t g[NET_HELLO] = {0}, *p = g;
     put32(&p, VERSION); put32(&p, files(0)); memcpy(p, name, NET_NAME - 1);
     flow_keys(keys[1]); memcpy(p + NET_NAME, keys[1], ONLINE_KEYS);
-    p += NET_NAME + ONLINE_KEYS; put32(&p, files(1));
+    p += NET_NAME + ONLINE_KEYS; put32(&p, files(1)); put32(&p, older_sum());
     net_greeting(g);
 }
 /* The other's comes from a stranger's program: only letters, digits and a few signs get through, and no more than a profile's name can have. */
@@ -121,6 +127,8 @@ int online_answer(const uint8_t t[NET_HELLO], uint8_t a[NET_HELLO], int who) {
     a[0] = version != VERSION ? OTHER_VERSION : sum != files(0) ? OTHER_FILES : FINE; a[1] = (uint8_t)mode;
     memcpy(a + 2, &rules, sizeof rules);
     uint8_t* q = a + 2 + sizeof rules; put32(&q, seed); memcpy(q, name, NET_NAME - 1); memcpy(q + NET_NAME, keys[0], ONLINE_KEYS);
+    const uint8_t* o = p + NET_NAME + ONLINE_KEYS + 4; with_older = older_sum() != 0 && get32(&o) == older_sum(); q[NET_NAME + ONLINE_KEYS] = (uint8_t)with_older;
+    _Static_assert(2 + sizeof rules + 4 + NET_NAME + ONLINE_KEYS + 1 <= NET_HELLO && 8 + NET_NAME + ONLINE_KEYS + 8 <= NET_HELLO, "it has to fit");
     take_keys(keys[1], p + NET_NAME); show_name(0, name); show_name(1, (const char*)p);
     return 1;
 }
@@ -134,6 +142,7 @@ void online_answered(const uint8_t a[NET_HELLO]) {
     mode = a[1]; memcpy(&rules, a + 2, sizeof rules);
     if (!flow_rules_good(&rules)) { over("The other player's game answered nonsense"); return; }
     const uint8_t* p = a + 2 + sizeof rules; seed = get32(&p); take_keys(keys[0], p + NET_NAME); show_name(0, (const char*)p); show_name(1, name);
+    with_older = p[NET_NAME + ONLINE_KEYS] == 1 && older_sum() != 0;
 }
 
 static void take_name(const char* n) { SDL_strlcpy(name, n ? n : "", sizeof name); }

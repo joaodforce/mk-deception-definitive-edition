@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Gets everything the build needs that this repository does not contain.
 
-    ./setup.py --gamecube GAME [--ps2 GAME] [--deadly-alliance GAME] [--armageddon GAME]
+    ./setup.py --gamecube GAME [--ps2 GAME] [--deadly-alliance GAME] [--armageddon GAME] [--mortal-kombat-4 GAME]
 
 The GameCube disc is enough to play. With the PS2 disc too, models, pictures, sounds and scripts come from that one,
 and only Goro and Shao Kahn, who are not on it, from the GameCube's. The PS2 disc of Mortal Kombat: Deadly Alliance adds
 its Test Your Might and Test Your Sight to the main menu, fifteen stages to the arena choice, and twelve outfits for six fighters.
-The PS2 disc of Mortal Kombat: Armageddon adds Motor Kombat, its kart racing.
-GAME is your own copy of the USA disc: a disc image (.iso, .gcm, .ciso, .rvz for the GameCube, .iso for the PS2) or an
-archive (.7z, .zip) with one inside. Nothing is changed in either file.
+The PS2 disc of Mortal Kombat: Armageddon adds Motor Kombat, its kart racing. The PlayStation disc of
+Mortal Kombat 4 gives Johnny Cage and Reptile, who come from Deadly Alliance, the second fatality they had there.
+GAME is your own copy of the USA disc: a disc image (.iso, .gcm, .ciso, .rvz for the GameCube, .iso for the PS2, .bin or .cue for
+the PlayStation) or an archive (.7z, .zip) with one inside. Nothing is changed in either file.
 
 It fetches the decompiled source at fixed versions, applies patches/, and reads the rest from your discs into
 game/, geninclude/ and data/. Git ignores those three folders: they hold parts of the game and must not be published."""
@@ -229,7 +230,7 @@ def from_ps2(image, folder, bosses):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--gamecube', required=True, metavar='GAME'); p.add_argument('--ps2', metavar='GAME'); p.add_argument('--deadly-alliance', metavar='GAME'); p.add_argument('--armageddon', metavar='GAME')
+    p.add_argument('--gamecube', required=True, metavar='GAME'); p.add_argument('--ps2', metavar='GAME'); p.add_argument('--deadly-alliance', metavar='GAME'); p.add_argument('--armageddon', metavar='GAME'); p.add_argument('--mortal-kombat-4', metavar='GAME')
     a = p.parse_args(); check_tools()
     with tempfile.TemporaryDirectory(prefix='.setup-', dir=ROOT) as folder:
         fetch()
@@ -242,12 +243,13 @@ def main():
             from_ps2(disc_image(a.ps2, ('.iso',), folder), folder, bosses)
         else: files_from_gamecube(image, folder)
         for game, tool, what in ((a.deadly_alliance, 'deadly_alliance', 'Test Your Might, Test Your Sight and fifteen stages from the Deadly Alliance disc'),
-                                 (a.armageddon, 'armageddon', 'Motor Kombat from the Armageddon disc')):
+                                 (a.armageddon, 'armageddon', 'Motor Kombat from the Armageddon disc'),
+                                 (a.mortal_kombat_4, 'mk4', 'two fatalities from the Mortal Kombat 4 disc')):
             if not game: continue
             say('reading ' + what)
             for f in os.listdir(folder):
                 if f.startswith('disc.'): os.remove(os.path.join(folder, f))
-            run(sys.executable, f'tools/{tool}.py', disc_image(game, ('.iso',), folder), stdout=subprocess.DEVNULL)
+            run(sys.executable, f'tools/{tool}.py', game if game.lower().endswith('.cue') else disc_image(game, ('.bin',) if tool == 'mk4' else ('.iso',), folder), stdout=subprocess.DEVNULL)
     say('making the icons from the title screen'); run(sys.executable, 'tools/icon.py')
     say('ready: now run ./build.sh')
 

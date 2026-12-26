@@ -2606,7 +2606,7 @@ index 89a1a42c..57afaab5 100644
      } else {
          screen_x = -0x40;
 diff --git a/src/game/fatality.c b/src/game/fatality.c
-index 2526bd84..140f4c93 100644
+index 2526bd84..db2df750 100644
 --- a/src/game/fatality.c
 +++ b/src/game/fatality.c
 @@ -1,5 +1,9 @@
@@ -2772,7 +2772,7 @@ index 2526bd84..140f4c93 100644
 +#endif
 +
 +#ifdef MKD_NATIVE
-+/* The second one of Deadly Alliance's fighters: Quan Chi's from Mortal Kombat 4, which starts as Havik's first does, or a lent one. */
++/* The second one of Deadly Alliance's fighters: one from Mortal Kombat 4, which starts as Havik's first does, or a lent one. */
 +float start_deadly_2nd(void) {
 +    AnimScript* overhead;
 +    const char* animations;
@@ -2793,8 +2793,8 @@ index 2526bd84..140f4c93 100644
 +        post_init_fatality_world();
 +        if (leg_beat_load(&overhead)) {
 +            run_fatality_sequence(0, 0);
-+            leg_beat(fatality_state.victim_proc, fatality_state.victim_anim_proc,
-+                     fatality_state.victim_anim_pdata, fatality_state.player_info, overhead);
++            older_fatality(fatality_state.victim_proc, fatality_state.victim_anim_proc,
++                           fatality_state.victim_anim_pdata, fatality_state.player_info, overhead);
 +        }
 +    }
 +    aproc->vtbl->jump_sleep(end_of_fatality, 0.0f);
@@ -3039,6 +3039,16 @@ index 2526bd84..140f4c93 100644
          matcher->flags.copy_bone_matrix = 1;
          YXZ_angles_to_MKMATRIX(
              angles, jug->bones[0]->parent_matrix);
+@@ -2402,6 +2598,9 @@ RaidenLightningBoltPdata* ft_raiden_summon_lightning_bolt(
+     }
+     zero_pdata_payload(sizeof(RaidenLightningBoltPdata), &data->hdr);
+     slot = player->plyr_num == 0 ? 0x3000B : 0x4000B;
++#ifdef MKD_NATIVE
++    if (g_game_info.field_200 == DEADLY_2ND && fatality_is_lent()) slot = LENT_ART;
++#endif
+     model = load_named_model_from_slot(slot, model_name, 0x2099, 0);
+     if (model != 0) {
+         subobject = obj_create_sobjs_by_id(model, 1);
 diff --git a/src/game/fx.c b/src/game/fx.c
 index 5bdcea38..9095acbc 100644
 --- a/src/game/fx.c
@@ -9740,7 +9750,7 @@ index 6d5eb8d6..5a42f3be 100644
          Vec beam_position;
          gxVectCopy(&beam_position, &cell->position); beam_position.y = 0.0f;
 diff --git a/src/game/moves.c b/src/game/moves.c
-index 678b5d20..207957bd 100644
+index 678b5d20..58c78e2e 100644
 --- a/src/game/moves.c
 +++ b/src/game/moves.c
 @@ -151,6 +151,9 @@ static float do_my_2nd_fatality_remote(void);
@@ -10025,7 +10035,7 @@ index 678b5d20..207957bd 100644
 +};
 +static const FinisherTables smoke_tables = {27, {scan_smoke_1, scan_smoke_2, scan_noobsmoke_3, scan_smoke_4}, scan_noobsmoke_suicide, 3};
 +
-+/* Which: 0 and 1 for the fatalities, 2 for the hara-kiri, 3 for the one from Deadly Alliance, 4 for Quan Chi's from Mortal Kombat 4. Gives the directions (1 towards, 2 away, 3 up, 4 down; 0 ends
++/* Which: 0 and 1 for the fatalities, 2 for the hara-kiri, 3 for the one from Deadly Alliance, 4 for the second one of its fighters. Gives the directions (1 towards, 2 away, 3 up, 4 down; 0 ends
 +   them), the attack button (0 to 3) and between which distances it works. 0 if the fighter has none. */
 +int finisher_inputs(PlyrPdata* pdata, int which, int* directions, int* button, float* from, float* to) {
 +    static MovesEntryFn const does[] = {do_my_fatality, do_my_2nd_fatality, do_my_suicide};

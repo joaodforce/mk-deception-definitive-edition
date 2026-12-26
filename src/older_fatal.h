@@ -212,7 +212,12 @@ static void reptile_older(void) {
     until(LIES + 240);
 }
 
-int older_there(void) { return older_load(); }
+int older_there(void) { extern int online_leaves_older(void); return older_load() && !online_leaves_older(); }
+unsigned int older_sum(void) {          /* what the players at two computers compare; 0 without the file */
+    static unsigned int sum;
+    if (sum == 0 && older_load()) { const DiscFile* f = disc_file("mk4.moves"); sum = 2166136261u; for (size_t i = 0; i < f->size; i++) sum = (sum ^ f->data[i]) * 16777619u; sum |= 1; }
+    return sum;
+}
 void older_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, AnimScript* limp) {
     switch (older_load() ? plyr_pdata->character_id : 0) {
     case 37: take_over(his_proc, his_anim_proc, his_anim, him, older.rows[CAGE_TEARS][0], cage_poses, cage_watches); cage_older(); break;

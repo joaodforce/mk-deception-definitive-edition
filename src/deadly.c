@@ -18,17 +18,16 @@ int deadly_disarmed(const PlyrPdata* pdata) {
     return deadly_style(pdata) && him && MK_HDR_LIVE(him->impaled_item_a.obj, him->impaled_item_a.instance) != 0;
 }
 
-static void scan_fatality(int button) {     /* the third fatality of those who are in both games */
-    static unsigned int list[10];
+static void scan_fatality(int button) {     /* the one they had in Deadly Alliance, and the second one of those who are only from there */
+    static unsigned int lists[2][10];
     int way[12]; float to;
-    if (deadly_fatality_inputs(plyr_pdata->character_id, way, &to) != button - 1) return;
-    list[0] = 0x3FFFFFFE; list[1] = 0x01000000 | 50; list[2] = (unsigned int)(uintptr_t)do_my_3rd_fatality;
-    for (int i = 0; i < 5; i++) list[3 + i] = i < 4 && way[i] ? 0x80000000 | way[i] : NONE;       /* three or four */
-    scan_switch_sequences(list);
-    if (deadly_2nd_inputs(plyr_pdata->character_id, way, &to) != button - 1) return;
-    list[2] = (unsigned int)(uintptr_t)do_my_deadly_2nd;
-    for (int i = 0; i < 5; i++) list[3 + i] = i < 4 && way[i] ? 0x80000000 | way[i] : NONE;
-    scan_switch_sequences(list);
+    for (int n = 0; n < 2; n++) {
+        unsigned int* list = lists[n];
+        if ((n ? deadly_2nd_inputs : deadly_fatality_inputs)(plyr_pdata->character_id, way, &to) != button - 1) continue;
+        list[0] = 0x3FFFFFFE; list[1] = 0x01000000 | 50; list[2] = (unsigned int)(uintptr_t)(n ? do_my_deadly_2nd : do_my_3rd_fatality);
+        for (int i = 0; i < 5; i++) list[3 + i] = i < 4 && way[i] ? 0x80000000 | way[i] : NONE;       /* three or four */
+        scan_switch_sequences(list);
+    }
 }
 /* That game's own lists: a state that must not be blocked, the longest pause and the kind of action, the action, the directions. The
    scripts' functions follow those that Deception has for the same fighter: OF is how many. */

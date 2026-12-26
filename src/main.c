@@ -504,7 +504,7 @@ static bool SDLCALL leaving(void* user, SDL_Event* e) {
     return true;
 }
 
-/* For tests, without a window. MKD_AGREE=1 prints after each tick what two players' games must agree on. MKD_BACK=7 does what online
+/* For tests, without a window. MKD_AGREE=1 prints after each tick what two players' games must agree on. MKD_BACK=7 (or 7,1000: from that tick on) does what online
    play does after a wrong guess: every fifteen ticks it goes back seven, plays them with other buttons, goes back again and plays them right. */
 static void test_agree(int tick) { unsigned int a[3]; agree(a); printf("A %d %08x %08x %08x\n", tick, a[0], a[1], a[2]); }
 static unsigned int pressed[2][256];     /* what the last ticks were played with */
@@ -514,7 +514,8 @@ static void test_step(int tick, unsigned int other) {
 }
 static void test_back(int now, int ticks) {
     static Uint64 spent; static int times;
-    if (now < 200 || now % 15) return;
+    static int from; if (from == 0) { const char* comma = strchr(getenv("MKD_BACK"), ','); from = comma ? atoi(comma + 1) : 200; }
+    if (now < from || now % 15) return;
     for (int again = 0; again < 2; again++) {
         Uint64 t = SDL_GetTicksNS();
         if (!rewind_back(ticks)) { printf("cannot go back from %d\n", now); return; }
