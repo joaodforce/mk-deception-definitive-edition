@@ -23,6 +23,9 @@ int input_second(void);                             /* some device is the second
 enum { JOIN_PAD = 1, JOIN_KEYS = 2 };
 int input_joins(void);                              /* the devices player one does not use: a gamepad joins with Start, the keyboard with Enter */
 int input_has_light(int player);                    /* his gamepad has one of any colour */
+int input_has_haptics(int player);                  /* it is a DualSense, and can be told more than to rumble */
+int input_haptics(int player);
+void input_set_haptics(int player, int on);
 int input_light(int player);
 void input_set_light(int player, int on);
 

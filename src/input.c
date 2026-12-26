@@ -14,6 +14,7 @@
 #include <string.h>
 #include "online.h"
 #include "host_data.h"
+#include "haptics.h"
 #include "input.h"
 #include "input_host.h"
 #include "savefile.h"
@@ -32,7 +33,7 @@ static const int first_keys[PAD_DOES] = {SDL_SCANCODE_J, SDL_SCANCODE_I, SDL_SCA
 
 /* ---- what the players chose, kept on this device alone: another one has other gamepads ---- */
 
-enum { NO_VIBRATION = 1, NO_LIGHT = 2 };
+enum { NO_VIBRATION = 1, NO_LIGHT = 2, PLAIN_RUMBLE = 4 };
 static struct Chosen { char mark[4]; Sint32 bound[SETS][KEY_DOES], still[2] /* NO_… */; } chosen;
 static int ready;
 static void usual(int set) { for (int i = 0; i < KEY_DOES; i++) chosen.bound[set][i] = set == SET_KEYS ? usual_keys[i] : i < PAD_DOES ? usual_pad[i] : -1; }
@@ -73,6 +74,7 @@ static int allowed(int player, int what) { prepare(); return !(chosen.still[play
 static void allow(int player, int what, int on) { prepare(); if (on) chosen.still[player] &= ~what; else chosen.still[player] |= what; keep(); }
 int input_vibration(int player) { return allowed(player, NO_VIBRATION); }
 void input_set_vibration(int player, int on) { allow(player, NO_VIBRATION, on); }
+int input_haptics(int player) { return allowed(player, PLAIN_RUMBLE); }
 int input_light(int player) { return allowed(player, NO_LIGHT); }
 void input_set_light(int player, int on) { allow(player, NO_LIGHT, on); }
 
@@ -85,6 +87,7 @@ typedef struct Device {
     Uint32 down, tapped;                    /* by CONTROL_: held now, and pressed since the last step, however briefly */
     unsigned int means[CONTROLS];           /* what a held button was when it went down; it stays that until it is let go */
     int pressed, started;                   /* in this step: anything new, and Start */
+    Haptics* feel; Felt felt; int feels;    /* what it is to play in this step */
     int lit; float light[3];                /* its light is ours, and the colour it has */
 } Device;
 static Device device[DEVICES] = {[KEYBOARD] = {1, 0, LOOK_KEYS}};
@@ -187,9 +190,11 @@ void input_event(const SDL_Event* e, int on_tv) {
         if (on_tv && is_remote(g)) at = REMOTE; else while (at < MOST_PADS && device[at].here) at++;
         if (at == MOST_PADS || device[at].here) { SDL_CloseGamepad(g); return; }
         device[at] = (Device){1, 0, at == REMOTE ? LOOK_REMOTE : look_of(g), g};
+        device[at].feel = haptics_open(g);
         if (SDL_getenv("MKD_INPUT")) fprintf(stderr, "gamepad %d: %s, type %d, look %d\n", at, SDL_GetGamepadName(g), SDL_GetGamepadType(g), device[at].look);
     }
     if (e->type == SDL_EVENT_GAMEPAD_REMOVED) for (int i = 0; i < DEVICES; i++) if (device[i].pad && SDL_GetGamepadID(device[i].pad) == e->gdevice.which) {
+        haptics_close(device[i].feel);
         SDL_CloseGamepad(device[i].pad);
         for (int p = 0; p < SEATS; p++) if (current[p] == i) { current[p] = -1; lost = 1; }
         device[i] = (Device){0};
@@ -437,8 +442,41 @@ const unsigned char* input_sign(int player, unsigned int bit, int playing) {
 void input_rumble(int player, int strength, int ticks) {
     int c = current[player];
     if (c < 0 || c >= MOST_PADS || !allowed(player, NO_VIBRATION)) return;
+    if (haptics_ready(device[c].feel) && allowed(player, PLAIN_RUMBLE)) { if (ticks) input_felt(player, &(Felt){FELT_RUMBLE, strength, 0, ticks}); return; }
     Uint16 much = ticks ? 0xFFFF : 0;
     SDL_RumbleGamepad(device[c].pad, much, much, (Uint32)ticks * 1000 / 60);
+}
+
+/* ---- what a DualSense can do beyond that (felt.c, haptics.c) ---- */
+
+static int portal_goes_on;
+int input_has_haptics(int player) { int c = pad_of(player); return c >= 0 && haptics_ready(device[c].feel); }
+void input_felt(int player, const Felt* what) {
+    int c = current[player];
+    if (c < 0 || c >= MOST_PADS || !allowed(player, NO_VIBRATION) || !allowed(player, PLAIN_RUMBLE) || !haptics_ready(device[c].feel)) return;
+    Device* d = &device[c];
+    if (d->feels && (d->felt.kind > what->kind || (d->felt.kind == what->kind && d->felt.level >= what->level))) return;     /* the kinds are in the order of what they say */
+    d->felt = *what; d->feels = 1;
+}
+void input_portal_goes_on(void) { portal_goes_on = 1; }
+void input_felt_stop(void) { for (int i = 0; i < MOST_PADS; i++) { device[i].feels = 0; haptics_stop(device[i].feel, 0); } }
+void input_set_haptics(int player, int on) {
+    allow(player, PLAIN_RUMBLE, on);
+    int c = pad_of(player);
+    if (c < 0) return;
+    haptics_stop(device[c].feel, 0);
+    if (allowed(player, NO_VIBRATION)) { if (on) input_felt(player, &(Felt){FELT_HIT, FELT_HEAVY}); else input_rumble(player, 10, 30); }      /* to compare them */
+}
+/* After each step of the game: one thing for each gamepad, the strongest, at once and not with the next picture. */
+void input_feel(void) {
+    static int went_on;
+    for (int i = 0; i < MOST_PADS; i++) if (device[i].feel) {
+        Device* d = &device[i];
+        haptics_step(d->feel);
+        if (went_on && !portal_goes_on) haptics_stop(d->feel, 1);
+        if (d->feels) { d->feels = 0; haptics_play(d->feel, &d->felt); }
+    }
+    went_on = portal_goes_on; portal_goes_on = 0;
 }
 
 /* ---- the light of a DualSense or DualShock 4 (padlight.c has the colours) ---- */

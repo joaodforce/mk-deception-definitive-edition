@@ -312,6 +312,10 @@ static bool SDLCALL made_light(void* which, Uint8 r, Uint8 g, Uint8 b) {
     if (getenv("MKD_LIGHT")) printf("tick %d: light of gamepad %d is %d %d %d\n", ticks_done, (int)(size_t)which, r, g, b);
     return true;
 }
+static bool SDLCALL made_rumble(void* which, Uint16 low, Uint16 high) {
+    if (getenv("MKD_FELT") || getenv("MKD_HAPTICS")) printf("tick %d: rumble of gamepad %d is %d %d\n", ticks_done, (int)(size_t)which, low >> 8, high >> 8);
+    return true;
+}
 /* For tests: the same scripts as --input, but played on made-up gamepads and as key presses, through the ordinary window loop with
    its window hidden. MKD_MADE_PADS=ps5,xbox says what the gamepads are. */
 static const struct { unsigned int bit; int button; SDL_Scancode key; } made_of[] = {
@@ -334,6 +338,7 @@ static void pretend_pad(int which, const char* script, int tick) {
         for (int i = 0; i < which && comma; i++) { kind = comma + 1; comma = strchr(kind, ','); }
         SDL_VirtualJoystickDesc d;
         SDL_INIT_INTERFACE(&d);
+        d.Rumble = made_rumble; d.userdata = (void*)(size_t)(which + 1);
         if (kind && *kind == 'p') { d.SetLED = made_light; d.userdata = (void*)(size_t)(which + 1); }
         d.type = SDL_JOYSTICK_TYPE_GAMEPAD; d.naxes = SDL_GAMEPAD_AXIS_COUNT; d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
         if (kind) switch (*kind) {
@@ -367,6 +372,15 @@ static void pretend(const char* const pads[4], const char* keys, int tick) {
         SDL_PushEvent(&e);
     }
     before = typed;
+}
+
+static void made_step(const char* const pads[4], const char* keys, int tick) {
+    static int ready;
+    SDL_Event e;
+    if (!ready) { ready = 1; SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"); SDL_Init(SDL_INIT_GAMEPAD); }
+    pretend(pads, keys, tick);
+    while (SDL_PollEvent(&e)) input_event(&e, ON_TV);
+    input_step(0);
 }
 
 /* The game's camera, with more to see at the sides when the picture is wider than the original's 4:3. */
@@ -671,8 +685,10 @@ int main(int argc, char** argv) {
             static Uint64 due; if (due == 0) due = net_ns();
             due += 16666667; while (due > net_ns() + 200000) SDL_DelayNS(100000); if (due + 100000000 < net_ns()) due = net_ns();
             if (!online_on()) { online_wait(); if (asked_at_start) { i--; continue; } if (online_on()) { i--; continue; } goto alone; }
-            if (!online_step(scripted(input[0], i))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
+            if (made_pad[0]) made_step(made_pad, made_keys, i);
+            if (!online_step(scripted(input[0], i) | (made_pad[0] ? input_buttons(0) | input_buttons(1) : 0))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
             if (i % 600 == 599) online_report();
+            input_feel();
             goto stepped;
         }
     alone:
@@ -680,16 +696,12 @@ int main(int argc, char** argv) {
         unsigned int clicks = scripted_mouse(made_mouse, i) | scripted_remote(made_remote, i);
         int made = made_pad[0] || made_pad[1] || made_keys;
         if (made) {
-            SDL_Event e;
-            if (i == 0) { SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"); SDL_Init(SDL_INIT_GAMEPAD); }
-            pretend(made_pad, made_keys, i);
-            while (SDL_PollEvent(&e)) input_event(&e, ON_TV);
-            input_step(0);
+            made_step(made_pad, made_keys, i);
             if (input_lost()) { printf("a controller is gone in tick %d\n", i); if (fight_person() >= 0) pause_soon(); }
         }
         for (int p = 2; p < 4; p++) fight_buttons(p, scripted(more_input[p - 2], i) | (made ? input_buttons(p) : 0));
         for (int p = 0; p < 2; p++) fight_buttons(p, pressed[p][i & 255] = scripted(input[p], i) | (made ? input_buttons(p) | pause_press(p) : 0) | (p == pointer_pad() ? clicks : 0));
-        ticks_done = i; fight_step(); pause_step(); if (moved_on() && draw_from) renderer_forget(); sound_tick(0);
+        ticks_done = i; fight_step(); input_feel(); pause_step(); if (moved_on() && draw_from) renderer_forget(); sound_tick(0);
         if (quitting) { printf("quit in tick %d\n", i); return 0; }
         if (back || agreeing) sound_ticked();
     stepped:
@@ -799,6 +811,7 @@ int main(int argc, char** argv) {
                         if (clicks) input_used(ON_PHONE && input_pads() == 0 ? LOOK_TOUCH : LOOK_KEYS);
                         if (!online_step(clicks | input_buttons(0) | input_buttons(1) | (made_remote ? scripted_remote(made_remote, ticks) : remote_buttons()))) { if (online_on()) { owed = 0; break; } continue; }
                         if (sent_afresh) renderer_forget(); sent_afresh = 0;
+                        input_feel();
                         ticks_done = ++ticks;
                         continue;
                     }
@@ -810,6 +823,7 @@ int main(int argc, char** argv) {
                     if (clicks) input_used(ON_PHONE && input_pads() == 0 ? LOOK_TOUCH : LOOK_KEYS); if (remote_now) input_used(LOOK_REMOTE);
                     for (int i = 0; i < 4; i++) fight_buttons(i, (i == pointer_pad() ? clicks : 0) | input_buttons(i) | (i == pointer_pad() ? remote_now : 0) | pause_press(i));
                     fight_step();
+                    input_feel();
                     pause_step();
                     if (moved_on()) renderer_forget();
                     ticks_done = ++ticks;

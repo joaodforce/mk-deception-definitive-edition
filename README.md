@@ -153,7 +153,7 @@ The game shows the buttons of the controller you hold: PlayStation, Xbox or Nint
 | Start, pause | Return or Esc | Options | Menu |
 | [Texture filter](#texture-filter) on or off | P | Press the right stick | Press the right stick |
 
-To change the buttons, open the controls page in the options of the main menu, or Controls in the pause menu's options. Each player's controller and the keyboard have their own buttons there, and vibration can be turned off. The light of a PlayStation controller takes the colour of your fighter or of the realm you are in; that can be turned off there, too. Menus always use the same buttons: Return, cross or A chooses, and Esc or the button shown beside Back goes back.
+To change the buttons, open the controls page in the options of the main menu, or Controls in the pause menu's options. Each player's controller and the keyboard have their own buttons there, and vibration can be turned off. The light of a PlayStation controller takes the colour of your fighter or of the realm you are in; that can be turned off there, too. A DualSense also lets you feel how hard a hit was, unless you choose the original's rumble there. Menus always use the same buttons: Return, cross or A chooses, and Esc or the button shown beside Back goes back.
 
 The keys are those of Mortal Kombat 9 on the PC, with its Tag key picking up weapons.
 

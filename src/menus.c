@@ -83,7 +83,7 @@ int disc_error_occurred;
 
 int is_widescreen_mode(void) { return 0; }      /* the renderer centres these screens itself */
 void scan_switches(void) {}         /* fight_step does, every tick */
-void turn_rumble_off(void) {}       /* nor any rumble */
+void turn_rumble_off(void) { extern void input_felt_stop(void); extern int online_replays(void); if (!online_replays()) input_felt_stop(); }        /* what rumbles stops by itself; haptics do so with a pause */
 
 static OUTLIVES int scheme;      /* how the console shared out its memory; the game also asks which kind of screen this is by it */
 void set_section_memory_scheme(int to) { scheme = to; }

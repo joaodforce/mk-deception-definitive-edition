@@ -20,7 +20,7 @@ extern int pause_player, mode_of_play;
 
 enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
 enum { LIST = -1, KOMBAT, KONQUEST, AUDIO, VIDEO };       /* also their places in rows[] */
-enum { BLACKS = 12, CRT, FILTER, HDR, METER, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LIGHT, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
+enum { BLACKS = 12, CRT, FILTER, HDR, METER, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LIGHT, HAPTICS, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
 static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     {"KOMBAT", LIST, TOPIC, KOMBAT}, {"KONQUEST", LIST, TOPIC, KONQUEST}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
     {"BLOOD LEVEL", KOMBAT, BLOOD}, {"DARK FATALITIES", KOMBAT, RULE},
@@ -28,7 +28,7 @@ static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     [BLACKS] = {"DEEP BLACKS", VIDEO, SWITCH}, [CRT] = {"CRT LOOK", VIDEO, STEPS}, [FILTER] = {"TEXTURE FILTER", VIDEO, SWITCH}, [HDR] = {"HDR", VIDEO, SWITCH}, [METER] = {"FRAME RATE", VIDEO, SWITCH},
     [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH},
     [HERO] = {"PLAYABLE SHUJINKO", KONQUEST, SWITCH}, [FIGHTERS] = {"PLAYABLE FIGHTERS", KONQUEST, SWITCH}, [PEOPLE] = {"DETAILED PEOPLE", KONQUEST, SWITCH},
-    [LAMPS] = {"WARM LAMPS", KONQUEST, SWITCH}, [SOFT] = {"SOFT PICTURE", KONQUEST, SWITCH}, [WINDOWS] = {"LIT WINDOWS", KONQUEST, SWITCH}, [AIR] = {"LEAVES AND EMBERS", KONQUEST, SWITCH}, [SHADOWS] = {"SOFT SHADOWS", KONQUEST, SWITCH}, [GRASS] = {"GRASS", KONQUEST, SWITCH}, [WAYLIGHT] = {"WAYPOINT LIGHT", KONQUEST, SWITCH}, [CHESTS] = {"GLOWING CHESTS", KONQUEST, SWITCH}, [WET] = {"WET GROUND", KONQUEST, SWITCH}, [SMOKE_ROW] = {"SMOKE", KONQUEST, SWITCH}, [LAVA] = {"LAVA GLOW", KONQUEST, SWITCH}, [BIRDS] = {"BIRDS AND CRICKETS", KONQUEST, SWITCH}, [STEP_ROW] = {"FOOTPRINTS", KONQUEST, SWITCH}, [HOMES] = {"LIVED-IN HOMES", KONQUEST, SWITCH}, [TRADER] = {"KOIN TRADER", KONQUEST, SWITCH}, [DOORS] = {"DOOR CHALLENGES", KONQUEST, SWITCH}, [LIGHT] = {"CONTROLLER LIGHT", KONQUEST, SWITCH}};
+    [LAMPS] = {"WARM LAMPS", KONQUEST, SWITCH}, [SOFT] = {"SOFT PICTURE", KONQUEST, SWITCH}, [WINDOWS] = {"LIT WINDOWS", KONQUEST, SWITCH}, [AIR] = {"LEAVES AND EMBERS", KONQUEST, SWITCH}, [SHADOWS] = {"SOFT SHADOWS", KONQUEST, SWITCH}, [GRASS] = {"GRASS", KONQUEST, SWITCH}, [WAYLIGHT] = {"WAYPOINT LIGHT", KONQUEST, SWITCH}, [CHESTS] = {"GLOWING CHESTS", KONQUEST, SWITCH}, [WET] = {"WET GROUND", KONQUEST, SWITCH}, [SMOKE_ROW] = {"SMOKE", KONQUEST, SWITCH}, [LAVA] = {"LAVA GLOW", KONQUEST, SWITCH}, [BIRDS] = {"BIRDS AND CRICKETS", KONQUEST, SWITCH}, [STEP_ROW] = {"FOOTPRINTS", KONQUEST, SWITCH}, [HOMES] = {"LIVED-IN HOMES", KONQUEST, SWITCH}, [TRADER] = {"KOIN TRADER", KONQUEST, SWITCH}, [DOORS] = {"DOOR CHALLENGES", KONQUEST, SWITCH}, [LIGHT] = {"CONTROLLER LIGHT", KONQUEST, SWITCH}, [HAPTICS] = {"CONTROLLER HAPTICS", KONQUEST, SWITCH}};
 static int open, topic, row, first, closing, changed, repeat;       /* first: the line of the page that is at its top */
 static unsigned int before;
 
@@ -69,6 +69,7 @@ static int value(int r) {
     case HOMES: return !(game_settings.more & MORE_BARE_HOMES);
     case DOORS: return !(game_settings.more & MORE_NO_CHALLENGES);
     case LIGHT: return !(game_settings.more & MORE_NO_REALM_LIGHT);
+    case HAPTICS: return !(game_settings.more & MORE_NO_WORLD_HAPTICS);
     case TRADER: return !(game_settings.more & MORE_NO_TRADER);
     case HERO: return !(game_settings.extras & EXTRA_SMALL_HERO);
     case FIGHTERS: return !(game_settings.more & MORE_SMALL_FIGHTERS);
@@ -110,6 +111,7 @@ static void set(int r, int v) {
     case HOMES: game_settings.more = v ? game_settings.more & ~MORE_BARE_HOMES : game_settings.more | MORE_BARE_HOMES; break;
     case DOORS: game_settings.more = v ? game_settings.more & ~MORE_NO_CHALLENGES : game_settings.more | MORE_NO_CHALLENGES; break;
     case LIGHT: game_settings.more = v ? game_settings.more & ~MORE_NO_REALM_LIGHT : game_settings.more | MORE_NO_REALM_LIGHT; break;
+    case HAPTICS: game_settings.more = v ? game_settings.more & ~MORE_NO_WORLD_HAPTICS : game_settings.more | MORE_NO_WORLD_HAPTICS; break;
     case TRADER: game_settings.more = v ? game_settings.more & ~MORE_NO_TRADER : game_settings.more | MORE_NO_TRADER; break;
     case GRASS: game_settings.more = v ? game_settings.more & ~MORE_SHORT_GRASS : game_settings.more | MORE_SHORT_GRASS; break;
     case WAYLIGHT: game_settings.more = v ? game_settings.more & ~MORE_DARK_WAYPOINTS : game_settings.more | MORE_DARK_WAYPOINTS; break;

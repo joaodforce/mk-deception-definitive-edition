@@ -375,7 +375,7 @@ index bec1c03f..992af572 100644
  float p_move_pbars_off_screen(void);
  int adjust_p2_life(float amount);
 diff --git a/include/game/settings.h b/include/game/settings.h
-index c2fcc30e..411c0ab5 100644
+index c2fcc30e..7087e6d1 100644
 --- a/include/game/settings.h
 +++ b/include/game/settings.h
 @@ -20,9 +20,9 @@ typedef struct GameSettings {
@@ -397,7 +397,7 @@ index c2fcc30e..411c0ab5 100644
  
 +enum { EXTRA_SKIP_LOADING = 1, EXTRA_PLAIN_TOWER = 2, EXTRA_DEEP_BLACKS = 4, EXTRA_PUZZLE_BEHIND = 32, EXTRA_NO_SHELF = 64, EXTRA_HDR = 128, EXTRA_NO_WAYPOINTS = 256, EXTRA_HDR_SETUP = 127 << 9 /* src/hdrsetup.c */, EXTRA_CRT = 63 << 16, EXTRA_CRT_OFF = 1 << 16 /* from before it had steps */, EXTRA_CRT_STEP = 1 << 18 /* times the step + 1 */, EXTRA_RANDOM_TOWER = 1 << 22, EXTRA_NO_TREASURE = 1 << 24, EXTRA_NO_GATE = 1 << 25, EXTRA_PLAIN_CHESS = 1 << 26, EXTRA_SMALL_HERO = 1 << 27, EXTRA_PLAIN_PEOPLE = 1 << 28, EXTRA_DARK_LAMPS = 1 << 29, EXTRA_SOFT_PICTURE = 1 << 30, EXTRA_FILTER = 8 | 16, EXTRA_FILTER_ON = 8, EXTRA_FILTER_OFF = 8 | 16 };      /* no choice of filter yet: as is best for the device */
 +
-+enum { MORE_DARK_WINDOWS = 1 << 8, MORE_EMPTY_AIR = 1 << 9, MORE_HARD_SHADOWS = 1 << 10, MORE_SHORT_GRASS = 1 << 11, MORE_DARK_WAYPOINTS = 1 << 12, MORE_DARK_CHESTS = 1 << 13, MORE_DRY_GROUND = 1 << 14, MORE_NO_SMOKE = 1 << 15, MORE_DULL_LAVA = 1 << 16, MORE_NO_BIRDS = 1 << 17, MORE_NO_STEPS = 1 << 18, MORE_SMALL_FIGHTERS = 1 << 19, MORE_BARE_HOMES = 1 << 20, MORE_NO_TRADER = 1 << 21, MORE_NO_CHALLENGES = 1 << 22, MORE_FRAME_RATE = 1 << 23, MORE_NO_REALM_LIGHT = 1 << 24 };
++enum { MORE_DARK_WINDOWS = 1 << 8, MORE_EMPTY_AIR = 1 << 9, MORE_HARD_SHADOWS = 1 << 10, MORE_SHORT_GRASS = 1 << 11, MORE_DARK_WAYPOINTS = 1 << 12, MORE_DARK_CHESTS = 1 << 13, MORE_DRY_GROUND = 1 << 14, MORE_NO_SMOKE = 1 << 15, MORE_DULL_LAVA = 1 << 16, MORE_NO_BIRDS = 1 << 17, MORE_NO_STEPS = 1 << 18, MORE_SMALL_FIGHTERS = 1 << 19, MORE_BARE_HOMES = 1 << 20, MORE_NO_TRADER = 1 << 21, MORE_NO_CHALLENGES = 1 << 22, MORE_FRAME_RATE = 1 << 23, MORE_NO_REALM_LIGHT = 1 << 24, MORE_NO_WORLD_HAPTICS = 1 << 25 };
 +
  extern GameSettings game_settings;
  
@@ -1232,7 +1232,7 @@ index e0c8d4de..0f184952 100644
      movelist_change_move(0);
  }
 diff --git a/src/game/ai.c b/src/game/ai.c
-index 9359200e..b44d9c46 100644
+index 9359200e..26468414 100644
 --- a/src/game/ai.c
 +++ b/src/game/ai.c
 @@ -38,6 +38,9 @@
@@ -1286,7 +1286,38 @@ index 9359200e..b44d9c46 100644
                      plyr_pdata->runtime_data->pain_voice);
              }
              plyr_anim_pdata->transition_weight = 0.5f;
-@@ -1959,7 +1978,11 @@ static inline int drone_ai_scorpion_watcher(void) {
+@@ -1281,6 +1300,10 @@ MslSoundHandle random_block_hit(
+     return result;
+ }
+ 
++#ifdef MKD_NATIVE
++#include "felt.h"
++static inline int fetch_weapon_type(GlobalMoveset* fighter);
++#endif
+ void got_hit_fx(int hit_type, int hit_group, int camera_strength, int blood_level, int sweat, float facial_damage, int flags) {
+     WeaponDefinition* move_flags;
+     unsigned int weapon_flags;
+@@ -1442,6 +1465,9 @@ void got_hit_fx(int hit_type, int hit_group, int camera_strength, int blood_leve
+     if (sweat > 0) {
+         start_sweat_particles(7, 0x10, plyr_pdata, plyr_obj);
+     }
++#ifdef MKD_NATIVE       /* src/felt.c */
++    felt_hit(hit_type, hit_group, camera_strength, flags, resolved_region == 0 && fetch_weapon_type(his_pdata->fighter_definition) != 5);
++#endif
+     execute_rumble(camera_strength, flags);
+     add_facial_damage(facial_damage);
+ }
+@@ -1574,6 +1600,9 @@ void blocked_fx(
+         shake_camera(2, 0.01f);
+         break;
+     }
++#ifdef MKD_NATIVE
++    felt_block(reaction, camera_strength);
++#endif
+     execute_rumble(camera_strength, rumble_flags);
+ }
+ 
+@@ -1959,7 +1988,11 @@ static inline int drone_ai_scorpion_watcher(void) {
      struct DroneAI* drone = drone_get_ai();
      int result;
  
@@ -1298,7 +1329,7 @@ index 9359200e..b44d9c46 100644
          result = 0;
      } else if (!drone_ai_input_allowed()) {
          result = 0;
-@@ -2185,12 +2208,18 @@ float drone_ai_watcher(void) {
+@@ -2185,12 +2218,18 @@ float drone_ai_watcher(void) {
          }
  
          switch (plyr_pdata->character_id) {
@@ -1317,7 +1348,7 @@ index 9359200e..b44d9c46 100644
          case 8:
          case 10:
              if (drone_ai_vomit_watcher() != 0) {
-@@ -5560,6 +5589,15 @@ int drone_ai_victim_dizzy(void) {
+@@ -5560,6 +5599,15 @@ int drone_ai_victim_dizzy(void) {
          if (delta < range) {
              if (delta > -2.0f) {
                  drone->fatality_decision = 3;
@@ -1333,7 +1364,7 @@ index 9359200e..b44d9c46 100644
                  if (randu0(100) < 95) {
                      AI_XFER_PLAYER_PROC(do_my_fatality);
                  } else {
-@@ -5610,6 +5648,12 @@ static int drone_ai_im_dizzy(void) {
+@@ -5610,6 +5658,12 @@ static int drone_ai_im_dizzy(void) {
          if (mode_of_play == 10) {
              drone->fatality_decision = 1;
          }
@@ -2230,7 +2261,7 @@ index dcd8311d..a15166b0 100644
          if (p1_rumble_on == 0) {
              return;
 diff --git a/src/game/ejb.c b/src/game/ejb.c
-index b822ab90..b18ac221 100644
+index b822ab90..5f5a46ec 100644
 --- a/src/game/ejb.c
 +++ b/src/game/ejb.c
 @@ -39,6 +39,9 @@
@@ -2263,7 +2294,15 @@ index b822ab90..b18ac221 100644
      case 33:
          return 1;
      case 0:
-@@ -823,10 +832,10 @@ void hit_START_chores(
+@@ -818,15 +827,18 @@ static inline void stop_plyr_pdata(PlyrPdata* player, MkObj* object) {
+     object->gravity = 0.0f;
+ }
+ 
++#ifdef MKD_NATIVE
++#include "felt.h"
++#endif
+ void hit_START_chores(
+     int first_sound, int second_sound,
      float shake_ticks, float shake_strength) {
      stop_plyr_pdata(plyr_pdata, plyr_obj);
      if (first_sound != 0) {
@@ -2276,7 +2315,7 @@ index b822ab90..b18ac221 100644
      }
      if (shake_ticks != 0.0f) {
          shake_camera(shake_ticks, shake_strength);
-@@ -867,10 +876,10 @@ void land_chores(
+@@ -867,11 +879,14 @@ void land_chores(
      plyr_obj->flags.bit09_6 = 1;
      plyr_obj->flags.launched = 1;
      if (land_sound != 0) {
@@ -2287,9 +2326,13 @@ index b822ab90..b18ac221 100644
 -        snd_req(second_sound);
 +        disc_snd_req(second_sound);
      }
++#ifdef MKD_NATIVE
++    felt_land(shake_ticks);
++#endif
      if (shake_ticks != 0.0f) {
          shake_camera(shake_ticks, shake_strength);
-@@ -1060,6 +1069,9 @@ void rotate_towards_him(float max_step) {
+     }
+@@ -1060,6 +1075,9 @@ void rotate_towards_him(float max_step) {
              }
              plyr_anim_pdata->flags |= 0x1000;
              plyr_obj->ang.y += 3.1415927f;
@@ -2299,7 +2342,7 @@ index b822ab90..b18ac221 100644
              toggle_obj_and_ani_flips(plyr_anim_pdata);
              fighter = plyr_pdata->fighter_definition;
              transition_to_anim_script(
-@@ -1396,7 +1408,7 @@ void ani_to_fall_to_frame(
+@@ -1396,7 +1414,7 @@ void ani_to_fall_to_frame(
      update_bone_hierarchy(
          plyr_obj != 0 ? as_mkhdr(&plyr_obj->hdr) : 0);
      ground_me(plyr_obj != 0 ? as_mkhdr(&plyr_obj->hdr) : 0);
@@ -2308,7 +2351,7 @@ index b822ab90..b18ac221 100644
      shake_camera(3, 0.03f);
      ejb_anim_advance_to_frame(plyr_anim_pdata, target_frame);
  }
-@@ -1406,7 +1418,7 @@ void ani_to_frame_sound(
+@@ -1406,7 +1424,7 @@ void ani_to_frame_sound(
      if (target_frame > sound_frame) {
          ejb_anim_advance_to_frame(plyr_anim_pdata, sound_frame);
      }
@@ -2317,7 +2360,7 @@ index b822ab90..b18ac221 100644
      ejb_anim_advance_to_frame(plyr_anim_pdata, target_frame);
  }
  
-@@ -1830,6 +1842,9 @@ float j_blend_to_stance_in_x(void) {
+@@ -1830,6 +1848,9 @@ float j_blend_to_stance_in_x(void) {
  static inline void glitch_to_stance_impl(float blend_rate) {
      MkHdr* object_hdr;
  
@@ -2327,7 +2370,7 @@ index b822ab90..b18ac221 100644
      if (plyr_anim_pdata->last_exec_tick == exec_tick_ctr) {
          ejb_sleep_ticks(1.0f);
      }
-@@ -2108,6 +2123,9 @@ static inline int reversal_check(void) {
+@@ -2108,6 +2129,9 @@ static inline int reversal_check(void) {
      if (ejb_function_pointers[42] != 0) {
          ejb_function_pointers[42]();
      }
@@ -2337,7 +2380,7 @@ index b822ab90..b18ac221 100644
      return 1;
  }
  
-@@ -2562,8 +2580,8 @@ void play_sound_1(int sound) {
+@@ -2562,8 +2586,8 @@ void play_sound_1(int sound) {
  }
  
  void play_sound_2(int first_sound, int second_sound) {
@@ -2348,7 +2391,7 @@ index b822ab90..b18ac221 100644
  }
  
  static inline void create_force_proc(
-@@ -2806,6 +2824,10 @@ void uv_my_angle_y(Vec* direction, float angle_offset) {
+@@ -2806,6 +2830,10 @@ void uv_my_angle_y(Vec* direction, float angle_offset) {
      uv_my_angle_y_impl(direction, angle_offset);
  }
  
@@ -2359,7 +2402,7 @@ index b822ab90..b18ac221 100644
  int super_charge_me(void) {
      ScalePdata* scale_pdata;
  
-@@ -2815,6 +2837,9 @@ int super_charge_me(void) {
+@@ -2815,6 +2843,9 @@ int super_charge_me(void) {
          plyr_pdata->damage_boost = 1.3f;
          plyr_pdata->damage_boost_until = game_tick_ctr +
              (int)(60.0f * inverse_game_speed + 0.5f);
@@ -2369,7 +2412,7 @@ index b822ab90..b18ac221 100644
          scale_pdata = MK_HDR_LIVE(plyr_pdata->scale_pdata, plyr_pdata->scale_pdata_instance);
  
          if (scale_pdata != 0) {
-@@ -2830,6 +2855,9 @@ int super_charge_me(void) {
+@@ -2830,6 +2861,9 @@ int super_charge_me(void) {
          }
          return 1;
      }
@@ -2379,7 +2422,7 @@ index b822ab90..b18ac221 100644
      snd_req(0xD88);
      return 0;
  }
-@@ -2950,6 +2978,13 @@ static int check_button_and_pad(
+@@ -2950,6 +2984,13 @@ static int check_button_and_pad(
      if (current_index == log_index) {
          return 0;
      }
@@ -2393,7 +2436,7 @@ index b822ab90..b18ac221 100644
      if (button == switch_log[next_index].switch_index &&
          (pad == 0 || direction == switch_log[next_index].joy_state)) {
          advance_my_current_switch();
-@@ -2960,6 +2995,9 @@ static int check_button_and_pad(
+@@ -2960,6 +3001,9 @@ static int check_button_and_pad(
  }
  
  void glitch_to_fstance(float blend_rate) {
@@ -2403,7 +2446,7 @@ index b822ab90..b18ac221 100644
      plyr_obj->flags.bit0A_6 ^= 1;
      plyr_anim_pdata->flags ^= 8;
      plyr_match_weapon_flip_to_obj_flip(plyr_pdata);
-@@ -2973,6 +3011,9 @@ void glitch_to_stance(float blend_rate) {
+@@ -2973,6 +3017,9 @@ void glitch_to_stance(float blend_rate) {
  int blend_to_fstance(float blend_rate) {
      MkObj* object = plyr_obj;
  
@@ -2413,7 +2456,17 @@ index b822ab90..b18ac221 100644
      object->flags.bit0A_6 ^= 1;
      plyr_anim_pdata->flags ^= 8;
      plyr_match_weapon_flip_to_obj_flip(plyr_pdata);
-@@ -3209,11 +3250,21 @@ void slip_voice(void) {
+@@ -3185,6 +3232,9 @@ void shake_hit_voice(
+     if (fighter_voice != -1) {
+         random_voice(fighter_voice);
+     }
++#ifdef MKD_NATIVE
++    felt_shake(shake_ticks, hit_voice);
++#endif
+     rumble_strength = 400.0f * rumble_scale;
+     if (rumble_strength > 10) {
+         rumble_strength = 10;
+@@ -3209,11 +3259,21 @@ void slip_voice(void) {
  }
  
  void ejb_call(int index) {
@@ -2435,7 +2488,7 @@ index b822ab90..b18ac221 100644
  }
  
  static void scorpion_voice_call(void) {
-@@ -3430,6 +3481,9 @@ static void zero_my_hit_count(void) {
+@@ -3430,6 +3490,9 @@ static void zero_my_hit_count(void) {
  int disable_impale_check(void) {
      int previous_state;
  
@@ -2553,17 +2606,20 @@ index 89a1a42c..43645482 100644
      } else {
          screen_x = -0x40;
 diff --git a/src/game/fatality.c b/src/game/fatality.c
-index 2526bd84..ae21a22d 100644
+index 2526bd84..4070749f 100644
 --- a/src/game/fatality.c
 +++ b/src/game/fatality.c
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,9 @@
++#ifdef MKD_NATIVE
++#include "felt.h"
++#endif
  #include "runtime/mk_obj.h"
  #include "math/gxMath.h"
 +#include "game/settings.h"
  #include "game/projectile.h"
  #include "runtime/anim_api_ext.h"
  #include "game/pfxscript.h"
-@@ -22,6 +23,9 @@
+@@ -22,6 +26,9 @@
  #include "game/fatality.h"
  #include "game/moves.h"
  #include "game/reactions.h"
@@ -2573,7 +2629,7 @@ index 2526bd84..ae21a22d 100644
  #include "game/ejb.h"
  #include "game/fx.h"
  #include "game/pfxscript_api.h"
-@@ -310,7 +314,7 @@ typedef struct FatalityEmitterBind {
+@@ -310,7 +317,7 @@ typedef struct FatalityEmitterBind {
      Vec position;
  } FatalityEmitterBind;
  
@@ -2582,7 +2638,7 @@ index 2526bd84..ae21a22d 100644
  int _veil_flipped_bones[9] = {6, 7, 8, 3, 4, 5, 0, 1, 2};
  MkFlippedBoneMap veil_flipped_bones = {
      9, _veil_flipped_bones
-@@ -318,6 +322,44 @@ MkFlippedBoneMap veil_flipped_bones = {
+@@ -318,6 +325,44 @@ MkFlippedBoneMap veil_flipped_bones = {
  
  static FatalityState fatality_state;
  
@@ -2627,7 +2683,7 @@ index 2526bd84..ae21a22d 100644
  static float p_3d_distance_handler(void);
  
  static void start_3d_projectile_iceball(MkProcEntryFn entry);
-@@ -355,11 +397,15 @@ extern void fx_resume_emit(unsigned int handle);
+@@ -355,11 +400,15 @@ extern void fx_resume_emit(unsigned int handle);
          aproc->vtbl->sleep();                          \
      } while (0)
  
@@ -2644,7 +2700,7 @@ index 2526bd84..ae21a22d 100644
  
      if (fatality_state.player == g_game_info.plyr0.pdata) {
          slot = 0x4000C;
-@@ -372,14 +418,25 @@ static void start_loading_fatality_anims(int secondary) {
+@@ -372,14 +421,25 @@ static void start_loading_fatality_anims(int secondary) {
          unload_section_slot_file(fatality_anim_slot, file_count);
      }
      load_ssf(fatalityanims_file_table);
@@ -2670,7 +2726,7 @@ index 2526bd84..ae21a22d 100644
  static inline void fatality_ground_bounce_sound(int count) {
      if (count != 0) {
          if (count > 2) {
-@@ -522,6 +579,62 @@ float start_2nd_fatality(void) {
+@@ -522,6 +582,62 @@ float start_2nd_fatality(void) {
      return 0.0f;
  }
  
@@ -2733,7 +2789,7 @@ index 2526bd84..ae21a22d 100644
  float start_suicide(void) {
      BgndMisc* section_script;
      AnimScript* camera_script;
-@@ -542,7 +655,7 @@ float start_suicide(void) {
+@@ -542,7 +658,7 @@ float start_suicide(void) {
              if (section_script != 0 && section_script->fatality_script != 0 &&
                  g_game_info.misc->fatality_script != 0) {
                  cmdscript_set_parameters(
@@ -2742,7 +2798,7 @@ index 2526bd84..ae21a22d 100644
                  cmdscript_setup_execution(
                      g_game_info.cmdscript, g_game_info.misc->fatality_script);
                  cmdscript_execute(g_game_info.cmdscript);
-@@ -582,7 +695,7 @@ float start_suicide(void) {
+@@ -582,7 +698,7 @@ float start_suicide(void) {
              FATALITY_SLEEP(1.0f);
              fatality_state.player_info = fatality_state.context;
              cmdscript_set_parameters(
@@ -2751,7 +2807,7 @@ index 2526bd84..ae21a22d 100644
              if (plyr_pdata->character_id == 0x1B) {
                  if (plyr_pdata->sidekick_active == 0) {
                      cmdscript_setup_execution(
-@@ -649,6 +762,8 @@ static int init_fatality_world(void) {
+@@ -649,6 +765,8 @@ static int init_fatality_world(void) {
      memset(fatality_state.range34.reset34, 0, sizeof(fatality_state.range34.reset34));
      memset(fatality_state.reset84, 0, sizeof(fatality_state.reset84));
      memset(fatality_state.resetAC, 0, sizeof(fatality_state.resetAC));
@@ -2760,7 +2816,7 @@ index 2526bd84..ae21a22d 100644
  
      if (fatality_state.victim_proc != 0 &&
          fatality_state.victim_anim_proc != 0 &&
-@@ -701,7 +816,7 @@ static void run_fatality_sequence(
+@@ -701,7 +819,7 @@ static void run_fatality_sequence(
      section_script = g_game_info.section->misc;
      if (section_script != 0 && section_script->fatality_script != 0 &&
          g_game_info.misc->fatality_script != 0) {
@@ -2769,7 +2825,7 @@ index 2526bd84..ae21a22d 100644
          cmdscript_setup_execution(
              g_game_info.cmdscript,
              g_game_info.misc->fatality_script);
-@@ -743,7 +858,7 @@ static void run_fatality_sequence(
+@@ -743,7 +861,7 @@ static void run_fatality_sequence(
  
      if (victim_script != 0) {
          victim_cmdscript = get_cmdscript_for_proc(fatality_state.victim_proc);
@@ -2778,7 +2834,7 @@ index 2526bd84..ae21a22d 100644
          victim_cmdscript->unk28 = victim_script;
          xfer_player_proc(
              fatality_state.victim_proc,
-@@ -753,7 +868,12 @@ static void run_fatality_sequence(
+@@ -753,7 +871,12 @@ static void run_fatality_sequence(
          }
      }
  
@@ -2792,7 +2848,7 @@ index 2526bd84..ae21a22d 100644
      cmdscript_setup_execution(plyr_pdata->cmo, main_script);
      cmdscript_execute(plyr_pdata->cmo);
  }
-@@ -762,6 +882,17 @@ void fade_fatality_screen(void) {
+@@ -762,6 +885,17 @@ void fade_fatality_screen(void) {
      float far_clip;
      float step;
  
@@ -2810,7 +2866,7 @@ index 2526bd84..ae21a22d 100644
      g_game_info.sky = 0;
      background_color.red = 0;
      background_color.alpha = 0;
-@@ -837,6 +968,13 @@ int fatality_check_distance(unsigned int action) {
+@@ -837,6 +971,13 @@ int fatality_check_distance(unsigned int action) {
          }
          return 0;
      }
@@ -2824,7 +2880,7 @@ index 2526bd84..ae21a22d 100644
      return 1;
  }
  
-@@ -925,6 +1063,9 @@ void clone_weapon_to_secondary(
+@@ -925,6 +1066,9 @@ void clone_weapon_to_secondary(
      GlobalMoveset* style;
  
      style = source->pdata->weapon_styles[2];
@@ -2834,7 +2890,7 @@ index 2526bd84..ae21a22d 100644
      weapon = load_weapon(definition, source->mirror_a);
      if (weapon != 0) {
          style->mirror_slots.weapon[1].primary.obj = weapon;
-@@ -945,6 +1086,9 @@ MkObj* clone_my_weapon(
+@@ -945,6 +1089,9 @@ MkObj* clone_my_weapon(
      WeaponDefinition* definition, PlyrInfo* source) {
      MkObj* weapon;
  
@@ -2844,7 +2900,7 @@ index 2526bd84..ae21a22d 100644
      weapon = load_weapon(definition, source->mirror_a);
      if (weapon != 0) {
          obj_create_sobjs(weapon);
-@@ -1653,6 +1797,11 @@ void fkbm_obj_face_obj(
+@@ -1653,6 +1800,11 @@ void fkbm_obj_face_obj(
  
  static float end_of_fatality(void) {
      xfer_proc(plyr_anim_proc, p_anim_idle);
@@ -2856,7 +2912,17 @@ index 2526bd84..ae21a22d 100644
      if (g_game_info.field_200 != 3) {
          xfer_proc(fatality_state.victim_anim_proc, p_anim_idle);
          xfer_proc(fatality_state.victim_proc, player_sleep_forever);
-@@ -2047,7 +2196,7 @@ static float call_fatality_script_function(void) {
+@@ -1987,6 +2139,9 @@ void start_bodyslam_bodysplat(
+     MkObj* object;
+     int slot;
+ 
++#ifdef MKD_NATIVE       /* src/felt.c */
++    felt_wound(2);
++#endif
+     if (_create_mkproc_generic_nostack(
+             0x601D, FAT_PROC_PRIORITY, p_bodyslam_bodysplat,
+             sizeof(FatalityBodySplatPdata),
+@@ -2047,7 +2202,7 @@ static float call_fatality_script_function(void) {
  }
  
  FatalityState* get_fatality_state_ptr(void) {
@@ -2865,7 +2931,7 @@ index 2526bd84..ae21a22d 100644
  }
  
  MkObj* fatality_ashrah_get_doll(
-@@ -2072,6 +2221,7 @@ MkObj* fatality_ashrah_get_doll(
+@@ -2072,6 +2227,7 @@ MkObj* fatality_ashrah_get_doll(
              doll, fatality_state.attacker_object, destination_bone,
              angles, scale, offset, 1, 0.0f);
          fatality_state.fake_bone_matcher = matcher;
@@ -2873,7 +2939,7 @@ index 2526bd84..ae21a22d 100644
      }
      return doll;
  }
-@@ -2081,7 +2231,7 @@ MkObj* fatality_boraicho_get_torch(
+@@ -2081,7 +2237,7 @@ MkObj* fatality_boraicho_get_torch(
      MkObj* torch = load_named_model_for_player(
          "TORCH", fatality_state.player->plyr_num,
          fatality_state.player->plyr_num, 0);
@@ -2882,7 +2948,7 @@ index 2526bd84..ae21a22d 100644
      RpMaterial* material;
      FatalityFakeBoneMatcher* matcher;
      int destination_bone;
-@@ -2100,6 +2250,7 @@ MkObj* fatality_boraicho_get_torch(
+@@ -2100,6 +2256,7 @@ MkObj* fatality_boraicho_get_torch(
              torch, fatality_state.attacker_object, destination_bone,
              angles, 0, offset, 1, 0.0f);
          fatality_state.fake_bone_matcher = matcher;
@@ -2890,7 +2956,7 @@ index 2526bd84..ae21a22d 100644
          if (fatality_state.context->flags_14_bits.alternate_costume) {
              obj_create_sobjs(torch);
              material = obj_find_material_by_id(torch, 1);
-@@ -2134,8 +2285,8 @@ int fatality_boraicho_light_fart_torch(MkObj* torch) {
+@@ -2134,8 +2291,8 @@ int fatality_boraicho_light_fart_torch(MkObj* torch) {
  }
  
  MkObj* fatality_boraicho_get_jug(Vec* angles, Vec* offset) {
@@ -2901,7 +2967,7 @@ index 2526bd84..ae21a22d 100644
      const int* bone_tags;
      MkObj* jug;
      RpMaterial* material;
-@@ -2208,6 +2359,7 @@ MkObj* fatality_boraicho_get_jug(Vec* angles, Vec* offset) {
+@@ -2208,6 +2365,7 @@ MkObj* fatality_boraicho_get_jug(Vec* angles, Vec* offset) {
              0,
              0.0f);
          fatality_state.range34.fields34.bone_matcher = matcher;
@@ -3502,7 +3568,7 @@ index 2e581f81..6c9ce06d 100644
  #endif
  
 diff --git a/src/game/konquest.c b/src/game/konquest.c
-index b1024b7f..7e4a290f 100644
+index b1024b7f..f0797ce9 100644
 --- a/src/game/konquest.c
 +++ b/src/game/konquest.c
 @@ -1,3 +1,7 @@
@@ -4329,7 +4395,37 @@ index b1024b7f..7e4a290f 100644
      return created;
  }
  
-@@ -6973,10 +7126,22 @@ static void check_footsteps(void) {
+@@ -6667,6 +6820,9 @@ static void exit_meditation(void) {
+     }
+ }
+ 
++#ifdef MKD_NATIVE
++#include "felt.h"
++#endif
+ static float p_monk_punch(void) {
+     MkObj* hero;
+     KonquestNpc* npc;
+@@ -6736,6 +6892,9 @@ static float p_monk_punch(void) {
+                     npc, npc->events[4].distance, 1.3962634f) != 0) {
+                 npc->punch_count++;
+                 npc_signal_event(npc, 4);
++#ifdef MKD_NATIVE
++                felt_punch(0);
++#endif
+             }
+ 
+             if (npc->model_visible) {
+@@ -6789,6 +6948,9 @@ static float p_monk_punch_react(void) {
+     hero->pos.value.y = konquest_pdata->hero_anim->anim_offset.y;
+     konquest_pdata->hero_anim->step = 0.75f;
+     random_snd_req(RSND_KONQUEST_HIT);
++#ifdef MKD_NATIVE
++    felt_punch(1);
++#endif
+     random_snd_req_delay(RSND_KONQUEST_HIT_VOICE, 0x23);
+     hero->flags.bit09_6 = 0;
+     hero->ground_colls = monk_laying_on_ground_colls;
+@@ -6973,10 +7135,22 @@ static void check_footsteps(void) {
              event_state->animation_event_frames
                  [konquest_pdata->animation_event_index];
          if (MK_FABS(frame_delta) < animation->step) {
@@ -4353,7 +4449,7 @@ index b1024b7f..7e4a290f 100644
                      MkObj* effect_hero;
                      Vec effect_position;
                      Vec bone_offset;
-@@ -7149,7 +7314,7 @@ float p_adjust_directional_light(void) {
+@@ -7149,7 +7323,7 @@ float p_adjust_directional_light(void) {
      int last_row;
      int current_index;
  
@@ -4362,7 +4458,7 @@ index b1024b7f..7e4a290f 100644
      last_row = get_row_count_for_table_by_pointer(
                     konquest_pdata->script_owner, light_table) - 1;
      pdata = (MkxRpLight*)pdata_of_proc(aproc);
-@@ -7259,7 +7424,7 @@ float p_adjust_ambient_light(void) {
+@@ -7259,7 +7433,7 @@ float p_adjust_ambient_light(void) {
      int last_row;
      MkxRpLight* pdata;
  
@@ -4371,7 +4467,7 @@ index b1024b7f..7e4a290f 100644
      last_row = get_row_count_for_table_by_pointer(
                     konquest_pdata->script_owner, light_table) -
                 1;
-@@ -7281,7 +7446,7 @@ float p_adjust_sky_ambient_light(void) {
+@@ -7281,7 +7455,7 @@ float p_adjust_sky_ambient_light(void) {
      int last_row;
      MkxRpLight* pdata;
  
@@ -4380,7 +4476,7 @@ index b1024b7f..7e4a290f 100644
      last_row = get_row_count_for_table_by_pointer(
                     konquest_pdata->script_owner, light_table) -
                 1;
-@@ -7351,7 +7516,7 @@ static float p_adjust_sky(void) {
+@@ -7351,7 +7525,7 @@ static float p_adjust_sky(void) {
      int last_row;
      int current_index;
  
@@ -4389,7 +4485,7 @@ index b1024b7f..7e4a290f 100644
      last_row = get_row_count_for_table_by_pointer(
                     konquest_pdata->script_owner, sky_table) -
                 1;
-@@ -7824,7 +7989,7 @@ static int check_additional_trigger_fire_requirements(
+@@ -7824,7 +7998,7 @@ static int check_additional_trigger_fire_requirements(
          }
          break;
      case 2:
@@ -4398,7 +4494,7 @@ index b1024b7f..7e4a290f 100644
          if (pui != 0) {
              float oriented_forward_z;
              float oriented_forward_x;
-@@ -7917,7 +8082,7 @@ float p_konquest_switch_R1(void) {
+@@ -7917,7 +8091,7 @@ float p_konquest_switch_R1(void) {
              g_game_info.pads[konquest_pdata->input_port].player) {
          return -1.0f;
      }
@@ -4407,7 +4503,7 @@ index b1024b7f..7e4a290f 100644
          return -1.0f;
      }
      proc = _create_mkproc_generic_bigstack(
-@@ -8014,6 +8179,14 @@ float p_konquest_switch_3(void) {
+@@ -8014,6 +8188,14 @@ float p_konquest_switch_3(void) {
              }
          }
  
@@ -4422,7 +4518,7 @@ index b1024b7f..7e4a290f 100644
          if (konquest_check_possible_interact_with_trigger() == 0 &&
              can_interact == 1) {
              konquest_pdata->npc_interaction_state = 0;
-@@ -8121,6 +8294,24 @@ int get_save_progress_flag(void) {
+@@ -8121,6 +8303,24 @@ int get_save_progress_flag(void) {
      return konquest_save_on_exit;
  }
  
@@ -4447,7 +4543,7 @@ index b1024b7f..7e4a290f 100644
  static float p_konquest_pause_menu(void) {
      int pause_slot;
      int save_succeeded;
-@@ -8146,6 +8337,12 @@ static float p_konquest_pause_menu(void) {
+@@ -8146,6 +8346,12 @@ static float p_konquest_pause_menu(void) {
          aproc->vtbl->sleep();
      }
      wait_for_screen_close();
@@ -4460,7 +4556,7 @@ index b1024b7f..7e4a290f 100644
      if (target_game_mode == 5) {
          save_succeeded = 1;
          if (konquest_save_on_exit != 0) {
-@@ -8293,11 +8490,37 @@ static float p_konquest_inventory(void) {
+@@ -8293,11 +8499,37 @@ static float p_konquest_inventory(void) {
      return -1.0f;
  }
  
@@ -4499,7 +4595,7 @@ index b1024b7f..7e4a290f 100644
  }
  
  static inline void configure_konquest_map_fade(ScreenObj* fade) {
-@@ -8311,6 +8534,152 @@ static inline void configure_konquest_map_fade(ScreenObj* fade) {
+@@ -8311,6 +8543,155 @@ static inline void configure_konquest_map_fade(ScreenObj* fade) {
      }
  }
  
@@ -4555,12 +4651,14 @@ index b1024b7f..7e4a290f 100644
 +        return -1.0f;
 +    }
 +    snd_req(SND_KONQUEST_PORTAL_USE);
++    felt_portal(31);
 +    obj_set_all_sobjs_priority(hero, 0x13);
 +    for (tick = 30; tick >= 0; tick--) {
 +        show_hero_partly(grounding, hero, tick / 30.0f);
 +        _mkproc_sleep_ticks = 1.0f;
 +        aproc->vtbl->sleep();
 +    }
++    felt_portal_done(0);
 +    fade_to_black(8, 0);
 +    _mkproc_sleep_ticks = 40.0f;
 +    aproc->vtbl->sleep();
@@ -4575,6 +4673,7 @@ index b1024b7f..7e4a290f 100644
 +    aproc->vtbl->sleep();
 +    fade_from_black(8, 0);
 +    snd_req(SND_KONQUEST_PORTAL_EXIT);
++    felt_portal_done(1);
 +    for (tick = 0; tick <= 30; tick++) {
 +        show_hero_partly(grounding, hero, tick / 30.0f);
 +        _mkproc_sleep_ticks = 1.0f;
@@ -4652,7 +4751,7 @@ index b1024b7f..7e4a290f 100644
  static float p_konquest_map_screen(void) {
      struct KonquestPdata* pdata;
      const MkObj* hero;
-@@ -8323,7 +8692,13 @@ static float p_konquest_map_screen(void) {
+@@ -8323,7 +8704,13 @@ static float p_konquest_map_screen(void) {
      int map_center_y;
      int cursor_x;
      int index;
@@ -4667,7 +4766,7 @@ index b1024b7f..7e4a290f 100644
  
      pdata = konquest_pdata;
      hero = konquest_live_hero(pdata);
-@@ -8346,42 +8721,65 @@ static float p_konquest_map_screen(void) {
+@@ -8346,42 +8733,65 @@ static float p_konquest_map_screen(void) {
      }
  
      eat_switch_edge(konquest_pdata->input_port, 3);
@@ -4742,7 +4841,7 @@ index b1024b7f..7e4a290f 100644
          0x20);
      for (index = 0; index < 4; index++) {
          cursor->pfx2d->verts[index].x =
-@@ -8395,10 +8793,10 @@ static float p_konquest_map_screen(void) {
+@@ -8395,10 +8805,10 @@ static float p_konquest_map_screen(void) {
          cursor_x = map_center_x +
              (int)(1.067f * (map_scale_x * pdata->objective.position.x)) -
              0x10;
@@ -4755,7 +4854,7 @@ index b1024b7f..7e4a290f 100644
                            pdata->objective.position.z) -
                  0x10,
              0x20);
-@@ -8411,16 +8809,34 @@ static float p_konquest_map_screen(void) {
+@@ -8411,16 +8821,34 @@ static float p_konquest_map_screen(void) {
                    (map_scale_x * konquest_pdata->region_table
                                       ->map_portal_position.x)) -
              0x10;
@@ -4792,7 +4891,7 @@ index b1024b7f..7e4a290f 100644
  
      if (konquest_has_list(&active_proc_list)) {
          MkPtr* link;
-@@ -8446,73 +8862,105 @@ static float p_konquest_map_screen(void) {
+@@ -8446,73 +8874,105 @@ static float p_konquest_map_screen(void) {
      }
  
      if (get_konq_profile_value(0, 1)) {
@@ -4925,7 +5024,7 @@ index b1024b7f..7e4a290f 100644
      snd_req(SND_KONQUEST_MAP_SCREEN);
      eat_switch_edge(konquest_pdata->input_port, 3);
      eat_switch_edge(konquest_pdata->input_port, 6);
-@@ -8525,20 +8973,46 @@ static float p_konquest_map_screen(void) {
+@@ -8525,20 +8985,46 @@ static float p_konquest_map_screen(void) {
      delete_screen_obj_oid(0x8313);
      del_string_obj_by_id(0x8314);
      load_string_bank(0x50000, "krypt_strings_eng.mko");
@@ -4973,7 +5072,7 @@ index b1024b7f..7e4a290f 100644
      gamelogic_jump(2, p_gamelogic);
      return -1.0f;
  }
-@@ -9137,7 +9611,7 @@ void display_time_progression_images(int progression) {
+@@ -9137,7 +9623,7 @@ void display_time_progression_images(int progression) {
  
      entry = &age_progression_table[progression - 1];
      pause_all_game_sounds();
@@ -4982,7 +5081,7 @@ index b1024b7f..7e4a290f 100644
      load_ssf(entry->file_table);
      load_art_section_by_name(0x60027, entry->art_section);
      load_ssf(konquest_common_file_table);
-@@ -9428,18 +9902,18 @@ static MkProc* create_dialog_proc(struct KonquestNpcAnimState* dialog_art,
+@@ -9428,18 +9914,18 @@ static MkProc* create_dialog_proc(struct KonquestNpcAnimState* dialog_art,
          pdata->lines[2].object = 0;
          pdata->lines[2].instance = 0;
  
@@ -5004,7 +5103,7 @@ index b1024b7f..7e4a290f 100644
                                0x41 - line->text_h * 2, 0);
          pdata->lines[2].object = line;
          pdata->lines[2].instance = line->instance;
-@@ -9538,7 +10012,7 @@ static float p_konquest_dialog(void) {
+@@ -9538,7 +10024,7 @@ static float p_konquest_dialog(void) {
          if (pdata->line_index == 0) {
              line = MK_LIVE(pdata->lines[0].object, pdata->lines[0].instance);
              current_line = line;
@@ -5013,7 +5112,7 @@ index b1024b7f..7e4a290f 100644
                  line = MK_LIVE(pdata->lines[1].object, pdata->lines[1].instance);
                  current_line = line;
                  line_text = pdata->line_text[1];
-@@ -9550,7 +10024,7 @@ static float p_konquest_dialog(void) {
+@@ -9550,7 +10036,7 @@ static float p_konquest_dialog(void) {
          if (pdata->line_index == 1) {
              line = MK_LIVE(pdata->lines[1].object, pdata->lines[1].instance);
              current_line = line;
@@ -5022,7 +5121,7 @@ index b1024b7f..7e4a290f 100644
                  StringObj* second_line;
                  StringObj* first_line;
  
-@@ -9837,6 +10311,9 @@ void nis_remove_non_participants(void) {
+@@ -9837,6 +10323,9 @@ void nis_remove_non_participants(void) {
  }
  
  static float p_konquest_nis_housekeeping(void) {
@@ -5032,7 +5131,7 @@ index b1024b7f..7e4a290f 100644
      update_tile_grid();
      if (konquest_pdata->region_index == 0 &&
          check_switch_edge(konquest_pdata->input_port, 6) != 0) {
-@@ -9958,6 +10435,10 @@ static void start_head_tracking(void) {
+@@ -9958,6 +10447,10 @@ static void start_head_tracking(void) {
      }
  }
  
@@ -5043,7 +5142,7 @@ index b1024b7f..7e4a290f 100644
  static float p_head_tracking(void) {
      struct KonquestHeadTrackingPdata* pdata;
      MkObj* camera;
-@@ -9985,6 +10466,9 @@ static float p_head_tracking(void) {
+@@ -9985,6 +10478,9 @@ static float p_head_tracking(void) {
          } else if (pdata->angle_y < -0.08f) {
              angle = 0.08f + pdata->angle_y;
          } else {
@@ -5053,7 +5152,7 @@ index b1024b7f..7e4a290f 100644
              return 1.0f;
          }
      } else {
-@@ -10031,6 +10515,9 @@ static float p_head_tracking(void) {
+@@ -10031,6 +10527,9 @@ static float p_head_tracking(void) {
      head_matrix->pos.y = position.y;
      head_matrix->pos.z = position.z;
      pdata->angle_y = angle;
@@ -5063,7 +5162,7 @@ index b1024b7f..7e4a290f 100644
  
      return 1.0f;
  }
-@@ -10180,7 +10667,7 @@ static float p_pui_timed_event_manager(void) {
+@@ -10180,7 +10679,7 @@ static float p_pui_timed_event_manager(void) {
      KonquestPuiActionBuffer previous = {0};
      KonquestPuiEventRow* event_table;
  
@@ -5072,7 +5171,7 @@ index b1024b7f..7e4a290f 100644
      if (event_table == 0) {
          return -1.0f;
      }
-@@ -10223,7 +10710,7 @@ static int pui_get_next_action(
+@@ -10223,7 +10722,7 @@ static int pui_get_next_action(
      found = 0;
      current_time = &konquest_pdata->current_time;
      while (*index < row_count) {
@@ -5081,7 +5180,7 @@ index b1024b7f..7e4a290f 100644
              break;
          }
          matching_count++;
-@@ -10267,10 +10754,10 @@ static void scan_pui_events_and_determine_current_actions(
+@@ -10267,10 +10766,10 @@ static void scan_pui_events_and_determine_current_actions(
          int inventory_index;
  
          action = pui_get_next_action(
@@ -5094,7 +5193,7 @@ index b1024b7f..7e4a290f 100644
              if (inventory_index >= 0) {
                  int bit_count;
  
-@@ -10892,7 +11379,7 @@ static KonquestPuiRuntime* create_new_konquest_pui(
+@@ -10892,7 +11391,7 @@ static KonquestPuiRuntime* create_new_konquest_pui(
      trigger->owned_data->state = 1;
      trigger->owned_data->flags = 1;
      trigger->owned_data->script_index = pickup_script;
@@ -5103,7 +5202,7 @@ index b1024b7f..7e4a290f 100644
      trigger->object = 0;
      trigger->script_proc = 0;
      trigger->script_proc_instance = 0;
-@@ -10913,7 +11400,7 @@ static KonquestPuiRuntime* create_new_konquest_pui(
+@@ -10913,7 +11412,7 @@ static KonquestPuiRuntime* create_new_konquest_pui(
      }
  
      object = load_named_model_from_slot(
@@ -5112,7 +5211,7 @@ index b1024b7f..7e4a290f 100644
      if (object == 0) {
          if (pui->hdr.instance != 0) {
              pui->hdr.typed_vtbl->destroy(&pui->hdr);
-@@ -10927,7 +11414,7 @@ static KonquestPuiRuntime* create_new_konquest_pui(
+@@ -10927,7 +11426,7 @@ static KonquestPuiRuntime* create_new_konquest_pui(
      obj_set_all_sobjs_priority(object, 0x13);
      obj_create_sobjs(object);
      trigger->owned_data->source_type = 4;
@@ -5121,7 +5220,7 @@ index b1024b7f..7e4a290f 100644
      object->pos.value.x = trigger->owned_data->position.x;
      object->pos.value.y = trigger->owned_data->position.y;
      object->pos.value.z = trigger->owned_data->position.z;
-@@ -11026,7 +11513,7 @@ void spawn_pui(
+@@ -11026,7 +11525,7 @@ void spawn_pui(
  
                  tile_index = get_tile_from_position(&object->pos.value);
                  tile = get_nth_tile_struct(tile_index);
@@ -5130,7 +5229,7 @@ index b1024b7f..7e4a290f 100644
                      trigger_update_countdown = 0;
                  }
              }
-@@ -11143,6 +11630,15 @@ void pui_play_pfx_sequence(
+@@ -11143,6 +11642,15 @@ void pui_play_pfx_sequence(
      }
  }
  
@@ -5146,7 +5245,7 @@ index b1024b7f..7e4a290f 100644
  static float p_show_koin_award_text(void) {
      struct KonquestKoinAwardPdata* pdata;
      StringObj* text_object;
-@@ -11157,10 +11653,10 @@ static float p_show_koin_award_text(void) {
+@@ -11157,10 +11665,10 @@ static float p_show_koin_award_text(void) {
      }
  
      sprintf(amount, "%d", pdata->amount);
@@ -5160,7 +5259,7 @@ index b1024b7f..7e4a290f 100644
      konquest_pdata->award_text.object = text_object;
      konquest_pdata->award_text.instance = text_object->instance;
      konquest_pdata->award_art.object = icon_object;
-@@ -11305,6 +11801,57 @@ void pickup_pui(KonquestPuiDefinition* item) {
+@@ -11305,6 +11813,57 @@ void pickup_pui(KonquestPuiDefinition* item) {
      }
  }
  
@@ -5218,7 +5317,7 @@ index b1024b7f..7e4a290f 100644
  static void setup_no_update_pui(KonquestPuiRuntime* pui) {
      MkObj* object;
  
-@@ -11571,6 +12118,10 @@ static void update_dropped_pui(struct KonquestPuiRuntime* pui) {
+@@ -11571,6 +12130,10 @@ static void update_dropped_pui(struct KonquestPuiRuntime* pui) {
  int player_has_item(void* item) {
      int index;
      unsigned int table_index;
@@ -5229,7 +5328,7 @@ index b1024b7f..7e4a290f 100644
  
      if (item == 0) {
          index = -1;
-@@ -11781,7 +12332,9 @@ static void load_art_for_inventory_award(struct KonquestAwardArtPdata* pdata) {
+@@ -11781,7 +12344,9 @@ static void load_art_for_inventory_award(struct KonquestAwardArtPdata* pdata) {
      KonquestPuiDefinition* item;
      ScreenObj* object;
      StringObj* description;
@@ -5239,7 +5338,7 @@ index b1024b7f..7e4a290f 100644
      const char* art_name;
      int index;
      unsigned char character;
-@@ -11800,12 +12353,12 @@ static void load_art_for_inventory_award(struct KonquestAwardArtPdata* pdata) {
+@@ -11800,12 +12365,12 @@ static void load_art_for_inventory_award(struct KonquestAwardArtPdata* pdata) {
  
      load_ssf(konquest_pui_award_tgas_file_table);
      item = pdata->item;
@@ -5255,7 +5354,7 @@ index b1024b7f..7e4a290f 100644
      }
      sprintf(text, "%s.sec", art_name);
      strlwr(text);
-@@ -11858,6 +12411,10 @@ static void load_art_for_inventory_award(struct KonquestAwardArtPdata* pdata) {
+@@ -11858,6 +12423,10 @@ static void load_art_for_inventory_award(struct KonquestAwardArtPdata* pdata) {
          character = text[index];
      }
  
@@ -5266,7 +5365,7 @@ index b1024b7f..7e4a290f 100644
      font = load_font(9);
      description = create_wrapped_string(
          0x8300, font, text, screen_width / 2 - 0x80,
-@@ -11866,6 +12423,7 @@ static void load_art_for_inventory_award(struct KonquestAwardArtPdata* pdata) {
+@@ -11866,6 +12435,7 @@ static void load_art_for_inventory_award(struct KonquestAwardArtPdata* pdata) {
          description->priority = 0x40;
          insert_2d_obj((ScreenObj*)description);
      }
@@ -5274,7 +5373,7 @@ index b1024b7f..7e4a290f 100644
      set_string_obj_alpha(description, 0.0f);
      pdata->description.object = description;
      pdata->description.instance = description->instance;
-@@ -12047,6 +12605,9 @@ static MkProc* konquest_display_award_tga(
+@@ -12047,6 +12617,9 @@ static MkProc* konquest_display_award_tga(
      struct KonquestAwardArtPdata* pdata;
      MkProc* proc;
  
@@ -5284,7 +5383,7 @@ index b1024b7f..7e4a290f 100644
      player_add_item_to_inventory(item);
  
      if ((konquest_pdata->game_mode_index < 0 ||
-@@ -12380,11 +12941,11 @@ int konquest_nis_anims_loaded(void) {
+@@ -12380,11 +12953,11 @@ int konquest_nis_anims_loaded(void) {
  }
  
  void konquest_load_interior_art(void) {
@@ -5298,7 +5397,37 @@ index b1024b7f..7e4a290f 100644
      }
  }
  
-@@ -13305,7 +13866,7 @@ void npc_play_teleported_sound(void) {
+@@ -13105,6 +13678,9 @@ static float p_hero_teleport(void) {
+     transition_to_anim_script(
+         konquest_pdata->hero_anim, konquest_animations[31], 3, 0.1f);
+     konquest_pdata->hero_anim->step = 0.75f;
++#ifdef MKD_NATIVE
++    felt_portal((int)(konquest_pdata->hero_anim->high_frame / 0.75f));
++#endif
+     obj_set_all_sobjs_priority(hero, 0x13);
+     while (konquest_pdata->hero_anim->frame <
+            konquest_pdata->hero_anim->high_frame) {
+@@ -13117,6 +13693,9 @@ static float p_hero_teleport(void) {
+         _mkproc_sleep_ticks = 1.0f;
+         aproc->vtbl->sleep();
+     }
++#ifdef MKD_NATIVE
++    felt_portal_done(0);
++#endif
+     grounding->animation->alpha = 0;
+     obj_for_all_atomics_set_material_alpha(
+         hero, grounding->animation->alpha);
+@@ -13178,6 +13757,9 @@ static float p_hero_teleport(void) {
+     hero->pos.value.y = pdata->target.y;
+     hero->pos.value.z = pdata->target.z;
+     run_konquest_teleport_script("hero_do_teleport_end_effect");
++#ifdef MKD_NATIVE
++    felt_portal_done(1);
++#endif
+     transition_to_anim_script_frame(
+         konquest_pdata->hero_anim, konquest_animations[31], 3,
+         1.0f, konquest_animations[31]->frame_count);
+@@ -13305,7 +13887,7 @@ void npc_play_teleported_sound(void) {
      if (!volume) {
          return;
      }
@@ -5307,6 +5436,78 @@ index b1024b7f..7e4a290f 100644
  }
  
  static float p_hero_use_portal(void) {
+@@ -13403,6 +13985,9 @@ static float p_hero_use_portal(void) {
+     transition_to_anim_script(
+         konquest_pdata->hero_anim, konquest_animations[31], 3, 0.1f);
+     konquest_pdata->hero_anim->step = 0.5f;
++#ifdef MKD_NATIVE
++    felt_portal((int)(konquest_pdata->hero_anim->high_frame / 0.5f) + 20);
++#endif
+     obj_set_all_sobjs_priority(hero, 0x13);
+ 
+     while (konquest_pdata->hero_anim->frame <
+@@ -13441,6 +14026,9 @@ static float p_hero_use_portal(void) {
+     fx_reset_emit(effect);
+     fx_resume_emit(effect);
+     shake_camera(5, 0.025f);
++#ifdef MKD_NATIVE
++    felt_portal_done(2);
++#endif
+     _mkproc_sleep_ticks = 5.0f;
+     aproc->vtbl->sleep();
+     fade_to_white(30, 0);
+@@ -13643,6 +14231,9 @@ static float p_hero_portal_in(void) {
+     effect = fx_by_owner("portal_form_hero", 4);
+     fx_reset_emit(effect);
+     pfxhandle_spawn_at_bid_next(effect, hero, 0);
++#ifdef MKD_NATIVE
++    felt_portal(30);
++#endif
+     _mkproc_sleep_ticks = 15.0f;
+     aproc->vtbl->sleep();
+     snd_req(SND_KONQUEST_PORTAL_EXIT);
+@@ -13667,6 +14258,9 @@ static float p_hero_portal_in(void) {
+     fx_reset_emit(effect);
+     fx_resume_emit(effect);
+     shake_camera(5, 0.025f);
++#ifdef MKD_NATIVE
++    felt_portal_done(1);
++#endif
+     _mkproc_sleep_ticks = 5.0f;
+     aproc->vtbl->sleep();
+     fade_to_white(30, 0);
+@@ -14016,3 +14610,31 @@ void kill_konquest_dialog_procs(void) {
+         pdata->attempts = 0;
+     }
+ }
++
++#ifdef MKD_NATIVE
++/* For tests: MKD_HERO_DOES in src/tour.c. */
++static char hero_does;
++static float p_hero_does(void) {
++    char what = hero_does;
++    MkObj* hero = MK_HDR_LIVE(konquest_pdata->hero_object, konquest_pdata->hero_instance);
++    struct KonquestPortalRow* row = get_data_table_by_name("region_portals");
++    Vec there = hero->pos.value;
++
++    if (what == 'h') request_monk_state_change(11);     /* is hit */
++    if (what == 't') {
++        there.x += 3.0f;
++        konquest_teleport_hero_to_location(&there);
++    }
++    
++    if (row != 0 && (what == 'p' || what == 'a')) {     /* goes through the realm's first portal, or arrives there */
++        konquest_set_current_portal_uid(row->uid);
++        if (what == 'a') konquest_hero_portal_in();
++        else konquest_use_portal(row->uid, &row->target_offset, row->camera_y_offset, row->hero_distance, row->camera_distance, row->direction_mode);
++    }
++    return -1.0f;
++}
++void konquest_hero_does(char what) {
++    hero_does = what;
++    _create_mkproc_generic_bigstack(0xA0FE, KONQUEST_PROC_PRIORITY, p_hero_does, 0, 0);
++}
++#endif
 diff --git a/src/game/konquest_interior.c b/src/game/konquest_interior.c
 index 1a9625cc..84982dda 100644
 --- a/src/game/konquest_interior.c
@@ -9727,11 +9928,12 @@ index 678b5d20..97b19490 100644
 +}
 +#endif
 diff --git a/src/game/ncs.c b/src/game/ncs.c
-index 60f7c4e1..ec7e7d21 100644
+index 60f7c4e1..4947ed0a 100644
 --- a/src/game/ncs.c
 +++ b/src/game/ncs.c
-@@ -1,3 +1,9 @@
+@@ -1,3 +1,10 @@
 +#ifdef MKD_NATIVE
++#include "felt.h"
 +#include "tables.h"
 +#define SPEAR_TABLE(t) native_weapon(t)
 +#else
@@ -9740,7 +9942,7 @@ index 60f7c4e1..ec7e7d21 100644
  #include "game/ncs.h"
  #include "game/projectile.h"
  #include "game/ejb.h"
-@@ -318,6 +324,12 @@ struct NcsGroundCollisionWatchPdata {
+@@ -318,6 +325,12 @@ struct NcsGroundCollisionWatchPdata {
      int emitters[3];
  };
  
@@ -9753,7 +9955,7 @@ index 60f7c4e1..ec7e7d21 100644
  struct NcsCameraWallRegion {
      int type;
      float min_x;
-@@ -325,9 +337,13 @@ struct NcsCameraWallRegion {
+@@ -325,9 +338,13 @@ struct NcsCameraWallRegion {
      float min_z;
      float max_z;
      char pad14[0x0C];
@@ -9767,7 +9969,37 @@ index 60f7c4e1..ec7e7d21 100644
  };
  
  struct NcsCameraWallPdata {
-@@ -1540,10 +1556,10 @@ static float p_gore2_update(void) {
+@@ -933,6 +950,9 @@ MkObj* mks_limb_sever(
+     if (severed == 0) {
+         severed = obj_sever_limb(object, limb, 0, include_children);
+         if (severed != 0) {
++#ifdef MKD_NATIVE       /* src/felt.c */
++    felt_wound(1);
++#endif
+             fighter->severed_limbs[limb].obj = severed;
+             fighter->severed_limbs[limb].instance = severed->hdr.instance;
+             severed->light_flags = object->light_flags;
+@@ -956,6 +976,9 @@ void limb_sever_explode_apart(
+         return;
+     }
+     init_plyr_severed_limb_list(player);
++#ifdef MKD_NATIVE       /* src/felt.c */
++    felt_wound(2);
++#endif
+     local_velocity.x = 0.05f;
+     local_velocity.z = 0.02f;
+     local_velocity.y = 0.07f;
+@@ -1424,6 +1447,9 @@ unsigned int start_blood_particles(
+     if (bone != 0x40000000 && object->bones[bone] == 0) {
+         return 0;
+     }
++#ifdef MKD_NATIVE       /* src/felt.c */
++    felt_wound(0);
++#endif
+ 
+     saved_script = active_cmdscript;
+     active_cmdscript = get_cmdscript_for_proc(
+@@ -1540,10 +1566,10 @@ static float p_gore2_update(void) {
                          }
                          if (!(pool->pebbles[particle_index].matrix.pos.y >
                              g_game_info.ground_height +
@@ -9780,7 +10012,7 @@ index 60f7c4e1..ec7e7d21 100644
                              if (particle->bounce_count != 0) {
                                  particle->bounce_count--;
                                  particle->translation.y *=
-@@ -1899,25 +1915,25 @@ static float p_camera_wall_show_hide_alpha(void) {
+@@ -1899,25 +1925,25 @@ static float p_camera_wall_show_hide_alpha(void) {
                  &pdata->regions[pdata->active_region];
              int object_index;
  
@@ -9812,7 +10044,7 @@ index 60f7c4e1..ec7e7d21 100644
                  MkSobj* sobj = obj_find_sobj_by_id(
                      g_game_info.bgnd_obj, id);
  
-@@ -1944,24 +1960,24 @@ static float p_camera_wall_show_hide_alpha(void) {
+@@ -1944,24 +1970,24 @@ static float p_camera_wall_show_hide_alpha(void) {
              int object_index;
  
              pdata->active_region = region_index;
@@ -9843,7 +10075,7 @@ index 60f7c4e1..ec7e7d21 100644
                  MkSobj* sobj = obj_find_sobj_by_id(
                      g_game_info.bgnd_obj, id);
  
-@@ -2037,17 +2053,17 @@ void ncs_camera_wall_show_hide_alpha(
+@@ -2037,17 +2063,17 @@ void ncs_camera_wall_show_hide_alpha(
          if (region->type == 0) {
              region->max_z = region->min_z * region->min_z;
          }
@@ -9865,7 +10097,7 @@ index 60f7c4e1..ec7e7d21 100644
  
              if (sobj != 0 && sobj->atomic != 0 &&
                  sobj->atomic->geometry != 0) {
-@@ -2251,6 +2267,16 @@ int dkp_check_plyr_state_for_grab(PlyrPdata* player) {
+@@ -2251,6 +2277,16 @@ int dkp_check_plyr_state_for_grab(PlyrPdata* player) {
      return 0;
  }
  
@@ -9882,7 +10114,7 @@ index 60f7c4e1..ec7e7d21 100644
  static void sc_spear_prewake(void) {
      MkObj* object;
  
-@@ -2458,16 +2484,19 @@ float p_sc_spear_kill(void) {
+@@ -2458,16 +2494,19 @@ float p_sc_spear_kill(void) {
      sc_spear_obj->flags.gravity_enabled = 0;
      sc_spear_obj->field_60 = 0;
      if (pdata_sc_spear->owner->character_id == 0) {
@@ -9906,7 +10138,7 @@ index 60f7c4e1..ec7e7d21 100644
      }
      plyr_aux_weapon_grab(pdata_sc_spear->owner, sc_spear_obj);
      pdata_sc_spear->owner->duck_reaction_active = 0;
-@@ -2712,7 +2741,7 @@ static float p_sc_spear_blocked(void) {
+@@ -2712,7 +2751,7 @@ static float p_sc_spear_blocked(void) {
              &effect->vm,
              load_named_tga_from_slot(
                  get_shared_art_section_for_player(pdata_sc_spear->opponent_pdata->his_obj),
@@ -9915,7 +10147,7 @@ index 60f7c4e1..ec7e7d21 100644
      }
      if (pdata_sc_spear->blocked_ticks != 0) {
          pdata_sc_spear->blocked_ticks--;
-@@ -2743,7 +2772,7 @@ static void react_from_spear(void) {
+@@ -2743,7 +2782,7 @@ static void react_from_spear(void) {
          if (mode_of_play == 6) {
              pz_fighter_reaction_xfer_him(0x22);
          } else {
@@ -9924,7 +10156,7 @@ index 60f7c4e1..ec7e7d21 100644
          }
      }
  }
-@@ -2783,6 +2812,13 @@ static float p_sc_spear2_victory(void) {
+@@ -2783,6 +2822,13 @@ static float p_sc_spear2_victory(void) {
      return 1.0f;
  }
  
@@ -9938,7 +10170,7 @@ index 60f7c4e1..ec7e7d21 100644
  static float p_sc_spear2(void) {
      Vec spear_rotation = {0.0f, 3.1415927f, 0.0f};
      MkObj* target;
-@@ -2798,6 +2834,11 @@ static float p_sc_spear2(void) {
+@@ -2798,6 +2844,11 @@ static float p_sc_spear2(void) {
      pdata_sc_spear->owner->saved_position.x = sc_spear_obj->pos.value.x;
      pdata_sc_spear->owner->saved_position.z = sc_spear_obj->pos.value.z;
      pdata_sc_spear->owner->duck_reaction_active = 1;
@@ -9950,7 +10182,7 @@ index 60f7c4e1..ec7e7d21 100644
      collision = simple_3d_projectile_collision(
          &target->pos.value, &pdata_sc_spear->opponent_object->pos.value,
          &sc_spear_obj->pos.value, 0, 0.2f, 200.0f, 0.25f);
-@@ -2835,11 +2876,28 @@ static float p_sc_spear2(void) {
+@@ -2835,11 +2886,28 @@ static float p_sc_spear2(void) {
          if (pdata_sc_spear->owner->character_id == 0x19 ||
              pdata_sc_spear->owner->character_id == 0x1A) {
              snd_req(NCS_SND_SPEAR_HIT);
@@ -9980,7 +10212,7 @@ index 60f7c4e1..ec7e7d21 100644
          if (pdata_sc_spear->flag_bits.no_hit_reaction) {
              YXZ_angles_to_quat(
                  &spear_rotation, &sc_spear_obj->bones[0]->rotation);
-@@ -2863,7 +2921,7 @@ static float p_sc_spear2(void) {
+@@ -2863,7 +2931,7 @@ static float p_sc_spear2(void) {
          if (pdata_sc_spear->owner->character_id == 0x19 ||
              pdata_sc_spear->owner->character_id == 0x1A) {
              snd_req(NCS_SND_SPEAR_PULL);
@@ -9989,7 +10221,7 @@ index 60f7c4e1..ec7e7d21 100644
              snd_req(0x2CE);
          }
          sc_spear_obj->flags.gravity_enabled = 0;
-@@ -2949,7 +3007,7 @@ static float p_sc_spear1(void) {
+@@ -2949,7 +3017,7 @@ static float p_sc_spear1(void) {
      }
  
      art_section = get_shared_art_section_for_player(target);
@@ -9998,7 +10230,7 @@ index 60f7c4e1..ec7e7d21 100644
      pfx_set_texture(&effect->vm, texture);
      effect->vm.flag150_40 = 1;
      effect->vm.billboard_size = 0.1f;
-@@ -2962,7 +3020,7 @@ static float p_sc_spear1(void) {
+@@ -2962,7 +3030,7 @@ static float p_sc_spear1(void) {
      effect->effect_state = 5;
      effect->field_290 = 1;
      effect->depth_bias = -50.0f;
@@ -10007,7 +10239,7 @@ index 60f7c4e1..ec7e7d21 100644
  
      if (pdata_sc_spear->flag_bits.getup) {
          aproc->vtbl->jump_sleep(p_sc_spear2_getup, 1.0f);
-@@ -2989,16 +3047,19 @@ MkProc* fire_sc_spear(
+@@ -2989,16 +3057,19 @@ MkProc* fire_sc_spear(
          if (weapon->field_60 == 0) {
              weapon->field_60 = 1;
              if (player->character_id == 0) {
@@ -10031,7 +10263,7 @@ index 60f7c4e1..ec7e7d21 100644
              }
              plyr_aux_weapon_grab(player, weapon);
          }
-@@ -3058,16 +3119,19 @@ MkProc* fire_spear_at_camera(PlyrPdata* player, unsigned int ticks) {
+@@ -3058,16 +3129,19 @@ MkProc* fire_spear_at_camera(PlyrPdata* player, unsigned int ticks) {
              if (weapon->field_60 == 0) {
                  weapon->field_60 = 1;
                  if (player->character_id == 0) {
@@ -12368,7 +12600,7 @@ index 8375705a..4c91212b 100644
      stop_me();
      set_my_state(0x4204);
 diff --git a/src/game/settings.c b/src/game/settings.c
-index c388376f..fa0bfc13 100644
+index c388376f..84a7837e 100644
 --- a/src/game/settings.c
 +++ b/src/game/settings.c
 @@ -1,3 +1,4 @@
@@ -12400,7 +12632,7 @@ index c388376f..fa0bfc13 100644
 +    static const signed char topics[] = {
 +        TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_KOMBAT,
 +        TOPIC_KOMBAT, TOPIC_KOMBAT, TOPIC_GENERAL, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_BOARDS,
-+        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_KONQUEST, TOPIC_GENERAL,
++        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_GENERAL,
 +    };
 +    extern int between_there(void);
 +
@@ -12442,7 +12674,7 @@ index c388376f..fa0bfc13 100644
 +        break;
 +    case TOPIC_KONQUEST:
 +        game_settings.extras &= ~(EXTRA_NO_WAYPOINTS | EXTRA_NO_TREASURE | EXTRA_NO_GATE | EXTRA_SMALL_HERO | EXTRA_PLAIN_PEOPLE | EXTRA_DARK_LAMPS | EXTRA_SOFT_PICTURE);
-+        game_settings.more &= ~(MORE_NO_REALM_LIGHT | MORE_NO_CHALLENGES | MORE_BARE_HOMES | MORE_NO_TRADER | MORE_SMALL_FIGHTERS | MORE_NO_STEPS | MORE_NO_BIRDS | MORE_DULL_LAVA | MORE_NO_SMOKE | MORE_DRY_GROUND | MORE_DARK_CHESTS | MORE_DARK_WAYPOINTS | MORE_SHORT_GRASS | MORE_HARD_SHADOWS | MORE_DARK_WINDOWS | MORE_EMPTY_AIR);
++        game_settings.more &= ~(MORE_NO_WORLD_HAPTICS | MORE_NO_REALM_LIGHT | MORE_NO_CHALLENGES | MORE_BARE_HOMES | MORE_NO_TRADER | MORE_SMALL_FIGHTERS | MORE_NO_STEPS | MORE_NO_BIRDS | MORE_DULL_LAVA | MORE_NO_SMOKE | MORE_DRY_GROUND | MORE_DARK_CHESTS | MORE_DARK_WAYPOINTS | MORE_SHORT_GRASS | MORE_HARD_SHADOWS | MORE_DARK_WINDOWS | MORE_EMPTY_AIR);
 +        break;
 +    case TOPIC_GENERAL:
 +        game_settings.extras &= ~(EXTRA_SKIP_LOADING | EXTRA_NO_SHELF);
@@ -12498,7 +12730,7 @@ index c388376f..fa0bfc13 100644
  void set_game_option(int option_id, int value) {
      int index;
  
-@@ -118,6 +194,103 @@ void set_game_option(int option_id, int value) {
+@@ -118,6 +194,106 @@ void set_game_option(int option_id, int value) {
              game_settings.blood_level = value;
          }
          break;
@@ -12597,12 +12829,15 @@ index c388376f..fa0bfc13 100644
 +        set_more(MORE_NO_REALM_LIGHT, !value);
 +        break;
 +    case 38:
++        set_more(MORE_NO_WORLD_HAPTICS, !value);
++        break;
++    case 39:
 +        set_extra(EXTRA_NO_SHELF, !value);
 +        break;
      }
  }
  
-@@ -142,6 +315,68 @@ int get_game_option(int option_id) {
+@@ -142,6 +318,70 @@ int get_game_option(int option_id) {
          return game_settings.death_traps;
      case 7:
          return game_settings.blood_level;
@@ -12667,6 +12902,8 @@ index c388376f..fa0bfc13 100644
 +    case 37:
 +        return (game_settings.more & MORE_NO_REALM_LIGHT) == 0;
 +    case 38:
++        return (game_settings.more & MORE_NO_WORLD_HAPTICS) == 0;
++    case 39:
 +        return (game_settings.extras & EXTRA_NO_SHELF) == 0;
      default:
          return 0;
@@ -14013,7 +14250,7 @@ index 968307d6..a2bdb13b 100644
                       !is_special_move_available(plyr_pdata, 0x4244)))
                      goto next_sequence;
 diff --git a/src/runtime/cam.c b/src/runtime/cam.c
-index 4c9cb066..0319d8b0 100644
+index 4c9cb066..2f74cf73 100644
 --- a/src/runtime/cam.c
 +++ b/src/runtime/cam.c
 @@ -526,6 +526,14 @@ static RwCamera* CameraCreate(int width, int height, int zbuffer) {
@@ -14047,7 +14284,24 @@ index 4c9cb066..0319d8b0 100644
      if (camera != 0) {
          RwEngineGetVideoModeInfo(&video_mode, RwEngineGetCurrentVideoMode());
          if ((video_mode.flags & 1) != 0) {
-@@ -2585,6 +2602,9 @@ MkObj* camera_get_victim(void) {
+@@ -1150,9 +1167,16 @@ static float p_shake_camera(void) {
+     return -1.0f;
+ }
+ 
++#ifdef MKD_NATIVE
++#include "felt.h"
++#endif
+ void shake_camera(int count, float strength) {
+     CameraShakePdata* shake;
+ 
++#ifdef MKD_NATIVE
++    felt_camera(count);
++#endif
++
+     if (_create_mkproc_generic_tinystack(0x1007, 0x1E, p_shake_camera,
+                                          sizeof(CameraShakePdata), &shake) != 0) {
+         shake->count = count;
+@@ -2585,6 +2609,9 @@ MkObj* camera_get_victim(void) {
      return camera_info.pdata->victim;
  }
  
@@ -14057,7 +14311,7 @@ index 4c9cb066..0319d8b0 100644
  float p_scripted_camera(void) {
      Vec target_position = {0.0f, 0.0f, 0.0f};
      Vec look_target = {0.0f, 0.0f, 0.0f};
-@@ -2696,6 +2716,11 @@ float p_scripted_camera(void) {
+@@ -2696,6 +2723,11 @@ float p_scripted_camera(void) {
                              &scripted_camera_data.lookat_offset,
                              focus->field_24, &focus->pos.value);
              break;
@@ -14069,7 +14323,7 @@ index 4c9cb066..0319d8b0 100644
          case 3:
              target_angles.y = scripted_camera_data.focus_angle +
                                scripted_camera_data.lookat_offset.y;
-@@ -2744,7 +2769,11 @@ float p_scripted_camera(void) {
+@@ -2744,7 +2776,11 @@ float p_scripted_camera(void) {
              }
          }
  
@@ -14081,7 +14335,7 @@ index 4c9cb066..0319d8b0 100644
              if (scripted_camera_data.look_mode == 3 ||
                  scripted_camera_data.look_mode == 1 ||
                  scripted_camera_data.look_mode == 2) {
-@@ -2788,9 +2817,47 @@ float p_scripted_camera(void) {
+@@ -2788,9 +2824,47 @@ float p_scripted_camera(void) {
      }
  }
  
@@ -14129,7 +14383,7 @@ index 4c9cb066..0319d8b0 100644
      cmdscript_setup_execution(((struct CameraScriptPdata*)apdata)->script_slot,
                                ((struct CameraScriptPdata*)apdata)->function_index);
      cmdscript_execute(((struct CameraScriptPdata*)apdata)->script_slot);
-@@ -4087,6 +4154,14 @@ int keep_camera_out_of_danger_zones(Vec* position) {
+@@ -4087,6 +4161,14 @@ int keep_camera_out_of_danger_zones(Vec* position) {
  }
  
  
@@ -14144,7 +14398,7 @@ index 4c9cb066..0319d8b0 100644
  void toggle_danger_zone(int index) {
      if (index < 0 || index > number_of_danger_zones) {
          return;
-@@ -4330,7 +4405,7 @@ static float p_animate_camera_move(void) {
+@@ -4330,7 +4412,7 @@ static float p_animate_camera_move(void) {
                          }
                          break;
                      case 1:
@@ -14153,7 +14407,7 @@ index 4c9cb066..0319d8b0 100644
                                          event->volume);
                          break;
                      case 2:
-@@ -5206,3 +5281,11 @@ static void mkproc_sleep(void) {
+@@ -5206,3 +5288,11 @@ static void mkproc_sleep(void) {
  static void mkproc_jump_sleep(MkProcEntryFn entry) {
      aproc->vtbl->jump_sleep(entry, 0.0f);
  }

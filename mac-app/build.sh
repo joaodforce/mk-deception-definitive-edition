@@ -5,7 +5,7 @@ set -e; cd ${0:A:h}
 : ${MKD_TEAM:?the ten letters and digits of your Apple developer team}
 export MKD_TEAM MKD_APP_ID=${MKD_APP_ID:-local.$MKD_TEAM.mkdeception}
 obj=${PWD:h}/obj; [[ ! -e ../data/gamecube ]] || obj+=-gamecube
-export MKD_OBJECTS=$obj-icloud/objects.txt MKD_LIBS="$(pkg-config --libs sdl3) -Wl,-exported_symbol,_main -framework Foundation"
+export MKD_OBJECTS=$obj-icloud/objects.txt MKD_LIBS="$(pkg-config --libs sdl3) -Wl,-exported_symbol,_main -framework Foundation -framework GameController -framework CoreHaptics"
 MKD_ICLOUD=1 ../build.sh
 if command -v go > /dev/null; then ../tailnet/build.sh mac; else echo "without Go, the app has no built-in Tailscale"; fi
 [[ -e ../icons/mkd.icns ]] || python3 ../tools/icon.py

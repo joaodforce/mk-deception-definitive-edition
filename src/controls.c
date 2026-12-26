@@ -15,16 +15,19 @@ static const char* const does[KEY_DOES] = {"ATTACK 1", "ATTACK 2", "ATTACK 3", "
 static const char* const tabs[SETS] = {"PLAYER 1", "PLAYER 2", "KEYBOARD"};
 enum { LEFT = 60, RIGHT = 580, GAP = 20, TOP = 138, TAB_TOP = 66, FOOT = 436 };
 enum { SHUT, SHOWN, LISTENS };
-static int state, set, at, over_game, before, closing, own, behind;      /* at: a line, first the buttons, then the vibration, the light if there is one, and the reset */
+static int state, set, at, over_game, before, closing, own, behind;      /* at: a line, first the buttons, then the vibration, the haptics and the light if there are any, and the reset */
 
 static int buttons(void) { return set == SET_KEYS ? KEY_DOES : PAD_DOES; }
 static int vibrates(void) { return set != SET_KEYS; }
 static int shines(void) { return vibrates() && input_has_light(set); }
-static int lines(void) { return buttons() + vibrates() + shines() + 1; }
+static int feels(void) { return vibrates() && input_has_haptics(set); }
+static int lines(void) { return buttons() + vibrates() + feels() + shines() + 1; }
 static int is_reset(int i) { return i == lines() - 1; }
-static int is_light(int i) { return shines() && i == buttons() + 1; }
+static int is_haptics(int i) { return feels() && i == buttons() + 1; }
+static int is_light(int i) { return shines() && i == buttons() + 1 + feels(); }
 static int half(void) { return buttons() / 2; }
-static int rows(void) { return half() + 1 + shines(); }     /* with a light, the reset has a row of its own */
+static int below(void) { return vibrates() + feels() + shines(); }       /* before the reset, two in a row; of an odd number, the reset takes the place beside the last */
+static int rows(void) { return half() + 1 + below() / 2; }
 static float tall(void) { return set == SET_KEYS ? 29 : 44; }
 
 int controls_shown(void) { return state != SHUT; }
@@ -46,8 +49,9 @@ static void place(int i, float* l, float* t, float* r, float* b) {
     }
     *t = TOP + half() * high + 12; *b = *t + 27;
     if (!vibrates()) { *l = LEFT; *r = RIGHT; return; }
-    if (shines() && is_reset(i)) { *t += 30; *b += 30; *l = LEFT; *r = RIGHT; return; }
-    *l = i > buttons() ? middle + GAP / 2 : LEFT; *r = i > buttons() ? RIGHT : middle - GAP / 2;
+    i -= buttons(); *t += i / 2 * 30; *b += i / 2 * 30;
+    if (i == below() && i % 2 == 0) { *l = LEFT; *r = RIGHT; return; }
+    *l = i % 2 ? middle + GAP / 2 : LEFT; *r = i % 2 ? RIGHT : middle - GAP / 2;
 }
 static void tab_place(int i, float* l, float* r) { float each = (RIGHT - LEFT - 80) / 3.0f; *l = LEFT + 40 + i * each; *r = *l + each - 6; }
 
@@ -55,6 +59,7 @@ static void turn(int way) { set = (set + SETS + way) % SETS; at = 0; }
 static void choose(void) {
     if (at < buttons()) { state = LISTENS; input_listen(set); }
     else if (is_reset(at)) input_reset(set);
+    else if (is_haptics(at)) input_set_haptics(set, !input_haptics(set));
     else if (is_light(at)) input_set_light(set, !input_light(set));
     else { input_set_vibration(set, !input_vibration(set)); if (input_vibration(set)) input_rumble(set, 10, 30); }
 }
@@ -80,7 +85,7 @@ unsigned int controls_step(unsigned int held) {
         return 0;
     }
     if (at >= lines()) at = lines() - 1;       /* the gamepad with the light is gone */
-    int hit = -1, column = at < buttons() ? at / half() : at > buttons() && !(shines() && is_reset(at)), row = at < buttons() ? at % half() : shines() && is_reset(at) ? half() + 1 : half();
+    int hit = -1, column = at < buttons() ? at / half() : (at - buttons()) % 2, row = at < buttons() ? at % half() : half() + (at - buttons()) / 2;
     for (int i = 0; i < lines(); i++) { place(i, &l, &t, &r, &b); if (x >= l && x <= r && y >= t && y <= b) hit = i; }
     if ((moved || click) && hit >= 0) at = hit;
     if (click && hit >= 0) { choose(); return 0; }
@@ -89,7 +94,7 @@ unsigned int controls_step(unsigned int held) {
 
     if (pressed & (PAD_UP | PAD_DOWN)) row = (row + (pressed & PAD_UP ? rows() - 1 : 1)) % rows();
     if (pressed & (PAD_LEFT | PAD_RIGHT)) column = !column;
-    if (pressed & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) at = row < half() ? column * half() + row : row > half() ? lines() - 1 : buttons() + (column && vibrates());
+    if (pressed & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) { at = row < half() ? column * half() + row : buttons() + (row - half()) * 2 + column; if (at >= lines()) at = lines() - 1; }
     if (pressed & PAD_STYLE) turn(-1);
     else if (pressed & PAD_THROW) turn(1);
     else if (back || pressed & pointer_usual_back()) {
@@ -174,6 +179,7 @@ void controls_draw(void) {
         box(l, t, r, b, lit, lit ? 190 : 130);
         if (i >= buttons()) {
             if (is_reset(i)) words("RESET TO DEFAULTS", (l + r) / 2, y, 0.85f, 1, lit ? 255 : input_usual(set) ? 90 : 170);
+            else if (is_haptics(i)) { words("HAPTICS", l + 12, y, 0.85f, 0, lit ? 255 : 170); words(input_haptics(set) ? "DUALSENSE" : "ORIGINAL", r - 12, y, 0.85f, 2, lit ? 255 : 170); }
             else if (is_light(i)) { words("LIGHT", l + 12, y, 0.85f, 0, lit ? 255 : 170); words(input_light(set) ? "ON" : "OFF", r - 12, y, 0.85f, 2, lit ? 255 : 170); }
             else { words("VIBRATION", l + 12, y, 0.85f, 0, lit ? 255 : 170); words(input_vibration(set) ? "ON" : "OFF", r - 12, y, 0.85f, 2, lit ? 255 : 170); }
             continue;

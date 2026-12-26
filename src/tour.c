@@ -450,6 +450,12 @@ void tour_visit(void) {
             fought = 1; konquest_map_setup_fight(m, 5, 0, who, flags, 9, 9, arena, name[0] ? name : 0); konquest_transition_to_fight(1);
         }
     }
+    {   /* MKD_HERO_DOES=800:h,1000:p: in these ticks Shujinko is hit (h), teleports (t), goes through a portal (p) or arrives by one (a) */
+        extern void konquest_hero_does(char);
+        static OUTLIVES int did;
+        for (const char* d = getenv("MKD_HERO_DOES"); d && mode_of_play == 7 && konquest_pdata && konquest_hero(); d = strchr(d, ','), d = d ? d + 1 : 0)
+            if (atoi(d) <= exec_tick_ctr && atoi(d) > did && strchr(d, ':')) { did = exec_tick_ctr; konquest_hero_does(strchr(d, ':')[1]); break; }
+    }
     if (getenv("MKD_PARADE")) { parade(); return; }
     if (!getenv("MKD_VISIT")) return;
     static int at, t, settled; float near = getenv("MKD_NEAR") ? atof(getenv("MKD_NEAR")) : 2.8f; int all = atoi(getenv("MKD_VISIT"));
