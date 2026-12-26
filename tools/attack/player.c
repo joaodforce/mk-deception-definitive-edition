@@ -20,6 +20,8 @@ void flow_keys(unsigned char k[ONLINE_KEYS]) { memset(k, 3, ONLINE_KEYS); } int 
 void flow_online(int m, const OnlineRules* r, unsigned int s, const unsigned char k[2][ONLINE_KEYS]) { for (int i = 0; i < 2 * ONLINE_KEYS; i++) if (k[i / ONLINE_KEYS][i % ONLINE_KEYS] > 16) exit(1); if (m < 0 || m >= ONLINE_MODES || r->rounds > 3) exit(1); together = 1; } void flow_online_over(void) { together = 0; }
 int flow_online_left(void) { return 0; } static int guess_now = 1; int flow_moving(void) { return 0; } int flow_can_guess(void) { return guess_now; }
 
+/* races have a test of their own, room.c */
+int motornet_on(void) { return 0; } int motornet_hosts(void) { return 0; } int motornet_answer(const uint8_t* t, uint8_t* a, int w) { return 0; } int motornet_answered(const uint8_t* a) { return 0; } void motornet_leave(void) {}
 static uint32_t r32(void) { static const uint32_t odd[] = {0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFFFF00, 255, 256, 257}; int k = SDL_rand(4); return k == 0 ? odd[SDL_rand(9)] : k == 1 ? SDL_rand_bits() : (uint32_t)(now + SDL_rand(41) - 20); }
 static int their_planned;
 int net_receive(uint8_t p[NET_PLAIN]) { if (!have) return 0; have--; memcpy(p, next, NET_PLAIN);

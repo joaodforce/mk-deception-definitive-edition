@@ -451,7 +451,7 @@ float p_motor_mode(void) {
     if (views == 0) { g.plyr[views] = &players[0]; g.pad[views] = &g_game_info.pads[0]; who[views++] = 8; }
     if (getenv("MKD_KART") && !up) who[0] = atoi(getenv("MKD_KART")) % 10;
     people = up ? up->people : views; if (up) alone = 0;
-    r->count = alone ? 1 : MOTOR_KARTS; r->views = views; r->wide = screen_width > 740; r->laps = g.track.laps && getenv("MKD_LAPS") ? atoi(getenv("MKD_LAPS")) : g.track.laps; r->reach = 1.2f; r->level = 2; r->seed = up ? up->seed : the_dice(); r->together = up != 0; if (up) r->laps = g.track.laps, r->level = up->level;
+    r->count = alone ? 1 : MOTOR_KARTS; r->views = views; r->wide = screen_width > 740; r->laps = g.track.laps && getenv("MKD_LAPS") ? atoi(getenv("MKD_LAPS")) : g.track.laps; r->reach = 1.2f; r->level = 2; r->seed = up ? up->seed : the_dice(); r->together = up != 0; if (up) r->level = up->level;
     for (int i = 0; i < 10; i++) if (kinds[i].top > r->mean_top) r->mean_top = kinds[i].top;
     for (int i = 0; i < r->views; i++) taken |= 1 << who[i];
     if (up) for (int i = 0; i < r->count; i++) who[i] = up->driver[i];

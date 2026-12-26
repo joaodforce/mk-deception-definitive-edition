@@ -6,4 +6,6 @@ clang $F -c ../../third_party/monocypher/monocypher.c -o $O/mono.o && clang $F -
 clang $F -c -DSIDE=host_ -DIS_HOST=9 side.c -o $O/host9.o || exit 1
 for i in {0..8}; do clang $F -c -DSIDE=g${i}_ -DIS_HOST=$i side.c -o $O/g$i.o & done; wait
 clang $F many.c $O/{host9,g{0..8},mono}.o -o $O/many $L || exit 1
-MKD_FAST=20 $O/attack ${1:-20} ${2:-1} & MKD_FAST=20 $O/many ${1:-20} ${2:-1} & $O/player ${1:-20} ${2:-1} & wait
+for i in {0..7}; do clang $F -w -c -DME=$i room_side.c -o $O/room$i.o & done; wait
+clang $F -w room.c $O/room{0..7}.o -o $O/room $L || exit 1
+MKD_FAST=20 $O/attack ${1:-20} ${2:-1} & MKD_FAST=20 $O/many ${1:-20} ${2:-1} & $O/player ${1:-20} ${2:-1} & $O/room ${1:-20} ${2:-1} & wait

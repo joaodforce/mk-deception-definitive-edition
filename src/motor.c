@@ -70,7 +70,7 @@ static int beside_face(int at, int by, int count) { int n = (at >= 2 ? at : coun
 /* What is under a point. A kart that has just been somewhere is looked for there first. */
 Ground motor_ground(const MotorTrack* t, Kart* k, int part, int next, int list, int at, V3 p) {
     int special = k && k->on_special; MotorFaces f = { 0, 0 };
-    if (special) { if (!k->given_up) f = t->specials[list]; } else if (part == next) f = t->roads[part][list];
+    if (special) { if (!k->given_up) f = t->specials[list]; } else if (part == next && list < MOTOR_ROADS) f = t->roads[part][list];       /* it may still say the special one of a moment ago */
     if (f.at) {
         int surface = special ? list + 0x1F4 : list + 1;
         if (at < f.count && over_face(&f.at[at], p, 0.075f)) return (Ground){ &f.at[at], surface, list, at };

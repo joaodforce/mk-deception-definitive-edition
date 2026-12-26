@@ -95,7 +95,7 @@ int motornet_busy(void) { return m.on && m.place == MEET_RACE && !takes_part(); 
 /* ---- coming and going ---- */
 static void close_race(void) { t.on = 0; }
 static void end(const char* why) {
-    if (getenv("MKD_AGREE")) printf("motor online: %s\n", why ? why : "left");
+    if (getenv("MKD_MEET")) printf("meet: %s\n", why ? why : "left"), fflush(stdout);
     m.on = 0; close_race(); net_close(); door_close(); online_say(why);
 }
 int motornet_host(const char* name) {
@@ -381,6 +381,7 @@ void motornet_step(void) {
     if (!m.hosting && t.on && !still_on() && !m.done) close_race();      /* the host has ended it */
     if (t.on) race_step();
     if (!m.on) return;
+    static int was; if (getenv("MKD_MEET") && was != motornet_place() + 10 * m.round) { was = motornet_place() + 10 * m.round; printf("meet: round %d, place %d, people %d, race here %d, seen to its end %d\n", m.round, motornet_place(), motornet_people(), t.on, m.done); fflush(stdout); }
     if (t.on) tell_race();
     if (m.told == 0 || net_ms() - m.told > (t.on && t.going ? 300 : 100)) { m.told = net_ms(); tell_room(); }
 }
