@@ -210,6 +210,7 @@ int gamepad_here(void) {
     return !ON_TV || input_pads();
 }
 /* The Apple TV's home screen has shortcuts to the game (src/shortcut.c), and an option for them. For tests, MKD_TOP_SHELF=1 has the option elsewhere. */
+int by_touch(void) { return ON_PHONE || getenv("MKD_BY_TOUCH"); }     /* the options for it are there */
 int has_top_shelf(void) { return ON_TV || getenv("MKD_TOP_SHELF"); }
 /* A test does not change the player's home screen, unless it asks to. */
 void set_top_shelf(int shown) {
@@ -282,6 +283,7 @@ static void touched(void) {
 #ifdef MKD_PHONE
     float left[2], right[2];
     if (getenv("MKD_FINGERS")) touch_pretend(getenv("MKD_FINGERS"), ticks_done);
+    if (getenv("MKD_TILT")) tilt_pretend(getenv("MKD_TILT"), ticks_done);
     touch_step(input_pads());
     if (touch_menu(&mouse, mouse_at)) mouse_seen = 0;
     touch_sticks(left, right);
@@ -717,7 +719,8 @@ int main(int argc, char** argv) {
             if (motornet_on()) { if (i % 600 == 599) motornet_report(); goto alone; }
             if (!online_on()) { online_wait(); if (asked_at_start && !motornet_on()) { i--; continue; } if (online_on()) { i--; continue; } goto alone; }
             if (made_pad[0]) made_step(made_pad, made_keys, i);
-            if (!online_step(scripted(input[0], i) | (made_pad[0] ? input_buttons(0) | input_buttons(1) : 0))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
+            static int clicked = -1; unsigned int clicks = made_mouse && clicked != i ? scripted_mouse(made_mouse, i) : 0; clicked = i;       /* once, however long this tick waits */
+            if (!online_step(clicks | scripted(input[0], i) | (made_pad[0] ? input_buttons(0) | input_buttons(1) : 0))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
             if (i % 600 == 599) online_report();
             input_feel();
             goto stepped;

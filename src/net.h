@@ -1,5 +1,6 @@
 #ifndef MKD_NET_H
 #define MKD_NET_H
+#include <stddef.h>
 #include <stdint.h>
 /* The line between two players: straight from one computer to the other, encrypted, and closed to anyone without the invite. */
 enum { NET_PORT = 26004, NET_PLAIN = 96, NET_WIDE = 288, NET_PEERS = 7, NET_HELLO = 64, NET_CODE = 92, NET_WAYS = 3, NET_FOUND = 8, NET_NAME = 16 };
@@ -35,6 +36,7 @@ void net_send_to(int who, const uint8_t* plain, int size);      /* NET_PLAIN or 
 int net_peer(int who);                              /* is there, and has said something */
 uint64_t net_peer_heard(int who);
 void net_drop(int who);
+void net_random(void* to, size_t n);              /* from the system: nobody can guess it */
 uint64_t net_ns(void), net_ms(void);                /* the time, for everything about the line */
 int net_own_address(char out[16]);                  /* on the local network */
 int net_tailscale_address(char out[16]);            /* if the player has it running */

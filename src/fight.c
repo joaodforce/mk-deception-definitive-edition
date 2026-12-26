@@ -99,7 +99,14 @@ static void drive_with(GcPadSlot* pad, int which) {
     else to = ((now & PAD_RIGHT) != 0) - ((now & PAD_LEFT) != 0);
     pad->stick_pack = 0x7F7F7F7F; pad->stick_axis_3 = 0x7F + (int)(fmaxf(-1, fminf(1, to)) * 127);
 }
-int fight_paused(void) { return find_mkproc_pid(0x208B) != 0; }
+/* Online, in fights and in Puzzle, the pause menu stops nobody: the game goes on behind it, and its player just stands there. Both computers run the menu, so that
+   they can go back over it, but only his shows it and plays its sounds. apart: his controller's number and one. */
+static int apart;
+int menu_goes_apart(int port) { apart = online_on() && (mode_of_play == 1 || mode_of_play == 6) ? port + 1 : 0; return apart != 0; }
+int menu_apart(void) { if (apart && find_mkproc_pid(0x208B) == 0) apart = 0; return apart - 1; }
+int menu_elsewhere(void) { return menu_apart() >= 0 && menu_apart() != online_me(); }
+int fight_paused(void) { return find_mkproc_pid(0x208B) != 0 && !menu_elsewhere(); }
+int fight_still(void) { return find_mkproc_pid(0x208B) != 0 && menu_apart() < 0; }
 /* Whether somebody in Konquest speaks or a scene is played: 0 no, 1 yes, 2 and it can be skipped */
 enum { FREE_MODE_TALK = 1, FREE_MODE_STORY = 3, SCENE = 0x16, SPEECH = 0xA012, SKIP_SCENE = 0x901A };
 static int talk(int state) {
@@ -285,7 +292,7 @@ void fight_step(void) {
     if (hdr_setup(held[0] | held[1]) == 0) held[0] = held[1] = 0;      /* its pages took them */
     pause_options(held);
     quests_step(held);
-    { extern void trader_step(unsigned int*); trader_step(held); extern void challenge_step(unsigned int*); challenge_step(held); }
+    { extern void trader_step(unsigned int*); trader_step(held); extern void challenge_step(unsigned int*); challenge_step(held); extern void stage_pick_step(unsigned int*); stage_pick_step(held); }
     if (!g_game_info.flag_bits.controller_disable_guard) game_tick_ctr++;       /* not while paused */
     if (reseed_rnd_tbl) reload_rnd_tbl();       /* the console did this once a picture */
     for (int i = 0; i < 2; i++) {

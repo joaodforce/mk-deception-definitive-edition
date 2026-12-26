@@ -8,6 +8,9 @@ typedef struct TouchSign { float x, y, w, h; float part[4]; float strength; } To
 void touch_event(const SDL_Event* e, SDL_Window* w);
 void touch_step(int gamepad);                       /* once a tick, before the next three. With a gamepad there are no buttons, but the menus can still be tapped */
 unsigned int touch_buttons(void);                   /* player 1's, PAD_ bits */
+void tilt_pretend(const char* list, int tick);
+int tilt_there(void), tilt_down(float down[3]);      /* tilt_apple.m: where down is, as a length of 1; 0 when that is not known yet */
+void tilt_wanted(int on);
 int touch_sticks(float left[2], float right[2]);    /* 0: they are not used */
 int touch_menu(Pointer* mouse, float at[2]);        /* what the fingers do in the menus, like a mouse; at is in the window, 0 to 1. 0: nothing */
 void touch_pretend(const char* list, int tick);      /* for tests */
@@ -15,7 +18,7 @@ int touch_shown(void);                              /* the buttons are there */
 int touch_signs(TouchSign* to, int most);
 /* touchart.c: all signs in one picture, dots for each point; the caller frees it */
 enum { SIGN_STICK, SIGN_KNOB, SIGN_1, SIGN_2, SIGN_3, SIGN_4, SIGN_BLOCK, SIGN_STYLE, SIGN_THROW, SIGN_PICK_UP, SIGN_PAUSE, SIGN_BACK, SIGN_RUN, SIGN_INTERACT, SIGN_PUNCH, SIGN_ITEMS, SIGN_SKIP, SIGN_TURN_LEFT, SIGN_TURN_RIGHT, SIGN_SUPER,
-       SIGN_SELECT, SIGN_OUTFIT, SIGN_VERSION, SIGN_STEER, SIGN_FIRE, SIGN_SLIDE, SIGN_BRAKE, SIGN_BUMP_LEFT, SIGN_BUMP_RIGHT, SIGN_LOOK, SIGNS };
+       SIGN_SELECT, SIGN_OUTFIT, SIGN_VERSION, SIGN_STEER, SIGN_FIRE, SIGN_SLIDE, SIGN_BRAKE, SIGN_BUMP_LEFT, SIGN_BUMP_RIGHT, SIGN_LOOK, SIGN_GAS, SIGNS };
 unsigned char* touch_picture(float dots, int* w, int* h);
 void touch_part(int sign, int pressed, float part[4]);
 #else

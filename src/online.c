@@ -18,8 +18,10 @@
 #include "online.h"
 #include "rewind.h"
 #include "scene.h"
+#include "stagepick.h"
+#include "monocypher/monocypher.h"
 
-enum { VERSION = 33 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
+enum { VERSION = 34 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
 enum { PLAY = 1, LEFT, DRIFTED };
 enum { FINE, OTHER_VERSION, OTHER_FILES, OTHER_TRACKS, FULL };
 
@@ -29,7 +31,7 @@ _Static_assert(2 + sizeof(OnlineRules) + 4 + NET_NAME + ONLINE_KEYS <= NET_HELLO
 static OnlineRules rules;
 static uint8_t keys[2][ONLINE_KEYS];     /* each player's own button configuration, which works for them online too */
 static unsigned int seed;
-static char name[NET_NAME];
+static char name[NET_NAME], names[2][16];       /* names: the two players', as shown in the match */
 static const char* said;
 
 static unsigned short mine[RING], theirs[RING], used[RING];     /* used: what the other's buttons were taken to be */
@@ -38,6 +40,8 @@ static int now, last, planned, has_mine, wrong, marking, held_back;       /* las
 static int check_at, their_now; static unsigned int check; static int check_waits;
 static unsigned int waiting_buttons;
 static int waiting_place = -1;
+static unsigned short telling[32]; static int to_tell, told;       /* words of a secret: they go before any buttons */
+static uint8_t secret[SECRET];
 static uint64_t their_clock, their_clock_at, sent_at, now_at;
 static float trip, lead;                /* ms there and back; ticks we are ahead */
 static struct { int backs, ticks, furthest, waits, eased, checks; } count;
@@ -73,7 +77,7 @@ static uint32_t files(int motor) {      /* 0: the fights', 1: Motor Kombat's, wh
 
 static void begin(void) {
     memset(mine, 0, sizeof mine); memset(theirs, 0, sizeof theirs); memset(&count, 0, sizeof count);
-    now = 0; planned = DELAY; last = DELAY - 1; has_mine = -1; wrong = -1; marking = held_back = 0; check_at = -1; check_waits = 0; waiting_buttons = 0; waiting_place = -1;
+    now = 0; planned = DELAY; last = DELAY - 1; has_mine = -1; wrong = -1; marking = held_back = 0; check_at = -1; check_waits = 0; waiting_buttons = 0; waiting_place = -1; to_tell = told = 0;
     trip = lead = 0; their_now = 0; their_clock = 0;
     me = hosting ? 0 : 1; on = 1; searching = 0; said = 0;
     save_shut(1);
@@ -96,6 +100,16 @@ static void put_greeting(void) {
     p += NET_NAME + ONLINE_KEYS; put32(&p, files(1));
     net_greeting(g);
 }
+/* The other's comes from a stranger's program: only letters, digits and a few signs get through, and no more than a profile's name can have. */
+static void show_name(int player, const char* from) {
+    int n = 0;
+    for (int i = 0; i < NET_NAME - 1 && from[i] && n < 10; i++) if ((unsigned char)from[i] < 128 && (SDL_isalnum(from[i]) || from[i] == ' ' || from[i] == '-' || from[i] == '.')) names[player][n++] = (char)SDL_toupper(from[i]);
+    names[player][n] = 0;
+    int seen = 0; for (int i = 0; i < n; i++) seen |= names[player][i] != ' ';
+    if (!seen) SDL_snprintf(names[player], sizeof names[player], "PLAYER %d", player + 1);
+}
+const char* online_name(int player) { return names[player]; }
+
 int online_answer(const uint8_t t[NET_HELLO], uint8_t a[NET_HELLO], int who) {
     const uint8_t* p = t; uint32_t version = get32(&p), sum = get32(&p);
     if (motornet_hosts()) {
@@ -107,7 +121,7 @@ int online_answer(const uint8_t t[NET_HELLO], uint8_t a[NET_HELLO], int who) {
     a[0] = version != VERSION ? OTHER_VERSION : sum != files(0) ? OTHER_FILES : FINE; a[1] = (uint8_t)mode;
     memcpy(a + 2, &rules, sizeof rules);
     uint8_t* q = a + 2 + sizeof rules; put32(&q, seed); memcpy(q, name, NET_NAME - 1); memcpy(q + NET_NAME, keys[0], ONLINE_KEYS);
-    take_keys(keys[1], p + NET_NAME);
+    take_keys(keys[1], p + NET_NAME); show_name(0, name); show_name(1, (const char*)p);
     return 1;
 }
 void online_answered(const uint8_t a[NET_HELLO]) {
@@ -119,7 +133,7 @@ void online_answered(const uint8_t a[NET_HELLO]) {
     if (a[0] != FINE || a[1] >= ONLINE_MODES) { over("The other player's game answered nonsense"); return; }
     mode = a[1]; memcpy(&rules, a + 2, sizeof rules);
     if (!flow_rules_good(&rules)) { over("The other player's game answered nonsense"); return; }
-    const uint8_t* p = a + 2 + sizeof rules; seed = get32(&p); take_keys(keys[0], p + NET_NAME);
+    const uint8_t* p = a + 2 + sizeof rules; seed = get32(&p); take_keys(keys[0], p + NET_NAME); show_name(0, (const char*)p); show_name(1, name);
 }
 
 static void take_name(const char* n) { SDL_strlcpy(name, n ? n : "", sizeof name); }
@@ -293,6 +307,7 @@ int online_step(unsigned int buttons) {
     if (!wait && guess && lead > 0.75f && ++eased > 12) { eased = 0; count.eased++; lead -= 0.5f; wait = 1; }
     if (planned <= now) delay = SDL_max(delay, 0);
     while (planned <= now + delay && planned - has_mine < RING / 2) {
+        if (told < to_tell) { mine[planned++ % RING] = telling[told++]; continue; }
         mine[planned++ % RING] = (unsigned short)(waiting_place >= 0 ? ONLINE_PLACE | waiting_place : waiting_buttons); held_back = 1;
         waiting_place = -1;
     }
@@ -304,6 +319,32 @@ int online_step(unsigned int buttons) {
     if (marking) rewind_mark();
     one_tick();
     return 1;
+}
+
+/* ---- a draw that neither can steer: see stagepick.c ---- */
+static void print_of(int player, const uint8_t s[SECRET], uint8_t out[SECRET_PRINT]) {
+    uint8_t all[1 + SECRET]; all[0] = (uint8_t)player; memcpy(all + 1, s, SECRET);     /* with whose it is, so that nobody can hand back the other's */
+    crypto_blake2b(out, SECRET_PRINT, all, sizeof all);
+}
+static void tell_bytes(const uint8_t* b, int n) {
+    if (told == to_tell) told = to_tell = 0;
+    for (int bit = 0; bit < n * 8 && to_tell < (int)SDL_arraysize(telling); bit += 11) {
+        int w = 0; for (int i = 0; i < 11 && bit + i < n * 8; i++) w |= (b[(bit + i) / 8] >> ((bit + i) % 8) & 1) << i;
+        telling[to_tell++] = (unsigned short)(ONLINE_PLACE | SECRET_WORD | w);
+    }
+}
+void online_secret(void) {
+    uint8_t p[SECRET_PRINT];
+    if (!on || replaying) return;
+    net_random(secret, SECRET);
+    print_of(me, secret, p); tell_bytes(p, SECRET_PRINT);
+}
+void online_secret_open(void) { if (on && !replaying) tell_bytes(secret, SECRET); }
+int online_secret_fits(int player, const uint8_t print[SECRET_PRINT], const uint8_t s[SECRET]) { uint8_t p[SECRET_PRINT]; print_of(player, s, p); return memcmp(p, print, SECRET_PRINT) == 0; }
+unsigned int online_secret_sum(const uint8_t one[SECRET], const uint8_t two[SECRET]) {
+    uint8_t both[2 * SECRET], h[4]; memcpy(both, one, SECRET); memcpy(both + SECRET, two, SECRET);
+    crypto_blake2b(h, 4, both, sizeof both);
+    const uint8_t* q = h; return get32(&q);
 }
 
 void online_point(int place) { waiting_place = place & 0xFFF; }

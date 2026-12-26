@@ -16,7 +16,7 @@ elif [[ $TARGET = appletv ]]; then       # only the objects: Xcode links them, b
 elif [[ $TARGET = ios ]]; then       # the same for an iPhone or iPad
   if [[ -n ${MKD_SIMULATOR:-} ]]; then CC="xcrun -sdk iphonesimulator clang -target arm64-apple-ios15.0-simulator"; OBJ+=-ios-simulator
   else CC="xcrun -sdk iphoneos clang -target arm64-apple-ios15.0"; OBJ+=-ios; fi; WINFLAGS=()
-  SDLFLAGS="-F$IOSSDL -DMKD_PHONE=1"; LIBS="-F$IOSSDL -framework SDL3 -framework CoreFoundation -framework Foundation -framework Metal -framework CoreGraphics -framework CoreText"      # as for the Apple TV
+  SDLFLAGS="-F$IOSSDL -DMKD_PHONE=1"; LIBS="-F$IOSSDL -framework SDL3 -framework CoreFoundation -framework Foundation -framework Metal -framework CoreGraphics -framework CoreText -framework CoreMotion"      # as for the Apple TV
 else SDLFLAGS=$(pkg-config --cflags sdl3); LIBS="$(pkg-config --libs sdl3) -Wl,-exported_symbol,_main -framework Foundation"; WINFLAGS=(); fi       # the game's own C++ new and delete must stay its own: seen from outside, they would replace the system's
 [[ $TARGET = windows ]] || LIBS+=" -framework GameController -framework CoreHaptics"
 [[ $TARGET = appletv ]] && LIBS+=" -lcompression"
@@ -43,6 +43,7 @@ for f in $HOST; do $=CC -c -g -O2 -fstack-protector-strong -ffp-contract=off $=S
 [[ -z ${MKD_GAMECENTER:-} ]] || $=CC -c -g -O2 -fobjc-arc -Wall -Isrc src/center_apple.m -o $OBJ/src_center_apple.o || { echo FAIL center_apple; echo center_apple >> $failed; }
 [[ $TARGET != appletv ]] || $=CC -c -g -O2 -fobjc-arc -Wall -Isrc src/topshelf.m -o $OBJ/src_topshelf.o || { echo FAIL topshelf; echo topshelf >> $failed; }
 [[ $TARGET != ios ]] || for f in touch touchart; do $=CC -c -g -O2 -Wall $=SDL -Isrc src/$f.c -o $OBJ/src_$f.o || { echo FAIL $f; echo $f >> $failed; }; done
+[[ $TARGET != ios ]] || $=CC -c -g -O2 -fobjc-arc -Wall $=SDL -Isrc src/tilt_apple.m -o $OBJ/src_tilt_apple.o || { echo FAIL tilt_apple; echo tilt_apple >> $failed; }
 [[ $TARGET != ios || -z ${MKD_SIMULATOR:-} ]] || $=CC -c -g -O2 -fobjc-arc -Wall ios/simulator.m -o $OBJ/src_simulator.o || { echo FAIL simulator; echo simulator >> $failed; }
 if [[ -s $failed ]]; then echo "not linked"; exit 1; fi
 grep -l "implicit-function\|int-conversion\|error:" $OBJ/*.log

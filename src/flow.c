@@ -28,6 +28,7 @@
 #include "motorgame.h"
 #include "motormenu.h"
 #include "online.h"
+#include "stagepick.h"
 #include "rewind.h"
 extern void online_page_wanted(int on);
 #include <math.h>
@@ -219,6 +220,7 @@ void flow_online(int mode, const OnlineRules* r, unsigned int seed, const unsign
     one_player_ladder_init();
     sgenrand(seed); reload_rnd_tbl();
     only_fights = 0; together = 1; left = 0;
+    stage_pick_fresh();
     sound_forget(); films_stop();
     begin(mode == ONLINE_PUZZLE ? p_pz_pselect : mode == ONLINE_CHESS ? p_bg_pselect : p_pselect);
 }

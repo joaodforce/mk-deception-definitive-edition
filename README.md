@@ -123,7 +123,7 @@ brew install xcodegen
 MKD_REGISTER=1 MKD_TEAM=ABCDE12345 ios/build.sh "Name of the iPhone"
 ```
 
-Without a controller there are buttons on the screen. In the menus, tap what you want, also the profile at the bottom of the main menu to change it; a stroke up or down goes through a list. To pick a fighter, tap the portrait, change the outfit with OUTFIT if you like, and tap SELECT. In Motor Kombat the kart drives by itself: steer with the left thumb. In Konquest, drag in the middle of the screen to look round, touch RUN to start or stop running, tap the compass for the map, and tap the calendar to meditate. The buttons go away while a controller is connected. It has been played on an iPhone; on an iPad only in Apple's simulator. [How the buttons work](docs/DECISIONS.md#iphone-and-ipad).
+Without a controller there are buttons on the screen. In the menus, tap what you want, also the profile at the bottom of the main menu to change it; a stroke up or down goes through a list. To pick a fighter, tap the portrait, change the outfit with OUTFIT if you like, and tap SELECT. In Motor Kombat the kart drives by itself: steer with the left thumb. Game Options, MOTOR KOMBAT has a GAS button instead, and steering by tilting the device. In Konquest, drag in the middle of the screen to look round, touch RUN to start or stop running, tap the compass for the map, and tap the calendar to meditate. The buttons go away while a controller is connected. It has been played on an iPhone; on an iPad only in Apple's simulator. [How the buttons work](docs/DECISIONS.md#iphone-and-ipad).
 
 ## Sharing saves through iCloud
 

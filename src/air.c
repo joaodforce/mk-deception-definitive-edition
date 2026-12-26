@@ -14,7 +14,7 @@
 #include <stdio.h>
 
 extern int mode_of_play, exec_tick_ctr;
-extern int native_full_air(void), native_smoke(void), fight_paused(void), get_game_state(void);
+extern int native_full_air(void), native_smoke(void), fight_still(void), get_game_state(void);
 extern float konquest_hour(void);
 extern MkObj* konquest_hero(void);
 
@@ -172,7 +172,7 @@ void air_draw(const float right[3], const float up[3], const float eye[3], const
     static OUTLIVES int before; static OUTLIVES float t;
     int gone = exec_tick_ctr - before; before = exec_tick_ctr;
     if (mode_of_play != 7 || !konquest_pdata || !konquest_hero() || get_game_state() == 0x14) return;
-    float passed = gone > 0 && gone < 60 && !fight_paused() ? gone / 60.0f : 0;
+    float passed = gone > 0 && gone < 60 && !fight_still() ? gone / 60.0f : 0;
     t += passed;
     if (t > 7200) t = 0;
     if (!leaf[16 * 128 + 66]) make_pictures();

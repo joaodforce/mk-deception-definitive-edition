@@ -14,6 +14,7 @@
 #include "mwScreenEngine/ScreenSCtl.h"
 #include "mwScreenEngine/ScreenText.h"
 extern "C" {
+#include "stagepick.h"
 #include "game/game_info.h"
 #include "scene.h"
 #include "online.h"
@@ -465,7 +466,7 @@ static unsigned int part_click(void) {
 
 int pointer_wanted(void) {
     int where = flow_place();
-    if (where == PLACE_FIGHT) return fight_paused() || screen_open() || part.left;
+    if (where == PLACE_FIGHT) return fight_paused() || (screen_open() && !menu_elsewhere()) || part.left;
     if (where == PLACE_KONQUEST) return screen_open() || part.left;
     return 1;
 }
@@ -552,7 +553,7 @@ static bool leads_back(const SEObject_t* o, unsigned int bit, int depth = 0) {
     return buttons == 1 && texts == 1 && button == bit && drawn((const ScreenObject*)o->liveObject, &b) && o->liveObject->m_alpha >= 16;
 }
 static int wants_back_now(void) {
-    if (controls_shown() || quests_up() || trader_up() || challenge_up() || motor_tracks_up()) return 0;     /* our own pages have a line for it */
+    if (stage_pick_up() || controls_shown() || quests_up() || trader_up() || challenge_up() || motor_tracks_up()) return 0;     /* our own pages have a line for it */
     if (pause_options_up()) return 1;
     if (!screen_open()) return flow_place() == PLACE_CHESS ? chess_goes_back() : part.left && part.how == 0;
     Chain c;
@@ -686,6 +687,7 @@ static unsigned int online_click(const Pointer* p) {
     unsigned int b = 0;
     bool menu = asked;
     asked = false;
+    if (stage_pick_up()) { life = 0; wheel_left = 0; int place = stage_pick_point(p); if (place >= 0) online_point(place); return 0; }
     if (!pointer_wanted()) { life = 0; wheel_left = 0; return 0; }
     if (p->back & 2) { life = 0; return pointer_back(); }
     wheel_left += p->wheel;
