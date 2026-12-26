@@ -280,7 +280,6 @@ int renderer_bright(void);          /* HDR is on, and the screen has it */
 void renderer_hdr_square(float level);      /* the setup's square of this brightness in the brightest white; 0: none */
 int renderer_glows(void);           /* whether the picture has HDR now */
 int weapon_glow(const char* picture); void weapon_glows_draw(const float eye[3]);      /* weaponglow.c */
-void ermac_eye(const SpriteVertex spark[4], const float right[3], const float up[3], const float eye[3]);
 float hdr_room(void), hdr_glow(void);       /* hdrsetup.c */
 void hdr_setup_open(void), hdr_setup_draw(void), native_menu_layer(int on);
 unsigned int hdr_setup(unsigned int held);

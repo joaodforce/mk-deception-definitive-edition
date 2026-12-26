@@ -318,7 +318,7 @@ static int give_zombie_eyes(SceneMaterial* s, const char* name) {
 }
 static void give_eyes(SceneMaterial* s, const RpGeometry* g, const char* name) {
     if (give_zombie_eyes(s, name)) return;
-    static const struct { const char *name, *beside; float part[4], gaze[4]; int kind, yellow /* 1, or 2: green */; float around[4]; } all[] = {
+    static const struct { const char *name, *beside; float part[4], gaze[4]; int kind, yellow; float around[4]; } all[] = {
         {"sc_head", 0, {0.85f, 0.83f, 1, 1}, {1, 0.96f, 0.85f, 0.6f}},                       /* Scorpion */
         {"head", "stuff", {0.445f, 0.525f, 0.665f, 0.75f}, {1, 0.96f, 0.85f, 0.6f}},
         {"sz_head", 0, {0, 0, 0.14f, 0.125f}, {0.8f, 0.93f, 1, 0.6f}},                       /* Sub-Zero */
@@ -338,16 +338,10 @@ static void give_eyes(SceneMaterial* s, const RpGeometry* g, const char* name) {
         {"rd_face", "rd_gold", {0.795f, 0.03f, 0.925f, 0.18f}, {0.72f, 0.88f, 1, 0.6f}},     /* and as he was in Deadly Alliance */
         {"alt_skin_gold", 0, {0.32f, 0.275f, 0.455f, 0.41f}, {0.72f, 0.88f, 1, 0.6f}},
         {"nb_skin", 0, {0, 0, 0.135f, 0.31f}, {0.9f, 0.86f, 1, 0.6f}, WHOLE},                /* Noob as a shadow */
-        {"nb1_skin", 0, {0, 0, 0.135f, 0.31f}, {0.9f, 0.86f, 1, 0.6f}, WHOLE},               /* and as a man */
-        {"er_torso", 0, {0.75f, 0.348f, 0.868f, 0.494f}, {0.12f, 1, 0.42f, 1.8f}, SPOT, 2},  /* Ermac, much stronger than the others; ermac_eye adds light around them */
-        {"er_head", 0, {0.828f, 0, 0.984f, 0.125f}, {0.12f, 1, 0.42f, 1.8f}, SPOT, 2}};
+        {"nb1_skin", 0, {0, 0, 0.135f, 0.31f}, {0.9f, 0.86f, 1, 0.6f}, WHOLE}};              /* and as a man */
     for (size_t i = 0; i < sizeof all / sizeof *all; i++) if (!strcmp(name, all[i].name) && (all[i].beside == 0 || picture_named(g, all[i].beside))) {
         const unsigned char* middle = s->pixels + 4 * ((int)(0.9f * s->height) * s->width + (int)(0.9f * s->width));
-        if (all[i].yellow == 1 && middle[2] > middle[0] - 25) continue;
-        if (all[i].yellow == 2) {        /* his two outfits have it in different pictures of the same names */
-            const unsigned char* c = s->pixels + 4 * ((int)((all[i].part[1] + all[i].part[3]) / 2 * s->height) * s->width + (int)((all[i].part[0] + all[i].part[2]) / 2 * s->width));
-            if (c[1] < 90 || c[1] < c[0] + 15 && c[1] < c[2] + 8) continue;
-        }
+        if (all[i].yellow && middle[2] > middle[0] - 25) continue;
         memcpy(s->eyes, all[i].part, sizeof s->eyes); memcpy(s->gaze, all[i].gaze, sizeof s->gaze); s->eye_kind = all[i].kind; memcpy(s->around, all[i].around, sizeof s->around);
         break;
     }

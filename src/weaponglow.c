@@ -74,23 +74,3 @@ void weapon_glows_draw(const float eye[3]) {
         }
     }
 }
-
-/* Ermac's eyes: the game has a faint green spark on each, and wherever it draws one, a strong green light goes over it. */
-void ermac_eye(const SpriteVertex spark[4], const float right[3], const float up[3], const float eye[3]) {
-    static unsigned char light[SIDE * SIDE * 4];
-    if (!renderer_glows()) return;
-    if (!light[(SIDE / 2 * SIDE + SIDE / 2) * 4 + 3]) for (int y = 0; y < SIDE; y++) for (int x = 0; x < SIDE; x++) {
-        float dx = (x + 0.5f) / SIDE * 2 - 1, dy = (y + 0.5f) / SIDE * 2 - 1, r = sqrtf(dx * dx + dy * dy), left = r < 1 ? 1 - r : 0, core = expf(-r * r / 0.011f);
-        unsigned char* p = &light[(y * SIDE + x) * 4];
-        p[0] = 255 * (0.08f + 0.5f * core); p[1] = 255; p[2] = 255 * (0.36f + 0.4f * core); p[3] = 255 * fminf(core + 0.27f * left * left, 1) + 0.5f;
-    }
-    float middle[3], out[3], far = 0, size = 0; SpriteVertex q[4]; memset(q, 0, sizeof q);
-    for (int c = 0; c < 3; c++) { middle[c] = (spark[0].pos[c] + spark[2].pos[c]) / 2; out[c] = eye[c] - middle[c]; far += out[c] * out[c]; float d = spark[3].pos[c] - spark[0].pos[c]; size += d * d; }
-    far = sqrtf(far); size = sqrtf(size); if (far < 0.3f) return;        /* the spark is 0.1 wide on a fighter of full size */
-    for (int j = 0; j < 4; j++) {
-        float x = j < 2 ? -1 : 1, y = j == 0 || j == 3 ? 1 : -1;
-        for (int c = 0; c < 3; c++) q[j].pos[c] = middle[c] + (right[c] * x * 1.3f + up[c] * y * 0.95f + out[c] / far * 0.5f) * size;
-        q[j].uv[0] = (x + 1) / 2; q[j].uv[1] = (1 - y) / 2; q[j].color[0] = q[j].color[1] = q[j].color[2] = q[j].color[3] = 255;
-    }
-    sprite_pixels(0, light, SIDE, SIDE, 0x3300, 5, 2, q);
-}
