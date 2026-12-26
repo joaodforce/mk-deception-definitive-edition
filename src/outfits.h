@@ -30,6 +30,8 @@ void outfits_draw(void);
 int outfits_under(float x, float y);                    /* a click here changes the outfit */
 void outfits_switches(unsigned int pressed, int user);
 int outfits_turn_under(float x, float y);               /* a click here turns the portrait: the fighter as in the other game */
+extern int outfits_by_touch;                            /* touch.c has buttons for them, so the lines name none */
+int outfits_choices(int user);                          /* pointer_on_portraits' bits from 2 on */
 unsigned int outfits_one_button(int user);              /* the Apple TV's remote has one button for all of that: it goes through the outfits, then turns the portrait. 0: not here */
 struct MkObj* outfit_lightning_on(const struct MkObj* skin);
 #ifdef __cplusplus

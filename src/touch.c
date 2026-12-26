@@ -5,8 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "host_data.h"
+#include "outfits.h"
 
-enum { FINGERS = 10, BUTTONS = 9 };
+enum { FINGERS = 10, BUTTONS = 10 };
 enum { FREE, ON_STICK, ON_BUTTONS, ON_CAMERA, ON_MENU, ON_PAUSE, ON_BACK, ON_COMPASS, ON_CALENDAR };
 typedef struct Finger { SDL_FingerID id; int use; float x, y, from[2], moved; int button; } Finger;
 typedef struct Button { int sign; unsigned int bit; float x, y, r; } Button;
@@ -14,6 +15,8 @@ typedef struct Button { int sign; unsigned int bit; float x, y, r; } Button;
 static Finger fingers[FINGERS];
 static float width = 1, height = 1, safe[4];       /* the window, and what its corners and the camera leave free: left, top, right, below */
 static int layout, shown, skips, was_layout = -1, menu_shown;
+static int portraits;                   /* pointer_on_portraits(), for as long as the buttons beside them stay */
+static int driving;                     /* motor_stage() */
 static unsigned int tapped;             /* pressed since the last step, however briefly */
 static bool running, was_shown;        /* was_shown: no gamepad was there when the buttons were last wanted */
 static int weapon_for;                  /* steps for which picking up is still offered, so that the button does not flicker at the edge */
@@ -22,7 +25,39 @@ static float owed[2];                   /* how far the camera still has to follo
 static float stick_at[2];               /* the middle of the stick; in Konquest it is where the thumb comes down */
 static Pointer pointed; static float pointed_at[2]; static bool pointed_any; static float wheel_way;
 
-static const float STICK = 72, KNOB = 32, SMALL = 26, LARGE = 29, PAUSE = 17;
+static const float STICK = 72, KNOB = 32, SMALL = 26, LARGE = 29, SELECT = 36, PAUSE = 17;
+
+/* A place in the game's own picture, which is 480 high and in the middle of the window; x is on the menus' 640. */
+static float scale_of_picture(void) { extern int screen_width, screen_height; return SDL_min(width / screen_width, height / screen_height); }
+static float picture_x(float x) { return width / 2 + (x - 320) * scale_of_picture(); }
+static float picture_y(float y) { return height / 2 + (y - 240) * scale_of_picture(); }
+
+/* Where one picks a fighter: a tap on a portrait shows who it is, and these are for the rest. The outfit's button is beside the large
+   picture, on the side it is on. SELECT is under the right thumb, or where there is no room beside the portraits, above them. */
+static int select_buttons(Button* b) {
+    enum { PORTRAITS_END = 618, BESIDE = 46, OUTFIT_AT = 236 };
+    float edge = SDL_max(safe[2], 16), left = SDL_max(safe[0], 16) + SMALL, right = width - edge - SMALL, x = portraits & 8 ? SDL_min(picture_x(640 - BESIDE), right) : SDL_max(picture_x(BESIDE), left), y = picture_y(OUTFIT_AT);
+    int n = 0, beside = width - edge - picture_x(PORTRAITS_END) >= 2 * SELECT + 6, below = height - picture_y(480) >= 2 * SELECT + 40;
+    b[n++] = beside ? (Button){SIGN_SELECT, PAD_3, (picture_x(PORTRAITS_END) + width - edge) / 2 + 3, height - SDL_max(safe[3], 17) - SELECT - 24, SELECT}
+        : below ? (Button){SIGN_SELECT, PAD_3, width - edge - SELECT - 14, height - 60 - SELECT, SELECT} : (Button){SIGN_SELECT, PAD_3, width - edge - SELECT - 6, SDL_max(safe[1], 16) + SELECT, SELECT};
+    if (portraits & 2) b[n++] = (Button){SIGN_OUTFIT, pointer_outfit_button(), x, y, LARGE};
+    if (portraits & 4) b[n++] = (Button){SIGN_VERSION, PAD_SELECT, x, y - LARGE * 2 - 12, LARGE};
+    return n;
+}
+
+/* Motor Kombat. The kart keeps its foot down by itself, as a thumb that holds the gas has no time for anything else, and lets go for the brake.
+   So the left thumb steers, and the right one has what is held longest at the edge: sliding, then the weapon and the brake, and the lunges to
+   either side next to each other. */
+static int motor_buttons(Button* b, float right, float below) {
+    int n = 0;
+    b[n++] = (Button){SIGN_SLIDE, PAD_STYLE, right - 38, below - 38, 38};
+    b[n++] = (Button){SIGN_FIRE, PAD_3, right - 36, below - 120, 34};
+    b[n++] = (Button){SIGN_BRAKE, PAD_ITEM, right - 116, below - 92, LARGE};
+    b[n++] = (Button){SIGN_BUMP_RIGHT, PAD_4, right - 118, below - 29, LARGE};
+    b[n++] = (Button){SIGN_BUMP_LEFT, PAD_1, right - 184, below - 29, LARGE};
+    b[n++] = (Button){SIGN_LOOK, PAD_2, right - 182, below - 92, SMALL};
+    return n;
+}
 
 /* The attack buttons lie as on the controller. Round them: pick up, style, throw and block. */
 static int buttons(Button* b) {
@@ -30,6 +65,7 @@ static int buttons(Button* b) {
     float x = right - 134, y = below - 98, gap = 55;
     int n = 0;
     if (skips && !skipping) b[n++] = (Button){SIGN_SKIP, 0, width - SDL_max(safe[2], 16) - SMALL, SDL_max(safe[1], 16) + SMALL, SMALL};
+    if (portraits) return select_buttons(b);
     if (!shown || layout == TOUCH_SIGHT) return n;      /* there the jars themselves are tapped */
     if (layout == TOUCH_KONQUEST) {      /* the map and meditating are behind the compass and the calendar, see on_display */
         b[n++] = (Button){SIGN_INTERACT, PAD_3, right - 36, below - 36, 36};
@@ -38,6 +74,7 @@ static int buttons(Button* b) {
         b[n++] = (Button){SIGN_RUN, 0, SDL_max(safe[0] + 9, 40) + 2 * STICK + 30, height - (height > 600 ? 106 : 63), 20};       /* beside where the stick rests */
         return n;
     }
+    if (layout == TOUCH_MOTOR) return driving == MOTOR_DRIVES ? motor_buttons(b, right, below) : 0;
     if (layout == TOUCH_PUZZLE) {       /* beside the right board, or on an iPad below it. Up and down drop the pieces */
         b[n++] = (Button){SIGN_TURN_LEFT, PAD_3, right - 97, below - 38, LARGE};
         b[n++] = (Button){SIGN_TURN_RIGHT, PAD_4, right - 29, below - 38, LARGE};
@@ -53,10 +90,14 @@ static int buttons(Button* b) {
     if (weapon_for) b[n++] = (Button){SIGN_PICK_UP, PAD_ITEM, x - gap - 50, y - gap + 3, SMALL};
     return n;
 }
-static bool with_stick(void) { return layout != TOUCH_MIGHT && layout != TOUCH_SIGHT; }
+static bool with_stick(void) { return layout != TOUCH_MIGHT && layout != TOUCH_SIGHT && (layout != TOUCH_MOTOR || driving == MOTOR_DRIVES); }
+static bool floating(void) { return layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR; }      /* the stick is where the thumb comes down */
 static void stick_home(void) { stick_at[0] = SDL_max(safe[0] + 9, 40) + STICK - (layout == TOUCH_PUZZLE ? 10 : 0); stick_at[1] = height - (height > 600 ? 158 : 115); }
 static void pause_at(float at[2]) { at[0] = width / 2; at[1] = height - 32; }
-static void back_at(float at[2]) { at[0] = SDL_max(safe[0], 16) + PAUSE; at[1] = SDL_max(safe[1], 16) + PAUSE + (layout == TOUCH_CHESS ? 44 : 0); }      /* there the player's name is in the corner */
+static void back_at(float at[2]) {
+    if (pause_options_up()) { at[0] = picture_x(pause_options_right()) + PAUSE + 14; at[1] = SDL_max(picture_y(64), safe[1] + PAUSE + 6); return; }      /* its window is in the corner */
+    at[0] = SDL_max(safe[0], 16) + PAUSE; at[1] = SDL_max(safe[1], 16) + PAUSE + (layout == TOUCH_CHESS ? 44 : 0);
+}      /* there the player's name is in the corner */
 static bool near(const Finger* f, const float at[2], float r) { return hypotf(f->x - at[0], f->y - at[1]) <= r; }
 
 /* A thumb covers more than it points at, so a button takes what is a little beside it, and the nearest one wins. A finger may slide
@@ -82,6 +123,7 @@ static void enter(Finger* f) {
 }
 
 static unsigned int directions(void) {
+    if (layout == TOUCH_MOTOR) return 0;        /* it is steered with the stick itself, see touch_sticks */
     for (int i = 0; i < FINGERS; i++) if (fingers[i].use == ON_STICK) {
         float x = fingers[i].x - stick_at[0], y = fingers[i].y - stick_at[1], ax = fabsf(x), ay = fabsf(y);
         unsigned int b = 0;
@@ -106,11 +148,13 @@ static int on_display(const Finger* f) {
 static void down(Finger* f) {
     float at[2];
     f->from[0] = f->x; f->from[1] = f->y; f->moved = 0; f->button = -1;
+    if (layout == TOUCH_MOTOR && driving == MOTOR_FLIES) { f->use = FREE; tapped |= PAD_3; return; }        /* any touch ends the flight over the track */
     pause_at(at);
     if ((shown || layout == TOUCH_CHESS) && near(f, at, PAUSE + 14)) { f->use = ON_PAUSE; tapped |= PAD_START; return; }
     if (layout == TOUCH_MENU || layout == TOUCH_CHESS) {
         back_at(at);
         if (menu_shown && near(f, at, PAUSE + 14)) { f->use = ON_BACK; pointed.back = 2; pointed_any = true; return; }
+        if (button_under(f) >= 0) { f->use = ON_BUTTONS; enter(f); return; }
         for (int i = 0; i < FINGERS; i++) if (fingers[i].use == ON_MENU) { f->use = FREE; return; }       /* one finger at a time */
         f->use = ON_MENU; wheel_way = 0;
         return;
@@ -132,7 +176,7 @@ static void down(Finger* f) {
     for (int i = 0; i < FINGERS; i++) taken |= fingers[i].use == ON_STICK;
     if (with_stick() && !taken && f->x < width * 0.36f && f->y > height * 0.3f) {
         f->use = ON_STICK;
-        if (layout == TOUCH_KONQUEST) { stick_at[0] = SDL_max(f->x, safe[0] + STICK / 2); stick_at[1] = f->y; } else stick_home();
+        if (floating()) { stick_at[0] = SDL_max(f->x, safe[0] + STICK / 2); stick_at[1] = f->y; } else stick_home();
         tapped |= directions();
         return;
     }
@@ -146,6 +190,7 @@ static void moved(Finger* f, float dx, float dy) {
     if (f->use == ON_CAMERA) { owed[0] += dx; owed[1] += dy; }
     if (f->use == ON_MENU && f->moved > 12) {
         /* a stroke up or down goes through a list, one line for each 30 points; sideways it drags, such as a volume */
+        if (portraits) { point_there(f); return; }          /* it goes over the fighters, and whoever is under it is shown */
         if (pointed.choose & 1) { point_there(f); return; }
         if (fabsf(f->x - f->from[0]) > 1.5f * fabsf(f->y - f->from[1])) { Finger start = *f; start.x = f->from[0]; start.y = f->from[1]; point_there(&start); pointed.choose = 3; return; }
         wheel_way += dy;
@@ -154,7 +199,7 @@ static void moved(Finger* f, float dx, float dy) {
 }
 static void up(Finger* f) {
     if (f->use == ON_MENU) { if (pointed.choose & 1) pointed.choose &= ~1; else if (f->moved <= 12) { point_there(f); pointed.choose = 2; } pointed_any = true; }
-    if (f->use == ON_STICK && layout == TOUCH_KONQUEST) stick_home();
+    if (f->use == ON_STICK && floating()) stick_home();
     f->use = FREE; f->id = 0;
 }
 
@@ -183,12 +228,26 @@ void touch_event(const SDL_Event* e, SDL_Window* w) {
     else up(f);
 }
 
+/* The sign for going back comes a moment after a screen, and only if that does not show another way. */
+static int wants_back(void) {
+    static int for_long;
+    for_long = pointer_wants_back() ? SDL_min(for_long + 1, 12) : SDL_max(for_long - 4, 0);
+    static int there;
+    return there = for_long == 12 || (there && for_long > 0);
+}
 void touch_step(int gamepad) {
     measure(SDL_GetKeyboardFocus());
     layout = touch_layout();
+    int stage = motor_stage();
+    if (stage != driving && layout == TOUCH_MOTOR) { for (int i = 0; i < FINGERS; i++) if (fingers[i].use != ON_PAUSE) fingers[i].use = FREE; stick_home(); }
+    driving = stage;
     weapon_for = layout != TOUCH_FIGHT ? 0 : weapon_near() ? 20 : SDL_max(weapon_for - 1, 0);
-    menu_shown = (layout == TOUCH_MENU || layout == TOUCH_CHESS) && flow_place() != PLACE_TITLE && flow_place() != PLACE_KRYPT && !pointer_no_back();      /* the Krypt has its own sign for it */
-    shown = !gamepad && (layout == TOUCH_FIGHT || layout == TOUCH_PUZZLE || layout == TOUCH_KONQUEST || !with_stick());
+    menu_shown = (layout == TOUCH_MENU || layout == TOUCH_CHESS) && flow_place() != PLACE_TITLE && flow_place() != PLACE_KRYPT && wants_back();      /* the Krypt has its own sign for it */
+    shown = !gamepad && (layout == TOUCH_FIGHT || layout == TOUCH_PUZZLE || layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR || layout == TOUCH_MIGHT || layout == TOUCH_SIGHT);
+    int on = !gamepad && layout == TOUCH_MENU ? pointer_on_portraits() : 0;
+    static int gone;                        /* while the menu is busy with a new picture it listens to nobody, but the buttons stay */
+    if (on) { portraits = on; gone = 0; } else if (layout != TOUCH_MENU || gamepad || ++gone > 20) portraits = 0;
+    outfits_by_touch = portraits;
     if (gamepad) was_shown = false; else if (shown) was_shown = true;
     skips = !gamepad && layout == TOUCH_TALK && touch_skips();
     if (layout != TOUCH_TALK) skipping = 0;
@@ -207,12 +266,14 @@ unsigned int touch_buttons(void) {
     unsigned int b = tapped;
     tapped = 0;
     if (shown) b |= directions();
+    if (shown && layout == TOUCH_MOTOR && driving == MOTOR_DRIVES) b |= PAD_BLOCK;       /* the gas */
     if (skipping % 8 >= 2 && skipping % 8 <= 4) b |= PAD_3;
     for (int i = 0; i < FINGERS; i++) {
         if (fingers[i].use == ON_BUTTONS) b |= bit_of(fingers[i].button);
         if (fingers[i].use == ON_PAUSE) b |= PAD_START;
         if (fingers[i].use == ON_COMPASS) b |= PAD_THROW;
         if (fingers[i].use == ON_CALENDAR) b |= PAD_4;
+        if (b & PAD_ITEM && layout == TOUCH_MOTOR) b &= ~PAD_BLOCK;
         if (fingers[i].use == ON_STICK && running && layout == TOUCH_KONQUEST) b |= PAD_BLOCK;
     }
     return b;
@@ -223,6 +284,14 @@ unsigned int touch_buttons(void) {
 int touch_sticks(float left[2], float right[2]) {
     static const float WHOLE = 7;        /* points that a full push for one tick is worth */
     left[0] = left[1] = right[0] = right[1] = 0;
+    if (shown && layout == TOUCH_MOTOR) {      /* the race takes less than 0.38 for none, so the stick begins there */
+        static const float STILL = 5, FULL = 50, LEAST = 0.38f;       /* points: nothing yet, and as far as it goes */
+        for (int i = 0; i < FINGERS; i++) if (fingers[i].use == ON_STICK) {
+            float x = fingers[i].x - stick_at[0], far = fabsf(x);
+            if (far > STILL) left[0] = copysignf(LEAST + (1 - LEAST) * SDL_min((far - STILL) / (FULL - STILL), 1), x);
+        }
+        return 1;
+    }
     if (!shown || layout != TOUCH_KONQUEST) return 0;
     for (int i = 0; i < FINGERS; i++) if (fingers[i].use == ON_STICK) {
         float x = (fingers[i].x - stick_at[0]) / STICK, y = (fingers[i].y - stick_at[1]) / STICK, far = hypotf(x, y), k = far > 1 ? 1 / far : 1;
@@ -240,6 +309,7 @@ int touch_sticks(float left[2], float right[2]) {
 int touch_menu(Pointer* mouse, float at[2]) {
     if (!pointed_any && !(pointed.choose & 1)) return 0;
     if (pointed.moved) { at[0] = pointed_at[0]; at[1] = pointed_at[1]; mouse->moved = 1; }
+    mouse->finger = 1;
     mouse->choose = pointed.choose; mouse->back |= pointed.back; mouse->wheel += pointed.wheel;
     pointed.moved = pointed.back = pointed.wheel = 0; pointed.choose &= 1; pointed_any = false;
     return 1;
@@ -261,9 +331,10 @@ int touch_signs(TouchSign* to, int most) {
     if (shown || layout == TOUCH_CHESS) { pause_at(at); sign(to, &n, most, SIGN_PAUSE, at[0], at[1], PAUSE, 0, 0.7f); }
     for (int i = 0; i < FINGERS; i++) if (fingers[i].use == ON_STICK) {
         float x = fingers[i].x - stick_at[0], y = fingers[i].y - stick_at[1], far = hypotf(x, y), most_far = STICK - KNOB + 12, k = far > most_far ? most_far / far : 1;
+        if (layout == TOUCH_MOTOR) { knob[0] += SDL_clamp(x, -most_far, most_far); continue; }
         knob[0] += x * k; knob[1] += y * k;
     }
-    if (shown && with_stick()) sign(to, &n, most, SIGN_STICK, stick_at[0], stick_at[1], STICK, 0, 0.8f);
+    if (shown && with_stick()) sign(to, &n, most, layout == TOUCH_MOTOR ? SIGN_STEER : SIGN_STICK, stick_at[0], stick_at[1], STICK, 0, 0.8f);
     if (shown && with_stick()) sign(to, &n, most, SIGN_KNOB, knob[0], knob[1], KNOB, 0, 0.8f);
     for (int i = 0; i < count; i++) {
         int pressed = b[i].sign == SIGN_RUN && running;

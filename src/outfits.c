@@ -807,6 +807,7 @@ static void start_mist(int side, int slot) { mist[side].count = 0; start_motes(s
 
 extern unsigned char* picture_file(const char* name, int* width, int* height);
 extern void *picture_room(size_t size), picture_room_back(void* p);
+int outfits_by_touch;
 extern int native_outfit_shown(int player);
 extern void native_next_outfit(int player), native_turn(int user);
 extern int native_turns(int user), native_is_turned(int player);
@@ -904,7 +905,7 @@ static void turns_draw(void) {
     for (int user = 1; user <= 2; user++) {
         int i = pointer_can_turn(user) ? native_turns(user) : -1;
         if (i >= 0 && (user == 1 || mode_of_play != 4 || native_turns(1) != i))
-            line_draw(i, turn_end(user), TURN_LINE, native_is_turned(i) ? "DEADLY ALLIANCE" : "DECEPTION", input_sign(g_game_info.players[user - 1].pad_index, PAD_SELECT, 0), 235);
+            line_draw(i, turn_end(user), TURN_LINE, native_is_turned(i) ? "DEADLY ALLIANCE" : "DECEPTION", outfits_by_touch ? 0 : input_sign(g_game_info.players[user - 1].pad_index, PAD_SELECT, 0), 235);
     }
 }
 void outfits_draw(void) {
@@ -917,7 +918,7 @@ void outfits_draw(void) {
         int fighter = native_outfit_shown(i), mine = choosing(user) == i && pointer_on_fighters(user);
         if (!several(fighter) || mode_of_play == 4 && !mine) continue;        /* in practice, the other side shows the fighting styles */
         const char* says = outfit_name(fighter, outfit_look(p));
-        const unsigned char* sign = mine ? input_sign(g_game_info.players[user - 1].pad_index, pointer_outfit_button(), 0) : 0;      /* of whoever chooses, for the opponent too */
+        const unsigned char* sign = mine && !outfits_by_touch ? input_sign(g_game_info.players[user - 1].pad_index, pointer_outfit_button(), 0) : 0;      /* of whoever chooses, for the opponent too */
         line_draw(i, NAME_END, LINE, says, sign, mine ? 235 : 160);
     }
 }
@@ -944,6 +945,10 @@ unsigned int outfits_one_button(int user) {
     int fighter = native_outfit_shown(i), look = outfit_look(&g_game_info.players[i]);
     do look = (look + 1) % LOOKS; while (look != LOOK_FIRST && !outfit_open(fighter, look));
     return turns && look == LOOK_FIRST ? PAD_SELECT : pointer_outfit_button();
+}
+int outfits_choices(int user) {
+    int i = pointer_on_fighters(user) ? choosing(user) : -1, turns = pointer_can_turn(user) ? native_turns(user) : -1;
+    return (i >= 0 && several(native_outfit_shown(i)) ? 2 : 0) | (turns >= 0 ? 4 : 0) | (i == 1 || turns == 1 ? 8 : 0);
 }
 int outfits_under(float x, float y) {
     int i = choosing(pointer_pad() + 1);

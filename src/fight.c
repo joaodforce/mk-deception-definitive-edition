@@ -13,6 +13,7 @@
 #include "game/game_info.h"
 #include "game/controller.h"
 #include "game/konquest.h"
+#include "game/mk_chess.h"
 #include "game/konquest_pdata.h"
 #include "game/plyr.h"
 #include "game/plyr_globals.h"
@@ -114,6 +115,13 @@ static int finishing_move(void) {
     extern int f_fatality_was_done, round_winner;
     return (f_fatality_was_done && round_winner) || g_game_info.flag_bits.level_fatality_active;
 }
+extern ChessModeState* mk_chess_pdata;
+int chess_goes_back(void) {
+    enum { PIECE_CHOSEN = 1, SPELLS = 9 };
+    const ChessModeState* c = mk_chess_pdata;
+    if (c == 0 || c->input_transition_busy || c->sides[c->manager.active_side]->controller->flags.drone_controlled) return 0;
+    return c->manager.input_state == PIECE_CHOSEN || c->manager.input_state == SPELLS;
+}
 int konquest_display(void) { return konquest_pdata != 0 && konquest_pdata->hud_visible; }
 int touch_layout(void) {
     extern int get_game_state(void);
@@ -121,6 +129,7 @@ int touch_layout(void) {
     if (flow_place() == PLACE_CHESS) return TOUCH_CHESS;
     if (talk(state)) return TOUCH_TALK;
     if (pointer_wanted() && (flow_place() != PLACE_MENU || state != 7 || fight_paused())) return TOUCH_MENU;      /* a fight from the command line has no place */
+    if (motor_running() == 2) return motor_stage() == MOTOR_AWAY ? TOUCH_WATCH : TOUCH_MOTOR;
     if (flow_minigame()) return flow_minigame() == 1 ? TOUCH_MIGHT : TOUCH_SIGHT;
     if (flow_is_puzzle()) { extern int native_puzzle_finish; return native_puzzle_finish ? TOUCH_WATCH : TOUCH_PUZZLE; }
     return flow_place() == PLACE_KONQUEST && state >= 0x13 && state <= 0x15 ? TOUCH_KONQUEST : finishing_move() ? TOUCH_WATCH : TOUCH_FIGHT;

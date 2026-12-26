@@ -23,6 +23,7 @@ int native_cell_open(int slot);
 void native_poly_corner(ScreenPoly* p, ScreenMatrixStack* of, int i, float* x, float* y);
 ScreenMgr* native_screens(void);
 int native_text_button(const char* text, float down);
+int motor_asks_track(void);
 int native_first_profile(const char* text);
 extern int profile_code_state[2];       /* 0: no profile is chosen, 7: there is one; else its list or a message is open */
 }
@@ -262,6 +263,8 @@ bool follow(ScreenMgr* mgr, const Chain* c, int user) {
     return false;
 }
 
+bool on_portrait(const Chain* c) { return c->count && is_cell(c->part[c->count - 1]); }      /* a fighter is being picked */
+
 unsigned int bit_of(int id) {
     switch (id) {
     case SE_EVT_DPAD_UP: return PAD_UP; case SE_EVT_DPAD_DOWN: return PAD_DOWN; case SE_EVT_DPAD_LEFT: return PAD_LEFT; case SE_EVT_DPAD_RIGHT: return PAD_RIGHT;
@@ -341,6 +344,11 @@ unsigned int click(const Chain* c, int user) {
     if (outfits_turn_under(mouse_x, mouse_y)) return PAD_SELECT;
     if (pointer_on_fighters(user) && outfits_under(mouse_x, mouse_y)) return pointer_outfit_button();
     if (profile_line()) return PAD_STYLE;
+    if (motor_running() == 1 && !strcmp(native_screens()->m_stack[native_screens()->m_activeCount]->GetName(), "kart_main2v2")) {      /* the arrows beside the track, or beside the driver on the player's own half */
+        float x = motor_asks_track() ? mouse_x : mouse_x + 160 - 320 * (user == 2), reach = motor_asks_track() ? 110 : 60;
+        if (!motor_asks_track() && fabsf(x - 320) > 160 && (user == 2 ? mouse_x < 320 : mouse_x > 320)) return 0;
+        return x < 320 - reach ? PAD_LEFT : x > 320 + reach ? PAD_RIGHT : PAD_3;
+    }
     bool choice = false, on_it = false, takes = false, starts = false, sideways = false;
     for (int i = c->count - 1; i >= 0; i--) {
         ScreenObject* o = c->part[i];
@@ -495,7 +503,7 @@ extern "C" void native_pointer(ScreenMgr* mgr, int port, int user) {
         if (!(mouse.choose & 1) || !volume_line(&c, &option, &left, &right)) dragging = false;
         else { if (moved && !hold) { hold = volume_here(option, &left, &right); fresh = true; moved = false; } return; }
     }
-    if (moved && settle == 0) { if (follow(mgr, &c, user)) settle = 4; moved = false; }
+    if (moved && settle == 0) { if (follow(mgr, &c, user)) { settle = 4; if (mouse.finger && on_portrait(&c)) pressed = false; } moved = false; }
     else if (pressed && settle == 0) { hold = click(&c, user); fresh = true; pressed = false; }
 }
 
@@ -516,6 +524,45 @@ unsigned int pointer_back(void) {
 
 unsigned int pointer_usual_back(void) { return BACK_BUTTON; }
 
+/* Whether the screen itself has something to tap for going back: the sign of that button, or a line that says so. */
+static bool says_back(const char* text) {        /* RESUME in a pause menu, and the last line of the main menu, or of the page MK ONLINE, which is part of it */
+    static const char* const lines[] = {"Resume", "QUIT_GAME", "MAIN MENU"};
+    for (const char* line : lines) if (!strcmp(text, line)) return true;
+    return false;
+}
+static bool leads_back(const SEObject_t* o, unsigned int bit, int depth = 0) {
+    if (depth > DEPTH || !(o->flags & kObjectFlagVisible) || !o->children) return false;
+    unsigned int button = 0;
+    int buttons = 0, texts = 0;
+    Box b;
+    for (int i = 0; i < o->children->count; i++) {
+        const SEBaseElement_t* e = o->children->entries[i];
+        if (holds((const SEObject_t*)e)) { if (leads_back((const SEObject_t*)e, bit, depth + 1)) return true; }
+        else if (e->typeTag == kScreenTagTEXT) {
+            const char* says = ((const SEText_t*)e)->string0;
+            texts++;
+            if (says == 0 || !drawn((const ScreenNode*)e->liveObject, &b)) continue;
+            if (getenv("MKD_POINTER")) printf("  says %s, %.0f\n", says, ((const ScreenNode*)e->liveObject)->m_alpha);
+            if (((const ScreenNode*)e->liveObject)->m_alpha >= 16 && says_back(says)) return true;
+        }
+        else if (e->typeTag == kScreenTagPOLY) if (unsigned int is = button_of(((const SEPoly_t*)e)->textureString)) { button = is; buttons++; }
+    }
+    if (buttons && getenv("MKD_POINTER")) printf("  sign %x, %d buttons, %d texts\n", button, buttons, texts);
+    return buttons == 1 && texts == 1 && button == bit && drawn((const ScreenObject*)o->liveObject, &b) && o->liveObject->m_alpha >= 16;
+}
+static int wants_back_now(void) {
+    if (controls_shown() || quests_up() || trader_up() || challenge_up()) return 0;     /* our own pages have a line for it */
+    if (pause_options_up()) return 1;
+    if (!screen_open()) return flow_place() == PLACE_CHESS ? chess_goes_back() : part.left && part.how == 0;
+    Chain c;
+    chosen_now(&c);
+    unsigned int bit = c.count ? back(&c) : 0;
+    bool list = profile_code_state[0] != 0 && profile_code_state[0] != 7, leads = bit && !list && leads_back(c.part[0]->m_ext, bit);       /* the profiles lie over the menu, whose lines wait */
+    if (getenv("MKD_POINTER")) { ScreenMgr* m = native_screens(); printf("back on %s: %x, %s\n", m->m_stack[m->m_activeCount]->GetName(), bit, leads ? "there" : "not there"); }
+    return bit && !leads;
+}
+int pointer_wants_back(void) { return wants_back_now(); }
+
 /* ---- the outfits on the character select: src/outfits.c ---- */
 
 unsigned int pointer_outfit_button(void) { return BACK_BUTTON == PAD_1 ? PAD_4 : PAD_1; }      /* the one beside the button that goes back; X on an Xbox gamepad either way */
@@ -530,6 +577,13 @@ static int on_fighters(int user, bool chess) {
 }
 int pointer_on_fighters(int user) { return on_fighters(user, false); }
 int pointer_can_turn(int user) { return on_fighters(user, true); }
+int pointer_on_portraits(void) {
+    ScreenMgr* m = native_screens();
+    if (!screen_open() || m->m_eventsEnabled == 0) return 0;
+    Chain c;
+    chosen_now(&c);
+    return on_portrait(&c) ? 1 | outfits_choices(pointer_pad() + 1) : 0;
+}
 
 unsigned int pointer_main(void) {
     if (flow_place() == PLACE_TITLE) return PAD_START;
@@ -627,7 +681,7 @@ static int ticks_since;         /* the click: only then did the board look at wh
 static unsigned int online_click(const Pointer* p) {
     static int life, wait, rest, sent;      /* how long to go on trying; until the last press shows; after it did */
     static const void* was; static int was_at[2];
-    static bool still_up;
+    static bool still_up, went;
     unsigned int b = 0;
     bool menu = asked;
     asked = false;
@@ -637,7 +691,7 @@ static unsigned int online_click(const Pointer* p) {
     wheel_left = wheel_left > 6 ? 6 : wheel_left < -6 ? -6 : wheel_left;
     if (wheel_left && !still_up) { b = wheel_left > 0 ? PAD_UP : PAD_DOWN; wheel_left -= wheel_left > 0 ? 1 : -1; still_up = true; return b; }
     still_up = false;
-    if (p->choose & 2) { life = 300; wait = rest = sent = ticks_since = 0; }
+    if (p->choose & 2) { life = 300; wait = rest = sent = ticks_since = 0; went = false; }
     if (life == 0) return 0;
     life--;
     if (ticks_since == 0) return 0;
@@ -667,8 +721,9 @@ static unsigned int online_click(const Pointer* p) {
         wait = 0; rest = 3;
     }
     if (rest) { rest--; return 0; }
-    if ((b = way_to(&c, user))) { was = now_on; was_at[0] = at[0]; was_at[1] = at[1]; wait = 30; return b; }
+    if ((b = way_to(&c, user))) { was = now_on; was_at[0] = at[0]; was_at[1] = at[1]; wait = 30; went = true; return b; }
     life = 0;
+    if (went && p->finger && on_portrait(&c)) return 0;         /* only shown so far */
     return click(&c, user);
 }
 

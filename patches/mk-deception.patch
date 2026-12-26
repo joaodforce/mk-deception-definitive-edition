@@ -2499,7 +2499,7 @@ index b822ab90..5f5a46ec 100644
          return 1;
      }
 diff --git a/src/game/ending.c b/src/game/ending.c
-index 89a1a42c..43645482 100644
+index 89a1a42c..57afaab5 100644
 --- a/src/game/ending.c
 +++ b/src/game/ending.c
 @@ -1,3 +1,4 @@
@@ -2535,7 +2535,7 @@ index 89a1a42c..43645482 100644
 +#define native_asks(walking)
 +#endif
  static float p_early_out_monitor(void) {
-+    native_asks(0);
++    native_asks(3);
      if (check_switch(g_game_info.plyr0.pad_index, 6) != 0 ||
          check_switch(g_game_info.plyr1.pad_index, 6) != 0) {
          fade_to_black(8, 1);
@@ -2543,7 +2543,7 @@ index 89a1a42c..43645482 100644
  static int check_exit_button(void) {
      int port;
  
-+    native_asks(0);
++    native_asks(3);
      if (winner_for_ending == 0) {
          port = g_game_info.plyr0.pad_index;
      } else {
@@ -3568,7 +3568,7 @@ index 2e581f81..6c9ce06d 100644
  #endif
  
 diff --git a/src/game/konquest.c b/src/game/konquest.c
-index b1024b7f..f0797ce9 100644
+index b1024b7f..a5fce322 100644
 --- a/src/game/konquest.c
 +++ b/src/game/konquest.c
 @@ -1,3 +1,7 @@
@@ -5126,7 +5126,7 @@ index b1024b7f..f0797ce9 100644
  
  static float p_konquest_nis_housekeeping(void) {
 +#ifdef MKD_NATIVE
-+    if (konquest_pdata->region_index == 0) native_asks(0);
++    if (konquest_pdata->region_index == 0) native_asks(3);
 +#endif
      update_tile_grid();
      if (konquest_pdata->region_index == 0 &&

@@ -165,6 +165,7 @@ void pause_options(unsigned int held[2]) {
 }
 
 static float left(void) { return -(screen_width - 640) / 2 + 36; }
+float pause_options_right(void) { return left() + WIDE; }
 static float top_of(int r) { return TOP + (place(r) - first) * ROW; }
 static int seen(int r) { int at = place(r) - first; return there(r) && at >= 0 && at < SEEN; }
 static void roll(int by) {

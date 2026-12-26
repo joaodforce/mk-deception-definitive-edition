@@ -8,7 +8,8 @@
 
 enum { ACROSS = 6, CELL = 152 };        /* points; the stick is the largest */
 static const float radius[SIGNS] = {[SIGN_STICK] = 72, [SIGN_KNOB] = 32, [SIGN_1] = 29, [SIGN_2] = 29, [SIGN_3] = 29, [SIGN_4] = 29, [SIGN_BLOCK] = 33, [SIGN_STYLE] = 26,
-    [SIGN_THROW] = 26, [SIGN_PICK_UP] = 26, [SIGN_PAUSE] = 17, [SIGN_BACK] = 17, [SIGN_RUN] = 20, [SIGN_INTERACT] = 36, [SIGN_PUNCH] = 29, [SIGN_ITEMS] = 26, [SIGN_SKIP] = 26, [SIGN_TURN_LEFT] = 29, [SIGN_TURN_RIGHT] = 29, [SIGN_SUPER] = 29};
+    [SIGN_THROW] = 26, [SIGN_PICK_UP] = 26, [SIGN_PAUSE] = 17, [SIGN_BACK] = 17, [SIGN_RUN] = 20, [SIGN_INTERACT] = 36, [SIGN_PUNCH] = 29, [SIGN_ITEMS] = 26, [SIGN_SKIP] = 26, [SIGN_TURN_LEFT] = 29, [SIGN_TURN_RIGHT] = 29, [SIGN_SUPER] = 29,
+    [SIGN_SELECT] = 36, [SIGN_OUTFIT] = 29, [SIGN_VERSION] = 29, [SIGN_STEER] = 72, [SIGN_FIRE] = 34, [SIGN_SLIDE] = 38, [SIGN_BRAKE] = 29, [SIGN_BUMP_LEFT] = 29, [SIGN_BUMP_RIGHT] = 29, [SIGN_LOOK] = 26};
 enum { DOWN = (2 * SIGNS + ACROSS - 1) / ACROSS };
 
 void touch_part(int sign, int pressed, float part[4]) {
@@ -34,7 +35,8 @@ static void words(CGContextRef c, const char* text, float x, float y, float size
 }
 
 unsigned char* touch_picture(float dots, int* w, int* h) {
-    static const char* const said[SIGNS] = {[SIGN_BLOCK] = "BLOCK", [SIGN_STYLE] = "STYLE", [SIGN_THROW] = "THROW", [SIGN_PICK_UP] = "PICK", [SIGN_RUN] = "RUN", [SIGN_INTERACT] = "INTERACT", [SIGN_PUNCH] = "PUNCH", [SIGN_ITEMS] = "ITEMS", [SIGN_SKIP] = "SKIP", [SIGN_SUPER] = "SUPER"};
+    static const char* const said[SIGNS] = {[SIGN_BLOCK] = "BLOCK", [SIGN_STYLE] = "STYLE", [SIGN_THROW] = "THROW", [SIGN_PICK_UP] = "PICK", [SIGN_RUN] = "RUN", [SIGN_INTERACT] = "INTERACT", [SIGN_PUNCH] = "PUNCH", [SIGN_ITEMS] = "ITEMS", [SIGN_SKIP] = "SKIP", [SIGN_SUPER] = "SUPER",
+        [SIGN_SELECT] = "SELECT", [SIGN_OUTFIT] = "OUTFIT", [SIGN_VERSION] = "VERSION", [SIGN_FIRE] = "FIRE", [SIGN_SLIDE] = "SLIDE", [SIGN_BRAKE] = "BRAKE", [SIGN_BUMP_LEFT] = "BUMP", [SIGN_BUMP_RIGHT] = "BUMP", [SIGN_LOOK] = "BACK"};
     *w = (int)(ACROSS * CELL * dots); *h = (int)(DOWN * CELL * dots);
     unsigned char* pixels = calloc(*w * *h, 4);
     CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
@@ -46,7 +48,7 @@ unsigned char* touch_picture(float dots, int* w, int* h) {
     for (int i = 0; i < 2 * SIGNS; i++) {
         int sign = i / 2, lit = i & 1;
         float x = (i % ACROSS + 0.5f) * CELL, y = (DOWN - i / ACROSS - 0.5f) * CELL, r = radius[sign], q = r * 0.4f, ink = lit ? 0.05f : 1;      /* here up is up */
-        CGContextSetRGBFillColor(c, lit || sign == SIGN_KNOB, lit || sign == SIGN_KNOB, lit || sign == SIGN_KNOB, lit ? 0.85f : sign == SIGN_STICK ? 0.27f : 0.37f);
+        CGContextSetRGBFillColor(c, lit || sign == SIGN_KNOB, lit || sign == SIGN_KNOB, lit || sign == SIGN_KNOB, lit ? 0.85f : sign == SIGN_STICK || sign == SIGN_STEER ? 0.27f : 0.37f);
         CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.85f);
         CGContextSetLineWidth(c, 1.7f);
         CGContextAddEllipseInRect(c, CGRectMake(x - r, y - r, 2 * r, 2 * r));
@@ -68,7 +70,14 @@ unsigned char* touch_picture(float dots, int* w, int* h) {
             CGContextStrokePath(c);
             CGContextMoveToPoint(c, x + way * 9, y + round); CGContextAddLineToPoint(c, x, y + round + 6.5f); CGContextAddLineToPoint(c, x, y + round - 6.5f); CGContextClosePath(c); CGContextFillPath(c);
         }
-        if (said[sign]) words(c, said[sign], x, y + (sign == SIGN_PICK_UP ? 7 : 0), sign == SIGN_INTERACT || sign == SIGN_RUN ? 11.5f : r > 30 ? 14 : 12.5f, ink);
+        if (sign == SIGN_STEER) for (int k = -1; k <= 1; k += 2) { CGContextMoveToPoint(c, x + k * 50, y + 9); CGContextAddLineToPoint(c, x + k * 59, y); CGContextAddLineToPoint(c, x + k * 50, y - 9); CGContextStrokePath(c); }
+        if (sign == SIGN_BUMP_LEFT || sign == SIGN_BUMP_RIGHT) {      /* an arrow under the word */
+            float way = sign == SIGN_BUMP_RIGHT ? 1 : -1;
+            CGContextMoveToPoint(c, x - way * 9, y - 9); CGContextAddLineToPoint(c, x + way * 9, y - 9);
+            CGContextMoveToPoint(c, x + way * 4, y - 4); CGContextAddLineToPoint(c, x + way * 9, y - 9); CGContextAddLineToPoint(c, x + way * 4, y - 14); CGContextStrokePath(c);
+        }
+        if (sign == SIGN_LOOK) words(c, "LOOK", x, y + 7, 12.5f, ink);
+        if (said[sign]) words(c, said[sign], x, y + (sign == SIGN_PICK_UP ? 7 : sign == SIGN_LOOK ? -7 : sign == SIGN_BUMP_LEFT || sign == SIGN_BUMP_RIGHT ? 7 : 0), sign == SIGN_INTERACT || sign == SIGN_RUN || sign == SIGN_VERSION || sign == SIGN_OUTFIT ? 11.5f : r > 30 ? 14 : 12.5f, ink);
         if (sign == SIGN_PICK_UP) words(c, "UP", x, y - 7, 12.5f, ink);
     }
     CGContextRelease(c);

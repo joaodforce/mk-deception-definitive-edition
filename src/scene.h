@@ -137,10 +137,12 @@ void air_source(int kind, const float at[3], float wide, float high, const float
 void air_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3]);
 void sprites_behind(void);
 void screen_shape(float wide_over_high);
-enum { TOUCH_MENU, TOUCH_FIGHT, TOUCH_PUZZLE, TOUCH_KONQUEST, TOUCH_CHESS, TOUCH_TALK, TOUCH_WATCH, TOUCH_MIGHT, TOUCH_SIGHT };      /* TALK, WATCH: somebody speaks, a finishing move is shown */
+enum { TOUCH_MENU, TOUCH_FIGHT, TOUCH_PUZZLE, TOUCH_KONQUEST, TOUCH_CHESS, TOUCH_TALK, TOUCH_WATCH, TOUCH_MIGHT, TOUCH_SIGHT, TOUCH_MOTOR };      /* TALK, WATCH: somebody speaks, a finishing move is shown */
 int flow_minigame(void);                            /* 1 Test Your Might, 2 Test Your Sight */
 int konquest_display(void);                  /* fight.c: the compass and the calendar are shown */
 int touch_layout(void);                     /* fight.c: what buttons there are to touch now */
+enum { MOTOR_AWAY, MOTOR_FLIES, MOTOR_DRIVES, MOTOR_OVER };     /* no race; the camera's flight before it, which any button ends; the race; it is over */
+int motor_running(void), motor_stage(void);     /* flow.c, motorgame.c */
 int touch_skips(void);                      /* in a talk: the main button ends it now */
 int weapon_near(void);                      /* player 1 stands by a weapon that can be picked up */
 void screen_touch(int on);                  /* there are buttons to touch in the lower corners */
@@ -224,6 +226,7 @@ typedef struct Pointer {
     int moved;              /* since the last step */
     int choose, back;       /* its buttons: 1 held, 2 pressed since the last step, however briefly */
     int wheel;              /* notches up since the last step */
+    int finger;             /* it is one on a screen: it cannot show what it is on before it takes that, so a fighter is chosen first and taken with a second tap */
 } Pointer;
 typedef struct Remote { float x, y; int click, back, start; unsigned int ring; } Remote;     /* the finger's place, -1 to 1 with down positive */
 unsigned int remote_step(const Remote* r);      /* the same for the Apple TV's remote, in the menus */
@@ -238,6 +241,9 @@ int pointer_page(float* x, float* y, int* click, int* back);     /* for a page o
 int pointer_at(float* x, float* y); /* its place in the picture; whether it moved or was clicked since this was last asked */
 void native_asks(int how);          /* each step by a part of the game that waits for a button: 0 any click is the main button, 1 walking in the Krypt, 2 only its signs, 3 as 0, and going back means nothing */
 int pointer_no_back(void);          /* that 3 */
+int chess_goes_back(void);          /* fight.c: a chosen piece or spell can be put back */
+int pointer_wants_back(void);       /* there is a way back from here, and nothing on the screen to tap for it */
+int pointer_on_portraits(void);     /* the player is choosing a fighter: 1, or 2 with other outfits to choose from, and 4 more if there is a second version of this one; 8 more: for the right side */
 void native_button(int x, int y, int w, int h, int id);     /* and where its signs are, from the bottom of the screen, with the button's number */
 void native_board_place(int place); /* by the same, before that: where the click would go, as a number for online_point, or -1 */
 void native_board(int button);      /* by the chess board, which moves its own cursor: the button a click there is, or 0 */
@@ -295,6 +301,7 @@ int pointer_on_fighters(int user);              /* this player's cursor is on th
 int pointer_can_turn(int user);                 /* the same, also when Chess Kombat's teams are chosen: SELECT turns some portraits */
 void pause_options(unsigned int held[2]), pause_options_draw(void);         /* pauseoptions.c */
 int pause_options_up(void);
+float pause_options_right(void);   /* where its window ends, on the menus' 640 */
 unsigned int pause_options_point(const Pointer* p);
 void quests_step(unsigned int held[2]), quests_draw(void);     /* quests.c */
 int quests_up(void);

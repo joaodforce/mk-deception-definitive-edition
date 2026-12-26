@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern int screen_width;
+extern int screen_width, native_style_y;
 extern void* arena_block(const char* name, int* size);
 extern RwTexture* arena_picture(const char* name);
 extern void set_screen_obj_alpha(ScreenObj* o, float alpha);     /* its header does not go with the system's */
@@ -68,6 +68,7 @@ static struct {
     Sign sign[2 * MOTOR_VIEWS + 1]; ScreenObj* passing[3]; float passes; int leaves, last;
     uint32_t laps_seen;
     int ended;                  /* ticks since the race was over */
+    int lifted;                 /* the dial and what is on it stand higher, as there are buttons to touch below */
     const char* texts; int texts_size; const int* deaths; int death_ways;
     ScreenObj *box, *skull; Line message, boost; int message_for, flashes, rests; float flash; uint32_t message_again;
     ScreenObj *flag, *ring, *medal, *board, *head[8], *purse[KOIN_KINDS]; Line won, wins_word, mine, row[8], whose[MOTOR_VIEWS], sum[MOTOR_VIEWS][KOIN_KINDS];
@@ -100,6 +101,16 @@ static void write_line(Line* l, int font, const char* text, float x, float y, fl
     float m[16] = {size, 0, 0, 0, 0, size * TALLER, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     pfxfont_set_transform(&l->o->pfx, m);
     l->o->priority = priority; insert_2d_obj((ScreenObj*)l->o);
+}
+
+/* With buttons to touch in the lower corner (native_style_y: sprites.c), the dial goes up under the laps. */
+static void lift(ScreenObj* o, int by) { if (o) o->y += by; }
+static void lift_dial(void) {
+    enum { UP = 243 };
+    int up = h.views == 1 && native_style_y ? (int)(UP * TALLER) : 0, by = up - h.lifted;
+    if (by == 0) return;
+    h.lifted = up; lift(h.dial, by); lift(h.needle, by); lift(h.part[0].weapon, by);
+    for (int i = 0; i < 4; i++) lift(h.part[0].bump[i], by);
 }
 
 /* ---- Signs in the middle, which swell and shrink: how much with every tick, and for how long ---- */
@@ -341,7 +352,7 @@ static void tell(const MotorWorld* w, const Race* r) {       /* what concerns th
 static void tell_one(const MotorWorld* w, const Race* r, int view) {
     static const char* const icon[10] = {"PUBLADE", "PUPUKE", "PUCAGE", "PUBOMB", "PUFIRE", "PUKSHIELD", "PUMBLUR", "PUBOLT", "PUSPEAR", "PUSNOW"}; char name[16];
     Part* p = &h.part[view]; const Layout* l = p->at; int me = r->eye[view].kart; const Kart* k = &r->kart[me];
-    if (p->weapon == 0 && k->kind < 10) { snprintf(name, sizeof name, "%s%s", l->small, icon[k->kind]); p->weapon = put(name, (float)l->weapon[0], (float)l->weapon[1], 1, l->side, h.views > 1 ? 57 : 59); }
+    if (p->weapon == 0 && k->kind < 10) { snprintf(name, sizeof name, "%s%s", l->small, icon[k->kind]); p->weapon = put(name, (float)l->weapon[0], (float)l->weapon[1], 1, l->side, h.views > 1 ? 57 : 59); lift(p->weapon, h.lifted); }
     shows(p->weapon, k->armed);
     for (int i = 0; i < r->said_count; i++) if (r->said[i].kart == me) {
         const MotorSaid* m = &r->said[i];
@@ -416,6 +427,7 @@ int motorhud_count(const Race* r) {         /* "3". -> 0: there is nothing to sh
     }
     if (h.views == 1) h.needle = put("NEEDLE", 550, 395, 1, RIGHT, 59);
     if (h.needle) { h.needle->x -= h.needle->pfx2d->tex_w >> 1; h.needle->y += (int)(h.needle->pfx2d->tex_h * TALLER); turn_needle(0); }
+    lift_dial();
     sign(1, 0, r->tick);
     return h.sign[0].o != 0;
 }
@@ -443,7 +455,7 @@ MotorSays motorhud_step(const MotorWorld* w, const Race* r, const char* const* n
     tell(w, r);
     for (int i = 0; i < h.views; i++) step_one(w, r, i);
     if (h.views > 1) return go ? HUD_GO : HUD_NOTHING;
-    turn_needle(k->speed);
+    lift_dial(); turn_needle(k->speed);
     if (r->going && ((r->tick - r->start) % 6 == 0 || h.name[0].o == 0))
         for (int i = 0; i < 4 && i < r->count; i++) { static const int row[4][2] = {{25, 101}, {24, 118}, {22, 136}, {21, 154}}; write_line(&h.name[i], NAMES, names[r->order[i]], row[i][0] + 30, HIGH - row[i][1] + 1, 1, 0, LEFT, 56); }
     if (k->laps_seen != h.laps_seen) { h.laps_seen = k->laps_seen; if (k->lap >= 0 && k->lap < r->laps) pass(k->lap + 1, k->lap == r->laps - 1); }

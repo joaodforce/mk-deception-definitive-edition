@@ -63,7 +63,7 @@ static const char* const names[10] = {"BARAKA", "BORAICHO", "CAGE", "CYRAX", "JA
 
 typedef struct Drawn { MkObj *driver, *car, *shadow; int bones, parent[BONES], tag[BONES]; V3 rest[BONES]; RwMatrix bone[BONES]; AnimPdata* clip; int icy; } Drawn;
 static struct {
-    int on, over, shared;       /* shared: every player has a part of the screen, once the flight over the track is done */
+    int on, over, flies, shared;       /* shared: every player has a part of the screen, once the flight over the track is done */
     unsigned char* file;
     MotorTrack track; MotorRules rules; MotorWorld world; Race race;
     V3 grid[MOTOR_KARTS]; float faces[MOTOR_KARTS];
@@ -79,6 +79,7 @@ int motor_there(void) {
     return there;
 }
 int motor_on(void) { return g.on; }
+int motor_stage(void) { return !g.on ? MOTOR_AWAY : g.flies ? MOTOR_FLIES : g.race.over ? MOTOR_OVER : MOTOR_DRIVES; }
 /* Whose presses the pause menu gets besides player one's, a bit for each: it is his, or player two's, and fight.c passes on to it what the third or the
    fourth press who asked for it; and what anybody presses when he has no controller left. */
 int motor_paused_by(void) { return !g.on || !fight_paused() ? 0 : input_gone(0) ? 14 : g.plyr[g.paused_by] ? 0 : 1 << g.seat[g.paused_by]; }
@@ -456,7 +457,7 @@ float p_motor_mode(void) {
     const char* heads[MOTOR_KARTS]; for (int i = 0; i < r->count; i++) heads[i] = faces[r->kart[i].kind];
     motorhud_load(g.file); ice_lamps();
     motorsound_tune(0);
-    if (!getenv("MKD_MOTOR_AT") && !getenv("MKD_MOTOR_WAIT")) { fly(); motor_near(&g.world, r); }
+    if (!getenv("MKD_MOTOR_AT") && !getenv("MKD_MOTOR_WAIT")) { g.flies = 1; fly(); g.flies = 0; motor_near(&g.world, r); }
     g.shared = r->views > 1; before_start(r);
     int wait = getenv("MKD_MOTOR_WAIT") ? atoi(getenv("MKD_MOTOR_WAIT")) : 120;     /* until the countdown */
     for (;;) {
