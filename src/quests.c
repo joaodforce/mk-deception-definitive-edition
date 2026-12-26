@@ -47,8 +47,8 @@ static struct Line { int kind, state, quest; char text[LETTERS + 32]; } lines[LI
 static int open, over_map, closing, realm, first, at, count, found, whole, repeat;      /* at: the line chosen, the first of a quest or a hint */
 static unsigned int before;
 
-/* For tests: MKD_QUESTS=1 prints each page, 2 also makes up a state for every quest and leaves the save alone. */
-static int made_up(const struct Quest* q) { const char* t = getenv("MKD_QUESTS"); return t && *t == '2' ? 1 + (q->number * 7 + q->text) % 4 : 0; }
+/* For tests: MKD_QUESTS=1 prints each page, 2 also makes up a state for every quest and leaves the save alone, 3 with no treasure found. */
+static int made_up(const struct Quest* q) { const char* t = getenv("MKD_QUESTS"); return t && *t >= '2' ? 1 + (q->number * 7 + q->text) % 4 : 0; }
 static int done(const struct Quest* q) {
     if (made_up(q)) return made_up(q) == 2;
     if (!get_konq_profile_value(DONE, q->number)) return 0;

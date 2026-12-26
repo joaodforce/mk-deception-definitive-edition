@@ -54,7 +54,7 @@ static const struct Treasure { int region, bit; float x, z; int when, weekday, d
 #include "treasure.inc"
 };
 enum { TREASURES = sizeof treasure / sizeof *treasure };
-static int has(int bit) { const char* t = getenv("MKD_QUESTS"); if (t && *t == '2') return bit % 3; /* a test */ return get_u8_bit(p1_profile_konquest->inventory_bits, get_num_puis(), bit); }
+static int has(int bit) { const char* t = getenv("MKD_QUESTS"); if (t && *t >= '2') return *t == '2' && bit % 3; /* a test; 3: nothing */ return get_u8_bit(p1_profile_konquest->inventory_bits, get_num_puis(), bit); }
 static int found(const struct Treasure* t) { return has(t->bit) || (t->twin && has(t->twin)); }
 static int gone(const struct Treasure* t) { return t->when == EARLY && !found(t) && get_konq_profile_value(0, 196); }
 int treasure_on(void) { return !(game_settings.extras & EXTRA_NO_TREASURE); }
@@ -81,7 +81,7 @@ int treasure_hint(int region, int n, char* text, int room) {
     int over = get_konq_profile_value(0, 0);
     for (int i = 0; i < TREASURES; i++) {
         const struct Treasure* t = &treasure[i];
-        char on[40] = "", a[16], b[16], hours[48] = "", first[48] = "";
+        char on[40] = "", a[16], b[16], hours[48] = ""; const char* first = "";
         if (t->region != region || found(t) || gone(t) || (!t->when && t->from < 0 && t->day < 0 && t->weekday < 0)) continue;
         if (t->when == AFTER && over && t->from < 0 && t->day < 0 && t->weekday < 0) continue;       /* there all the time now */
         if (n-- > 0) continue;
@@ -89,9 +89,9 @@ int treasure_hint(int region, int n, char* text, int room) {
         if (t->weekday >= 0) snprintf(on, sizeof on, "on %ss", days[t->weekday]);
         if (t->day >= 0) snprintf(on, sizeof on, "on day %d of the month", t->day + 1);
         if (t->from >= 0) snprintf(hours, sizeof hours, "from %s to %s", clock_time(t->from, a), clock_time(t->to, b));
-        if (t->when == AFTER && !over) strcpy(first, "after the story, ");
-        if (t->when == KENSHI) strcpy(first, "once Kenshi is unlocked, ");
-        if (t->when == EARLY) strcpy(first, "before the Kamidogu of Chaosrealm is delivered, ");
+        if (t->when == AFTER && !over) first = "after the story, ";
+        if (t->when == KENSHI) first = "once Kenshi is unlocked, ";
+        if (t->when == EARLY) first = "before the Kamidogu of Chaosrealm is delivered, ";
         snprintf(text, room, "In the %s, %s%s%s%s", side(t), first, on, *on && *hours ? ", " : "", hours);
         for (int k = strlen(text) - 1; k > 0 && (text[k] == ' ' || text[k] == ','); k--) text[k] = 0;
         if (strlen(text) + 2 < (size_t)room) strcat(text, ".");
