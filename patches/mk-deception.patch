@@ -5270,7 +5270,7 @@ index b1024b7f..8ab0083a 100644
  
  static float p_hero_use_portal(void) {
 diff --git a/src/game/konquest_interior.c b/src/game/konquest_interior.c
-index 1a9625cc..751ac848 100644
+index 1a9625cc..84982dda 100644
 --- a/src/game/konquest_interior.c
 +++ b/src/game/konquest_interior.c
 @@ -22,7 +22,7 @@
@@ -5311,7 +5311,23 @@ index 1a9625cc..751ac848 100644
      int enter_script_index;
      int enter_done_script_index;
      unsigned int exit_script_index;
-@@ -183,7 +183,7 @@ void load_room_obj(void) {
+@@ -179,11 +179,23 @@ void initialize_konquest_interior(void) {
+     konq_interior_save_data.interior_object_instance = 0;
+ }
+ 
++#ifdef MKD_NATIVE
++/* The room he is in is there to be seen: from the black picture on the way in to the one on the way out. The game's state does not tell; it says so
++   while he still walks to the door, and no longer in a menu. */
++int native_in_a_room(void) {
++    extern MkPtr* fgnd_mkobj_list;
++    MkObj* room = konq_interior_save_data.interior_object;
++    for (MkPtr* p = fgnd_mkobj_list; room != 0 && p != 0; p = p->next)
++        if (p->hdr == &room->hdr && p->instance == konq_interior_save_data.interior_object_instance) return 1;
++    return 0;
++}
++#endif
++
+ void load_room_obj(void) {
      MkObj* interior_object;
      MkObj* model;
  
@@ -5320,7 +5336,7 @@ index 1a9625cc..751ac848 100644
          return;
      }
      wait_for_slot_load(0xA002F);
-@@ -223,7 +223,7 @@ void replace_room_obj_texture_list(
+@@ -223,7 +235,7 @@ void replace_room_obj_texture_list(
      if (table != 0 && robj != 0) {
          for (; robj->id != 0; robj++) {
              if (is_sobj_on_texture_replace_list(list, robj->id) != 0) {
@@ -5329,7 +5345,7 @@ index 1a9625cc..751ac848 100644
              }
          }
      }
-@@ -268,9 +268,9 @@ void start_konquest_interior(
+@@ -268,9 +280,9 @@ void start_konquest_interior(
          trigger->owned_data->position.y;
      konq_interior_save_data.trigger_position.z =
          trigger->owned_data->position.z;
@@ -5342,7 +5358,7 @@ index 1a9625cc..751ac848 100644
      konq_interior_save_data.current_interior = interior;
  
      table = wall_textures != 0
-@@ -279,7 +279,7 @@ void start_konquest_interior(
+@@ -279,7 +291,7 @@ void start_konquest_interior(
      if (table == 0) {
          return;
      }
@@ -5351,7 +5367,7 @@ index 1a9625cc..751ac848 100644
  
      table = floor_textures != 0
                  ? floor_textures
-@@ -287,7 +287,7 @@ void start_konquest_interior(
+@@ -287,7 +299,7 @@ void start_konquest_interior(
      if (table == 0) {
          return;
      }
@@ -5360,7 +5376,7 @@ index 1a9625cc..751ac848 100644
  
      proc = find_mkproc_pid(0x2001);
      if (proc != 0) {
-@@ -295,6 +295,42 @@ void start_konquest_interior(
+@@ -295,6 +307,42 @@ void start_konquest_interior(
      }
  }
  
@@ -5403,7 +5419,7 @@ index 1a9625cc..751ac848 100644
  static float p_konq_interior_entry_point(void) {
      MkObj* hero = MK_HDR_LIVE(konquest_pdata->hero_object, konquest_pdata->hero_instance);
  
-@@ -380,14 +416,17 @@ static float p_konq_interior_entry_point(void) {
+@@ -380,14 +428,17 @@ static float p_konq_interior_entry_point(void) {
      konquest_hide_hud(1);
      hide_all_interior_pieces(interior_object);
      place_interior_room_objects(
@@ -5423,7 +5439,7 @@ index 1a9625cc..751ac848 100644
  
      _mkproc_sleep_ticks = 1.0f;
      aproc->vtbl->sleep();
-@@ -450,6 +489,9 @@ static float p_konq_interior_loop(void) {
+@@ -450,6 +501,9 @@ static float p_konq_interior_loop(void) {
      trigger_update(0);
      npc_update(0);
      pui_update();
@@ -5433,7 +5449,7 @@ index 1a9625cc..751ac848 100644
      return 1.0f;
  }
  
-@@ -476,14 +518,14 @@ void force_exterior_doors_open(void) {
+@@ -476,14 +530,14 @@ void force_exterior_doors_open(void) {
          return;
      }
      index = door->info->enumeration_index;
@@ -5450,7 +5466,7 @@ index 1a9625cc..751ac848 100644
                  1);
          }
      }
-@@ -500,7 +542,7 @@ static float p_konq_interior_exit_point(void) {
+@@ -500,7 +554,7 @@ static float p_konq_interior_exit_point(void) {
      struct KonquestChildObject* partner;
  #endif
      unsigned int index;
@@ -5459,7 +5475,7 @@ index 1a9625cc..751ac848 100644
      unsigned int npc_count;
  
      hero = MK_HDR_LIVE(konquest_pdata->hero_object, konquest_pdata->hero_instance);
-@@ -548,16 +590,19 @@ static float p_konq_interior_exit_point(void) {
+@@ -548,16 +602,19 @@ static float p_konq_interior_exit_point(void) {
      camera->target_ang.z = konq_interior_save_data.exterior_camera_angle.z;
      resume_weather_effects();
  
@@ -5482,7 +5498,7 @@ index 1a9625cc..751ac848 100644
              }
          }
      }
-@@ -578,15 +623,13 @@ static float p_konq_interior_exit_point(void) {
+@@ -578,15 +635,13 @@ static float p_konq_interior_exit_point(void) {
      if (building != 0) {
          door = find_child_subobject_by_enumeration(building, door_enum);
          if (door != 0 && door->info != 0 &&
@@ -5500,7 +5516,7 @@ index 1a9625cc..751ac848 100644
                              partner->info->enumeration_index]
                          .enumeration,
                      1);
-@@ -637,7 +680,7 @@ void setup_interior_room_lighting(void) {
+@@ -637,7 +692,7 @@ void setup_interior_room_lighting(void) {
      bgnd_light_list = 0;
      special_light_list = 0;
      load_lights(
@@ -5509,7 +5525,7 @@ index 1a9625cc..751ac848 100644
          &bgnd_light_list);
  }
  
-@@ -664,9 +707,9 @@ void hide_all_interior_pieces(MkObj* object) {
+@@ -664,9 +719,9 @@ void hide_all_interior_pieces(MkObj* object) {
  
  static inline void clear_current_interior_collisions(void) {
      remove_interior_room_collisions(
@@ -5521,7 +5537,7 @@ index 1a9625cc..751ac848 100644
  }
  
  static void remove_interior_room_objects(void) {
-@@ -684,9 +727,11 @@ static void remove_interior_room_objects(void) {
+@@ -684,9 +739,11 @@ static void remove_interior_room_objects(void) {
  void remove_interior_room_collisions(KonquestRoomObject* rec) {
      if (rec != 0) {
          while (rec->id != 0) {
@@ -5536,7 +5552,7 @@ index 1a9625cc..751ac848 100644
              }
              rec++;
          }
-@@ -715,11 +760,11 @@ static void place_interior_room_objects(KonquestRoomObject* rec) {
+@@ -715,11 +772,11 @@ static void place_interior_room_objects(KonquestRoomObject* rec) {
                      continue;
                  }
                  sobj_set_priority(sobj, rec->priority);
@@ -5550,7 +5566,7 @@ index 1a9625cc..751ac848 100644
  
                          if (texture != 0) {
                              sobj_swap_material_texture(
-@@ -747,16 +792,19 @@ static void place_interior_room_objects(KonquestRoomObject* rec) {
+@@ -747,16 +804,19 @@ static void place_interior_room_objects(KonquestRoomObject* rec) {
                  angle.y = base_angle.y;
                  angle.z = base_angle.z;
                  angle.y = angle.y + rec->angle;
@@ -5573,7 +5589,7 @@ index 1a9625cc..751ac848 100644
                  }
              }
          }
-@@ -803,19 +851,19 @@ const char* get_objects_col_ID(unsigned int id) {
+@@ -803,19 +863,19 @@ const char* get_objects_col_ID(unsigned int id) {
  }
  
  void place_interior_room_npcs(void) {
@@ -5597,7 +5613,7 @@ index 1a9625cc..751ac848 100644
              if (npc != 0) {
                  npc->flags_1D_bit6 = 1;
              }
-@@ -907,11 +955,11 @@ void place_fighting_arena_walls(MkObj* object, KonquestRoomObject* rec) {
+@@ -907,11 +967,11 @@ void place_fighting_arena_walls(MkObj* object, KonquestRoomObject* rec) {
              sobj->ang.y = sobj->ang.y + rec->angle;
              sobj->flags.pos_dirty = 1;
              sobj->flags.ang_dirty = 1;
@@ -5611,7 +5627,7 @@ index 1a9625cc..751ac848 100644
  
                      if (texture != 0) {
                          sobj_swap_material_texture(
-@@ -1009,14 +1057,14 @@ void close_exterior_doors(int building_id, int door_bits) {
+@@ -1009,14 +1069,14 @@ void close_exterior_doors(int building_id, int door_bits) {
          return;
      }
      index = door->info->enumeration_index;
@@ -5628,7 +5644,7 @@ index 1a9625cc..751ac848 100644
                  0);
          }
      }
-@@ -1053,7 +1101,7 @@ void turn_to_face_interior_door(void) {
+@@ -1053,7 +1113,7 @@ void turn_to_face_interior_door(void) {
  }
  
  int is_pui_in_current_interior(const void* pui) {
@@ -5637,7 +5653,7 @@ index 1a9625cc..751ac848 100644
      unsigned int count;
      unsigned int index;
  
-@@ -1061,12 +1109,12 @@ int is_pui_in_current_interior(const void* pui) {
+@@ -1061,12 +1121,12 @@ int is_pui_in_current_interior(const void* pui) {
          return 0;
      }
  
