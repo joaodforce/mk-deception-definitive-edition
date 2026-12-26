@@ -160,7 +160,7 @@ We ran the same fights on a Mac and on a Windows 10 PC with a GeForce GTX 960, a
 
 **Thin things in large pictures are cut down to what shows.** A raindrop or a shaft of light is 4 dots wide in the middle of a picture of 64, on the disc as well. In a stage with many of them, such as the Dark Prison, the empty rest covered the screen almost four times over. `trim` in `src/renderer.c` cuts each one down to the part with something in it, with room for the soft edge. The picture is the same, and the Dark Prison is about 30% cheaper.
 
-**Fewer lines where 4K is too much** (`src/ease.c`). On an Apple TV with the texture filter, HDR and the CRT look on, a few arenas and Konquest's streets take longer than a sixtieth of a second in 4K. When four of 120 pictures come late, the picture goes from 2160 lines to 1800, then 1620, then 1440. Each place keeps its size until the game is closed. `--size` turns this off. For tests elsewhere, `MKD_EASE=1` counts every picture above 1 ms as late.
+**Fewer lines where 4K is too much** (`src/ease.c`). On an Apple TV with the texture filter, HDR and the CRT look on, a few arenas and Konquest's streets take longer than a sixtieth of a second in 4K. When four of 120 pictures come late, the picture goes from 2160 lines to 1800, then 1620, then 1440. After twenty calm seconds it goes one step back up, as something else on the box may have been in the way for a moment; where a step up does not last, the next try waits twice as long, up to about ten minutes. What a place needed is remembered until the game is closed. `--size` turns this off. For tests elsewhere, `MKD_EASE=1` counts every picture above 1 ms as late.
 
 ## iPhone and iPad
 
