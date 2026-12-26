@@ -5,6 +5,7 @@
 #include "assets.h"
 #include "outfits.h"
 #include "motorgame.h"
+#include "motormenu.h"
 #include "game/settings.h"
 #include "runtime/mtRand2.h"
 #include "snapshot.h"
@@ -267,6 +268,7 @@ void fight_step(void) {
     static unsigned int before; unsigned int theirs = 0; int by = motor_paused_by();       /* but not what they still held as it opened */
     for (int i = 1; i < 4; i++) if (by >> i & 1) theirs |= held[i];
     if (by) { before &= theirs; held[0] |= theirs & ~before; } else before = ~0u;
+    motor_online_buttons(held);
     unsigned int left = controls_step(held[0] | held[1]);
     if (left != (held[0] | held[1])) { held[0] = left; held[1] = 0; }       /* the controls page took them */
     if (hdr_setup(held[0] | held[1]) == 0) held[0] = held[1] = 0;      /* its pages took them */

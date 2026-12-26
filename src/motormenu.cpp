@@ -26,6 +26,7 @@ extern "C" {
 #include "game/settings.h"
 #include "files.h"
 #include "motormenu.h"
+#include "motornet.h"
 #include "input.h"
 #include "runtime/fonts.h"
 #include "scene.h"
@@ -39,7 +40,7 @@ extern int target_game_mode;
 void load_screen(const char* name, int slot, MkHdr* share, int unload), snd_stop_all(void);
 void turn_camera_on(void), turn_controllers_on(void), turn_controllers_off(void), push_game_state(int), fade_to_black(int, int), fade_from_black(int, int);
 void motorsound_menu(const void* rows, int bytes), motorsound_say(int id);
-float p_main_menu(void), p_motor_mode(void);
+float p_main_menu(void), p_motor_mode(void), p_online_page(void);
 unsigned short randu0(unsigned short max);
 char* getenv(const char*);
 }
@@ -95,6 +96,7 @@ static struct {
     int read;                                                   /* how much of the track, of a hundred */
     int lit, turned;                                            /* whether our own part of the screen is up, and since which tick */
     int more[SEATS];                                            /* the state of the third and the fourth, for whom the screen itself has no place */
+    int own;                                                    /* the seat of the player here, when the others are elsewhere */
     int says[SEATS], told, wait, called;                      /* drivers still to be called, how many were, for how long none other is, and whose name comes after his engine */
 } m;
 
@@ -117,15 +119,15 @@ static void call_drivers(void) {
 }
 
 /* ---- the third and the fourth player: two small places in the empty strip below the others', there when somebody could take them ---- */
-extern "C" int motor_second(void) { int at = motor_running(); return at == 0 ? -1 : at == 1 ? (state(1) == GONE ? SECOND_MAY : SECOND_HERE) : motor_pick(1) >= 0 ? SECOND_HERE : SECOND_NONE; }
-extern "C" int motor_seats(void) { int bits = 0, at = motor_running(); for (int i = PLAYERS; at && i < SEATS; i++) if (at == 1 ? m.more[i] != GONE : motor_pick(i) >= 0) bits |= 1 << i; return bits; }
+extern "C" int motor_second(void) { int at = motor_running(); return at && motornet_on() ? SECOND_NONE : at == 0 ? -1 : at == 1 ? (state(1) == GONE ? SECOND_MAY : SECOND_HERE) : motor_pick(1) >= 0 ? SECOND_HERE : SECOND_NONE; }
+extern "C" int motor_seats(void) { int bits = 0, at = motornet_on() ? 0 : motor_running(); for (int i = PLAYERS; at && i < SEATS; i++) if (at == 1 ? m.more[i] != GONE : motor_pick(i) >= 0) bits |= 1 << i; return bits; }
 extern "C" int motor_seat_open(void) {
-    if (motor_running() != 1 || motor_asks_track() || state(0) == GONE || state(1) == GONE) return -1;
+    if (motornet_on() || motor_running() != 1 || motor_asks_track() || state(0) == GONE || state(1) == GONE) return -1;
     int free = -1, here = 0; for (int i = SEATS - 1; i >= 0; i--) if (state(i) == GONE) free = i; else here++;
     return input_seats() > here ? free : -1;
 }
 static void step_more(void) {
-    if (motor_asks_track()) return;
+    if (motornet_on() || motor_asks_track()) return;
     int open = motor_seat_open();
     for (int i = PLAYERS; i < SEATS; i++) {
         unsigned int now = fight_pad(i)->edge; int* s = &m.more[i];
@@ -176,8 +178,23 @@ static void quarter(int i, int open) {
     words(1, names[m.driver[i]], x, y + 146, 255);
     if (state(i) == PICKS) for (int side = 0; side < 2; side++) quad("ARROW_TOGGLE", x + (side ? 88 : -106), y + 122, x + (side ? 106 : -88), y + 153, !side, 0.91f, 255);
 }
+/* Online the other half has everybody else: with what they drive, and whether they are ready. */
+static void others(void) {
+    float side = (screen_width - 640) / 2, l = m.own ? -side : 322, r = m.own ? 320 : 640 + side; int n = 0, wait = 0;
+    native_menu_layer(1);
+    quad(0, l, TOP, r, BOTTOM, 0, 1, 6); quad(0, 321, TOP, 322, BOTTOM, 0, 1, 255);
+    for (int i = 0; i < MOTOR_KARTS; i++) {
+        const MotorSeat* s = motornet_seat(i); if (!s->there || i == motornet_me()) continue;
+        float x = m.own ? 8 : 330, y = TOP + 8 + 44 * n++; wait += !s->ready;
+        one_kart(s->driver, x + 38, y - 5, 0.3f, 1);
+        words(2, s->name, x + 150, y + 26, 255); words(0, s->ready ? "READY" : "CHOOSING", x + 268, y + 24, s->ready ? 255 : 110);
+    }
+    if (state(m.own) == READY && wait) words(0, "Waiting for the others", 321, 440, 170);
+    native_menu_layer(0);
+}
 extern "C" void motor_seats_draw(void) {
     if (motor_running() != 1 || light() == 0 || motor_asks_track()) return;
+    if (motornet_on()) { others(); return; }
     int open = motor_seat_open(); char text[40];
     native_menu_layer(1);
     if (m.more[2] == GONE && m.more[3] == GONE) {
@@ -278,6 +295,14 @@ static ScreenObj* meter_up(void) {
     return meter;
 }
 
+/* Online there is one player here, and only the host is asked for the track: for the others that window closes by itself. */
+static int passes_window(void) { return motornet_on() && !motornet_hosts() && motor_asks_track(); }
+extern "C" void motor_online_buttons(unsigned int held[4]) {
+    if (motor_running() != 1 || !motornet_on()) return;
+    for (int i = 0; i < 4; i++) if (i != m.own) held[i] = 0;
+    if (passes_window()) held[m.own] = exec_tick_ctr & 8 ? PAD_3 : 0;
+}
+
 static void rest(void) { _mkproc_sleep_ticks = 1; aproc->vtbl->sleep(); }
 
 /* The picture for the track that was picked, for as long as it takes to see: the track itself is there in a moment. */
@@ -300,8 +325,8 @@ extern "C" float p_motor_select(void) {
     GameVariableDispatcher* all = ScreenControl::m_pGameVariables;
     if (all->m_head != &variables) { more.m_next = all->m_head; variables.m_next = &more; all->m_head = &variables; }     /* before the game's own, which take any number */
     int here = state(0) == GONE && (state(1) != GONE || (motor_pick(0) < 0 && motor_pick(1) >= 0));      /* who came here from the menu; the screen asks at once */
-    int other = motor_pick(!here) >= 0;                              /* who raced with him stays, also when the pause menu ended it */
-    memset(&m, 0, sizeof m); m.track = motor_track(-1); m.called = -1;
+    int other = !motornet_on() && motor_pick(!here) >= 0;                              /* who raced with him stays, also when the pause menu ended it */
+    memset(&m, 0, sizeof m); m.track = motornet_on() && !motornet_hosts() ? motornet_track() : motor_track(-1); m.called = -1; m.own = here;
     for (int i = 0; i < PLAYERS; i++) { m.says[i] = -1; m.driver[i] = -1; }
     for (int i = PLAYERS; i < SEATS; i++) { m.says[i] = -1; m.driver[i] = motor_pick(i); m.more[i] = m.driver[i] >= 0 ? PICKS : GONE; }
     m.driver[here] = motor_pick(here) >= 0 ? motor_pick(here) : 8; m.next = m.driver[here] + 1; m.driver[!here] = motor_pick(!here) >= 0 ? motor_pick(!here) : somebody();
@@ -321,10 +346,20 @@ extern "C" float p_motor_select(void) {
     m.sound = (const unsigned int*)load_named_binary_block(SLOT, "SCREEN_SOUNDS", 0);
     motorsound_menu(rows, size); motorsound_say(S_OPENS);
     turn_controllers_on();
-    m.lit = 1; m.turned = exec_tick_ctr;
+    int online = motornet_on(), asked = 0;
+    if (online && !motornet_hosts()) for (int i = 0; i < 120 && asked < 10; i++) { rest(); asked = motor_asks_track() ? 0 : asked + 1; }
+    asked = 0; m.lit = 1; m.turned = exec_tick_ctr;
     fade_from_black(8, 0);
     for (;;) {
         call_drivers(); step_more();
+        if (online && motornet_on()) {
+            if (!motornet_hosts()) { m.track = motornet_track(); if (motor_asks_track()) target_game_mode = BACK; }       /* back from the drivers: out of the room */
+            if (getenv("MKD_ROOM") && ++asked == 60) { if (getenv("MKD_KART")) m.driver[here] = getenv("MKD_KART")[0] - '0'; set_state(here, READY); }        /* for tests: a player without hands */
+            motornet_choose(m.driver[here], state(here) == READY, m.track);
+            if (target_game_mode == BACK) { snd_stop_all(); if (motornet_hosts()) motornet_to(MEET_ROOM); else motornet_leave(); gamelogic_jump(6, p_online_page); return -1; }
+            if (motornet_place() == MEET_RACE) { m.track = motornet_lineup()->track; break; }
+            rest(); continue;
+        }
         if (target_game_mode == BACK) { snd_stop_all(); for (int i = 0; i < SEATS; i++) if (i != here) motor_picks(i, -1); gamelogic_jump(6, p_main_menu); return -1; }
         int picking = 0; for (int i = 0; i < SEATS; i++) picking += state(i) == PICKS;
         if (picking == 0) break;
@@ -341,6 +376,7 @@ extern "C" float p_motor_select(void) {
     screen_manager.Dispose(0);
     unload_section_slot(WINDOW);
     snd_stop_all();
+    if (online) motor_track(m.track);
     wait_for_track();
     gamelogic_jump(6, p_motor_mode);
     return -1;

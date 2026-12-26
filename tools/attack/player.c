@@ -2,7 +2,7 @@
 #include "../../src/online.c"
 static int together, ticks, backs;
 static uint8_t next[NET_PLAIN]; static int have;
-int net_host(const char* n) { return 1; } int net_port(void) { return 1; } int net_join(const char* c) { return 1; } void net_look(void) {}
+int net_host(const char* n) { return 1; } int net_host_many(const char* n, int m, NetAnswer a) { return 1; } int net_receive_from(uint8_t p[NET_WIDE], int* n) { return 0; } void net_send_to(int w, const uint8_t* p, int n) {} int net_peer(int w) { return 0; } uint64_t net_peer_heard(int w) { return 0; } void net_drop(int w) {} int net_port(void) { return 1; } int net_join(const char* c) { return 1; } void net_look(void) {}
 int net_host_center(const char* n) { return 1; } int net_join_center(void) { return 1; } int net_by_center(void) { return 0; }
 int net_invite(const char a[NET_WAYS][16], char c[NET_CODE]) { return 0; }
 int net_found(int i, char n[NET_NAME]) { return 0; } int net_join_found(int i) { return 0; } void net_close(void) {} int net_state(void) { return NET_TOGETHER; }
@@ -33,7 +33,7 @@ int main(int argc, char** argv) {
     while (SDL_GetTicks() < end) {
         uint8_t a[NET_HELLO]; for (int i = 0; i < NET_HELLO; i++) a[i] = (uint8_t)SDL_rand(SDL_rand(3) ? 4 : 256);
         hosting = SDL_rand(2);
-        if (!hosting) { said = 0; online_answered(a); if (said) continue; } else { uint8_t t[NET_HELLO]; flow_rules(&rules); mode = SDL_rand(ONLINE_MODES); online_answer(a, t); }
+        if (!hosting) { said = 0; online_answered(a); if (said) continue; } else { uint8_t t[NET_HELLO]; flow_rules(&rules); mode = SDL_rand(ONLINE_MODES); online_answer(a, t, 0); }
         begin(); matches++; their_planned = 0;
         for (int i = 0; i < 2000 && on; i++) {
             uint8_t* q = next; int n = SDL_rand(SDL_rand(2) ? 3 : 2), wild = SDL_rand(40) == 0;

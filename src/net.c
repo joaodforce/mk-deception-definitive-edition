@@ -35,17 +35,23 @@
 BOOLEAN NTAPI SystemFunction036(PVOID to, ULONG size);      /* RtlGenRandom */
 #endif
 
-enum { ASK = 1, HERE, HELLO, WELCOME, DATA, HEAD = 4, KEY = 32, NONCE = 24, MAC = 16, ASK_SIZE = 64, HELLO_SIZE = HEAD + KEY + NONCE + MAC + NET_HELLO, DATA_SIZE = HEAD + 8 + MAC + NET_PLAIN, MOST = 256, VIA = 6 };
+enum { ASK = 1, HERE, HELLO, WELCOME, DATA, HEAD = 4, KEY = 32, NONCE = 24, MAC = 16, ASK_SIZE = 64, HELLO_SIZE = HEAD + KEY + NONCE + MAC + NET_HELLO, DATA_SIZE = HEAD + 8 + MAC + NET_PLAIN, WIDE_SIZE = HEAD + 8 + MAC + NET_WIDE, MOST = 320, VIA = 6 };
+_Static_assert(WIDE_SIZE <= MOST, "room for a wide packet");
 typedef struct Way { uint8_t key[KEY]; } Way;
 static Socket out = NO_SOCKET;
-static int state, answered;             /* answered: a welcome was made for the player with this key */
+static int state;
 static uint8_t secret[KEY], key[KEY];   /* the host's for as long as it hosts, the other's for one try */
-static uint8_t their_key[KEY], greeting[NET_HELLO], welcome[HELLO_SIZE];
-static Way sending, receiving;
-static uint64_t sent, newest, seen, heard, hello_at;
-static uint32_t asked_at, peer_at;     /* which address of ours the packet being read was sent to, and which one the other player uses */
+static uint8_t their_key[KEY], greeting[NET_HELLO];     /* their_key: the host's, for the one who joins */
+/* The others. A match has one, and so has whoever joins. The host of a race has up to NET_PEERS, who know nothing of each other's addresses or keys. */
+enum { FREE, ANSWERED /* a welcome was made for the player with this key */, TOGETHER /* and something came under the match's keys */ };
+typedef struct Peer { int is; uint8_t key[KEY], welcome[HELLO_SIZE]; Way sending, receiving; uint64_t sent, newest, seen, heard; struct sockaddr_in at; uint32_t ours; /* which address of ours that player uses */ } Peer;
+static Peer peers[NET_PEERS];
+static int most = 1;
+static NetAnswer answers;
+static uint64_t heard, hello_at;
+static uint32_t asked_at;               /* which address of ours the packet being read was sent to */
 static int by_center, keyless;          /* everything goes through Game Center and nothing through the socket; the host's key is not known yet */
-static struct sockaddr_in peer, ways[NET_WAYS];     /* ways: where the host may be, until one of them answers */
+static struct sockaddr_in ways[NET_WAYS];     /* ways: where the host may be, until one of them answers */
 static char own_name[NET_NAME];
 static struct { struct sockaddr_in at; uint8_t key[KEY]; char name[NET_NAME]; uint64_t when, there; } found[NET_FOUND];     /* there: when it last answered from that address */
 
@@ -126,12 +132,15 @@ static int open_socket(int first) {
 void net_close(void) {
     if (out != NO_SOCKET) close(out);
     if (by_center) center_leave();
-    by_center = keyless = 0; out = NO_SOCKET; state = NET_OFF; answered = 0; late_count = 0;
-    crypto_wipe(secret, KEY); crypto_wipe(&sending, KEY); crypto_wipe(&receiving, KEY);
+    by_center = keyless = 0; out = NO_SOCKET; state = NET_OFF; late_count = 0; most = 1; answers = 0;
+    crypto_wipe(secret, KEY); crypto_wipe(peers, sizeof peers);
 }
 int net_state(void) { return state; }
 int net_by_center(void) { return by_center; }
-uint64_t net_heard(void) { return by_center && center_gone() ? UINT64_MAX : net_ms() - heard; }
+uint64_t net_heard(void) { return by_center && center_gone() ? UINT64_MAX : net_ms() - (peers[0].is ? peers[0].heard : heard); }
+int net_peer(int i) { return i >= 0 && i < NET_PEERS && peers[i].is == TOGETHER; }
+uint64_t net_peer_heard(int i) { return net_peer(i) ? net_ms() - peers[i].heard : UINT64_MAX; }
+void net_drop(int i) { if (i >= 0 && i < NET_PEERS) crypto_wipe(&peers[i], sizeof peers[i]); }
 int net_own_address(char to[16]) {
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(53)}; socklen_t n = sizeof a;
     inet_pton(AF_INET, "192.0.2.1", &a.sin_addr);       /* nothing is sent: this only asks which way out would be taken */
@@ -213,20 +222,21 @@ static void seal(uint8_t* p, int kind, const uint8_t open[KEY], const uint8_t wi
 static int unseal(const uint8_t* p, const uint8_t with[KEY], uint8_t what[NET_HELLO]) {
     return crypto_aead_unlock(what, p + HEAD + KEY + NONCE, with, p + HEAD + KEY, p, HEAD + KEY, p + HEAD + KEY + NONCE + MAC, NET_HELLO) == 0;
 }
-static void begin_match(void) { sent = newest = seen = 0; heard = net_ms(); }
+static void begin_match(Peer* p, const struct sockaddr_in* at) { p->sent = p->newest = p->seen = 0; p->heard = net_ms(); p->at = *at; p->ours = asked_at; }
 
 int net_host(const char* name) {
     if (!open_socket(NET_PORT)) return 0;
     plain_name(own_name, name); dice(secret, KEY); crypto_x25519_public_key(key, secret);
-    state = NET_HOSTING;
+    state = NET_HOSTING; answers = online_answer;
     return 1;
 }
+int net_host_many(const char* name, int how_many, NetAnswer answer) { if (!net_host(name)) return 0; most = SDL_clamp(how_many, 1, NET_PEERS); answers = answer; return 1; }
 /* Game Center has connected the two already. The one who joins asks for the key as on the local network, and everything after that is the same. */
 static const struct sockaddr_in center_way = {.sin_family = AF_INET, .sin_port = 1, .sin_addr.s_addr = 1};     /* stands for the other one, and is never sent to */
 int net_host_center(const char* name) {
     net_close();
     plain_name(own_name, name); dice(secret, KEY); crypto_x25519_public_key(key, secret);
-    by_center = 1; state = NET_HOSTING; heard = net_ms();
+    by_center = 1; state = NET_HOSTING; answers = online_answer; heard = net_ms();
     return 1;
 }
 int net_join_center(void) { net_close(); by_center = keyless = 1; state = NET_JOINING; heard = net_ms(); hello_at = 0; return 1; }
@@ -254,34 +264,46 @@ int net_join(const char* code) {
     return join(to, b + INVITE_KEY);
 }
 
+/* Where a player with a new key goes: a place that is free, or else one whose player never said anything more. In a match the last one to come counts, until something was said. */
+static Peer* place(void) {
+    for (int i = 0; i < most; i++) if (peers[i].is == FREE) return &peers[i];
+    for (int i = 0; i < most; i++) if (peers[i].is == ANSWERED && (most == 1 || net_ms() - peers[i].heard > 3000)) return &peers[i];
+    return 0;
+}
 static void got_hello(const uint8_t* p, const struct sockaddr_in* from) {
     static uint64_t second; static int count;
-    uint8_t es[KEY], ee[KEY], k[KEY], once[KEY], fresh[KEY], theirs[NET_HELLO], answer[NET_HELLO] = {0};
-    if (answered && memcmp(p + HEAD, their_key, KEY) == 0) { if (state == NET_HOSTING) peer = *from, peer_at = asked_at; put(asked_at, from, welcome, sizeof welcome); return; }     /* the answer got lost */
+    uint8_t es[KEY], ee[KEY], k[KEY], once[KEY], fresh[KEY], theirs[NET_HELLO], answer[NET_HELLO] = {0}, welcome[HELLO_SIZE];
+    for (int i = 0; i < most; i++) if (peers[i].is && memcmp(p + HEAD, peers[i].key, KEY) == 0) {      /* the answer got lost */
+        if (peers[i].is == ANSWERED) peers[i].at = *from, peers[i].ours = asked_at;
+        put(asked_at, from, peers[i].welcome, HELLO_SIZE); return;
+    }
     if (state != NET_HOSTING) return;
     if (net_ms() / 1000 != second) second = net_ms() / 1000, count = 0;
     if (++count > 20) return;               /* opening one takes a moment, and strangers may send any number */
     if (!common(es, p + HEAD)) return;
     mix_keys(k, "mkd hello 1", es, 0, key, p + HEAD, 0);
     if (!unseal(p, k, theirs)) return;
-    memcpy(their_key, p + HEAD, KEY); peer = *from; peer_at = asked_at;
-    dice(once, KEY); crypto_x25519_public_key(fresh, once); crypto_x25519(ee, once, their_key);
-    mix_keys(k, "mkd welcome 1", es, 0, key, their_key, fresh);      /* the one who joins needs only what it has to open this; the match's own keys take both */
-    mix_keys(sending.key, "mkd host 1", es, ee, key, their_key, fresh); mix_keys(receiving.key, "mkd guest 1", es, ee, key, their_key, fresh);
-    online_answer(theirs, answer);
+    Peer* who = place();
+    int stays = answers(theirs, answer, who ? (int)(who - peers) : -1) && who;
+    dice(once, KEY); crypto_x25519_public_key(fresh, once); crypto_x25519(ee, once, p + HEAD);
+    mix_keys(k, "mkd welcome 1", es, 0, key, p + HEAD, fresh);      /* the one who joins needs only what it has to open this; the match's own keys take both */
     seal(welcome, WELCOME, fresh, k, answer);
-    crypto_wipe(once, KEY); crypto_wipe(ee, KEY); crypto_wipe(es, KEY);
-    answered = 1; begin_match();
-    put(peer_at, &peer, welcome, sizeof welcome);
+    if (stays) {
+        mix_keys(who->sending.key, "mkd host 1", es, ee, key, p + HEAD, fresh); mix_keys(who->receiving.key, "mkd guest 1", es, ee, key, p + HEAD, fresh);
+        memcpy(who->key, p + HEAD, KEY); memcpy(who->welcome, welcome, HELLO_SIZE); who->is = ANSWERED; begin_match(who, from);
+    }
+    crypto_wipe(once, KEY); crypto_wipe(ee, KEY); crypto_wipe(es, KEY); crypto_wipe(k, KEY);
+    put(asked_at, from, welcome, sizeof welcome);
 }
 static void got_welcome(const uint8_t* p, const struct sockaddr_in* from) {
     uint8_t es[KEY], ee[KEY], k[KEY], answer[NET_HELLO];
     if (state != NET_JOINING || keyless || !common(es, their_key) || !common(ee, p + HEAD)) return;
     mix_keys(k, "mkd welcome 1", es, 0, their_key, key, p + HEAD);
     if (!unseal(p, k, answer)) return;
-    mix_keys(sending.key, "mkd guest 1", es, ee, their_key, key, p + HEAD); mix_keys(receiving.key, "mkd host 1", es, ee, their_key, key, p + HEAD);
+    Peer* host = &peers[0];
+    mix_keys(host->sending.key, "mkd guest 1", es, ee, their_key, key, p + HEAD); mix_keys(host->receiving.key, "mkd host 1", es, ee, their_key, key, p + HEAD);
     crypto_wipe(secret, KEY); crypto_wipe(ee, KEY); crypto_wipe(es, KEY);
-    begin_match(); state = NET_TOGETHER; peer = *from; peer_at = asked_at;
+    begin_match(host, from); host->is = TOGETHER; state = NET_TOGETHER;
     online_answered(answer);
 }
 
@@ -349,25 +371,42 @@ int net_found(int i, char name[NET_NAME]) { if (i < 0 || i >= NET_FOUND || !ther
 int net_join_found(int i) { struct sockaddr_in to[NET_WAYS] = {0}; if (i < 0 || i >= NET_FOUND || !there(i)) return 0; to[0] = found[i].at; return join(to, found[i].key); }
 
 /* ---- together ---- */
-void net_send(const uint8_t plain[NET_PLAIN]) {
-    uint8_t p[DATA_SIZE], nonce[NONCE] = {0};
-    if (state != NET_TOGETHER) return;
-    head(p, DATA); put64(p + HEAD, ++sent); put64(nonce, sent);
-    crypto_aead_lock(p + HEAD + 8 + MAC, p + HEAD + 8, sending.key, nonce, p, HEAD + 8, plain, NET_PLAIN);
-    put(peer_at, &peer, p, sizeof p);
+static int known_size(int size) { return size == NET_PLAIN || size == NET_WIDE; }
+void net_send_to(int i, const uint8_t* plain, int size) {
+    uint8_t p[WIDE_SIZE], nonce[NONCE] = {0};
+    if (!net_peer(i) || !known_size(size)) return;
+    Peer* to = &peers[i];
+    head(p, DATA); put64(p + HEAD, ++to->sent); put64(nonce, to->sent);
+    crypto_aead_lock(p + HEAD + 8 + MAC, p + HEAD + 8, to->sending.key, nonce, p, HEAD + 8, plain, (size_t)size);
+    put(to->ours, &to->at, p, HEAD + 8 + MAC + size);
 }
-static int got_data(const uint8_t* p, const struct sockaddr_in* from, uint8_t plain[NET_PLAIN]) {
+void net_send(const uint8_t plain[NET_PLAIN]) { if (state == NET_TOGETHER) net_send_to(0, plain, NET_PLAIN); }
+/* Nothing in a packet says whose it is: the key does that opens it. The one who was heard last from that address is tried first, as almost always it is his. */
+static int opens(Peer* who, const uint8_t* p, int size, const struct sockaddr_in* from, uint8_t* plain) {
     uint64_t n = get64(p + HEAD);
     uint8_t nonce[NONCE] = {0};
-    if (!(state == NET_TOGETHER || (state == NET_HOSTING && answered)) || n == 0) return 0;
-    if (n <= newest && (newest - n >= 64 || seen >> (newest - n) & 1)) return 0;
+    if (who->is == FREE || n == 0) return 0;
+    if (n <= who->newest && (who->newest - n >= 64 || who->seen >> (who->newest - n) & 1)) return 0;
     put64(nonce, n);
-    if (crypto_aead_unlock(plain, p + HEAD + 8, receiving.key, nonce, p, HEAD + 8, p + HEAD + 8 + MAC, NET_PLAIN)) return 0;
-    if (n > newest) { seen = n - newest >= 64 ? 1 : seen << (n - newest) | 1; newest = n; peer = *from; peer_at = asked_at; } else seen |= 1ull << (newest - n);
-    state = NET_TOGETHER; heard = net_ms();
+    if (crypto_aead_unlock(plain, p + HEAD + 8, who->receiving.key, nonce, p, HEAD + 8, p + HEAD + 8 + MAC, (size_t)size)) return 0;
+    if (n > who->newest) { who->seen = n - who->newest >= 64 ? 1 : who->seen << (n - who->newest) | 1; who->newest = n; who->at = *from; who->ours = asked_at; } else who->seen |= 1ull << (who->newest - n);
+    who->is = TOGETHER; who->heard = net_ms(); if (most == 1) state = NET_TOGETHER;
     return 1;
 }
+static int got_data(const uint8_t* p, int size, const struct sockaddr_in* from, uint8_t* plain) {     /* -> whose it is, from 1 */
+    int first = -1;
+    if (state != NET_TOGETHER && state != NET_HOSTING) return 0;
+    for (int i = 0; i < most && first < 0; i++) if (peers[i].is && peers[i].at.sin_addr.s_addr == from->sin_addr.s_addr && peers[i].at.sin_port == from->sin_port) first = i;
+    if (first >= 0 && opens(&peers[first], p, size, from, plain)) return first + 1;
+    for (int i = 0; i < most; i++) if (i != first && opens(&peers[i], p, size, from, plain)) return i + 1;
+    return 0;
+}
 int net_receive(uint8_t plain[NET_PLAIN]) {
+    uint8_t p[NET_WIDE]; int size;
+    while (net_receive_from(p, &size)) if (size == NET_PLAIN) { memcpy(plain, p, NET_PLAIN); return 1; }
+    return 0;
+}
+int net_receive_from(uint8_t plain[NET_WIDE], int* got) {
     uint8_t all[VIA + MOST];
     struct sockaddr_in from;
     if (out == NO_SOCKET && !by_center) return 0;
@@ -391,7 +430,7 @@ int net_receive(uint8_t plain[NET_PLAIN]) {
             if (!tailnet_is(from.sin_addr.s_addr)) continue;
         }
         if (size < HEAD || p[0] != 'M' || p[1] != 'K' || p[2] != 'D') continue;
-        if (p[3] == DATA && size == DATA_SIZE) { if (got_data(p, &from, plain)) return 1; }
+        if (p[3] == DATA && (size == DATA_SIZE || size == WIDE_SIZE)) { int who = got_data(p, *got = size - (HEAD + 8 + MAC), &from, plain); if (who) return who; }
         else if (p[3] == HELLO && size == HELLO_SIZE) got_hello(p, &from);
         else if (p[3] == WELCOME && size == HELLO_SIZE) got_welcome(p, &from);
         else if (p[3] == ASK && size == ASK_SIZE) got_ask(&from);

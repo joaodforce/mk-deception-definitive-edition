@@ -3,7 +3,7 @@
 /* Two players' games as one, over net.h. */
 enum { ONLINE_PLACE = 0xF000 };        /* all four directions at once: the rest of the buttons is a place on the chess board that was clicked */
 enum { ONLINE_KEYS = 16, ONLINE_FOUND = 8 };
-enum { ONLINE_VERSUS, ONLINE_PUZZLE, ONLINE_CHESS, ONLINE_MODES };
+enum { ONLINE_VERSUS, ONLINE_PUZZLE, ONLINE_CHESS, ONLINE_MODES, ONLINE_RACE = ONLINE_MODES /* Motor Kombat, for more than two: src/motornet.c */ };
 int online_host(int mode, const char* name);            /* 0: not possible, online_said() tells why */
 int online_join(const char* invite, const char* name);  /* an invite, or 0 for the first one found on the local network, once there is one */
 void online_leave(void);
@@ -31,6 +31,8 @@ int online_waits_for_answer(void);  /* joining, not hosting */
 void online_quiet(void);        /* forget why the last match ended */
 const char* online_said(void);  /* why the last match ended or did not begin; 0: nothing to say */
 void online_report(void);
+void online_say(const char* what);   /* motornet.c's part of online_said */
+void online_opened(void);       /* it hosts now: others are to get in */
 
 /* main.c: one tick with both players' buttons */
 extern void online_tick(const unsigned int buttons[2]);

@@ -53,7 +53,7 @@ typedef struct Part {
     ScreenObj *rank, *lap, *slash, *frame, *bump[4], *weapon, *fatal[2];
     Line clock, laps, lap_now;
     uint32_t first_again, fatal_at;
-    struct { Line name; int strength, x, y; } other[MOTOR_VIEWS];     /* who the kart ahead is */
+    struct { Line name; int strength, x, y; } other[MOTOR_KARTS];     /* who the kart ahead is */
     ScreenObj* koin; Line worth; int koin_for;          /* the last one taken */
 } Part;
 static struct {
@@ -68,6 +68,7 @@ static struct {
     Sign sign[2 * MOTOR_VIEWS + 1]; ScreenObj* passing[3]; float passes; int leaves, last;
     uint32_t laps_seen;
     int ended;                  /* ticks since the race was over */
+    const char* const* names;   /* as motorhud_step was told */
     const char* texts; int texts_size; const int* deaths; int death_ways;
     ScreenObj *box, *skull; Line message, boost; int message_for, flashes, rests; float flash; uint32_t message_again;
     ScreenObj *flag, *ring, *medal, *board, *head[8], *purse[KOIN_KINDS]; Line won, wins_word, mine, row[8], whose[MOTOR_VIEWS], sum[MOTOR_VIEWS][KOIN_KINDS];
@@ -231,7 +232,7 @@ static void all_leave(void) {
     for (Part* p = h.part; p < h.part + h.views; p++) {
         away(&p->fatal[0]); away(&p->fatal[1]); p->fatal_at = 0; away(&p->koin); wipe(&p->worth); leave(&p->weapon); leave(&p->rank); leave(&p->lap); leave(&p->slash); leave(&p->frame);
         for (int i = 0; i < 4; i++) leave(&p->bump[i]);
-        for (int i = 0; i < MOTOR_VIEWS; i++) wipe(&p->other[i].name);
+        for (int i = 0; i < MOTOR_KARTS; i++) wipe(&p->other[i].name);
         leave_line(&p->clock); leave_line(&p->laps); leave_line(&p->lap_now);
     }
 }
@@ -302,14 +303,20 @@ static void message(const char* text, float time, int skull, int now, uint32_t t
     o->render_y += y - o->y; o->y = y; h.box->x = left - 8; h.box->scale_x = (float)(o->text_w + 16) / h.box->pfx2d->tex_w;
     if (skull && (h.skull = put("MISKULL", 0, (float)seen_by(0)->skull, 1, MIDDLE, 60))) h.skull->x = left + 9 - h.skull->pfx2d->tex_w;
 }
+/* Those who share a screen are PLAYER 1 to 4, as in the original. Online everybody goes by his name. */
+static void call(char* out, int size, const Race* r, int kart) {
+    char number[8]; if (r->together) { snprintf(out, size, "%s", h.names[kart]); return; }
+    snprintf(number, sizeof number, "%d", kart + 1); fill(out, size, told(7) ? told(7) : "%d", number, 0);
+}
 static void died(const Race* r, int kart, int how) {
     char who[24], text[80]; const char* form = h.deaths && how < h.death_ways ? told(h.deaths[how]) : 0; if (form == 0) return;
-    char number[8]; snprintf(number, sizeof number, "%d", kart + 1); fill(who, sizeof who, told(7) ? told(7) : "%d", number, 0); fill(text, sizeof text, form, who, 0); message(text, 120, 1, 1, r->tick);
+    call(who, sizeof who, r, kart); fill(text, sizeof text, form, who, 0); message(text, 120, 1, 1, r->tick);
 }
 static void hit(const MotorWorld* w, const Race* r, int victim, int by, int weapon) {
     int mine = r->kart[victim].here == 0; if (mine && !r->kart[by].here) return;
+    if (r->together) { int me = r->eye[0].kart; mine = by == me; if (!mine && victim != me) return; }      /* of what the others do to each other nothing is told */
     const MotorWeapon* m = &w->weapons[weapon]; const char *what = told(weapon ? m->kill_text : 44), *form = told(mine ? 42 : 43); if (what == 0 || form == 0) return;
-    char number[8], who[24], text[80]; snprintf(number, sizeof number, "%d", (mine ? victim : by) + 1); fill(who, sizeof who, told(7) ? told(7) : "%d", number, 0);
+    char who[24], text[80]; call(who, sizeof who, r, mine ? victim : by);
     fill(text, sizeof text, form, mine ? what : who, mine ? who : what); message(text, weapon ? m->kill_time : 120, 0, 1, r->tick);
 }
 static void flash_boost(void) {         /* three times, and the last stays a second */
@@ -333,7 +340,7 @@ static void tell(const MotorWorld* w, const Race* r) {       /* what concerns th
         if (m->what == SAY_LAVA && m->how == 1) died(r, m->kart, 0); else if (m->what == SAY_DIES) died(r, m->kart, (int)m->how);
         if (m->what == SAY_HIT) { if (m->other == 0xFF) died(r, m->kart, 3); else hit(w, r, m->kart, m->other, (int)m->how); }
         if (m->what == SAY_RAM && m->how == 0) hit(w, r, m->other, m->kart, 0);
-        if (!r->kart[m->kart].here) continue;
+        if (!r->kart[m->kart].here || (r->together && m->kart != r->eye[0].kart)) continue;
         if (m->what == SAY_PICK && m->other == 1) { const MotorWeapon* g = &w->weapons[w->kinds[m->kart]->u04]; if (told(g->text)) { snprintf(text, sizeof text, "%s", told(g->text)); message(text, g->text_time, 0, 0, r->tick); } }
         if (m->what == SAY_PICK && m->other == 0 && h.views == 1) { if (h.boost.o == 0) write_line(&h.boost, WINS, told(16) ? told(16) : "BOOST", 320, 405, 1, 1, MIDDLE, 57); h.flash = 0; h.flashes = h.rests = 0; paint(&h.boost, 32, 192, 32, 0); }
     }
@@ -360,8 +367,9 @@ static void tell_one(const MotorWorld* w, const Race* r, int view) {
 static void name_others(const MotorWorld* w, const Race* r, int view) {
     enum { STEP = 25, NEAR = 128 };
     Part* p = &h.part[view]; const Kart* me = &r->kart[r->eye[view].kart]; int parts = w->track->parts;
-    for (int i = 0; i < r->views; i++) {
-        const Kart* o = &r->kart[r->eye[i].kart]; int *strength = &p->other[i].strength; Line* l = &p->other[i].name; if (o == me) continue;
+    for (int i = 0; i < (r->together ? r->count : r->views); i++) {
+        const Kart* o = &r->kart[r->together ? i : r->eye[i].kart]; int *strength = &p->other[i].strength; Line* l = &p->other[i].name; if (o == me) continue;
+        if (r->together && !o->here) { *strength = 0; wipe(l); continue; }
         int apart = (o->part_next - me->part_next + parts) % parts; float at[3] = {o->body.pos.x, o->body.pos.y + 1, o->body.pos.z}, x, y, dx = o->body.pos.x - me->body.pos.x, dz = o->body.pos.z - me->body.pos.z;
         float ahead = (dx * sinf(me->body.ang.y) + dz * cosf(me->body.ang.y)) * (me->looks_back ? -1 : 1);
         if (fabsf(ahead) < 0.001f) ahead = o > me ? 0 : -1;        /* side by side at the start: only the first of two sees the other's name there */
@@ -371,7 +379,7 @@ static void name_others(const MotorWorld* w, const Race* r, int view) {
         float left = x - 45, up = y + 10;       /* measured at the end of the name, as in the original */
         int comes = dx * dx + dz * dz <= NEAR || (fabsf(left - middle_x(view)) <= wide && fabsf(up - middle_y(view)) <= high);
         *strength += comes ? STEP : -STEP; if (*strength > 255) *strength = 255; if (*strength <= 0) { *strength = 0; wipe(l); continue; }
-        char number[8], text[24]; snprintf(number, sizeof number, "%d", r->eye[i].kart + 1); fill(text, sizeof text, told(7) ? told(7) : "PLAYER %d", number, 0);
+        char text[24]; call(text, sizeof text, r, o->index);
         if (l->o == 0) write_line(l, NAMES, text, 0, 0, 1, 0, LEFT, 63);
         if (l->o == 0) continue;
         int tx = (int)(x - l->o->text_w / 2.0f), ty = (int)((y + 10) * TALLER);
@@ -436,7 +444,7 @@ static void step_one(const MotorWorld* w, const Race* r, int view) {
     if (!k->wrong_way) end_sign(SIGN_BACK, view, r->tick);
 }
 MotorSays motorhud_step(const MotorWorld* w, const Race* r, const char* const* names, const char* const* heads) {
-    const Kart* k = &r->kart[r->eye[0].kart];
+    const Kart* k = &r->kart[r->eye[0].kart]; h.names = names;
     if (!h.shown) return r->over ? HUD_END : HUD_NOTHING;
     if (r->over) { all_leave(); return ending(r, names, heads) ? HUD_END : HUD_NOTHING; }
     int go = move_signs(r->tick);

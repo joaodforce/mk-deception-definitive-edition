@@ -11,7 +11,7 @@
 #include "../../src/net.h"
 #define SIDE(x) int x##net_host(const char*), x##net_invite(const char (*)[16], char*), x##net_join(const char*), x##net_state(void), x##net_receive(uint8_t*), x##net_found(int, char*), x##net_join_found(int); void x##net_send(const uint8_t*), x##net_close(void), x##net_look(void), x##net_greeting(const uint8_t*);
 SIDE(host_) SIDE(guest_)
-typedef struct Packet { int n; uint8_t p[300]; } Packet;
+typedef struct Packet { int n; uint8_t p[400]; } Packet;
 static Packet queue[2][512], seen[512];
 static int count[2], seen_count, attack, answers;
 static uint32_t r(uint32_t n) { return (uint32_t)SDL_rand((int)n); }
@@ -22,17 +22,17 @@ static void strangers(int to) {
     if (kind < 4 && seen_count) {
         p = seen[r((uint32_t)SDL_min(seen_count, 512))];
         if (kind == 1) for (int i = (int)r(4) + 1; i--;) p.p[r((uint32_t)p.n)] ^= (uint8_t)(1 << r(8));
-        if (kind == 2) p.n = (int)r(300);
+        if (kind == 2) p.n = (int)r(400);
         if (kind == 3) p.p[3] = (uint8_t)r(8);
     } else {
-        static const int sizes[] = {64, 140, 124, 0, 1, 3, 4, 299};
-        p.n = r(3) ? sizes[r(8)] : (int)r(300);
+        static const int sizes[] = {64, 140, 124, 0, 1, 3, 316, 399};
+        p.n = r(3) ? sizes[r(8)] : (int)r(400);
         for (int i = 0; i < p.n; i++) p.p[i] = (uint8_t)r(256);
         if (r(4) && p.n > 3) { memcpy(p.p, "MKD", 3); p.p[3] = (uint8_t)(1 + r(6)); }
     }
     push(to, &p);
 }
-ssize_t test_send(int host, const void* what, size_t n) {
+ssize_t test_send(int host, const struct sockaddr* where, const void* what, size_t n) {
     Packet p = {(int)n}; memcpy(p.p, what, n);
     seen[seen_count++ % 512] = p; push(!host, &p);
     if (attack) for (int i = 0; i < attack; i++) strangers((int)r(2));
@@ -48,10 +48,10 @@ ssize_t test_receive(int host, void* to, size_t n, struct sockaddr* from) {
     size_t size = SDL_min((size_t)p.n, n); memcpy(to, p.p, size);
     return (ssize_t)size;
 }
-void host_online_answer(const uint8_t* t, uint8_t* a) { for (int i = 0; i < NET_HELLO; i++) if (t[i] != (uint8_t)(i * 3)) { puts("a hello that nobody said"); exit(1); } memset(a, 77, NET_HELLO); }
+int host_online_answer(const uint8_t* t, uint8_t* a, int who) { for (int i = 0; i < NET_HELLO; i++) if (t[i] != (uint8_t)(i * 3)) { puts("a hello that nobody said"); exit(1); } memset(a, 77, NET_HELLO); return 1; }
 void guest_online_answered(const uint8_t* a) { for (int i = 0; i < NET_HELLO; i++) if (a[i] != 77) { puts("an answer that nobody gave"); exit(1); } answers++; }
 void host_online_answered(const uint8_t* a) { puts("the host was answered"); exit(1); }
-void guest_online_answer(const uint8_t* t, uint8_t* a) { puts("the guest was asked"); exit(1); }
+int guest_online_answer(const uint8_t* t, uint8_t* a, int who) { puts("the guest was asked"); exit(1); }
 
 static void match(int hard) {
     char code[NET_CODE], ways[3][16] = {"127.0.0.1"}; uint8_t hello[NET_HELLO], p[NET_PLAIN]; char name[NET_NAME];

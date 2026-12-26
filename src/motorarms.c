@@ -186,6 +186,11 @@ int motor_suffers(const MotorWorld* w, Race* r, Kart* k) {
     }
 }
 
+/* A speed up is over once the camera is back from where that has put it, so how long it lasts hangs on whether a camera follows the kart, and which.
+   Every computer in an online race has cameras of its own: there, all players' karts count as followed, by the camera of a whole screen. */
+static int pulls_back(Race* r, const Kart* k) { return r->together ? k->here : eye_of(r, k) != 0; }
+static float usual_far(const MotorWorld* w, Race* r, const Kart* k) { return r->together ? w->camera[8] : motor_camera(w, eye_of(r, k))[8]; }
+
 /* ---- Shots ---- */
 static void end(const MotorWorld* w, Race* r, MotorShot* s) {
     Kart* k = &r->kart[s->owner]; if (!s->number) return;
@@ -245,7 +250,7 @@ static MotorShot* fire_at(const MotorWorld* w, Race* r, Kart* k, int number, con
     case WEAPON_BOOST: case WEAPON_SHADOWS:
         if (k->boosting) { end_others(w, r, k, s, WEAPON_BOOST); if (k->kind == 6) end_others(w, r, k, s, WEAPON_SHADOWS); }
         k->boosting = 1; k->rev = w->rules->rev_top; k->loud = 1; k->boost_more = m->more; k->boost_gain = m->pace; if (k->speed == 0) k->push += w->rules->u194;
-        { MotorEye* e = eye_of(r, k); if (e) { s->quick = 0.5f; s->far = motor_camera(w, e)[8]; } }
+        if (pulls_back(r, k)) { s->quick = 0.5f; s->far = usual_far(w, r, k); }
         break;
     case WEAPON_LEAP:
         if (k->carried) return 0;
@@ -430,20 +435,21 @@ static void shields(const MotorWorld* w, Race* r, MotorShot* s) {
 
 /* The camera falls behind and sees wider, and the kart dips its tail; and then all of that goes back. */
 static void boosts(const MotorWorld* w, Race* r, MotorShot* s) {
-    Kart* k = &r->kart[s->owner]; const MotorKind* d = w->kinds[k->index]; MotorEye* e = eye_of(r, k);
+    Kart* k = &r->kart[s->owner]; const MotorKind* d = w->kinds[k->index]; MotorEye* e = eye_of(r, k); int back = pulls_back(r, k); float usual = back ? usual_far(w, r, k) : 0;
     if (!s->ending) {
         if (!k->stops_boost && !k->does && !(k->speed < 0)) {
-            if (e && !(s->far <= 10)) { s->far -= 0.2f; e->far = s->far; }
+            if (back && !(s->far <= 10)) { s->far -= 0.2f; if (e) e->far = s->far + (motor_camera(w, e)[8] - usual); }
             if (s->falling) k->dip = least(k->dip + d->dip_step, 0); else { k->dip -= d->u164; if (k->dip < -d->u160) { k->dip = -d->u160; s->falling = 1; } }
             if (r->tick < s->until) return;
         }
         put_away(k); s->ending = 1;      /* and all that goes back begins at once */
     }
     int done = 0; k->dip += d->dip_step; if (!(k->dip <= 0)) { k->dip = 0; done = 1; }
-    if (!e || k->does) done += 2;
+    if (!back || k->does) { done += 2; if (e && !back) { e->far = motor_camera(w, e)[8]; e->follows = 1; } }
     else {
-        float usual = motor_camera(w, e)[8]; s->far += 0.2f; if (!(s->far < usual)) { s->far = usual; done++; }
-        e->far = s->far; s->quick += 0.05f; if (!(s->quick < 1)) { e->follows = 1; done++; }
+        s->far += 0.2f; if (!(s->far < usual)) { s->far = usual; done++; }
+        if (e) e->far = s->far + (motor_camera(w, e)[8] - usual);
+        s->quick += 0.05f; if (!(s->quick < 1)) { if (e) e->follows = 1; done++; }
     }
     if (done >= 3) { end(w, r, s); put_away(k); }
 }

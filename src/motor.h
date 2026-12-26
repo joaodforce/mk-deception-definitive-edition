@@ -296,6 +296,7 @@ typedef struct MotorIcicle { int state; uint32_t until; V3 at; float fall; } Mot
 typedef struct Race {
     uint32_t tick, seed;
     int wide;                   /* the picture is wide, for which the shared screens have cameras of their own */
+    int together;               /* several computers drive this race, each with cameras of its own */
     int count, views, laps, going, over, last_lap, winner, level;       /* level: the difficulty, 0 to 4 */
     uint32_t start;
     int slot_next, place_wait;
