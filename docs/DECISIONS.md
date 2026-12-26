@@ -472,7 +472,10 @@ The pause menus of the fights, Chess, Puzzle and Konquest have a line OPTIONS th
 
 - It has the same topics as Game Options, as far as they have something to change here: Kombat, Audio, Video and Controls, and Konquest while that is played. Back goes from a topic to their list, Start closes it all.
 - It holds what can change in the middle of a game and leaves the game itself as it is: CRT Look, Texture Filter, HDR, Deep Blacks, Blood Level, Dark Fatalities and the five volumes. Without blood there are no fatalities, so the page only goes from Low to Max; None stays in Game Options, and the line is away while it is chosen there.
-- The line is a copy of the menu's last one, and each mode's lines are spread anew (`PauseLine` in `src/screens.cpp`). The page is our own (`src/pauseoptions.c`).
+- The line is a copy of the menu's last one (`PauseLine` in `src/screens.cpp`). The page is our own (`src/pauseoptions.c`).
+- **Room between the lines.** They stand as far apart as on the PS2, 29 to 29.5 of its 480 lines, and the frame is longer where there are more of them than there: by one line in fights, by three in Konquest. In Chess, Puzzle and the minigames they fit into the frame as it was. For a while they were squeezed into the original's frame and overlapped.
+- **The faint lines** above and below what is not chosen are the original's. On the PS2 they can hardly be seen, and they only stood out here while they overlapped.
+- The page's own lines are 28 apart. More than eleven roll, with a bar at the side: so far only Konquest's.
 - The page's window is built from the pause menu's own pieces, which are in memory in every mode: roof, sides, foot, the line under the title, the textured background, the letters and the light behind the chosen line (`src/window.c`). They stand to each other as in the menu and only the straight parts are longer, so Konquest gets its red cloth and the other modes their brown leather and the dragon. The quest list uses the same window.
 - Music and surroundings go on while the page is open, and sounds that are already playing follow a new volume. The original only used it for the next sound.
 - The page saves its own settings when it closes, and nothing else that may have changed since the last save.

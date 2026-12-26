@@ -20,7 +20,7 @@ extern int pause_player, mode_of_play;
 
 enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
 enum { LIST = -1, KOMBAT, KONQUEST, AUDIO, VIDEO };       /* also their places in rows[] */
-enum { BLACKS = 12, CRT, FILTER, HDR, METER, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LIGHT, ROWS, ROW = 22, TOP = 121, WIDE = 330 };
+enum { BLACKS = 12, CRT, FILTER, HDR, METER, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LIGHT, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
 static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     {"KOMBAT", LIST, TOPIC, KOMBAT}, {"KONQUEST", LIST, TOPIC, KONQUEST}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
     {"BLOOD LEVEL", KOMBAT, BLOOD}, {"DARK FATALITIES", KOMBAT, RULE},
@@ -29,7 +29,7 @@ static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH},
     [HERO] = {"PLAYABLE SHUJINKO", KONQUEST, SWITCH}, [FIGHTERS] = {"PLAYABLE FIGHTERS", KONQUEST, SWITCH}, [PEOPLE] = {"DETAILED PEOPLE", KONQUEST, SWITCH},
     [LAMPS] = {"WARM LAMPS", KONQUEST, SWITCH}, [SOFT] = {"SOFT PICTURE", KONQUEST, SWITCH}, [WINDOWS] = {"LIT WINDOWS", KONQUEST, SWITCH}, [AIR] = {"LEAVES AND EMBERS", KONQUEST, SWITCH}, [SHADOWS] = {"SOFT SHADOWS", KONQUEST, SWITCH}, [GRASS] = {"GRASS", KONQUEST, SWITCH}, [WAYLIGHT] = {"WAYPOINT LIGHT", KONQUEST, SWITCH}, [CHESTS] = {"GLOWING CHESTS", KONQUEST, SWITCH}, [WET] = {"WET GROUND", KONQUEST, SWITCH}, [SMOKE_ROW] = {"SMOKE", KONQUEST, SWITCH}, [LAVA] = {"LAVA GLOW", KONQUEST, SWITCH}, [BIRDS] = {"BIRDS AND CRICKETS", KONQUEST, SWITCH}, [STEP_ROW] = {"FOOTPRINTS", KONQUEST, SWITCH}, [HOMES] = {"LIVED-IN HOMES", KONQUEST, SWITCH}, [TRADER] = {"KOIN TRADER", KONQUEST, SWITCH}, [DOORS] = {"DOOR CHALLENGES", KONQUEST, SWITCH}, [LIGHT] = {"CONTROLLER LIGHT", KONQUEST, SWITCH}};
-static int open, topic, row, closing, changed, repeat;
+static int open, topic, row, first, closing, changed, repeat;       /* first: the line of the page that is at its top */
 static unsigned int before;
 
 /* Without blood there are no fatalities: that is for the menu before the fight. */
@@ -39,7 +39,15 @@ static int there(int r) {
     for (int i = 0; i < ROWS; i++) if (rows[i].in == rows[r].id && offered(i)) return 1;
     return 0;
 }
-static void show(int which, int from) { topic = which; row = from; while (!there(row)) row = (row + 1) % ROWS; }
+static int place(int r) { int n = 0; for (int i = 0; i < r; i++) n += there(i); return n; }       /* its number on the page */
+static int hidden(void) { int n = place(ROWS) - SEEN; return n > 0 ? n : 0; }
+static void follow(void) {
+    int at = place(row);
+    if (first > at) first = at;
+    if (first < at - SEEN + 1) first = at - SEEN + 1;
+    if (first > hidden()) first = hidden();
+}
+static void show(int which, int from) { topic = which; row = from; first = 0; while (!there(row)) row = (row + 1) % ROWS; follow(); }
 static int mine(void) { return !online_on() || online_me() == pause_player; }
 int pause_options_up(void) { return open; }
 int pause_options_drawn(void) { return open && mine(); }
@@ -138,7 +146,7 @@ void pause_options(unsigned int held[2]) {
     int along = now & (PAD_LEFT | PAD_RIGHT), way = (pressed & PAD_RIGHT) ? 1 : (pressed & PAD_LEFT) ? -1 : 0, go = (pressed & PAD_DOWN) ? 1 : (pressed & PAD_UP) ? -1 : 0;
     repeat = along ? repeat + 1 : 0;
     if (repeat > 24 && repeat % 6 == 0 && most(row) == 10) way = along & PAD_RIGHT ? 1 : -1;
-    if (go) { do row = (row + go + ROWS) % ROWS; while (!there(row)); heard(); }
+    if (go) { do row = (row + go + ROWS) % ROWS; while (!there(row)); follow(); heard(); }
     else if (rows[row].kind == PAGE && pressed & PAD_3) { heard(); controls_open(1); }
     else if (rows[row].kind == TOPIC && pressed & PAD_3) { heard(); show(rows[row].id, 0); }
     else if (rows[row].in == LIST && way) {}
@@ -155,16 +163,27 @@ void pause_options(unsigned int held[2]) {
 }
 
 static float left(void) { return -(screen_width - 640) / 2 + 36; }
-static float high(void) { int n = 0; for (int i = 0; i < ROWS; i++) n += there(i); return n > 14 ? 14.0f * ROW / n : ROW; }      /* closer together where there are many */
-static float top_of(int r) { int n = 0; for (int i = 0; i < r; i++) n += there(i); return TOP + n * high(); }
+static float top_of(int r) { return TOP + (place(r) - first) * ROW; }
+static int seen(int r) { int at = place(r) - first; return there(r) && at >= 0 && at < SEEN; }
+static void roll(int by) {
+    int to = first + by;
+    to = to < 0 ? 0 : to > hidden() ? hidden() : to;
+    if (to == first) return;
+    first = to;
+    while (place(row) < first) do row++; while (!there(row));
+    while (place(row) > first + SEEN - 1) do row--; while (!there(row));
+    heard();
+}
 
 /* The mouse: never online, where only buttons count. */
 unsigned int pause_options_point(const Pointer* p) {
     static int on = -1;
     float x = p->x * screen_width - (screen_width - 640) / 2 - left(), y = p->y * 480;
     int r = -1;
-    for (int i = 0; i < ROWS; i++) if (there(i) && x >= 0 && x < WIDE && y >= top_of(i) && y < top_of(i) + high()) r = i;
+    for (int i = 0; i < ROWS; i++) if (seen(i) && x >= 0 && x < WIDE - 24 * (hidden() > 0) && y >= top_of(i) && y < top_of(i) + ROW) r = i;
     if (p->back & 2) return PAD_2;
+    if (p->wheel) { roll(-p->wheel); return 0; }
+    if (p->choose & 2 && hidden() && x >= WIDE - 24 && x < WIDE + 10) { roll(y < TOP + SEEN * ROW / 2 ? -5 : 5); return 0; }
     if (!(p->choose & 1)) on = -1;
     if (p->moved && r >= 0 && on < 0 && r != row) { row = r; heard(); }
     if (p->choose & 2 && r >= 0) { row = r; if (most(r) < 10) return PAD_3; on = r; }
@@ -177,25 +196,30 @@ unsigned int pause_options_point(const Pointer* p) {
 }
 
 void pause_options_draw(void) {
-    static const unsigned char gold[3] = {190, 140, 30}, white[3] = {255, 255, 255}, grey[3] = {110, 125, 120};
+    static const unsigned char gold[3] = {190, 140, 30}, white[3] = {255, 255, 255}, grey[3] = {110, 125, 120}, dim[3] = {70, 74, 70};
     static const char* const bloods[] = {"NONE", "LOW", "MEDIUM", "MAX"};
     if (!pause_options_drawn() || controls_shown()) return;
-    float l = left(), end = top_of(ROWS), step = high(), line = (step + ROW) / 2 - 6;
+    int count = place(ROWS);
+    float l = left(), end = TOP + (count > SEEN ? SEEN : count) * ROW, right = l + WIDE - (hidden() ? 20 : 4);
     native_menu_layer(1);
     window_frame(l, TOP - WINDOW_TOP - 4, l + WIDE, end + 18);
     window_words(window_font(FONT_TITLE), topic == LIST ? "OPTIONS" : rows[topic].name, l + WIDE / 2, TOP - WINDOW_TOP - 4 + WINDOW_TITLE, 1, gold);
-    for (int r = 0; r < ROWS; r++) if (there(r)) {
+    for (int r = 0; r < ROWS; r++) if (seen(r)) {
         float y = top_of(r);
         const unsigned char* c = r == row ? white : grey;
         PfxFontSlot* font = window_font(FONT_LINE);
-        window_row(l + 4, l + WIDE - 4, y - 1, y + step - 1, r == row);
-        window_words(font, rows[r].name, l + 12, y + line, 0, c);
+        window_row(l + 4, right, y, y + ROW - 4, r == row);       /* as far from the next as in the menu itself */
+        window_words(font, rows[r].name, l + 12, y + 18, 0, c);
         if (most(r) == 10) for (int i = 0; i < 10; i++) {
             int full = i < value(r);
             static const unsigned char lit[3] = {235, 150, 30}, set[3] = {130, 82, 18}, off[3] = {45, 40, 36};
-            window_box(l + 192 + i * 12, y + 6, l + 202 + i * 12, y + step - 6, !full ? off : r == row ? lit : set);
+            window_box(l + 192 + i * 12, y + 7, l + 202 + i * 12, y + ROW - 10, !full ? off : r == row ? lit : set);
         }
-        else if (rows[r].in != LIST) window_words(font, rows[r].kind == BLOOD ? bloods[value(r)] : value(r) ? "ON" : "OFF", l + 251, y + line, 1, c);
+        else if (rows[r].in != LIST) window_words(font, rows[r].kind == BLOOD ? bloods[value(r)] : value(r) ? "ON" : "OFF", l + 251, y + 18, 1, c);
+    }
+    if (hidden()) {
+        float tall = SEEN * ROW - 4, part = tall * SEEN / count, at = TOP + (tall - part) * first / hidden();
+        window_box(l + WIDE - 13, TOP, l + WIDE - 9, TOP + tall, dim); window_box(l + WIDE - 13, at, l + WIDE - 9, at + part, gold);
     }
     native_menu_layer(0);
 }

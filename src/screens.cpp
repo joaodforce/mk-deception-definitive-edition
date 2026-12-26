@@ -1104,14 +1104,16 @@ public:
 };
 
 /* OPTIONS in the pause menu, below MOVES LIST and made from MAIN MENU: it opens the page in src/pauseoptions.c. Each mode shows only
-   some of the lines. One movement holds a place for every line in every mode, one after the other; they are set anew for a line more. */
+   some of the lines. One movement holds a place for every line in every mode, one after the other; they are set anew for a line more.
+   The lines keep the original's distance, so the frame gets longer where they need more room. */
+static struct { SEPoly_t* picture; float y[4]; } pause_frame[24];       /* the fights' menu: what of its frame reaches below the title, and where that was */
+static int pause_pieces;
 SEText_t* pause_text[4];        /* the title, and a line's text: lit up, its shadow, and not chosen */
 class PauseLine : LineCopy {
-    enum { CHOOSE = 0x3F2, ASK = 0x3726, SET_FOCUS = 0x3E8, SET_NUMBER = 0x2AF8, CLOSE = 0x3F3, ENABLE = 0x403, PLACE = 0, COLOUR = 21, ROWS = 6 };
+    enum { CHOOSE = 0x3F2, ASK = 0x3726, SET_FOCUS = 0x3E8, SET_NUMBER = 0x2AF8, CLOSE = 0x3F3, ENABLE = 0x403, PLACE = 0, COLOUR = 21, ROWS = 6, MIDDLE = 120 };
 public:
     enum { OPTIONS, QUESTS, SAVE };
 private:
-    int added = 0;
     static bool has(const SEObject_t* o, const char* text) {
         if (!holds(o)) return o && o->typeTag == kScreenTagTEXT && ((const SEText_t*)o)->string0 && !strcmp(((const SEText_t*)o)->string0, text);
         for (int i = 0; o->children && i < o->children->count; i++) if (has((const SEObject_t*)o->children->entries[i], text)) return true;
@@ -1141,8 +1143,30 @@ private:
         SEObject_t* o = (SEObject_t*)e;
         for (int i = 0; holds(o) && o->children && i < o->children->count; i++) texts(o->children->entries[i], to, n, most);
     }
-    /* Konquest's frame is less high */
-    float place_of(int at, int of) { return added == SAVE ? 65 + 18.2f * at : added == QUESTS ? 67 + 20.5f * at : of >= 5 ? 70 + 24.5f * at : of == 4 ? 78 + 29.0f * at : 91 + 29.5f * at; }
+    bool konquest;
+    float place_of(int at, int of) { return konquest ? 74.6f + 29.5f * at : of >= 4 ? 78 + 29.0f * at : 91 + 29.5f * at; }      /* as on the PS2 */
+    /* What stands below the middle of the frame. Its pictures are not in anything that is turned or has another height. */
+    static void lower_part(SEBaseElement_t* e, float y) {
+        if (e->typeTag == kScreenTagPOLY && pause_pieces < (int)(sizeof pause_frame / sizeof *pause_frame)) {
+            SEPoly_t* p = (SEPoly_t*)e;
+            for (int i = 0; i < 4; i++) if (y + p->positions[i].y > MIDDLE) {
+                pause_frame[pause_pieces].picture = p;
+                for (int k = 0; k < 4; k++) pause_frame[pause_pieces].y[k] = p->positions[k].y;
+                pause_pieces++;
+                break;
+            }
+        }
+        SEObject_t* o = (SEObject_t*)e;
+        for (int i = 0; holds(o) && o->children && i < o->children->count; i++) lower_part(o->children->entries[i], y + (o->transform ? o->transform->translation.y : 0));
+    }
+    static SEObject_t* holder(SEObject_t* in, const SEObject_t* of) {
+        for (int i = 0; holds(in) && in->children && i < in->children->count; i++) {
+            SEObject_t* o = (SEObject_t*)in->children->entries[i];
+            if (o == of) return in;
+            if (SEObject_t* found = holder(o, of)) return found;
+        }
+        return 0;
+    }
     static bool shown(const SEObject_t* line, const ScreenAnimControl* c, int time) {        /* without a colour of its own: in every mode */
         bool is = line != 0;
         for (unsigned int k = 0; c && k < c->m_keys->count && c->m_keys->keys[k]->m_time <= time; k++) is = c->m_keys->keys[k]->samples[3] > 0.5f;
@@ -1170,12 +1194,11 @@ private:
 
 public:
     /* Konquest gets QUESTS above OPTIONS and SAVE below it, one after the other */
-    PauseLine(SEScreen_t* s, bool konquest, int what = OPTIONS) : LineCopy(s, 0, 0, konquest ? "Quit_without_Saving" : "Main_Menu", what == SAVE ? "PAUSE_SAVE" : what == QUESTS ? "PAUSE_QUESTS" : "PAUSE_OPTIONS") {
+    PauseLine(SEScreen_t* s, bool konquest, int what = OPTIONS) : LineCopy(s, 0, 0, konquest ? "Quit_without_Saving" : "Main_Menu", what == SAVE ? "PAUSE_SAVE" : what == QUESTS ? "PAUSE_QUESTS" : "PAUSE_OPTIONS"), konquest(konquest) {
         static const char* const lines[4][ROWS] = {{"Resume", "MoveList", 0, 0, "Player_Select", "Main_Menu"}, {"Resume", 0, 0, 0, "Save_and_Quit_Game", "Quit_without_Saving"},
             {"Resume", 0, "PAUSE_OPTIONS", 0, "Save_and_Quit_Game", "Quit_without_Saving"}, {"Resume", "PAUSE_QUESTS", "PAUSE_OPTIONS", 0, "Save_and_Quit_Game", "Quit_without_Saving"}};
         const char* const* names = lines[konquest + what];
         const int OURS = what == SAVE ? 3 : what == QUESTS ? 1 : 2;
-        added = what;
         SEObject_t *row[ROWS] = {0}, *parent = 0;
         int n = 0;
         memset(pause_text, 0, sizeof pause_text);
@@ -1201,12 +1224,33 @@ public:
         lead(above, DOWN, ours); lead(ours, UP, above); lead(ours, DOWN, below); lead(below, UP, ours);
         int of = 0, at = 0;
         for (int i = 0; i < ROWS; i++) of += row[i] != 0;
-        if (konquest) of = 5;        /* its frame is less high: as close together as five lines in the other */
         for (int i = 0; i < ROWS; i++) if (row[i]) row[i]->transform->translation.y = place_of(at++, of);
         for (int i = 0; i < first_scene; i++) { ScreenAnimScene* a = &s->animScenes->scenes[i]; if (place(a->m_elements, row[0]) >= 0 && place(a->m_elements, like) >= 0) arrange(a, row); }
         keep_scenes();
+        if (konquest && what != SAVE) return;       /* once, when all lines are there */
+        pause_pieces = 0;
+        for (int i = 0; i < parent->children->count; i++) {
+            SEBaseElement_t* e = parent->children->entries[i]; bool is_row = false;
+            for (int k = 0; k < ROWS; k++) is_row |= e == (SEBaseElement_t*)row[k];
+            if (!is_row) lower_part(e, 0);
+        }
+        if (!konquest) return;
+        lengthen(29.5f * (of - 3));
+        pause_pieces = 0;
+        SEObject_t* whole = holder(s->objects, parent);
+        if (whole && whole->transform) whole->transform->translation.y = 78;       /* as far from the top as from the bottom, a little higher */
+    }
+    /* the frame's lower half goes down by so much; what is between is drawn out */
+    static void lengthen(float by) {
+        for (int i = 0; i < pause_pieces; i++) {
+            SEPoly_t* p = pause_frame[i].picture;
+            for (int k = 0; k < 4; k++) p->positions[k].y = pause_frame[i].y[k] + (pause_frame[i].y[k] > MIDDLE ? by : 0);
+            if (p->liveObject) for (int n = 0; n < 4; n++) p->liveObject->verts[n].y = 480.0f - p->positions[ScreenPoly::vert_map[n]].y;
+        }
     }
 };
+/* As the pause menu opens: only now is it sure to be in memory. Arcade, Versus and the like have five lines; Chess, Puzzle and the minigames fit into the frame as it was. */
+extern "C" void pause_menu_shape(int mode) { if (mode != 7) PauseLine::lengthen(mode >= 6 && mode <= 10 ? 0 : 29); }
 /* what the pause menu writes with: 0 its title, 1 the chosen line, 3 the others */
 extern "C" PfxFontSlot* pause_font(int which) { SEText_t* t = pause_text[which]; return t && t->liveObject ? t->liveObject->font : 0; }
 
