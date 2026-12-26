@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const float steps[] = {1, 5 / 6.0f, 3 / 4.0f, 2 / 3.0f};       /* of 2160 lines: 2160, 1800, 1620, 1440 */
+static const float steps[] = {1, 5 / 6.0f, 3 / 4.0f, 2 / 3.0f};       /* of 2160 lines: 2160, 1800, 1620, 1440; of 750: 750, 625, 562, 500 */
 enum { STEPS = sizeof steps / sizeof *steps, PLACES = 128, WINDOW = 120, TOO_MANY = 4, SETTLE = 60, CALM = 10, LONGEST = 5 };
 static struct { unsigned int place; int step, failed, climbed; } known[PLACES];        /* climbed: this step is a try. failed: how many of those did not last */
 static int place_count, now_at = -1, step, since, late, calm, quiet;       /* quiet: windows on end with hardly a late picture */

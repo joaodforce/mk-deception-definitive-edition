@@ -12600,7 +12600,7 @@ index 8375705a..4c91212b 100644
      stop_me();
      set_my_state(0x4204);
 diff --git a/src/game/settings.c b/src/game/settings.c
-index c388376f..84a7837e 100644
+index c388376f..cf88f4f6 100644
 --- a/src/game/settings.c
 +++ b/src/game/settings.c
 @@ -1,3 +1,4 @@
@@ -12622,7 +12622,7 @@ index c388376f..84a7837e 100644
  
  static float p_save_game_settings(void);
  static int find_first_potential_device_for_game_settings(void);
-@@ -43,16 +44,51 @@ int get_kombat_difficulty(void) {
+@@ -43,16 +44,61 @@ int get_kombat_difficulty(void) {
      return game_settings.kombat_difficulty;
  }
  
@@ -12641,6 +12641,17 @@ index c388376f..84a7837e 100644
 +    }
 +
 +    return line >= 0 && line < (int)sizeof(topics) ? topics[line] : -1;
++}
++
++/* An old iPhone starts without what costs the most. Everything can be turned on again in the options, and RESET comes back to this. */
++void settings_for_weak(void) {
++    default_game_settings.extras = EXTRA_PLAIN_CHESS | EXTRA_PLAIN_PEOPLE | EXTRA_DARK_LAMPS;
++    default_game_settings.more |= MORE_SMALL_FIGHTERS | MORE_SHORT_GRASS | MORE_DRY_GROUND | MORE_DULL_LAVA | MORE_HARD_SHADOWS;
++}
++
++static void reset_bits(int extras, int more) {
++    game_settings.extras = (game_settings.extras & ~extras) | (default_game_settings.extras & extras);
++    game_settings.more = (game_settings.more & ~more) | (default_game_settings.more & more);
 +}
 +
 +/* RESET: only what is on the page */
@@ -12663,27 +12674,26 @@ index c388376f..84a7837e 100644
 +        game_settings.blood_level = 3;
 +        game_settings.death_traps = 1;
 +        game_settings.lit_finishers = 0;
-+        game_settings.extras &= ~(EXTRA_PLAIN_TOWER | EXTRA_RANDOM_TOWER);
++        reset_bits(EXTRA_PLAIN_TOWER | EXTRA_RANDOM_TOWER, 0);
 +        game_settings.more = (game_settings.more & ~0xFF) | 50;
 +        break;
 +    case TOPIC_BOARDS:
 +        game_settings.arcade_difficulty = 2;
 +        game_settings.puzzle_difficulty = 2;
 +        game_settings.puzzle_rounds_to_win = 2;
-+        game_settings.extras &= ~(EXTRA_PUZZLE_BEHIND | EXTRA_PLAIN_CHESS);
++        reset_bits(EXTRA_PUZZLE_BEHIND | EXTRA_PLAIN_CHESS, 0);
 +        break;
 +    case TOPIC_KONQUEST:
-+        game_settings.extras &= ~(EXTRA_NO_WAYPOINTS | EXTRA_NO_TREASURE | EXTRA_NO_GATE | EXTRA_SMALL_HERO | EXTRA_PLAIN_PEOPLE | EXTRA_DARK_LAMPS | EXTRA_SOFT_PICTURE);
-+        game_settings.more &= ~(MORE_NO_WORLD_HAPTICS | MORE_NO_REALM_LIGHT | MORE_NO_CHALLENGES | MORE_BARE_HOMES | MORE_NO_TRADER | MORE_SMALL_FIGHTERS | MORE_NO_STEPS | MORE_NO_BIRDS | MORE_DULL_LAVA | MORE_NO_SMOKE | MORE_DRY_GROUND | MORE_DARK_CHESTS | MORE_DARK_WAYPOINTS | MORE_SHORT_GRASS | MORE_HARD_SHADOWS | MORE_DARK_WINDOWS | MORE_EMPTY_AIR);
++        reset_bits(EXTRA_NO_WAYPOINTS | EXTRA_NO_TREASURE | EXTRA_NO_GATE | EXTRA_SMALL_HERO | EXTRA_PLAIN_PEOPLE | EXTRA_DARK_LAMPS | EXTRA_SOFT_PICTURE, MORE_NO_WORLD_HAPTICS | MORE_NO_REALM_LIGHT | MORE_NO_CHALLENGES | MORE_BARE_HOMES | MORE_NO_TRADER | MORE_SMALL_FIGHTERS | MORE_NO_STEPS | MORE_NO_BIRDS | MORE_DULL_LAVA | MORE_NO_SMOKE | MORE_DRY_GROUND | MORE_DARK_CHESTS | MORE_DARK_WAYPOINTS | MORE_SHORT_GRASS | MORE_HARD_SHADOWS | MORE_DARK_WINDOWS | MORE_EMPTY_AIR);
 +        break;
 +    case TOPIC_GENERAL:
-+        game_settings.extras &= ~(EXTRA_SKIP_LOADING | EXTRA_NO_SHELF);
++        reset_bits(EXTRA_SKIP_LOADING | EXTRA_NO_SHELF, 0);
 +        break;
 +    }
  }
  
  void reset_default_audio_settings(void) {
-@@ -63,6 +99,46 @@ void reset_default_audio_settings(void) {
+@@ -63,6 +109,46 @@ void reset_default_audio_settings(void) {
      }
  }
  
@@ -12730,7 +12740,7 @@ index c388376f..84a7837e 100644
  void set_game_option(int option_id, int value) {
      int index;
  
-@@ -118,6 +194,106 @@ void set_game_option(int option_id, int value) {
+@@ -118,6 +204,106 @@ void set_game_option(int option_id, int value) {
              game_settings.blood_level = value;
          }
          break;
@@ -12837,7 +12847,7 @@ index c388376f..84a7837e 100644
      }
  }
  
-@@ -142,6 +318,70 @@ int get_game_option(int option_id) {
+@@ -142,6 +328,70 @@ int get_game_option(int option_id) {
          return game_settings.death_traps;
      case 7:
          return game_settings.blood_level;

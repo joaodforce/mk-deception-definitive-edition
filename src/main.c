@@ -11,6 +11,7 @@
 #include <string.h>
 #if defined(SDL_PLATFORM_TVOS) || defined(SDL_PLATFORM_IOS)
 #include <os/proc.h>
+#include <sys/sysctl.h>
 #endif
 #ifdef SDL_PLATFORM_TVOS
 enum { ON_TV = 1 };
@@ -556,7 +557,24 @@ static void online_begin(void) {
     if (host && (address[0][0] ? net_invite((const char(*)[16])address, code) : online_invite(code))) printf("invite: %s\n", code), fflush(stdout);
 }
 
-enum { MOST_LINES = 1440 };      /* on an iPad */
+enum { MOST_LINES = 1440, FEW_LINES = 750 };      /* on an iPad; on an old iPhone */
+/* How old an iPhone or iPad is: 2 with a chip up to the A11 (iPhone 6s to X), which gets a plainer picture; 1 with an A12 or A13, which only
+   gets fewer lines where it is late; 0 for all others. For tests, MKD_WEAK. */
+static int weak;
+static int how_weak(void) {
+    if (getenv("MKD_WEAK")) return atoi(getenv("MKD_WEAK"));
+#ifdef MKD_PHONE
+    static const struct { const char* name; int plain, late; } kinds[] = {{"iPhone", 10, 12}, {"iPad", 7, 12}, {"iPod", 9, 9}};
+    char model[64] = ""; size_t size = sizeof model; int number = 0;
+    if (sysctlbyname("hw.machine", model, &size, 0, 0)) return 0;
+    for (int i = 0; i < 3; i++) {
+        size_t n = strlen(kinds[i].name);
+        if (strncmp(model, kinds[i].name, n) || sscanf(model + n, "%d,", &number) != 1) continue;
+        return number <= kinds[i].plain ? 2 : number <= kinds[i].late;
+    }
+#endif
+    return 0;
+}
 int deep_blacks;        /* asked for at the start; else the Video page says */
 float hdr_asked;        /* and for HDR, how strong */
 int crt_asked = -1;     /* the same for the CRT look, in percent */
@@ -578,6 +596,7 @@ int main(int argc, char** argv) {
         SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");        /* a swipe from the lower edge only counts the second time: thumbs are there in a fight */
     }
     int sized = 0;
+    if ((weak = how_weak()) > 1) { extern void settings_for_weak(void); settings_for_weak(); renderer_light(); filter_at_first = crt_at_first = 0; }
     setvbuf(stdout, 0, _IOLBF, 0);
     const char *made_mouse = 0, *made_remote = 0, *made_pad[4] = {0}, *made_keys = 0;
     int window_test = 0, filter = filter_at_first, turn_every = getenv("MKD_TURN") ? atoi(getenv("MKD_TURN")) : 0;
@@ -653,7 +672,7 @@ int main(int argc, char** argv) {
     if (ON_PHONE && !sized && SDL_Init(SDL_INIT_VIDEO)) {        /* the screen's own shape, lying down; more lines than MOST_LINES would only cost battery */
         const SDL_DisplayMode* m = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
         if (m && m->w && m->h) {
-            float wide = SDL_max(m->w, m->h) * m->pixel_density, high = SDL_min(m->w, m->h) * m->pixel_density, k = SDL_min(1, MOST_LINES / high);
+            float wide = SDL_max(m->w, m->h) * m->pixel_density, high = SDL_min(m->w, m->h) * m->pixel_density, k = SDL_min(1, (weak > 1 ? FEW_LINES : MOST_LINES) / high);
             w = (int)(wide * k / 2 + 0.5f) * 2; h = (int)(high * k / 2 + 0.5f) * 2;
         }
     }
@@ -806,7 +825,7 @@ int main(int argc, char** argv) {
             if (window_test && ticks > 60) { float ms = (now - last) / 1e6f; pictures++; late += ms > 25; uneven += moved != 1; longest = SDL_max(longest, ms); }
             float since_last = (now - last) / 1e6f; static float ours; last = now; moved = ticks;
             if (since_last > 20 && getenv("MKD_LATE")) { extern int exec_tick_ctr; printf("late at tick %d: %.1f ms, %.1f of them the game\n", exec_tick_ctr, since_last, ours); }      /* for tests */
-            if ((ON_TV && !sized) || getenv("MKD_EASE")) { extern int mode_of_play; if (fighting) ease_step(arena_place() * 31 + mode_of_play, since_last, ours); }
+            if (((ON_TV || weak) && !sized) || getenv("MKD_EASE")) { extern int mode_of_play; if (fighting) ease_step(arena_place() * 31 + mode_of_play, since_last, weak ? ours / 2 : ours); }
             if (fighting) {
                 static float owed;
                 if (online_busy() && !online_on()) online_wait();

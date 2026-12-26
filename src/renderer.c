@@ -45,6 +45,9 @@ static void forget_mirror(void);
 static int upside_down;         /* while that is drawn */
 static SDL_GPUTexture *lava_map, *heat;       /* the last: how much each part of the picture shimmers in the hot air over it */
 static float air[4];        /* whether any does, and how: see shaken() in shaders.glsl */
+static SDL_GPUSampleCount smoothing = SDL_GPU_SAMPLECOUNT_4;        /* of edges */
+static float slanted = 8;       /* how carefully pictures on slanted ground are looked up */
+void renderer_light(void) { smoothing = SDL_GPU_SAMPLECOUNT_2; slanted = 2; }
 #define FINE (hdr ? SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UNORM : SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM)     /* with 8 bits, a dark arena shows coloured bands; the screen gets it with the last step mixed */
 static SDL_GPUSampler *sampler, *mirror_sampler;
 static SDL_GPUSampler* samplers[16];    /* by wrap mode */
@@ -140,7 +143,7 @@ static SDL_GPUGraphicsPipeline* scenery_pipeline(const SceneModel* m, int solid,
     p.vertex_input_state.num_vertex_buffers = 1;
     p.vertex_input_state.vertex_attributes = attributes;
     p.vertex_input_state.num_vertex_attributes = 5;
-    p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_4;
+    p.multisample_state.sample_count = smoothing;
     p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     p.depth_stencil_state.enable_depth_test = !m->no_depth_test;
     p.depth_stencil_state.enable_depth_write = !m->no_depth_write && !soft_turn;
@@ -173,7 +176,7 @@ static SDL_GPUGraphicsPipeline* depth_pipeline(int both) {
     p.vertex_shader = scenery_vertex; p.fragment_shader = shader("outline_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
     p.vertex_input_state.vertex_buffer_descriptions = &buffer; p.vertex_input_state.num_vertex_buffers = 1;
     p.vertex_input_state.vertex_attributes = attributes; p.vertex_input_state.num_vertex_attributes = 5;
-    p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_4;
+    p.multisample_state.sample_count = smoothing;
     p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL; p.depth_stencil_state.enable_depth_test = p.depth_stencil_state.enable_depth_write = true;
     p.rasterizer_state.enable_depth_clip = true; p.rasterizer_state.cull_mode = both ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK; p.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
     color.format = FINE; color.blend_state.enable_color_write_mask = true;       /* and no colour at all */
@@ -195,7 +198,7 @@ static SDL_GPUSampler* sampler_for(int flags) {
         SDL_GPUSamplerCreateInfo info = {0};
         info.min_filter = info.mag_filter = SDL_GPU_FILTER_LINEAR;
         info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
-        info.max_lod = 16; info.enable_anisotropy = true; info.max_anisotropy = 8;
+        info.max_lod = 16; info.enable_anisotropy = true; info.max_anisotropy = slanted;
         info.address_mode_u = mode[u]; info.address_mode_v = mode[v];
         *s = SDL_CreateGPUSampler(gpu, &info);
     }
@@ -217,7 +220,7 @@ static int start_shadows(const SDL_GPUGraphicsPipelineCreateInfo* fighter) {
     SDL_GPUTextureCreateInfo t = {0};
     t.format = color.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
     t.width = t.height = OUTLINE; t.layer_count_or_depth = 1; t.num_levels = 1;
-    t.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET; t.sample_count = SDL_GPU_SAMPLECOUNT_4;
+    t.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET; t.sample_count = smoothing;
     outline_target = SDL_CreateGPUTexture(gpu, &t);
     t.usage |= SDL_GPU_TEXTUREUSAGE_SAMPLER; t.sample_count = SDL_GPU_SAMPLECOUNT_1;
     outline = SDL_CreateGPUTexture(gpu, &t);
@@ -287,7 +290,7 @@ static SDL_GPUTexture* surface(SDL_GPUTextureFormat format, SDL_GPUTextureUsageF
     info.format = format; info.usage = usage;
     info.width = width; info.height = height;
     info.layer_count_or_depth = 1; info.num_levels = 1;
-    info.sample_count = samples == 4 ? SDL_GPU_SAMPLECOUNT_4 : SDL_GPU_SAMPLECOUNT_1;
+    info.sample_count = samples == 4 ? smoothing : SDL_GPU_SAMPLECOUNT_1;
     return SDL_CreateGPUTexture(gpu, &info);
 }
 
@@ -372,6 +375,7 @@ int renderer_start(int w, int h, int show_window) {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail("video");
     gpu = SDL_CreateGPUDevice(SHADERS, getenv("MKD_GPU_DEBUG") != 0, 0);
     if (gpu == 0) return fail("graphics device");
+    if (!SDL_GPUTextureSupportsSampleCount(gpu, SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM, smoothing)) smoothing = SDL_GPU_SAMPLECOUNT_4;       /* Apple's simulator has no 2 */
     if (show_window) {
         window = SDL_CreateWindow("Mortal Kombat: Deception", 1280, 720,
                                   SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (show_window == 2 ? SDL_WINDOW_HIDDEN : 0) | WHOLE_SCREEN);
@@ -382,7 +386,7 @@ int renderer_start(int w, int h, int show_window) {
 
     s.min_filter = s.mag_filter = SDL_GPU_FILTER_LINEAR;
     s.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
-    s.max_lod = 16; s.enable_anisotropy = true; s.max_anisotropy = 8;
+    s.max_lod = 16; s.enable_anisotropy = true; s.max_anisotropy = slanted;
     sampler = SDL_CreateGPUSampler(gpu, &s);
     s.enable_anisotropy = false; s.max_anisotropy = 0; s.address_mode_u = s.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     mirror_sampler = SDL_CreateGPUSampler(gpu, &s);
@@ -391,7 +395,7 @@ int renderer_start(int w, int h, int show_window) {
     p.vertex_input_state.num_vertex_buffers = 1;
     p.vertex_input_state.vertex_attributes = attributes;
     p.vertex_input_state.num_vertex_attributes = 8;
-    p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_4;
+    p.multisample_state.sample_count = smoothing;
     p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     p.depth_stencil_state.enable_depth_test = true;
     p.depth_stencil_state.enable_depth_write = true;
@@ -1247,7 +1251,7 @@ static int start_mirror(void) {
     if (mirrored) return 1;
     int w = width / 2, h = height / 2;
     SDL_GPUTextureCreateInfo t = {0};
-    t.format = FINE; t.width = w; t.height = h; t.layer_count_or_depth = 1; t.num_levels = 1; t.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET; t.sample_count = SDL_GPU_SAMPLECOUNT_4;
+    t.format = FINE; t.width = w; t.height = h; t.layer_count_or_depth = 1; t.num_levels = 1; t.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET; t.sample_count = smoothing;
     mirror_target = SDL_CreateGPUTexture(gpu, &t);
     t.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT; t.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
     mirror_depth = SDL_CreateGPUTexture(gpu, &t);
@@ -1510,7 +1514,7 @@ static SDL_GPUGraphicsPipeline* sprite_pipeline(int which, int from, int to) {
     p.vertex_shader = vertex; p.fragment_shader = fragments[hdr ? blend_kind(from, to) - MIXED : 0];
     p.vertex_input_state.vertex_buffer_descriptions = &buffer; p.vertex_input_state.num_vertex_buffers = 1;
     p.vertex_input_state.vertex_attributes = attributes; p.vertex_input_state.num_vertex_attributes = 4;
-    p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_4;
+    p.multisample_state.sample_count = smoothing;
     p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     p.depth_stencil_state.enable_depth_test = which == 0;
     p.rasterizer_state.enable_depth_clip = !on_top;
