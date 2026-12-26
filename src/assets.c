@@ -307,7 +307,17 @@ static const RwTexture* picture_named(const RpGeometry* g, const char* name) {
 /* Eyes that glow with HDR on. Most fighters' are balls of their own, which take their colour from one corner of the head's picture: a BALL painted in a circle or a WHOLE rectangle. Smoke's are what is RED
    in his mask, and so are the dark Raiden's, who has a red corner. Where there is nothing but a painted face, a SPOT glows on its eye, or a PAIR on both. */
 enum { BALL, RED, WHOLE, SPOT, PAIR };
+/* The Netherrealm's zombies have eighteen painted faces with blind white eyes, all at the same place in the picture. Some have lost an eye or both, and an empty socket stays dark. */
+static int give_zombie_eyes(SceneMaterial* s, const char* name) {
+    int woman = !strncmp(name, "kon_zf_face", 11), face = woman ? atoi(name + 11) : !strncmp(name, "kon_z_face", 10) ? atoi(name + 10) : 0;
+    if (!face) return 0;
+    int one = woman ? face == 4 || face == 9 : face == 4, none = face == (woman ? 8 : 2);
+    static const float both[4] = {0.306f, 0.328f, 0.697f, 0.463f}, left[4] = {0.316f, 0.328f, 0.454f, 0.463f}, gaze[4] = {1, 0.97f, 0.86f, 0.6f};
+    if (!none) { memcpy(s->eyes, one ? left : both, sizeof s->eyes); memcpy(s->gaze, gaze, sizeof s->gaze); s->eye_kind = one ? SPOT : PAIR; }
+    return 1;
+}
 static void give_eyes(SceneMaterial* s, const RpGeometry* g, const char* name) {
+    if (give_zombie_eyes(s, name)) return;
     static const struct { const char *name, *beside; float part[4], gaze[4]; int kind, yellow; float around[4]; } all[] = {
         {"sc_head", 0, {0.85f, 0.83f, 1, 1}, {1, 0.96f, 0.85f, 0.6f}},                       /* Scorpion */
         {"head", "stuff", {0.445f, 0.525f, 0.665f, 0.75f}, {1, 0.96f, 0.85f, 0.6f}},
@@ -327,7 +337,8 @@ static void give_eyes(SceneMaterial* s, const RpGeometry* g, const char* name) {
         {"alt_rd_face", 0, {0.91f, 0.88f, 1, 1}, {1, 0.09f, 0.05f, 0.8f}, RED},
         {"rd_face", "rd_gold", {0.795f, 0.03f, 0.925f, 0.18f}, {0.72f, 0.88f, 1, 0.6f}},     /* and as he was in Deadly Alliance */
         {"alt_skin_gold", 0, {0.32f, 0.275f, 0.455f, 0.41f}, {0.72f, 0.88f, 1, 0.6f}},
-        {"nb_skin", 0, {0, 0, 0.135f, 0.31f}, {0.9f, 0.86f, 1, 0.6f}, WHOLE}};               /* Noob as a shadow, not as a man */
+        {"nb_skin", 0, {0, 0, 0.135f, 0.31f}, {0.9f, 0.86f, 1, 0.6f}, WHOLE},                /* Noob as a shadow */
+        {"nb1_skin", 0, {0, 0, 0.135f, 0.31f}, {0.9f, 0.86f, 1, 0.6f}, WHOLE}};              /* and as a man */
     for (size_t i = 0; i < sizeof all / sizeof *all; i++) if (!strcmp(name, all[i].name) && (all[i].beside == 0 || picture_named(g, all[i].beside))) {
         const unsigned char* middle = s->pixels + 4 * ((int)(0.9f * s->height) * s->width + (int)(0.9f * s->width));
         if (all[i].yellow && middle[2] > middle[0] - 25) continue;
