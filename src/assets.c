@@ -372,6 +372,7 @@ SceneMaterial* read_materials(RpGeometry* geometry, int* count_out) {
         refresh_material(s, m);
         s->two_sided = (plug->flags & 0x08000000) != 0;
         s->blended = (plug->flags & 0x40000000) != 0;
+        s->no_inside = (plug->flags & 0x80000000) != 0;
         if (m->texture && !strncasecmp(m->texture->name, "kon_mouth", 9)) s->blended = s->speaks = 1;      /* every mouth has the skin around it cut out, but the men of Orderrealm were not marked for it: a square showed */
         s->order = (plug->flags >> 16) & 0xFF;
         s->limb = (int)((plug->flags & 0xBFF) / 10) - 1;        /* as the console's skin drawing works it out */

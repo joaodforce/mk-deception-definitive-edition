@@ -60,8 +60,8 @@ def picture(x): return x[:240].replace(struct.pack('<I', OLD), struct.pack('<I',
 def animation(x):
     n, = struct.unpack_from('<I', x, 28)
     if x[:4] != b'MKA1': stop('an animation is not as expected')
-    tracks = b''.join(struct.pack('<3I', f, bone, at + 16) for f, bone, at in (struct.unpack_from('<3I', x, 44 + 12 * i) for i in range(n)))
-    return b'MKA\3' + x[4:32] + bytes(16) + x[32:44] + tracks + x[44 + 12 * n:]
+    tracks = b''.join(struct.pack('<3I', f, bone, at + 16) for f, bone, at in (struct.unpack_from('<3I', x, 44 + 12 * i) for i in range(n + 1)))       # the last one is where the tracks end: the game looks for a late picture from there backwards
+    return b'MKA\3' + x[4:32] + bytes(16) + x[32:44] + tracks + x[56 + 12 * n:]
 
 # ---- sounds, as in tools/sounds.py ----
 def sounds(b, wanted, must=0):

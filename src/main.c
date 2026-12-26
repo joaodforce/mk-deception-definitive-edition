@@ -419,6 +419,11 @@ static void game_view(float vp[4][4], SceneLights* lights, float shape) {
             f[0] *= cosf(below); f[1] = sinf(below); f[2] *= cosf(below); memcpy(eye[2], f, 12);
             for (int k = 0; k < 3; k++) eye[3][k] = top[k] - f[k] * away; eye[3][1] += lift - 0.12f;
             window[1] = half / away;
+            if (getenv("MKD_FACE_ON")) {       /* looks at the face along its own front, this high above the head's bone, however the head is held */
+                extern void stage_head_ways(int, float[3][3]); float w[3][3], high = atof(getenv("MKD_FACE_ON")); stage_head_ways(side, w); top[1] -= 0.2f;
+                for (int k = 0; k < 3; k++) { float front = w[2][k] * cosf(a) + w[0][k] * sinf(a); eye[2][k] = -front; eye[1][k] = w[1][k]; eye[3][k] = top[k] + w[1][k] * high + front * away; }
+                eye[0][0] = eye[1][1] * eye[2][2] - eye[1][2] * eye[2][1]; eye[0][1] = eye[1][2] * eye[2][0] - eye[1][0] * eye[2][2]; eye[0][2] = eye[1][0] * eye[2][1] - eye[1][1] * eye[2][0];
+            }
         }
     }
     extern int tour_see(float[4][4], float*); tour_see(eye, &window[1]);

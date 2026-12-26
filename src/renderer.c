@@ -869,7 +869,7 @@ static void aim_highlight(const float eye_at[4], const float from[4], float righ
 }
 
 /* Clothes with an inside and an outside lie in one place, and what comes last is seen. As on the console: plain pieces first,
-   then the marked ones from the lowest number up; of two with the same number the later one goes first. */
+   then the marked ones from the lowest number up; of two with the same number the earlier one goes first. */
 static int piece_order(const SceneModel* model, unsigned char* order) {
     int n = 0, plain, count = model->mesh->sub_count < 256 ? model->mesh->sub_count : 256;
     for (int i = 0; i < count; i++) if (!model->materials[model->mesh->subs[i].material].blended) order[n++] = i;
@@ -878,7 +878,7 @@ static int piece_order(const SceneModel* model, unsigned char* order) {
         const SceneMaterial* m = &model->materials[model->mesh->subs[i].material];
         int at = plain;
         if (!m->blended) continue;
-        while (at < n && model->materials[model->mesh->subs[order[at]].material].order < m->order) at++;
+        while (at < n && model->materials[model->mesh->subs[order[at]].material].order <= m->order) at++;
         memmove(order + at + 1, order + at, n - at); order[at] = i; n++;
     }
     return n;
@@ -928,15 +928,16 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     for (int k = 0; k < 3; k++) away += vp[k][3] * model->world[3][k];
     float full = per_distance;
     if (away > STEP_REACH) per_distance *= STEP_REACH * STEP_REACH / (away * away);
-    /* as on the console, marked pieces go in two rounds: from the lowest number up what faces away, then from the highest down what faces the camera */
+    /* as on the console, marked pieces go in two rounds: from the highest number down what faces away, then from the lowest up what faces the camera */
     int rounds = marked_turn ? 2 : 1;
     for (int j = 0; j < pieces * rounds; j++) {
-        NativeSubMesh* sub = &model->mesh->subs[order[j < pieces ? j : 2 * pieces - 1 - j]];
+        NativeSubMesh* sub = &model->mesh->subs[order[rounds == 1 ? j : j < pieces ? pieces - 1 - j : j - pieces]];
         SceneMaterial* m = &model->materials[sub->material];
         Surface s;
         if (m->hidden || sub->index_count == 0) continue;
         if (model->order < 0x12 && !glows && m->blended != marked_turn) continue;
         if (glows && marked_turn) continue;
+        if (marked_turn && j < pieces && m->no_inside) continue;
         memcpy(s.color, m->color, 16); memcpy(s.ambient, m->ambient, 16); memcpy(s.shine, m->shine, 16);
         memset(s.mirrors, 0, 16); s.mirrors[0] = m->mirror != 0; s.mirrors[1] = m->iced; s.mirrors[2] = m->boost;
         s.mirrors[3] = m->metres ? (1 / fmaxf(away - m->metres, 0.1f) - 1 / away) * full : m->nearer * per_distance;

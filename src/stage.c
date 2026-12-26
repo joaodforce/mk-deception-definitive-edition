@@ -364,4 +364,9 @@ void stage_head(int which, float at[3]) {       /* a little above a fighter's he
     Vec head; get_bone_world_pos(fighters[which].object, 0x10, &head);
     at[0] = head.x; at[1] = head.y + 0.2f; at[2] = head.z;
 }
+void stage_head_ways(int which, float ways[3][3]) {     /* the head's own left, up and front */
+    MkObj* o = fighters[which].object; MkBone* b = o->bones[0x10];
+    const float* m = (const float*)b->parent_matrix;
+    for (int i = 0; i < 3; i++) { Vec v = {m[4 * i], m[4 * i + 1], m[4 * i + 2]}, w; v3_x_mat(&w, &v, o->field_24); float l = sqrtf(w.x * w.x + w.y * w.y + w.z * w.z); ways[i][0] = w.x / l; ways[i][1] = w.y / l; ways[i][2] = w.z / l; }
+}
 SceneLights* stage_lights(void) { return &lights; }

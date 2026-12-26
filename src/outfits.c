@@ -391,7 +391,8 @@ FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
     t = tags[n];
     for (int i = 0; i <= 0x2D; i++) *t++ = 0x1000 + i;
     *t++ = 0x1036; *t++ = 0x1037;
-    for (int i = 0; i < 10; i++) *t++ = deadly[n].face >> i & 1 ? i + 1 : -1;
+    static const int frost_face[10] = {4, -1, -1, -1, -1, 1, 2, 3, -1, -1};      /* jaw, lids and brows: in her first outfit they are numbered in an order of their own */
+    for (int i = 0; i < 10; i++) *t++ = deadly[n].steps == frost_1 ? frost_face[i] : deadly[n].face >> i & 1 ? i + 1 : -1;
     if (deadly[n].fighter == CYRAX) { *t++ = 51; *t++ = 52; }       /* the two doors in his chest, which his animations count as bones 58 and 59 */
     *t++ = 0x2001; *t = 0;
     d->primary_bone_tags = tags[n];

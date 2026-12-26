@@ -17,7 +17,7 @@ typedef struct SceneMaterial {
     float ambient[4];               /* light that reaches it from everywhere */
     float boost;                    /* makes the light that reaches it stronger, up to full */
     float shine[4]; float shine_limit;     /* what scenery takes of it */                 /* highlight colour; w is the sharpness */
-    int hidden, two_sided, blended, order;
+    int hidden, two_sided, blended, order, no_inside;          /* no_inside: a see-through piece whose sides that face away are left out */
     float metres;               /* or closer by this length, wherever the fighter stands */
     float nearer;               /* wins over what lies this much closer: a step in 1 / distance */
     int limb;                       /* which of a fighter's 15 limbs it belongs to, or -1 */
