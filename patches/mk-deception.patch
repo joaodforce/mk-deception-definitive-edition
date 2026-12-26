@@ -375,7 +375,7 @@ index bec1c03f..992af572 100644
  float p_move_pbars_off_screen(void);
  int adjust_p2_life(float amount);
 diff --git a/include/game/settings.h b/include/game/settings.h
-index c2fcc30e..7087e6d1 100644
+index c2fcc30e..92d4ce81 100644
 --- a/include/game/settings.h
 +++ b/include/game/settings.h
 @@ -20,9 +20,9 @@ typedef struct GameSettings {
@@ -397,12 +397,12 @@ index c2fcc30e..7087e6d1 100644
  
 +enum { EXTRA_SKIP_LOADING = 1, EXTRA_PLAIN_TOWER = 2, EXTRA_DEEP_BLACKS = 4, EXTRA_PUZZLE_BEHIND = 32, EXTRA_NO_SHELF = 64, EXTRA_HDR = 128, EXTRA_NO_WAYPOINTS = 256, EXTRA_HDR_SETUP = 127 << 9 /* src/hdrsetup.c */, EXTRA_CRT = 63 << 16, EXTRA_CRT_OFF = 1 << 16 /* from before it had steps */, EXTRA_CRT_STEP = 1 << 18 /* times the step + 1 */, EXTRA_RANDOM_TOWER = 1 << 22, EXTRA_NO_TREASURE = 1 << 24, EXTRA_NO_GATE = 1 << 25, EXTRA_PLAIN_CHESS = 1 << 26, EXTRA_SMALL_HERO = 1 << 27, EXTRA_PLAIN_PEOPLE = 1 << 28, EXTRA_DARK_LAMPS = 1 << 29, EXTRA_SOFT_PICTURE = 1 << 30, EXTRA_FILTER = 8 | 16, EXTRA_FILTER_ON = 8, EXTRA_FILTER_OFF = 8 | 16 };      /* no choice of filter yet: as is best for the device */
 +
-+enum { MORE_DARK_WINDOWS = 1 << 8, MORE_EMPTY_AIR = 1 << 9, MORE_HARD_SHADOWS = 1 << 10, MORE_SHORT_GRASS = 1 << 11, MORE_DARK_WAYPOINTS = 1 << 12, MORE_DARK_CHESTS = 1 << 13, MORE_DRY_GROUND = 1 << 14, MORE_NO_SMOKE = 1 << 15, MORE_DULL_LAVA = 1 << 16, MORE_NO_BIRDS = 1 << 17, MORE_NO_STEPS = 1 << 18, MORE_SMALL_FIGHTERS = 1 << 19, MORE_BARE_HOMES = 1 << 20, MORE_NO_TRADER = 1 << 21, MORE_NO_CHALLENGES = 1 << 22, MORE_FRAME_RATE = 1 << 23, MORE_NO_REALM_LIGHT = 1 << 24, MORE_NO_WORLD_HAPTICS = 1 << 25 };
++enum { MORE_DARK_WINDOWS = 1 << 8, MORE_EMPTY_AIR = 1 << 9, MORE_HARD_SHADOWS = 1 << 10, MORE_SHORT_GRASS = 1 << 11, MORE_DARK_WAYPOINTS = 1 << 12, MORE_DARK_CHESTS = 1 << 13, MORE_DRY_GROUND = 1 << 14, MORE_NO_SMOKE = 1 << 15, MORE_DULL_LAVA = 1 << 16, MORE_NO_BIRDS = 1 << 17, MORE_NO_STEPS = 1 << 18, MORE_SMALL_FIGHTERS = 1 << 19, MORE_BARE_HOMES = 1 << 20, MORE_NO_TRADER = 1 << 21, MORE_NO_CHALLENGES = 1 << 22, MORE_FRAME_RATE = 1 << 23, MORE_NO_REALM_LIGHT = 1 << 24, MORE_NO_WORLD_HAPTICS = 1 << 25, MORE_TILT = 1 << 26, MORE_GAS_BUTTON = 1 << 27 /* Motor Kombat by touch */ };
 +
  extern GameSettings game_settings;
  
 +/* The gameplay options, a page for each topic. The lines are numbered as in set_game_option. */
-+enum { TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KONQUEST, TOPIC_GENERAL, TOPICS };
++enum { TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KONQUEST, TOPIC_GENERAL, TOPIC_MOTOR, TOPICS };
 +extern int options_topic;       /* the page that is open */
 +int option_topic(int line);     /* -1 when there is no such line */
 +
@@ -12731,7 +12731,7 @@ index 8375705a..4c91212b 100644
      stop_me();
      set_my_state(0x4204);
 diff --git a/src/game/settings.c b/src/game/settings.c
-index c388376f..cf88f4f6 100644
+index c388376f..d690919a 100644
 --- a/src/game/settings.c
 +++ b/src/game/settings.c
 @@ -1,3 +1,4 @@
@@ -12753,7 +12753,7 @@ index c388376f..cf88f4f6 100644
  
  static float p_save_game_settings(void);
  static int find_first_potential_device_for_game_settings(void);
-@@ -43,16 +44,61 @@ int get_kombat_difficulty(void) {
+@@ -43,16 +44,68 @@ int get_kombat_difficulty(void) {
      return game_settings.kombat_difficulty;
  }
  
@@ -12763,11 +12763,15 @@ index c388376f..cf88f4f6 100644
 +    static const signed char topics[] = {
 +        TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_KOMBAT,
 +        TOPIC_KOMBAT, TOPIC_KOMBAT, TOPIC_GENERAL, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_BOARDS,
-+        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_GENERAL,
++        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_GENERAL, TOPIC_MOTOR, TOPIC_MOTOR,
 +    };
-+    extern int between_there(void);
++    extern int between_there(void), motor_by_touch(void), has_top_shelf(void);
 +
 +    if (line == 36 && !between_there()) {     /* MINIGAME EVERY needs Deadly Alliance's disc */
++        return -1;
++    }
++
++    if ((line == 39 && !has_top_shelf()) || (line >= 40 && !motor_by_touch())) {
 +        return -1;
 +    }
 +
@@ -12820,11 +12824,14 @@ index c388376f..cf88f4f6 100644
 +    case TOPIC_GENERAL:
 +        reset_bits(EXTRA_SKIP_LOADING | EXTRA_NO_SHELF, 0);
 +        break;
++    case TOPIC_MOTOR:
++        reset_bits(0, MORE_TILT | MORE_GAS_BUTTON);
++        break;
 +    }
  }
  
  void reset_default_audio_settings(void) {
-@@ -63,6 +109,46 @@ void reset_default_audio_settings(void) {
+@@ -63,6 +116,46 @@ void reset_default_audio_settings(void) {
      }
  }
  
@@ -12871,7 +12878,7 @@ index c388376f..cf88f4f6 100644
  void set_game_option(int option_id, int value) {
      int index;
  
-@@ -118,6 +204,106 @@ void set_game_option(int option_id, int value) {
+@@ -118,6 +211,112 @@ void set_game_option(int option_id, int value) {
              game_settings.blood_level = value;
          }
          break;
@@ -12975,10 +12982,16 @@ index c388376f..cf88f4f6 100644
 +    case 39:
 +        set_extra(EXTRA_NO_SHELF, !value);
 +        break;
++    case 40:
++        set_more(MORE_TILT, value);
++        break;
++    case 41:
++        set_more(MORE_GAS_BUTTON, !value);
++        break;
      }
  }
  
-@@ -142,6 +328,70 @@ int get_game_option(int option_id) {
+@@ -142,6 +341,74 @@ int get_game_option(int option_id) {
          return game_settings.death_traps;
      case 7:
          return game_settings.blood_level;
@@ -13046,6 +13059,10 @@ index c388376f..cf88f4f6 100644
 +        return (game_settings.more & MORE_NO_WORLD_HAPTICS) == 0;
 +    case 39:
 +        return (game_settings.extras & EXTRA_NO_SHELF) == 0;
++    case 40:
++        return (game_settings.more & MORE_TILT) != 0;
++    case 41:
++        return (game_settings.more & MORE_GAS_BUTTON) == 0;
      default:
          return 0;
      }

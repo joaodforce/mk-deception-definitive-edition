@@ -9,7 +9,7 @@
 
 enum { FINGERS = 10, BUTTONS = 10 };
 enum { FREE, ON_STICK, ON_BUTTONS, ON_CAMERA, ON_MENU, ON_PAUSE, ON_BACK, ON_COMPASS, ON_CALENDAR };
-typedef struct Finger { SDL_FingerID id; int use; float x, y, from[2], moved; int button; } Finger;
+typedef struct Finger { SDL_FingerID id; int use; float x, y, from[2], moved; int button; bool gas; } Finger;
 typedef struct Button { int sign; unsigned int bit; float x, y, r; } Button;
 
 static Finger fingers[FINGERS];
@@ -26,6 +26,23 @@ static float stick_at[2];               /* the middle of the stick; in Konquest 
 static Pointer pointed; static float pointed_at[2]; static bool pointed_any; static float wheel_way;
 
 static const float STICK = 72, KNOB = 32, SMALL = 26, LARGE = 29, SELECT = 36, PAUSE = 17;
+
+/* Steering by tilting. Without the sensor the stick stays. MKD_TILT for tests, as there is none in a simulator: tick:degrees, one after
+   the other with commas. */
+static float pretended_tilt; static bool pretends;
+static bool tilts(void) { return motor_tilting() && (pretends || tilt_there()); }
+static float tilt_angle(void) {      /* degrees that the device is turned like a wheel, to the right above 0 */
+    float down[3], side;
+    if (pretends) return pretended_tilt;
+    if (!tilt_down(down)) return 0;
+    switch (SDL_GetCurrentDisplayOrientation(SDL_GetPrimaryDisplay())) {        /* down is told as the device is held upright */
+    case SDL_ORIENTATION_LANDSCAPE: side = -down[1]; break;
+    case SDL_ORIENTATION_LANDSCAPE_FLIPPED: side = down[1]; break;
+    case SDL_ORIENTATION_PORTRAIT_FLIPPED: side = -down[0]; break;
+    default: side = down[0]; break;
+    }
+    return asinf(SDL_clamp(side, -1, 1)) * 180 / (float)M_PI;        /* the same however far it leans back */
+}
 
 /* A place in the game's own picture, which is 480 high and in the middle of the window; x is on the menus' 640. */
 static float scale_of_picture(void) { extern int screen_width, screen_height; return SDL_min(width / screen_width, height / screen_height); }
@@ -45,17 +62,27 @@ static int select_buttons(Button* b) {
     return n;
 }
 
-/* Motor Kombat. The kart keeps its foot down by itself, as a thumb that holds the gas has no time for anything else, and lets go for the brake.
-   So the left thumb steers, and the right one has what is held longest at the edge: sliding, then the weapon and the brake, and the lunges to
-   either side next to each other. */
+/* Motor Kombat, by the two options for it. The right thumb has what is held longest at the edge: the gas if the kart does not accelerate
+   by itself, sliding, then the weapon. The left one steers. When the device is tilted for that it is free, so it brakes, and each thumb
+   has the lunge to its side. */
 static int motor_buttons(Button* b, float right, float below) {
+    const float left = SDL_max(safe[0] - 23, 16);
+    const bool gas = !motor_gas_itself();
     int n = 0;
-    b[n++] = (Button){SIGN_SLIDE, PAD_STYLE, right - 38, below - 38, 38};
     b[n++] = (Button){SIGN_FIRE, PAD_3, right - 36, below - 120, 34};
-    b[n++] = (Button){SIGN_BRAKE, PAD_ITEM, right - 116, below - 92, LARGE};
-    b[n++] = (Button){SIGN_BUMP_RIGHT, PAD_4, right - 118, below - 29, LARGE};
-    b[n++] = (Button){SIGN_BUMP_LEFT, PAD_1, right - 184, below - 29, LARGE};
-    b[n++] = (Button){SIGN_LOOK, PAD_2, right - 182, below - 92, SMALL};
+    if (gas) b[n++] = (Button){SIGN_GAS, PAD_BLOCK, right - 38, below - 38, 38};
+    b[n++] = (Button){SIGN_SLIDE, PAD_STYLE, right - (gas ? 124 : 38), below - 38, 38};
+    if (tilts()) {
+        b[n++] = (Button){SIGN_BUMP_RIGHT, PAD_4, right - (gas ? 110 : 116), below - (gas ? 112 : 29), LARGE};
+        b[n++] = (Button){SIGN_BRAKE, PAD_ITEM, left + 38, below - 38, LARGE};
+        b[n++] = (Button){SIGN_BUMP_LEFT, PAD_1, left + 38, below - 112, LARGE};
+        b[n++] = (Button){SIGN_LOOK, PAD_2, left + 106, below - 32, SMALL};
+        return n;
+    }
+    b[n++] = (Button){SIGN_BRAKE, PAD_ITEM, right - (gas ? 110 : 116), below - (gas ? 112 : 92), LARGE};
+    b[n++] = (Button){SIGN_BUMP_RIGHT, PAD_4, right - (gas ? 199 : 118), below - 29, LARGE};
+    b[n++] = (Button){SIGN_BUMP_LEFT, PAD_1, right - (gas ? 265 : 184), below - 29, LARGE};
+    b[n++] = (Button){SIGN_LOOK, PAD_2, right - (gas ? 180 : 182), below - (gas ? 96 : 92), SMALL};
     return n;
 }
 
@@ -90,7 +117,7 @@ static int buttons(Button* b) {
     if (weapon_for) b[n++] = (Button){SIGN_PICK_UP, PAD_ITEM, x - gap - 50, y - gap + 3, SMALL};
     return n;
 }
-static bool with_stick(void) { return layout != TOUCH_MIGHT && layout != TOUCH_SIGHT && (layout != TOUCH_MOTOR || driving == MOTOR_DRIVES); }
+static bool with_stick(void) { return !(layout == TOUCH_MOTOR && tilts()) && layout != TOUCH_MIGHT && layout != TOUCH_SIGHT && (layout != TOUCH_MOTOR || driving == MOTOR_DRIVES); }
 static bool floating(void) { return layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR; }      /* the stick is where the thumb comes down */
 static void stick_home(void) { stick_at[0] = SDL_max(safe[0] + 9, 40) + STICK - (layout == TOUCH_PUZZLE ? 10 : 0); stick_at[1] = height - (height > 600 ? 158 : 115); }
 static void pause_at(float at[2]) { bool races = layout == TOUCH_MOTOR; at[0] = width * (races ? 0.67f : 0.5f); at[1] = races ? SDL_max(safe[1], 16) + PAUSE : height - 32; }      /* a race tells its news at the bottom and the wrong way at the top */
@@ -119,6 +146,7 @@ static void enter(Finger* f) {
     int now = button_under(f);
     if (now == f->button) return;
     f->button = now;
+    if (now == SIGN_GAS || now == SIGN_BRAKE) f->gas = now == SIGN_GAS;       /* the thumb can go on to another button and keeps the gas */
     tapped |= bit_of(now);
 }
 
@@ -147,7 +175,7 @@ static int on_display(const Finger* f) {
 
 static void down(Finger* f) {
     float at[2];
-    f->from[0] = f->x; f->from[1] = f->y; f->moved = 0; f->button = -1;
+    f->from[0] = f->x; f->from[1] = f->y; f->moved = 0; f->button = -1; f->gas = false;
     if (layout == TOUCH_MOTOR && driving == MOTOR_FLIES) { f->use = FREE; tapped |= PAD_3; return; }        /* any touch ends the flight over the track */
     pause_at(at);
     if ((shown || layout == TOUCH_CHESS) && near(f, at, PAUSE + 14)) { f->use = ON_PAUSE; tapped |= PAD_START; return; }
@@ -241,6 +269,7 @@ void touch_step(int gamepad) {
     int stage = motor_stage();
     if (stage != driving && layout == TOUCH_MOTOR) { for (int i = 0; i < FINGERS; i++) if (fingers[i].use != ON_PAUSE) fingers[i].use = FREE; stick_home(); }
     driving = stage;
+    tilt_wanted(!gamepad && layout == TOUCH_MOTOR && motor_tilting());
     weapon_for = layout != TOUCH_FIGHT ? 0 : weapon_near() ? 20 : SDL_max(weapon_for - 1, 0);
     menu_shown = (layout == TOUCH_MENU || layout == TOUCH_CHESS) && flow_place() != PLACE_TITLE && flow_place() != PLACE_KRYPT && wants_back();      /* the Krypt has its own sign for it */
     shown = !gamepad && (layout == TOUCH_FIGHT || layout == TOUCH_PUZZLE || layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR || layout == TOUCH_MIGHT || layout == TOUCH_SIGHT);
@@ -266,16 +295,18 @@ unsigned int touch_buttons(void) {
     unsigned int b = tapped;
     tapped = 0;
     if (shown) b |= directions();
-    if (shown && layout == TOUCH_MOTOR && driving == MOTOR_DRIVES) b |= PAD_BLOCK;       /* the gas */
+    const bool races = shown && layout == TOUCH_MOTOR && driving == MOTOR_DRIVES;
+    if (races && motor_gas_itself()) b |= PAD_BLOCK;
     if (skipping % 8 >= 2 && skipping % 8 <= 4) b |= PAD_3;
     for (int i = 0; i < FINGERS; i++) {
         if (fingers[i].use == ON_BUTTONS) b |= bit_of(fingers[i].button);
         if (fingers[i].use == ON_PAUSE) b |= PAD_START;
         if (fingers[i].use == ON_COMPASS) b |= PAD_THROW;
         if (fingers[i].use == ON_CALENDAR) b |= PAD_4;
-        if (b & PAD_ITEM && layout == TOUCH_MOTOR) b &= ~PAD_BLOCK;
+        if (races && fingers[i].use == ON_BUTTONS && fingers[i].gas) b |= PAD_BLOCK;
         if (fingers[i].use == ON_STICK && running && layout == TOUCH_KONQUEST) b |= PAD_BLOCK;
     }
+    if (races && b & PAD_ITEM) b &= ~PAD_BLOCK;         /* the brake wins */
     return b;
 }
 
@@ -286,6 +317,12 @@ int touch_sticks(float left[2], float right[2]) {
     left[0] = left[1] = right[0] = right[1] = 0;
     if (shown && layout == TOUCH_MOTOR) {      /* the race takes less than 0.38 for none, so the stick begins there */
         static const float STILL = 5, FULL = 50, LEAST = 0.38f;       /* points: nothing yet, and as far as it goes */
+        if (tilts() && driving == MOTOR_DRIVES) {
+            static const float LEVEL = 2, WHOLLY = 26;        /* degrees */
+            float turned = tilt_angle(), far = fabsf(turned);
+            if (far > LEVEL) left[0] = copysignf(LEAST + (1 - LEAST) * SDL_min((far - LEVEL) / (WHOLLY - LEVEL), 1), turned);
+            return 1;
+        }
         for (int i = 0; i < FINGERS; i++) if (fingers[i].use == ON_STICK) {
             float x = fingers[i].x - stick_at[0], far = fabsf(x);
             if (far > STILL) left[0] = copysignf(LEAST + (1 - LEAST) * SDL_min((far - STILL) / (FULL - STILL), 1), x);
@@ -338,7 +375,7 @@ int touch_signs(TouchSign* to, int most) {
     if (shown && with_stick()) sign(to, &n, most, SIGN_KNOB, knob[0], knob[1], KNOB, 0, 0.8f);
     for (int i = 0; i < count; i++) {
         int pressed = b[i].sign == SIGN_RUN && running;
-        for (int k = 0; k < FINGERS; k++) pressed |= fingers[k].use == ON_BUTTONS && fingers[k].button == b[i].sign && b[i].sign != SIGN_RUN;
+        for (int k = 0; k < FINGERS; k++) pressed |= fingers[k].use == ON_BUTTONS && (fingers[k].button == b[i].sign || (fingers[k].gas && b[i].sign == SIGN_GAS)) && b[i].sign != SIGN_RUN;
         sign(to, &n, most, b[i].sign, b[i].x, b[i].y, b[i].r, pressed, pressed ? 1 : 0.8f);
     }
     return n;
@@ -346,6 +383,10 @@ int touch_signs(TouchSign* to, int most) {
 
 /* For tests: tick:finger:x:y, one after the other with commas. The finger comes down there or moves there, in hundredths of the window
    from the top left; without x and y it is lifted. */
+void tilt_pretend(const char* list, int tick) {
+    pretends = true; pretended_tilt = 0;
+    for (int at; list && *list; list = strchr(list, ',') ? strchr(list, ',') + 1 : 0) { float to; if (SDL_sscanf(list, "%d:%f", &at, &to) == 2 && at <= tick) pretended_tilt = to; }
+}
 void touch_pretend(const char* list, int tick) {
     static int done = -1;
     static bool is_down[FINGERS];

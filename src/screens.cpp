@@ -17,7 +17,7 @@ extern "C" {
 #include <string.h>
 #include <strings.h>
 
-extern "C" { void* game_alloc(size_t size); void game_free(void* p); int has_top_shelf(void); char* getenv(const char*); }
+extern "C" { void* game_alloc(size_t size); void game_free(void* p); int motor_by_touch(void); char* getenv(const char*); }
 
 /* What the menus make with new lives in the game's memory, so that a snapshot holds it too. */
 void* operator new(size_t size) { return game_alloc(size); }
@@ -1375,7 +1375,8 @@ const struct { const char *name, *text; } extra_options[] = {      /* numbers 0x
     {"DARK_FATALITIES", "DARK FATALITIES"}, {"SKIP_LOADING", "SKIP LOADING"}, {"DETAILED_TOWER", "DETAILED TOWER"}, {"PUZZLE_IN_FRONT", "PUZZLE IN FRONT"}, {"WAYPOINTS", "WAYPOINTS"}, {"RANDOM_TOWER", "RANDOM TOWER"}, {"DETAILED_CHESS", "DETAILED CHESS"},
     {"TREASURE_ON_MAP", "TREASURE ON MAP"}, {"VILLAGE_GATE", "VILLAGE GATE"}, {"PLAYABLE_SHUJINKO", "PLAYABLE SHUJINKO"}, {"DETAILED_PEOPLE", "DETAILED PEOPLE"}, {"WARM_LAMPS", "WARM LAMPS"}, {"SOFT_PICTURE", "SOFT PICTURE"}, {"LIT_WINDOWS", "LIT WINDOWS"}, {"LEAVES_AND_EMBERS", "LEAVES AND EMBERS"}, {"SOFT_SHADOWS", "SOFT SHADOWS"}, {"GRASS", "GRASS"}, {"WAYPOINT_LIGHT", "WAYPOINT LIGHT"}, {"GLOWING_CHESTS", "GLOWING CHESTS"}, {"WET_GROUND", "WET GROUND"}, {"SMOKE", "SMOKE"}, {"LAVA_GLOW", "LAVA GLOW"}, {"BIRDS", "BIRDS AND CRICKETS"}, {"FOOTSTEPS", "FOOTPRINTS"}, {"PLAYABLE_FIGHTERS", "PLAYABLE FIGHTERS"}, {"LIVED_IN_HOMES", "LIVED-IN HOMES"}, {"KOIN_TRADER", "KOIN TRADER"}, {"DOOR_CHALLENGES", "DOOR CHALLENGES"},
     {"MINIGAME_EVERY", "MINIGAME EVERY"}, {"REALM_LIGHT", "CONTROLLER LIGHT"}, {"WORLD_HAPTICS", "CONTROLLER HAPTICS"},
-    {"TOP_SHELF", "TOP SHELF"},      /* the last, because only an Apple TV has it */
+    {"TOP_SHELF", "TOP SHELF"},      /* only an Apple TV has it, see option_topic */
+    {"TILT_TO_STEER", "TILT TO STEER"}, {"AUTO_ACCELERATE", "AUTO ACCELERATE"},      /* only an iPhone or iPad */
 };
 enum { EXTRA_OPTIONS = sizeof extra_options / sizeof *extra_options };
 
@@ -1385,12 +1386,15 @@ const struct { const char *name, *text, *help_name, *help; int number, topic; } 
     {"TOPIC_BOARDS", "CHESS AND PUZZLE", "TOPIC_BOARDS_HELP", "Chess Kombat and\nPuzzle Kombat", 0x385, TOPIC_BOARDS},
     {"TOPIC_KONQUEST", "KONQUEST", "TOPIC_KONQUEST_HELP", "Settings for\nKonquest", 0x385, TOPIC_KONQUEST},
     {"TOPIC_GENERAL", "GENERAL", "TOPIC_GENERAL_HELP", "Settings for\nthe whole game", 0x385, TOPIC_GENERAL},
+    {"TOPIC_MOTOR", "MOTOR KOMBAT", "TOPIC_MOTOR_HELP", "Steering and gas\nby touch", 0x385, TOPIC_MOTOR},      /* the topics are first and in their order */
     {"TOPIC_AUDIO", "AUDIO", "TOPIC_AUDIO_HELP", "Volume of the music,\neffects and voices", 0x386, -1},
     {"TOPIC_VIDEO", "VIDEO", "TOPIC_VIDEO_HELP", "How the picture\nlooks", 0x387, -1},
     {"TOPIC_CONTROLS", "CONTROLS", "TOPIC_CONTROLS_HELP", "Buttons, keys\nand vibration", 0x388, -1},
     {"TOPIC_PROFILES", "PROFILES", "TOPIC_PROFILES_HELP", "Create, view or delete\na profile", 0, -1},      /* leads to the list that PROFILES in the main menu had */
 };
 enum { TOPIC_LINES = sizeof topics / sizeof *topics };
+static int topic_at(int line) { return line + (line >= TOPIC_MOTOR && !motor_by_touch()); }      /* which topic a line of the list is, and how many there are */
+static int topic_lines(void) { return TOPIC_LINES - !motor_by_touch(); }
 
 /* Deadly Alliance's two tests, for those who have its disc, are lines of Kontent (src/might.c, src/sight.c). */
 const struct { const char *name, *text, *help_name, *help; int number, mode; } tests[] = {
@@ -1556,13 +1560,13 @@ public:
         SEAction_t first_line = e->actions[0];
         set(&e->actions[0], ENABLED, 2, V(PART, (size_t)line[0]), V(FLAG, 1));         /* which line lights up is decided below */
         e->actions[0].startOfSubAction = first_line.startOfSubAction;
-        for (int i = 0; i < TOPIC_LINES; i++) if (chosen && chosen == topics[i].number && (topics[i].topic < 0 || topics[i].topic == options_topic)) back = i;
+        for (int i = 0; i < topic_lines(); i++) if (chosen && chosen == topics[topic_at(i)].number && (topics[topic_at(i)].topic < 0 || topics[topic_at(i)].topic == options_topic)) back = i;
         if (might_there() && sight_there()) ListMenus(s, parent, line, &tenth);
 
         Event lit;
         if (tenth) lit.shows(tenth, false);
         lit.when(GAME_OPTIONS);
-        for (int i = 0; i < TOPIC_LINES; i++) { lit.says(line[i], topics[i].name); lit.shows(line[i], true); }
+        for (int i = 0; i < topic_lines(); i++) { lit.says(line[i], topics[topic_at(i)].name); lit.shows(line[i], true); }
         lit.does(SET_FOCUS, 1, V(PART, (size_t)line[back]));
         lit.otherwise(); lit.put(first_line);
         lit.add(all, LIGHT_UP);
@@ -1572,17 +1576,18 @@ public:
             for (int i = 0; i < 2; i++) if (chosen == tests[i].number) more.does(SET_FOCUS, 1, V(PART, (size_t)line[LINES - 2 + i]));
             more.add(all, LIGHT_UP);
         }
-        for (int i = 0; i < TOPIC_LINES; i++) {
-            const bool profiles = topics[i].number == 0;
+        for (int i = 0; i < topic_lines(); i++) {
+            const auto& t = topics[topic_at(i)];
+            const bool profiles = t.number == 0;
             silence(line[i], CHOOSE, GAME_OPTIONS);
             Event light, choose;
-            light.when(GAME_OPTIONS); light.does(SET_TEXT, 2, V(PART, (size_t)help), V(NAME, (size_t)topics[i].help_name));
+            light.when(GAME_OPTIONS); light.does(SET_TEXT, 2, V(PART, (size_t)help), V(NAME, (size_t)t.help_name));
             light.add(line[i], LIGHT_UP);
             choose.when(GAME_OPTIONS);
-            if (topics[i].topic >= 0) choose.does(SET_NUMBER, 2, V(VARIABLE, TOPIC), V(WHOLE, (size_t)topics[i].topic));
-            choose.does(SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, (size_t)(profiles ? PROFILES : topics[i].number)));
+            if (t.topic >= 0) choose.does(SET_NUMBER, 2, V(VARIABLE, TOPIC), V(WHOLE, (size_t)t.topic));
+            choose.does(SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, (size_t)(profiles ? PROFILES : t.number)));
             if (profiles) choose.does(SEND, 2, V(PART, (size_t)all), V(VARIABLE, LIGHT_UP));       /* the same list, with other lines */
-            else choose.does(LEAVE_FOR, 2, V(WHOLE, (size_t)(topics[i].number == 0x388 ? MODE_CONTROLS : MODE_OPTIONS)), V(FLAG, 0));
+            else choose.does(LEAVE_FOR, 2, V(WHOLE, (size_t)(t.number == 0x388 ? MODE_CONTROLS : MODE_OPTIONS)), V(FLAG, 0));
             choose.add(line[i], CHOOSE);
             if (profiles) back = i;
         }
@@ -1605,7 +1610,7 @@ public:
    Each topic (option_topic in settings.c) is a page of its own that shows only its lines. With more lines than places,
    they move through these as the player goes up and down. An arrow beside the first or last place shows that there is more. */
 class OptionList {
-    enum { PLACES = 8, TOP = 86, FEW = 7, TOP_OF_FEW = 98 /* as on the Audio page */, SET_FOCUS = 0x3E8, SET_TEXT = 0x2AFA, IF_NUMBER = 0x2AF9, GAMEPLAY = 0x385, TITLE = 240, BETWEEN = 29, REFLECTED = 3, IN_WATER = 397, BETWEEN_IN_WATER = 30, MOST = 40 };
+    enum { PLACES = 8, TOP = 86, FEW = 7, TOP_OF_FEW = 98 /* as on the Audio page */, SET_FOCUS = 0x3E8, SET_TEXT = 0x2AFA, IF_NUMBER = 0x2AF9, GAMEPLAY = 0x385, TITLE = 240, BETWEEN = 29, REFLECTED = 3, IN_WATER = 397, BETWEEN_IN_WATER = 30, MOST = 48 };
     struct { SEObject_t *line, *below, *more[2]; } lines[MOST];     /* more: the arrows up and down */
     int count, first;
 
@@ -1722,7 +1727,7 @@ public:
 } option_list;
 
 void add_options(SEScreen_t* s) {
-    for (int i = 0; i < EXTRA_OPTIONS - !has_top_shelf(); i++) ExtraOption add(s, ExtraOption::LAST + 1 + i, extra_options[i].name);
+    for (int i = 0; i < EXTRA_OPTIONS; i++) ExtraOption add(s, ExtraOption::LAST + 1 + i, extra_options[i].name);
     option_list.start(s);
     ExtraOption::video_page(s);
 }
