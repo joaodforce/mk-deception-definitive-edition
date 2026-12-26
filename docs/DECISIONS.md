@@ -176,6 +176,9 @@ The same program as on the Apple TV, built by `ios/build.sh` for iOS 15 and late
 - Puzzle Kombat has three buttons beside the right board: SUPER, and two arrows that turn the pieces the way they point. Cross turns to the left and circle to the right.
 - The names of the fighting styles, and the realm's name in Konquest, move up to make room.
 - Koins you get are shown beside the compass in Konquest and under the style's name after a fight, as the stick covers their usual place.
+- Where one picks a fighter, the first touch on a portrait only shows who it is, and a finger can slide over the portraits. SELECT, under the right thumb, takes the fighter. OUTFIT and VERSION are beside the large picture, and only there if the fighter has more than one. In online matches these are the same presses as on a controller, so both players see the same.
+- Motor Kombat has its own buttons. The kart drives by itself, as a thumb that holds the gas has no time for the rest, and lets go while BRAKE is held. The left thumb steers, a little or a lot; the right one has SLIDE and FIRE at the edge, then BRAKE, BUMP to either side and LOOK BACK. The dial is under the laps to make room, and the pause sign is at the top beside the middle, as the race tells its news at the bottom and the wrong way in the middle.
+- The sign for going back, at the top left, only shows where nothing else on the screen leads back (`pointer_wants_back` in `src/pointer.cpp`): not on the main menu, and not on a page with a line such as BACK or RESUME. On the chess board it shows while a piece is picked up. It waits a moment before it comes, so that it does not flash up between two pages.
 - The buttons go away while somebody in Konquest speaks, and SKIP at the top right ends the talk, in place of the line that names a button. A touch before the first word counts too. They also go away during finishing moves, those of Puzzle Kombat too.
 - In the menus a tap is a click of the mouse, so everything the mouse can do works by touch.
 
@@ -623,7 +626,7 @@ The same disc adds fifteen stages to the arena choice, after Deception's own: Ho
 
 ### Outfits
 
-One button on the character select, square or X, changes the outfit of the fighter one is on. The large picture and a line above the name show which it is, and holding Start while choosing still gives the second outfit. With only the GameCube disc square goes back, so circle does it there; on an Xbox gamepad it is X with either. A click or touch on the large picture works too, and Play/Pause on the Apple TV's remote.
+One button on the character select, square or X, changes the outfit of the fighter one is on. The large picture and a line above the name show which it is, and holding Start while choosing still gives the second outfit. With only the GameCube disc square goes back, so circle does it there; on an Xbox gamepad it is X with either. A click or touch on the large picture works too, a phone has an OUTFIT button beside it, and Play/Pause on the Apple TV's remote.
 
 - **From Deadly Alliance** come both outfits of Raiden, Scorpion, Sub-Zero, Li Mei, Kenshi and Bo' Rai Cho. `tools/deadly_outfits.py` brings them into the shape Deception's have and writes `data/outfits.ssf`. The fighter's own file is still loaded, for the weapons, wounds and movements; the outfit goes on top of it, where things are looked for by name first (`src/sections.c`).
 - **Limbs.** In Deception's models each part that can come off is a small skeleton of its own. Deadly Alliance's have one for the whole body, so the tool cuts it up in the same fifteen places, and the cut ends come from the fighter's own outfit.
