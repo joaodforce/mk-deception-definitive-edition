@@ -373,12 +373,17 @@ void main() {
 layout(location = 0) out vec4 result;
 void main() { result = vec4(1); }
 #endif
-#if defined(floor_vertex) || defined(marks_vertex)      // and laid on the floor
+#ifdef floor_vertex         // and laid on the floor
 layout(set = 1, binding = 0) uniform Floor { mat4 vp; vec4 corner[4]; } f;
 #endif
 #ifdef marks_vertex         // Direct3D refuses a pair where the first gives something that the second never reads, so marks_fragment has its own
+layout(set = 1, binding = 0) uniform Squares { mat4 vp; vec4 side; vec4 square[120]; } f;       // side: how long, and how high they lie. Two squares in one
 layout(location = 0) out vec3 at;
-void main() { at = f.corner[gl_VertexIndex].xyz; gl_Position = f.vp * vec4(at, 1); }
+void main() {
+    vec4 two = f.square[gl_InstanceIndex >> 1];
+    vec2 square = ((gl_InstanceIndex & 1) == 0 ? two.xy : two.zw) + vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1);
+    at = vec3(square.x * f.side.x, f.side.y, square.y * f.side.x); gl_Position = f.vp * vec4(at, 1);
+}
 #endif
 #ifdef floor_vertex
 layout(location = 0) out vec2 uv;

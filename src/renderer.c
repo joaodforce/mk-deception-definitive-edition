@@ -1019,14 +1019,38 @@ static void follow_soft(int soft) {
     if (marks_blurred) SDL_ReleaseGPUTexture(gpu, marks_blurred);
     marks_target = marks = marks_blurred = 0;
 }
+/* Only the squares of the ground that somebody's shadow falls on: asking all of the ground for a shadow took longer than drawing the people. */
+enum { SQUARES = 240, SHADOWS = 64 };
+static struct { float vp[4][4], side[4], square[SQUARES][2]; } ground;
+static struct { float low[2], high[2]; } fallen[SHADOWS];        /* where each shadow lies, along x and z */
+static int fallen_count, square_count;
+static void shadow_falls(const SceneModel* model) {
+    float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f};
+    for (unsigned v = 0; v < model->mesh->vertex_count; v++) {
+        const NativeVertex* p = &model->mesh->vertices[v]; float at[3] = {0}, left = 1;
+        for (int b = 0; b < 4; b++) {
+            float w = b < 3 ? p->weight[b] : left; left -= w;
+            if (w <= 0 || p->bone[b] >= model->bone_count) continue;
+            const float (*m)[4] = (const float (*)[4])model->bones[p->bone[b]];
+            for (int k = 0; k < 3; k++) at[k] += w * (m[0][k] * p->pos[0] + m[1][k] * p->pos[1] + m[2][k] * p->pos[2] + m[3][k]);
+        }
+        for (int k = 0; k < 2; k++) {
+            float x = model->world[0][k * 2] * at[0] + model->world[1][k * 2] * at[1] + model->world[2][k * 2] * at[2] + model->world[3][k * 2];
+            low[k] = fminf(low[k], x); high[k] = fmaxf(high[k], x);
+        }
+    }
+    int n = SDL_min(fallen_count, SHADOWS - 1);
+    if (n < fallen_count) for (int k = 0; k < 2; k++) { low[k] = fminf(low[k], fallen[n].low[k]); high[k] = fmaxf(high[k], fallen[n].high[k]); }       /* more than there is room for share one */
+    memcpy(fallen[n].low, low, sizeof low); memcpy(fallen[n].high, high, sizeof high); fallen_count = n + 1;
+}
 static int draw_marks(SDL_GPUCommandBuffer* c, SceneModel** models, int count, const float vp[4][4]) {
     static VertexFrame frame;
-    SDL_GPURenderPass* pass = 0;
+    SDL_GPURenderPass* pass = 0; fallen_count = 0;
     for (int i = 0; i < count; i++) {
         SceneModel* model = models[i];
         float dark = model->materials ? model->materials[0].color[3] : 0;
         if (!model->flat_shadow || model->hidden || model->bones == 0 || dark <= 0 || !start_marks()) continue;
-        use_bones(c, model);
+        use_bones(c, model); shadow_falls(model);
         if (pass == 0) {
             SDL_GPUColorTargetInfo color = {0};
             color.texture = marks_target; color.resolve_texture = marks;
@@ -1048,27 +1072,32 @@ static int draw_marks(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
 
 /* And on the ground, where nothing stands before it. */
 static struct { float feet[24][4], many[4]; } standing;      /* many: how many, marks_part, and 1 while softening */
-static struct { float vp[4][4], corner[4][4]; } ground;
 static int find_ground(const float eye[3], const float vp[4][4]) {
-    memcpy(ground.vp, vp, sizeof ground.vp);
-    for (int i = 0; i < 4; i++) {
-        ground.corner[i][0] = eye[0] + (i & 1 ? 60 : -60); ground.corner[i][1] = 0.02f; ground.corner[i][2] = eye[2] + (i & 2 ? 60 : -60); ground.corner[i][3] = 1;
+    enum { EDGE = 1 };      /* metres to spare around a shadow: a soft edge reaches 0.16, and one that lies a little higher or lower is seen beside its place */
+    memcpy(ground.vp, vp, sizeof ground.vp); ground.side[1] = 0.02f;
+    int n = 0;
+    for (int i = 0; i < (int)standing.many[0]; i++) {
+        const float* f = standing.feet[i];
+        if (vp[0][3] * f[0] + vp[1][3] * f[1] + vp[2][3] * f[2] + vp[3][3] >= -6) memmove(standing.feet[n++], f, 16);      /* not behind the camera */
     }
-    if (standing.many[0] > 0 && standing.many[0] < 24) {        /* only where people are: every dot of ground beyond that would be asked in vain */
-        float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f}; int n = 0;
-        for (int i = 0; i < (int)standing.many[0]; i++) {
-            const float* f = standing.feet[i];
-            if (vp[0][3] * f[0] + vp[1][3] * f[1] + vp[2][3] * f[2] + vp[3][3] < -6) continue;      /* behind the camera */
-            memmove(standing.feet[n++], f, 16);
-            for (int k = 0; k < 2; k++) { low[k] = fminf(low[k], f[k * 2] - 6); high[k] = fmaxf(high[k], f[k * 2] + 6); }
+    standing.many[0] = n;
+    for (float side = 1; ; side *= 2) {
+        square_count = 0; ground.side[0] = side;
+        for (int i = 0; i < fallen_count && square_count <= SQUARES; i++) {
+            int from[2], to[2], seen = 0;
+            for (int k = 0; k < 2; k++) {
+                from[k] = (int)floorf(fmaxf(fallen[i].low[k] - EDGE, eye[k * 2] - 60) / side); to[k] = (int)floorf(fminf(fallen[i].high[k] + EDGE, eye[k * 2] + 60) / side);
+            }
+            for (int k = 0; k < 4; k++) seen |= vp[0][3] * (from[0] + (k & 1 ? to[0] - from[0] + 1 : 0)) * side + vp[1][3] * 0.02f + vp[2][3] * (from[1] + (k >> 1 ? to[1] - from[1] + 1 : 0)) * side + vp[3][3] > 0;
+            if (seen) for (int z = from[1]; z <= to[1]; z++) for (int x = from[0]; x <= to[0]; x++) {
+                int k = 0; while (k < square_count && (ground.square[k][0] != x || ground.square[k][1] != z)) k++;
+                if (k < square_count) continue;        /* another's shadow falls there too */
+                if (square_count == SQUARES) { square_count++; z = to[1]; break; }
+                ground.square[square_count][0] = x; ground.square[square_count++][1] = z;
+            }
         }
-        standing.many[0] = n;
-        if (n == 0) return 0;
-        for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) {
-            float *to = &ground.corner[i][k * 2]; *to = fminf(fmaxf(*to, low[k]), high[k]);
-        }
+        if (square_count <= SQUARES) return square_count > 0;
     }
-    return 1;
 }
 /* Soft shadows are softened in a picture of their own, so that a 4K picture has that worked out for a quarter of its dots. */
 static int blur_marks(SDL_GPUCommandBuffer* c, const float eye[3], const float vp[4][4]) {
@@ -1083,7 +1112,7 @@ static int blur_marks(SDL_GPUCommandBuffer* c, const float eye[3], const float v
     SDL_BindGPUGraphicsPipeline(pass, blur_pipeline);
     SDL_PushGPUVertexUniformData(c, 0, &ground, sizeof ground);
     SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
-    SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
+    SDL_DrawGPUPrimitives(pass, 4, square_count, 0, 0);
     SDL_EndGPURenderPass(pass);
     return 1;
 }
@@ -1094,7 +1123,7 @@ static void lay_marks(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass) {
     SDL_BindGPUGraphicsPipeline(pass, ground_pipelines[hdr]);
     SDL_PushGPUVertexUniformData(c, 0, &ground, sizeof ground);
     SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
-    SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
+    SDL_DrawGPUPrimitives(pass, 4, square_count, 0, 0);
 }
 
 /* The lamp's square around the fighter, slid along its light onto the floor. */
