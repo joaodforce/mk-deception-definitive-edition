@@ -31,5 +31,13 @@ extern ssize_t test_receive(int host, void* p, size_t n, struct sockaddr* from);
 #define udp_receive(s, p, n, from, at) (int)test_receive(IS_HOST, p, n, (struct sockaddr*)(from))
 #include "../../src/tailnet.h"
 #define tailnet_door() 0
+#include "../../src/center.h"
+#define center_send(p, n) (void)0
+#define center_receive(p, n) (-1)
+#define center_gone() 1
+#define center_leave() (void)0
+#define net_host_center N(net_host_center)
+#define net_join_center N(net_join_center)
+#define net_by_center N(net_by_center)
 #define tailnet_is(a) 0
 #include "../../src/net.c"

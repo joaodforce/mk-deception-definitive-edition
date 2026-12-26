@@ -24,9 +24,9 @@ extern int mode_of_play, target_game_mode, menu_player;
 extern int native_menu_refuses(int mode), gamepad_here(void), get_save_progress_flag(void);
 extern void fade_to_black(int ticks, int wait);
 
-enum { KONQUEST = 2, ARCADE = 6, VERSUS = 7, CHESS = 8, PUZZLE = 9, KRYPT = 17, NONE = 24, MIGHT = 27, SIGHT = 28, MOTOR = 30, FATALITY = 32 };       /* p_main_menu's numbers */
+enum { KONQUEST = 2, ARCADE = 6, VERSUS = 7, CHESS = 8, PUZZLE = 9, KRYPT = 17, NONE = 24, ONLINE = 26, MIGHT = 27, SIGHT = 28, MOTOR = 30, FATALITY = 32 };       /* p_main_menu's numbers */
 enum { PAD_WAIT = 120, MENU_WAIT = 110, KODE_ENTRY = 0x9026, LEAVING = 0x90FE };
-static const struct { const char* name; int mode; } parts[] = {{"arcade", ARCADE}, {"versus", VERSUS}, {"konquest", KONQUEST}, {"chess", CHESS}, {"puzzle", PUZZLE}, {"krypt", KRYPT}, {"might", MIGHT}, {"sight", SIGHT}, {"motor", MOTOR}, {"fatality", FATALITY}};
+static const struct { const char* name; int mode; } parts[] = {{"arcade", ARCADE}, {"online", ONLINE}, {"versus", VERSUS}, {"konquest", KONQUEST}, {"chess", CHESS}, {"puzzle", PUZZLE}, {"krypt", KRYPT}, {"might", MIGHT}, {"sight", SIGHT}, {"motor", MOTOR}, {"fatality", FATALITY}};
 static OUTLIVES int asked;         /* the part to go to; 0: none */
 static OUTLIVES int press;         /* ticks for which the button that opens the list of profiles is still held */
 

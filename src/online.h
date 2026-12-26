@@ -20,6 +20,9 @@ int online_found(int i, char name[16]);     /* i below ONLINE_FOUND; 0: nobody *
 int online_join_found(int i, const char* name);
 int online_join_copied(const char* name);   /* with the invite that was copied last, in any program */
 enum { REACH_ASKING, REACH_ALL, REACH_BY_HAND, REACH_NEAR, REACH_TAILNET };
+int online_host_center(int mode, const char* name);     /* with the one whom Game Center has connected */
+int online_join_center(const char* name);
+int online_by_center(void);
 int online_reach(void);         /* who can come in while hosting: not known yet; everybody with the invite; only after the player opened the port on the router; only this network; the players on the Tailscale network */
 int online_invite(char code[92]);       /* NET_CODE */
 void online_end(void);          /* before the program ends */

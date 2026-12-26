@@ -2,15 +2,18 @@
 # Builds, signs and installs the Apple TV app: MKD_TEAM=<your Apple team> apple-tv/build.sh [name of the Apple TV]
 # The first time, add MKD_REGISTER=1: Xcode may then register the app and your Apple TV with your developer account.
 # With MKD_ICLOUD=1 it shares its saves with the Mac app through iCloud, if both have the same MKD_APP_ID. That needs a paid account.
+# MKD_GAMECENTER=1 adds inviting friends through Game Center to it. The app must be registered in App Store Connect first; see docs/DECISIONS.md.
 # With MKD_SIMULATOR=1 it is for the simulator that is running, and needs no team.
 # Run setup.py first. The app contains files from your discs, so it is only for your own Apple TV.
 set -e; cd ${0:A:h}
 SDL_VERSION=3.4.22
 sim=${MKD_SIMULATOR:-}
 [[ -n $sim ]] && MKD_TEAM=${MKD_TEAM:-SIMULATOR0} MKD_ICLOUD=
+[[ -n $sim || -z ${MKD_GAMECENTER:-} ]] || MKD_ICLOUD=1      # the two are signed for together
+export MKD_ICLOUD=${MKD_ICLOUD:-}
 : ${MKD_TEAM:?the ten letters and digits of your Apple developer team}
-export MKD_TEAM MKD_APP_ID=${MKD_APP_ID:-local.$MKD_TEAM.mkdeception} MKD_ICLOUD=${MKD_ICLOUD:-} MKD_SDL=SDL3${sim:+-simulator}
-export MKD_OBJ=obj-appletv${sim:+-simulator}${MKD_ICLOUD:+-icloud} MKD_ENTITLEMENTS=${MKD_ICLOUD:+../mac-app/saves.entitlements}
+export MKD_TEAM MKD_APP_ID=${MKD_APP_ID:-local.$MKD_TEAM.mkdeception} MKD_GAMECENTER=${MKD_GAMECENTER:-} MKD_SDL=SDL3${sim:+-simulator}
+export MKD_OBJ=obj-appletv${sim:+-simulator}${MKD_ICLOUD:+-icloud}${MKD_GAMECENTER:+-gamecenter} MKD_FRAMEWORKS=${MKD_GAMECENTER:+-framework GameKit -framework UIKit} MKD_ENTITLEMENTS=${MKD_ICLOUD:+../mac-app/${${MKD_GAMECENTER:+friends}:-saves}.entitlements}
 if [[ ! -d $MKD_SDL/SDL3.framework ]]; then
   echo "fetching SDL $SDL_VERSION"; mkdir -p $MKD_SDL/disc; slice=tvos-arm64; [[ -z $sim ]] || slice=tvos-arm64_x86_64-simulator
   curl -fL -o $MKD_SDL/SDL3.dmg https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.dmg

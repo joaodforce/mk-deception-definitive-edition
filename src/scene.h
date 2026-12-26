@@ -194,6 +194,7 @@ void filter_turn(void);             /* the texture filter on or off */
 void flow_start(int with);          /* 0 from the game's own beginning, 1 the main menu, 2 one player's select screen, 3 two players', 4 the credits */
 int flow_together(void); float flow_shape(void);         /* a menu's width for its height; 0: it fills the window */
 enum { PLACE_MENU, PLACE_TITLE, PLACE_KRYPT, PLACE_CHESS, PLACE_KONQUEST, PLACE_FIGHT };
+int flow_at_lobby(void);                    /* the page behind MK ONLINE is shown */
 int flow_place(void);
 int pad_light(int player, unsigned char colour[3]);      /* padlight.c */
 void waypoint_colour(unsigned char colour[3]);           /* of the realm he is in */

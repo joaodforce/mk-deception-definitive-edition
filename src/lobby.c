@@ -38,6 +38,7 @@
 #include "saves.h"
 #include "online.h"
 #include "tailnet.h"
+#include "center.h"
 #include <stdio.h>
 #include <string.h>
 #ifdef __APPLE__
@@ -52,9 +53,11 @@ extern int online_page_ready(void), *native_menu_mode(void), gamepad_here(void);
 extern void set_mode_of_play(int mode), push_game_state(int state), load_main_menu(void), unload_section_slot(int slot), setup_sound_banks(int which), wait_for_sound_banks_to_load(void);
 
 enum { BACK = 0x3FF, CHOSEN = 0x400, SLOT = 0x90046, MOST = 10 };
-enum { HOST, INVITED = HOST + ONLINE_MODES, NEAR, LEAVE = 100, COPY, CANCEL, TAILNET };
+enum { HOST, INVITED = HOST + ONLINE_MODES, NEAR, LEAVE = 100, COPY, CANCEL, TAILNET, CENTER, CENTER_BACK, FRIEND };
 static int does[MOST], lines, was_busy, leaving, begun;
 static OUTLIVES int connecting;
+static int friends, wants_friends;      /* the page of Game Center's lines is shown, or will be once it is on */
+static OUTLIVES int friend_mode;
 static char copied;
 static OUTLIVES const char* note;       /* why the last match ended, or did not begin */
 
@@ -82,9 +85,15 @@ static void line(int what, const char* text, const char* help) {
 static void put_lines(void) {
     static const char* const names[] = {"HOST KOMBAT", "HOST PUZZLE", "HOST CHESS"};
     static const char* const helps[] = {"Host a match of Mortal Kombat fighting", "Host a match of Puzzle Kombat", "Host a match of Chess Kombat"};
-    int before = lines;
+    static const char* const invites[] = {"INVITE TO KOMBAT", "INVITE TO PUZZLE", "INVITE TO CHESS"};
+    static const char* const about[] = {"Invite a friend to Mortal Kombat fighting", "Invite a friend to Puzzle Kombat", "Invite a friend to Chess Kombat"};
+    int before = lines, center = center_state();
     lines = 0;
-    if (online_busy()) {
+    if (center_connecting() || (online_busy() && online_by_center())) line(CANCEL, "CANCEL", "Connecting to the other player");
+    else if (friends && !online_busy()) {
+        for (int i = 0; i < ONLINE_MODES; i++) line(FRIEND + i, invites[i], about[i]);
+        line(CENTER_BACK, "BACK", "Other ways to play online");
+    } else if (online_busy()) {
         int reach = online_reach(), joining = online_waits_for_answer();
         if (!joining && !TARGET_OS_TV && reach != REACH_ASKING && !copied) copied = (char)online_copy_invite();
         const char* waiting = joining ? "Connecting to the other player" : reach == REACH_ASKING ? "Asking the router to let the other player in" : !copied ? "Waiting for a player on your network"
@@ -96,7 +105,9 @@ static void put_lines(void) {
         for (int i = 0; i < ONLINE_MODES; i++) line(HOST + i, names[i], helps[i]);
         if (!TARGET_OS_TV) line(INVITED, "JOIN WITH INVITE", "Copy the invite you were sent, then choose this line");
         char who[16], text[24];
-        for (int i = 0, n = 0; i < ONLINE_FOUND && n < 4; i++) if (online_found(i, who)) { n++; snprintf(text, sizeof text, "JOIN %s", who[0] ? who : "PLAYER"); line(NEAR + i, text, "Join this player on your network"); }
+        for (int i = 0, n = 0; i < ONLINE_FOUND && n < (center == CENTER_NONE ? 4 : 3); i++) if (online_found(i, who)) { n++; snprintf(text, sizeof text, "JOIN %s", who[0] ? who : "PLAYER"); line(NEAR + i, text, "Join this player on your network"); }
+        if (center != CENTER_NONE) line(CENTER, "GAME CENTER", center == CENTER_STARTING ? "Connecting to Game Center" : center == CENTER_ASKING ? "Sign in to Game Center to invite friends"
+            : center == CENTER_FAILED ? "Game Center did not work. Choose this line to try again" : "Invite a friend with an Apple device");
         int t = tailnet_state();
         if (t != TAILNET_NONE) line(TAILNET, t == TAILNET_ON ? "TAILSCALE SIGN OUT" : "TAILSCALE SIGN IN",
             t == TAILNET_ON ? "Connected. Players on your Tailscale network can join you" : t == TAILNET_STARTING ? "Connecting to Tailscale" : t == TAILNET_ASKING ? "Sign in in your browser. Choose this line to open it again"
@@ -109,10 +120,13 @@ static void choose(int what) {
     note = 0; online_quiet();
     if (what == LEAVE) { leaving = 1; return; }
     if (what == TAILNET) { int t = tailnet_state(); if (t == TAILNET_ON) tailnet_sign_out(); else if (t == TAILNET_ASKING) tailnet_page(); else if (t != TAILNET_STARTING) tailnet_start(1); return; }
-    if (what == CANCEL) { online_leave(); online_quiet(); return; }
+    if (what == CANCEL) { online_leave(); center_leave(); online_quiet(); return; }
+    if (what == CENTER) { if (center_state() == CENTER_ON) friends = 1; else { wants_friends = 1; center_start(1); } return; }
+    if (what == CENTER_BACK) { friends = 0; return; }
     if (what == COPY) { online_copy_invite(); return; }
     if (!gamepad_here()) { note = "A gamepad is required"; return; }
     copied = 0;
+    if (what >= FRIEND) { friend_mode = what - FRIEND; if (!center_invite()) note = "Game Center does not allow this now"; return; }
     if (what < HOST + ONLINE_MODES) online_host(what - HOST, own_name());
     else if (what == INVITED) online_join_copied(own_name());
     else online_join_found(what - NEAR, own_name());
@@ -130,18 +144,25 @@ void lobby_step(void) {
     if (*at >= BACK) {
         int chosen = *at;
         *at = lit;
-        if (chosen == BACK) choose(online_busy() ? CANCEL : LEAVE); else if (chosen - CHOSEN < lines) choose(does[chosen - CHOSEN]);
+        if (chosen == BACK) choose(online_busy() || center_connecting() ? CANCEL : friends ? CENTER_BACK : LEAVE); else if (chosen - CHOSEN < lines) choose(does[chosen - CHOSEN]);
         if (leaving) return;
+    }
+    if (wants_friends && center_state() == CENTER_ON) { wants_friends = 0; friends = 1; }
+    if (!online_busy() && !center_connecting() && center_invited()) { note = 0; center_accept(); }
+    switch (center_found()) {
+    case CENTER_HOST: online_host_center(friend_mode, own_name()); break;
+    case CENTER_GUEST: online_join_center(own_name()); break;
     }
     if (online_said()) note = online_said();
     if (!online_busy()) online_look();
     int had = lines, on = lit >= 1 && lit <= lines ? does[lit - 1] : -1, to = 1;
     put_lines();
-    if (online_busy() == was_busy && had && !(was_busy && lines != had)) {         /* players come and go in the list: what was lit stays lit, or else the line above it */
-        if (on < 0 || (lit <= lines && does[lit - 1] == on)) return;
-        to = lit - 1 > lines ? lines : lit > 1 ? lit - 1 : 1;
+    int busy = online_busy() || center_connecting() ? 1 : friends ? 2 : 0;
+    if (busy == was_busy && had && !(was_busy == 1 && lines != had)) {         /* players come and go in the list: what was lit stays lit, or else the line above it */
+        if ((on < 0 && lit <= lines) || (on >= 0 && lit <= lines && does[lit - 1] == on)) return;
+        to = on < 0 ? 1 : lit - 1 > lines ? lines : lit > 1 ? lit - 1 : 1;        /* on < 0: a line that was chosen by mouse and is gone now was lit once more */
         for (int i = 0; i < lines; i++) if (does[i] == on) to = i + 1;
     }
-    was_busy = online_busy();
+    was_busy = busy;
     const char* n = note; online_page_light(to - 1); lit = *at = to; note = n; put_lines();
 }

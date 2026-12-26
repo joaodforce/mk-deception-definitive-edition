@@ -28,6 +28,7 @@
 #include "net.h"
 #include "tailnet.h"
 #include "udp.h"
+#include "center.h"
 
 #ifdef _WIN32
 #define close closesocket
@@ -43,6 +44,7 @@ static uint8_t their_key[KEY], greeting[NET_HELLO], welcome[HELLO_SIZE];
 static Way sending, receiving;
 static uint64_t sent, newest, seen, heard, hello_at;
 static uint32_t asked_at, peer_at;     /* which address of ours the packet being read was sent to, and which one the other player uses */
+static int by_center, keyless;          /* everything goes through Game Center and nothing through the socket; the host's key is not known yet */
 static struct sockaddr_in peer, ways[NET_WAYS];     /* ways: where the host may be, until one of them answers */
 static char own_name[NET_NAME];
 static struct { struct sockaddr_in at; uint8_t key[KEY]; char name[NET_NAME]; uint64_t when, there; } found[NET_FOUND];     /* there: when it last answered from that address */
@@ -77,6 +79,7 @@ static int late_count, line[3], line_read;
 static struct sockaddr_in door_here(void) { return (struct sockaddr_in){.sin_family = AF_INET, .sin_port = htons((uint16_t)tailnet_door()), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)}; }
 static void really(uint32_t from, const struct sockaddr_in* to, const uint8_t* p, int n) {
     uint8_t via[VIA + MOST];
+    if (by_center) { center_send(p, n); return; }
     if (tailnet_door() == 0 || !tailnet_is(to->sin_addr.s_addr) || n > MOST) { udp_send(out, from, to, p, n); return; }
     struct sockaddr_in door = door_here();
     memcpy(via, &to->sin_addr, 4); memcpy(via + 4, &to->sin_port, 2); memcpy(via + VIA, p, n);
@@ -122,11 +125,13 @@ static int open_socket(int first) {
 }
 void net_close(void) {
     if (out != NO_SOCKET) close(out);
-    out = NO_SOCKET; state = NET_OFF; answered = 0; late_count = 0;
+    if (by_center) center_leave();
+    by_center = keyless = 0; out = NO_SOCKET; state = NET_OFF; answered = 0; late_count = 0;
     crypto_wipe(secret, KEY); crypto_wipe(&sending, KEY); crypto_wipe(&receiving, KEY);
 }
 int net_state(void) { return state; }
-uint64_t net_heard(void) { return net_ms() - heard; }
+int net_by_center(void) { return by_center; }
+uint64_t net_heard(void) { return by_center && center_gone() ? UINT64_MAX : net_ms() - heard; }
 int net_own_address(char to[16]) {
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(53)}; socklen_t n = sizeof a;
     inet_pton(AF_INET, "192.0.2.1", &a.sin_addr);       /* nothing is sent: this only asks which way out would be taken */
@@ -216,6 +221,16 @@ int net_host(const char* name) {
     state = NET_HOSTING;
     return 1;
 }
+/* Game Center has connected the two already. The one who joins asks for the key as on the local network, and everything after that is the same. */
+static const struct sockaddr_in center_way = {.sin_family = AF_INET, .sin_port = 1, .sin_addr.s_addr = 1};     /* stands for the other one, and is never sent to */
+int net_host_center(const char* name) {
+    net_close();
+    plain_name(own_name, name); dice(secret, KEY); crypto_x25519_public_key(key, secret);
+    by_center = 1; state = NET_HOSTING; heard = net_ms();
+    return 1;
+}
+int net_join_center(void) { net_close(); by_center = keyless = 1; state = NET_JOINING; heard = net_ms(); hello_at = 0; return 1; }
+static void ask_for_key(void) { uint8_t p[ASK_SIZE] = {0}; head(p, ASK); put(0, &center_way, p, sizeof p); hello_at = net_ms(); }
 static void say_hello(void) {
     uint8_t p[HELLO_SIZE], shared[KEY], k[KEY];
     if (!common(shared, their_key)) return;
@@ -261,7 +276,7 @@ static void got_hello(const uint8_t* p, const struct sockaddr_in* from) {
 }
 static void got_welcome(const uint8_t* p, const struct sockaddr_in* from) {
     uint8_t es[KEY], ee[KEY], k[KEY], answer[NET_HELLO];
-    if (state != NET_JOINING || !common(es, their_key) || !common(ee, p + HEAD)) return;
+    if (state != NET_JOINING || keyless || !common(es, their_key) || !common(ee, p + HEAD)) return;
     mix_keys(k, "mkd welcome 1", es, 0, their_key, key, p + HEAD);
     if (!unseal(p, k, answer)) return;
     mix_keys(sending.key, "mkd guest 1", es, ee, their_key, key, p + HEAD); mix_keys(receiving.key, "mkd host 1", es, ee, their_key, key, p + HEAD);
@@ -307,7 +322,7 @@ static void ask_each(const uint8_t* p, int n) {
 static void got_ask(const struct sockaddr_in* from) {
     static uint64_t second; static int count;
     uint8_t p[ASK_SIZE] = {0};
-    if (state != NET_HOSTING || !near_us(from->sin_addr.s_addr)) return;
+    if (state != NET_HOSTING || !(by_center || near_us(from->sin_addr.s_addr))) return;
     if (net_ms() / 1000 != second) second = net_ms() / 1000, count = 0;
     if (++count > 50) return;
     head(p, HERE); memcpy(p + HEAD, key, KEY); memcpy(p + HEAD + KEY, own_name, NET_NAME);
@@ -316,6 +331,12 @@ static void got_ask(const struct sockaddr_in* from) {
 static void got_here(const uint8_t* p, const struct sockaddr_in* from) {
     int at = -1;
     char name[NET_NAME + 1] = {0};
+    if (by_center) {
+        if (!keyless) return;
+        memcpy(their_key, p + HEAD, KEY); dice(secret, KEY); crypto_x25519_public_key(key, secret); keyless = 0;
+        memset(ways, 0, sizeof ways); ways[0] = center_way; say_hello();
+        return;
+    }
     if (state != NET_OFF || !near_us(from->sin_addr.s_addr)) return;
     for (int i = 0; i < NET_FOUND && at < 0; i++) if (found[i].when && memcmp(found[i].key, p + HEAD, KEY) == 0) at = i;       /* the same one by another way */
     for (int i = 0; i < NET_FOUND && at < 0; i++) if (found[i].when == 0 || !there(i)) at = i, found[i].when = 0;
@@ -349,13 +370,14 @@ static int got_data(const uint8_t* p, const struct sockaddr_in* from, uint8_t pl
 int net_receive(uint8_t plain[NET_PLAIN]) {
     uint8_t all[VIA + MOST];
     struct sockaddr_in from;
-    if (out == NO_SOCKET) return 0;
+    if (out == NO_SOCKET && !by_center) return 0;
     late_ones();
     if (state == NET_HOSTING) show_door();
-    if (state == NET_JOINING && net_ms() - hello_at > 250) say_hello();
+    if (state == NET_JOINING && net_ms() - hello_at > 250) { if (keyless) ask_for_key(); else say_hello(); }
     for (int guard = 0; guard < 500; guard++) {
         uint8_t* p = all;
-        int size = udp_receive(out, all, sizeof all, &from, &asked_at);
+        int size = by_center ? center_receive(all, sizeof all) : udp_receive(out, all, sizeof all, &from, &asked_at);
+        if (by_center) { if (size < 0) return 0; from = center_way; asked_at = 0; }
         if (size < 0) {
 #ifdef _WIN32
             if (WSAGetLastError() == WSAEMSGSIZE) continue;
@@ -364,7 +386,7 @@ int net_receive(uint8_t plain[NET_PLAIN]) {
 #endif
             return 0;
         }
-        if (size > VIA && tailnet_door() && from.sin_addr.s_addr == htonl(INADDR_LOOPBACK) && ntohs(from.sin_port) == tailnet_door()) {
+        if (!by_center && size > VIA && tailnet_door() && from.sin_addr.s_addr == htonl(INADDR_LOOPBACK) && ntohs(from.sin_port) == tailnet_door()) {
             memcpy(&from.sin_addr, p, 4); memcpy(&from.sin_port, p + 4, 2); p += VIA; size -= VIA; asked_at = 0;
             if (!tailnet_is(from.sin_addr.s_addr)) continue;
         }
@@ -374,7 +396,7 @@ int net_receive(uint8_t plain[NET_PLAIN]) {
         else if (p[3] == WELCOME && size == HELLO_SIZE) got_welcome(p, &from);
         else if (p[3] == ASK && size == ASK_SIZE) got_ask(&from);
         else if (p[3] == HERE && size == ASK_SIZE) got_here(p, &from);
-        if (out == NO_SOCKET) return 0;
+        if (out == NO_SOCKET && !by_center) return 0;
     }
     return 0;
 }

@@ -30,6 +30,7 @@ enum { IN_APP = ON_TV || ON_PHONE };      /* always the whole screen, and files 
 #include "tailnet.h"
 #include "touch.h"
 #include "online.h"
+#include "center.h"
 #include "rewind.h"
 #include "input.h"
 #include "input_host.h"
@@ -542,6 +543,12 @@ static void online_begin(void) {
     if (begun++ || (host == 0 && to == 0)) return;
     asked_at_start = 1;
     int only = getenv("MKD_TAILNET") && !strcmp(getenv("MKD_TAILNET"), "only");
+    if (getenv("MKD_CENTER")) {       /* center.c: as if Game Center had connected the two */
+        if (host) center_invite(); else center_accept();
+        center_found();
+        if (host) online_host_center(SDL_clamp(atoi(host), 0, ONLINE_MODES - 1), name); else online_join_center(name);
+        return;
+    }
     if (only) { tailnet_start(1); for (int i = 0; i < 1500 && tailnet_state() != TAILNET_ON; i++) { SDL_Delay(20); tailnet_step(); } }
     if (host ? !online_host(SDL_clamp(atoi(host), 0, ONLINE_MODES - 1), name) : !online_join(strcmp(to, "lan") ? to : 0, name)) { fprintf(stderr, "%s\n", online_said()); return; }
     if (host && getenv("MKD_AT_ADDRESS")) SDL_strlcpy(address[0], getenv("MKD_AT_ADDRESS"), 16);
@@ -772,6 +779,7 @@ int main(int argc, char** argv) {
         Uint64 last = SDL_GetTicksNS();
         int ticks = 0, pictures = 0, late = 0, uneven = 0, moved = 1;
         float longest = 0, spent[3] = {0}, most[3] = {0};
+        if (!window_test || getenv("MKD_CENTER")) center_start(0);        /* at the start, because an invitation may be what started the game */
         for (int run = 1; run;) {
             SDL_Event e;
             if (window_test) { static int last_turn; if (turn_every && ticks / turn_every > last_turn) { last_turn = ticks / turn_every; filter_turn(); } pretend(made_pad, made_keys, ticks); if (ticks >= window_test) run = 0; }
@@ -802,6 +810,7 @@ int main(int argc, char** argv) {
             if (fighting) {
                 static float owed;
                 if (online_busy() && !online_on()) online_wait();
+                static int told; if (!center_invited()) told = 0; else if (!told && !online_busy()) { told = 1; if (!flow_at_lobby()) { shortcut_take("online"); pausing = 0; } }      /* the player accepted a friend's invitation: to the page that answers it */
                 for (owed += step; owed >= 0.999f && !quitting; owed -= 1) {
                     if (online_on()) {
                         touched();

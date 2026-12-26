@@ -28,7 +28,7 @@ extern "C" {
 #include "game/settings.h"
 int* native_menu_mode(void);
 }
-extern ScreenMgr screen_manager;
+extern "C" ScreenMgr* native_screens(void);
 typedef unsigned int Off;       /* an offset from the start of its screen; 0 is nothing */
 
 static SEObject_t* motor_asks;       /* the window with the tracks */
@@ -897,6 +897,7 @@ extern "C" int sight_there(void);
 struct OnlinePage { enum { MOST = 12 }; SEObject_t* line[MOST]; SEText_t* text[MOST][3]; SEText_t* help; int count, shown; };
 OnlinePage page;
 char page_text[OnlinePage::MOST][24], page_help[OnlinePage::MOST][120];
+char page_says[120];        /* the lit line's, as last put on the screen */
 bool page_wanted;
 char no_text[2] = " ";
 
@@ -1787,7 +1788,7 @@ extern "C" ScreenText* native_required(void) { return required ? required->liveO
 extern "C" void native_menu_line_chosen(const void* line) { option_list.chosen((const SEObject_t*)line); }
 
 /* For src/lobby.c. What the lines say and explain can change while they are on the screen; those from the count on are not there. */
-extern "C" void online_page_wanted(int on) { page_wanted = on; page.count = 0; }
+extern "C" void online_page_wanted(int on) { page_wanted = on; page.count = 0; page_says[0] = 0; }
 extern "C" int online_page_ready(void) { return page.count && page.text[0][0] && page.text[0][0]->liveObject; }
 extern "C" void online_page_line(int i, const char* text, const char* help, int lit) {
     if (i >= page.count) return;
@@ -1797,8 +1798,8 @@ extern "C" void online_page_line(int i, const char* text, const char* help, int 
     }
     if (strcmp(page_help[i], help)) {
         snprintf(page_help[i], sizeof page_help[i], "%s", help);
-        if (lit && page.help && page.help->liveObject) page.help->liveObject->SetString(page_help[i]);
     }
+    if (lit && strcmp(page_says, help) && page.help && page.help->liveObject) { snprintf(page_says, sizeof page_says, "%s", help); page.help->liveObject->SetString(page_help[i]); }
 }
 extern "C" void online_page_count(int n) {
     if (n > page.count) n = page.count;
@@ -1808,7 +1809,7 @@ extern "C" void online_page_count(int n) {
 }
 extern "C" void online_page_light(int i) {
     ScreenObject* o = i < page.shown ? (ScreenObject*)page.line[i]->liveObject : 0;
-    if (o && o->m_parent) o->m_parent->SetFocus(&screen_manager, o, 0, 1);
+    if (o && o->m_parent) o->m_parent->SetFocus(native_screens(), o, 0, 1);
 }
 
 /* For the game's code for profiles (plyrprofile.c) */

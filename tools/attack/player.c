@@ -3,6 +3,7 @@
 static int together, ticks, backs;
 static uint8_t next[NET_PLAIN]; static int have;
 int net_host(const char* n) { return 1; } int net_port(void) { return 1; } int net_join(const char* c) { return 1; } void net_look(void) {}
+int net_host_center(const char* n) { return 1; } int net_join_center(void) { return 1; } int net_by_center(void) { return 0; }
 int net_invite(const char a[NET_WAYS][16], char c[NET_CODE]) { return 0; }
 int net_found(int i, char n[NET_NAME]) { return 0; } int net_join_found(int i) { return 0; } void net_close(void) {} int net_state(void) { return NET_TOGETHER; }
 void net_greeting(const uint8_t m[NET_HELLO]) {} uint64_t net_heard(void) { return 0; } uint64_t net_ns(void) { return SDL_GetTicksNS() * 50; } uint64_t net_ms(void) { return net_ns() / 1000000; }

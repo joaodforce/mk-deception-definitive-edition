@@ -243,6 +243,7 @@ int flow_can_guess(void) {
     return puzzle || (p[0].mirror_a && p[1].mirror_a && p[0].pdata && p[1].pdata);
 }
 int flow_together(void) { return together; }
+int flow_at_lobby(void) { return running == p_online_page && next == 0; }
 
 /* Between ticks, when no process is running. */
 void flow_step(void) {

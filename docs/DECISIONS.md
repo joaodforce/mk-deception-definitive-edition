@@ -943,6 +943,17 @@ Many routers do not open a port, and some providers put many homes behind one ad
 - `tailnet/test.sh` and `tools/pair_tailnet.sh` test it on a made-up Tailscale network, without an account.
 - The Apple TV does not let an app start another program, so it is not there yet.
 
+### Game Center
+
+A build made with `MKD_GAMECENTER=1` has a line GAME CENTER on the MK ONLINE page, for the Mac, iPhone, iPad and Apple TV. The player picks a friend in Apple's own list, the friend accepts a notification, and Apple connects the two. Without that switch the line is not there, and nothing of it is in the program.
+
+- **Apple only carries the packets.** `src/center_apple.m` hands them over, and everything else is as on the local network: the same encryption, rollback and version check. The game opens no port for it. Only friends can be invited, and strangers are never matched.
+- **An accepted invitation** takes the game to the MK ONLINE page from wherever it is, and Konquest is saved first. The two are connected only once the page is there.
+- **The game signs in by itself** at the start only if Game Center has worked on this device before, so that an invitation can start the game.
+- **It works only between builds that Apple takes for the same game.** That takes a paid developer account, one app ID, that app registered in App Store Connect with Game Center ticked for each platform's version, and Multiplayer Compatibility set between the platforms. Apple offers it neither for Mac apps signed with a Developer ID nor to free accounts. So public builds leave it out, and whoever builds the game with it needs a registration of their own.
+- For tests, `MKD_CENTER=host` and `MKD_CENTER=guest` make two copies on one computer meet as if Apple had connected them.
+- Not tried yet with Apple's servers.
+
 ### Safety
 
 The code is public, so attackers can read it too. What we did about it:

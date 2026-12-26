@@ -12,6 +12,9 @@ int net_join(const char* code);                     /* 0: this is not an invite 
 void net_look(void);                                /* asks the local network who is hosting; again and again while the list is shown */
 int net_found(int i, char name[NET_NAME]);          /* i below NET_FOUND, the same for as long as that host is there; 0: nobody */
 int net_join_found(int i);
+int net_host_center(const char* name);              /* the same two for players whom Game Center has connected (center.h) */
+int net_join_center(void);
+int net_by_center(void);
 void net_close(void);
 int net_state(void);
 

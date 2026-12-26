@@ -126,6 +126,13 @@ int online_join(const char* invite, const char* n) {
     said = "That is not an invite, or part of it is missing";
     return 0;
 }
+int online_host_center(int m, const char* n) {
+    online_leave(); said = 0;
+    take_name(n); mode = m; hosting = 1; flow_rules(&rules); flow_keys(keys[0]); seed = SDL_rand_bits();
+    return net_host_center(name);
+}
+int online_join_center(const char* n) { online_leave(); said = 0; take_name(n); hosting = 0; put_greeting(); return net_join_center(); }
+int online_by_center(void) { return net_by_center(); }
 void online_look(void) {
     static uint64_t asked; uint8_t packet[NET_PLAIN];
     if (online_busy()) return;
@@ -244,7 +251,8 @@ void online_wait(void) {
     }
     int heard = 0;
     while (net_receive(packet)) heard = 1;
-    if (net_state() == NET_JOINING && net_heard() > SILENCE) { over("Nobody answered at that address"); return; }
+    if (net_state() == NET_JOINING && net_heard() > SILENCE) { over(net_by_center() ? "The connection was lost" : "Nobody answered at that address"); return; }
+    if (net_state() == NET_HOSTING && net_by_center() && net_heard() > 2 * SILENCE) { over("The connection was lost"); return; }
     if (net_state() == NET_TOGETHER) { (void)heard; begin(); }
 }
 
