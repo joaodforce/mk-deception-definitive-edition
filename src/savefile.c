@@ -34,6 +34,7 @@ static CFStringRef key(const char* file) {
     static const char* const names[][3] = {{".controls", "controls", "test controls"}, {".old", "profiles before", "test profiles before"}, {".alone", "profiles alone", "test profiles alone"}, {".sync", "sync", "test sync"}, {".mkd", "profiles", "test profiles"}};
     int test = SDL_getenv("MKD_SAVES") != 0, i = 0;       /* there are no folders here, so a test has names of its own */
     while (i < 4 && SDL_strcmp(end, names[i][0])) i++;
+    if (i == 4 && SDL_strcmp(end, names[4][0])) return CFStringCreateWithFormat(0, 0, test ? CFSTR("test %s") : CFSTR("%s"), end + 1);      /* anything else has its own name; it must never be taken for the profiles */
     return CFStringCreateWithCStringNoCopy(0, names[i][1 + test], kCFStringEncodingASCII, kCFAllocatorNull);
 }
 static void* load(const char* file, size_t* n) {
@@ -128,6 +129,8 @@ int save_read(size_t from, void* to, size_t n) {
 
 void* save_beside_read(const char* name, size_t* n) { char file[1060]; if (*path == 0) return 0; snprintf(file, sizeof file, "%s.%s", path, name); return load(file, n); }
 int save_beside_write(const char* name, const void* what, size_t n) { char file[1040]; if (*path == 0) return 0; snprintf(file, sizeof file, "%s.%s", path, name); return keep(file, what, n); }
+/* A copy of everything as it was last saved, under a name of its own. Put in the place of profiles.mkd it is a save like any other. */
+int save_copy(const char* name) { return !shut && all && size > HEAD && save_beside_write(name, all, size); }
 
 static void seal(void) {
     memcpy(all, mark, 8);

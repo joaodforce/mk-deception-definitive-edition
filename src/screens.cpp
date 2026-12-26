@@ -543,12 +543,12 @@ protected:
         }
     }
     /* Where the screen has a line show its value again, as after RESET, the added one does too. Actions point at others by number. */
-    static void show_again(SEObject_t* whole, SEObject_t* like, SEObject_t* added) {
+    static void show_again(SEObject_t* whole, SEObject_t* like, SEObject_t* added, unsigned int does = 0x7DB) {
         for (int i = 0; whole->events && i < whole->events->count; i++) for (unsigned int k = 0; ; k++) {
             SEEvent_t* old = (SEEvent_t*)whole->events->events[i];
             if (old == 0 || k >= old->actionCount) break;
             SEAttributes_t* a = old->actions[k].attrs;
-            if (old->actions[k].actionType != 0x7DB || a == 0 || a->count == 0 || a->attributes[0]->value != (size_t)like) continue;
+            if (old->actions[k].actionType != does || a == 0 || a->count == 0 || a->attributes[0]->value != (size_t)like) continue;
             SEEvent_t* e = (SEEvent_t*)game_alloc(sizeof *e + (old->actionCount + 1) * sizeof(SEAction_t));
             memcpy(e, old, sizeof *old); memcpy(e->actions, old->actions, (k + 1) * sizeof(SEAction_t));
             memcpy(e->actions + k + 1, old->actions + k, (old->actionCount - k) * sizeof(SEAction_t));
@@ -1107,14 +1107,27 @@ public:
    some of the lines. One movement holds a place for every line in every mode, one after the other; they are set anew for a line more. */
 SEText_t* pause_text[4];        /* the title, and a line's text: lit up, its shadow, and not chosen */
 class PauseLine : LineCopy {
-    enum { CHOOSE = 0x3F2, ASK = 0x3726, SET_FOCUS = 0x3E8, SET_NUMBER = 0x2AF8, PLACE = 0, COLOUR = 21, ROWS = 5 };
-    bool tight = false;
+    enum { CHOOSE = 0x3F2, ASK = 0x3726, SET_FOCUS = 0x3E8, SET_NUMBER = 0x2AF8, CLOSE = 0x3F3, ENABLE = 0x403, PLACE = 0, COLOUR = 21, ROWS = 6 };
+public:
+    enum { OPTIONS, QUESTS, SAVE };
+private:
+    int added = 0;
     static bool has(const SEObject_t* o, const char* text) {
         if (!holds(o)) return o && o->typeTag == kScreenTagTEXT && ((const SEText_t*)o)->string0 && !strcmp(((const SEText_t*)o)->string0, text);
         for (int i = 0; o->children && i < o->children->count; i++) if (has((const SEObject_t*)o->children->entries[i], text)) return true;
         return false;
     }
     static bool hears(const SEObject_t* o, unsigned int id) { for (int i = 0; o->events && i < o->events->count; i++) if (o->events->events[i] && ((SEEvent_t*)o->events->events[i])->id == id) return true; return false; }
+    /* where one line is switched on or off, so is the other */
+    static void switched_with(SEObject_t* o, SEObject_t* like, SEObject_t* ours) {
+        if (!holds(o)) return;
+        show_again(o, like, ours, ENABLE);
+        for (int i = 0; o->children && i < o->children->count; i++) switched_with((SEObject_t*)o->children->entries[i], like, ours);
+    }
+    static const SEAction_t* closes(const SEObject_t* o) {
+        for (int i = 0; o->events && i < o->events->count; i++) if (const SEEvent_t* e = (SEEvent_t*)o->events->events[i]) for (unsigned int k = 0; e->id == CHOOSE && k < e->actionCount; k++) if (e->actions[k].actionType == CLOSE) return &e->actions[k];
+        return 0;
+    }
     static SEObject_t* line(SEObject_t* in, const char* text, SEObject_t** parent = 0) {
         for (int i = 0; holds(in) && in->children && i < in->children->count; i++) {
             SEObject_t* o = (SEObject_t*)in->children->entries[i];
@@ -1129,7 +1142,7 @@ class PauseLine : LineCopy {
         for (int i = 0; holds(o) && o->children && i < o->children->count; i++) texts(o->children->entries[i], to, n, most);
     }
     /* Konquest's frame is less high */
-    float place_of(int at, int of) { return tight ? 67 + 20.5f * at : of >= ROWS ? 70 + 24.5f * at : of == ROWS - 1 ? 78 + 29.0f * at : 91 + 29.5f * at; }
+    float place_of(int at, int of) { return added == SAVE ? 65 + 18.2f * at : added == QUESTS ? 67 + 20.5f * at : of >= 5 ? 70 + 24.5f * at : of == 4 ? 78 + 29.0f * at : 91 + 29.5f * at; }
     static bool shown(const SEObject_t* line, const ScreenAnimControl* c, int time) {        /* without a colour of its own: in every mode */
         bool is = line != 0;
         for (unsigned int k = 0; c && k < c->m_keys->count && c->m_keys->keys[k]->m_time <= time; k++) is = c->m_keys->keys[k]->samples[3] > 0.5f;
@@ -1156,12 +1169,13 @@ class PauseLine : LineCopy {
     }
 
 public:
-    /* quests: Konquest's line QUESTS above OPTIONS, added after it */
-    PauseLine(SEScreen_t* s, bool konquest, bool quests = false) : LineCopy(s, 0, 0, konquest ? "Quit_without_Saving" : "Main_Menu", quests ? "PAUSE_QUESTS" : "PAUSE_OPTIONS") {
-        static const char* const lines[3][ROWS] = {{"Resume", "MoveList", 0, "Player_Select", "Main_Menu"}, {"Resume", 0, 0, "Save_and_Quit_Game", "Quit_without_Saving"}, {"Resume", 0, "PAUSE_OPTIONS", "Save_and_Quit_Game", "Quit_without_Saving"}};
-        const char* const* names = lines[konquest + quests];
-        const int OURS = quests ? 1 : 2;
-        tight = quests;
+    /* Konquest gets QUESTS above OPTIONS and SAVE below it, one after the other */
+    PauseLine(SEScreen_t* s, bool konquest, int what = OPTIONS) : LineCopy(s, 0, 0, konquest ? "Quit_without_Saving" : "Main_Menu", what == SAVE ? "PAUSE_SAVE" : what == QUESTS ? "PAUSE_QUESTS" : "PAUSE_OPTIONS") {
+        static const char* const lines[4][ROWS] = {{"Resume", "MoveList", 0, 0, "Player_Select", "Main_Menu"}, {"Resume", 0, 0, 0, "Save_and_Quit_Game", "Quit_without_Saving"},
+            {"Resume", 0, "PAUSE_OPTIONS", 0, "Save_and_Quit_Game", "Quit_without_Saving"}, {"Resume", "PAUSE_QUESTS", "PAUSE_OPTIONS", 0, "Save_and_Quit_Game", "Quit_without_Saving"}};
+        const char* const* names = lines[konquest + what];
+        const int OURS = what == SAVE ? 3 : what == QUESTS ? 1 : 2;
+        added = what;
         SEObject_t *row[ROWS] = {0}, *parent = 0;
         int n = 0;
         memset(pause_text, 0, sizeof pause_text);
@@ -1169,21 +1183,25 @@ public:
         SEObject_t* like = row[ROWS - 1];
         if (s->animScenes == 0 || row[0] == 0 || like == 0) return;
         texts((SEBaseElement_t*)parent, pause_text, &n, 1); n = 0; texts((SEBaseElement_t*)row[0], pause_text + 1, &n, 3);
-        SEObject_t* added = row[OURS] = (SEObject_t*)copy((SEBaseElement_t*)like);
+        SEObject_t* ours = row[OURS] = (SEObject_t*)copy((SEBaseElement_t*)like);
         wire();
-        for (int i = 0; i < added->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)added->events->events[i]) if (e->id == CHOOSE) for (unsigned int k = 0; k < e->actionCount; k++) if (e->actions[k].actionType == SET_FOCUS) {
+        for (int i = 0; i < ours->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)ours->events->events[i]) if (e->id == CHOOSE) for (unsigned int k = 0; k < e->actionCount; k++) if (e->actions[k].actionType == SET_FOCUS) {
             SEAttributes_t* a = (SEAttributes_t*)game_alloc(sizeof *a + 2 * sizeof(void*));
             a->count = 2;
-            for (int v = 0; v < 2; v++) { a->attributes[v] = (SEBaseAttribute_T*)game_alloc(sizeof(SEBaseAttribute_T)); a->attributes[v]->type = v ? 1 : 9; a->attributes[v]->value = v ? 1 + quests : ASK; }
-            e->actions[k].actionType = SET_NUMBER; e->actions[k].attrs = a; e->actionCount = k + 1;
+            for (int v = 0; v < 2; v++) { a->attributes[v] = (SEBaseAttribute_T*)game_alloc(sizeof(SEBaseAttribute_T)); a->attributes[v]->type = v ? 1 : 9; a->attributes[v]->value = v ? 1 + what : ASK; }
+            e->actions[k].actionType = SET_NUMBER; e->actions[k].attrs = a;
+            const SEAction_t* shut = what == SAVE ? closes(row[0]) : 0;       /* SAVE closes the menu as RESUME does; there is a third action to put it in */
+            if (shut && k + 1 < e->actionCount) e->actions[++k] = *shut;
+            e->actionCount = k + 1;
         }
-        parent->children = with(parent->children, (SEBaseElement_t*)added); join(like, added);
+        parent->children = with(parent->children, (SEBaseElement_t*)ours); join(like, ours);
+        if (what == SAVE) switched_with(s->objects, row[4], ours);        /* no saving in houses, for one */
         SEObject_t *above = 0, *below = 0;
         for (int i = 0; i < ROWS; i++) if (row[i] && i != OURS) { if (i < OURS) above = row[i]; else if (below == 0) below = row[i]; }
-        lead(above, DOWN, added); lead(added, UP, above); lead(added, DOWN, below); lead(below, UP, added);
+        lead(above, DOWN, ours); lead(ours, UP, above); lead(ours, DOWN, below); lead(below, UP, ours);
         int of = 0, at = 0;
         for (int i = 0; i < ROWS; i++) of += row[i] != 0;
-        if (konquest) of = ROWS;        /* its frame is less high: as close together as five lines in the other */
+        if (konquest) of = 5;        /* its frame is less high: as close together as five lines in the other */
         for (int i = 0; i < ROWS; i++) if (row[i]) row[i]->transform->translation.y = place_of(at++, of);
         for (int i = 0; i < first_scene; i++) { ScreenAnimScene* a = &s->animScenes->scenes[i]; if (place(a->m_elements, row[0]) >= 0 && place(a->m_elements, like) >= 0) arrange(a, row); }
         keep_scenes();
@@ -1813,6 +1831,7 @@ extern "C" char* extra_option_text(const char* name) {
     for (int i = 0; i < VIDEO_OPTIONS; i++) if (!strcmp(name, video_options[i].name)) return (char*)video_options[i].text;
     if (!strcmp(name, "PAUSE_OPTIONS")) return (char*)"OPTIONS";
     if (!strcmp(name, "PAUSE_QUESTS")) return (char*)"QUESTS";
+    if (!strcmp(name, "PAUSE_SAVE")) return (char*)"SAVE";
     if (!strcmp(name, "QUIT_GAME")) return (char*)"QUIT GAME";
     if (!strcmp(name, "MOTOR_KOMBAT")) return (char*)"MOTOR KOMBAT";
     if (!strcmp(name, "SELECT_TRACK")) return (char*)"Select A Track";
@@ -1920,7 +1939,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
 #endif
         if (!strcmp(made->names[i], "pp_view_profile")) { ProfileScreens change(*to); change.view(); }
         if (!strcmp(made->names[i], "m_mode_select")) { ProfileScreens change(*to); change.menu(); }
-        if (!strcmp(made->names[i], "pause_menu") || !strcmp(made->names[i], "k_pause_menu")) { PauseLine add(*to, made->names[i][0] == 'k'); if (made->names[i][0] == 'k') PauseLine more(*to, true, true); }
+        if (!strcmp(made->names[i], "pause_menu") || !strcmp(made->names[i], "k_pause_menu")) { PauseLine add(*to, made->names[i][0] == 'k'); if (made->names[i][0] == 'k') { PauseLine more(*to, true, PauseLine::QUESTS); PauseLine last(*to, true, PauseLine::SAVE); } }
         if (!strcmp(made->names[i], "mc_main")) { ProfileScreens change(*to); change.first(); }
         if (!strcmp(made->names[i], "bg_player_select") || !strcmp(made->names[i], "pf_player_select")) { int n = 0; join_text[0] = join_text[1] = 0; join_screen = *to; find_joins((SEBaseElement_t*)(*to)->objects, &n); }
         Places::edges(*to, made->names[i]);

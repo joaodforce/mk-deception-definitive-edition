@@ -9,4 +9,5 @@ unsigned int save_new_number(void);     /* one that no other device comes up wit
 /* A small file next to the profiles that stays on this device: SDL_free what is read. */
 void* save_beside_read(const char* name, size_t* n);
 int save_beside_write(const char* name, const void* what, size_t n);
+int save_copy(const char* name);
 #endif

@@ -95,3 +95,13 @@ int bad_load_region_data_result_resolution(int* result, int device) { return 1; 
 #define THIS "This computer"
 #endif
 char* get_device_reference_name(int device) { return device == 0 ? THIS : ""; }
+
+/* Konquest was saved. A copy stays for each realm, the last one on arriving there and the last one from inside it, so that any
+   place of the story can be gone back to in tests: tools/realm_saves.py takes them off a device. */
+void native_realm_saved(int region, int stays) {
+    static const char* const realms[] = {0, "village", "earthrealm", "netherrealm", "chaosrealm", "outworld", "orderrealm", "edenia", "nexus"};
+    char name[40];
+    if (region < 1 || region > 8) return;
+    snprintf(name, sizeof name, "%s-%s", realms[region], stays ? "saved" : "arrived");
+    if (!save_copy(name)) fprintf(stderr, "no copy of the save for %s\n", name);
+}
