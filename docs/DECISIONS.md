@@ -601,6 +601,15 @@ The page where one picks the track, and what is shown while it is read, are Arma
 - **The loading screen** keeps the drivers passing by. The band is as high as the pictures before a fight, between the same two lines, with the same bar (`motor_wait`, and `meter_up` in `src/motormenu.cpp`). It gets darker towards the bottom, because the bar can't be read on snow otherwise.
 - With only the GameCube's disc, the letters and the pictures of buttons go by that disc's names.
 
+### Motor Kombat's map
+
+Armageddon shows no map during a race, only a small drawing on each track's picture. Ours is drawn by `motorhud_map_draw` in `src/motorhud.c`:
+
+- The line goes through the gates that the laps are counted with, so it is right for every track, and it is turned the way those drawings are. A red mark is the start.
+- Every racer is on it with the face from the list at the end of a race, on the colour of the driver. The players at this screen are larger, with a golden ring, and lie on top.
+- **One player:** below at the left, across from the dial. With buttons to touch the left thumb is there, so it goes to the top, beside the place. **Two:** on the line between them, at the left. **Four:** in the middle, where the four parts meet; what the race tells goes below it.
+- **Three** get a quarter each, and the map fills the last one. Armageddon's own data has the first of three on the whole upper half; the cameras and the display are those for four.
+
 ### Motor Kombat's koins
 
 Armageddon has one kind of money, so its koins are all red, and each spot on a track always has the same one. Here they are the six kinds that the Krypt takes:
