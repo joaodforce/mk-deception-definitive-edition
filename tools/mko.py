@@ -68,10 +68,23 @@ class Section:
         return out + bytes(start - len(out)) + body
 
 class Files:
-    """The disc's files as setup keeps them in data, and the lists of what each holds, which are compiled into the game."""
+    """The disc's files as setup keeps them in data, and the lists of what each holds, which are compiled into the game. What is changed
+    stays in memory until save, so that a tool that stops halfway leaves everything as it was."""
     def __init__(self, gen, data):
-        self.gen, self.data = gen, data; self.listing = open(gen + '/src/runtime/mk_fileinfo_data.inc').read()
-    def save(self): open(self.gen + '/src/runtime/mk_fileinfo_data.inc', 'w').write(self.listing)
+        self.gen, self.data, self.changed = gen, data, {}; self.listing = open(gen + '/src/runtime/mk_fileinfo_data.inc').read()
+    def read(self, file): return self.changed[file] if file in self.changed else read(self.data, file)
+    def save(self):
+        """All the new files stand complete beside the old ones before the first takes its place."""
+        new = [(os.path.join(self.data, file), d) for file, d in self.changed.items()] + [(self.gen + '/src/runtime/mk_fileinfo_data.inc', self.listing.encode())]
+        try:
+            for to, d in new:
+                with open(to + '.new', 'wb') as f: f.write(d)
+        except BaseException:
+            for to, _ in new:
+                if os.path.exists(to + '.new'): os.remove(to + '.new')
+            raise
+        for to, _ in new: os.replace(to + '.new', to)
+        self.changed = {}
     def write(self, file, rows, contents):
         """A file with these parts, and its list: (variable, contents) after the entry for the file itself."""
         out = bytearray(); lines = ['    {&%s, 0, 0},' % rows]
@@ -80,7 +93,7 @@ class Files:
         text = 'const MkFileEntry %s_file_table[%d] = {\n%s\n    {0, 0, 0},\n};' % (file, len(lines) + 1, '\n'.join(lines))
         old = re.search(TABLE % file, self.listing, re.S)
         self.listing = self.listing[:old.start()] + text + self.listing[old.end():] if old else self.listing + text + '\n'
-        open(os.path.join(self.data, file + '.ssf'), 'wb').write(out + bytes(-len(out) % 2048))
+        self.changed[file + '.ssf'] = bytes(out + bytes(-len(out) % 2048))
     def new_part(self, variable, name, file):
         """A part the PS2 has under the same name is the same part to the game."""
         for v, n in re.findall(r'MkFileInfo (\w+) = \{"([^"]+)"', self.listing):
@@ -90,10 +103,10 @@ class Files:
         self.listing += 'MkFileInfo %s = {"%s", %s_file_table, %d};\n' % (variable, name, file, kind)
         return variable
     def parts(self, file): return parts(self.listing, file)
-    def part(self, file, name): return next(read(self.data, file + '.ssf')[at:at + size] for _, n, at, size in self.parts(file) if n == name)
+    def part(self, file, name): return next(self.read(file + '.ssf')[at:at + size] for _, n, at, size in self.parts(file) if n == name)
     def change(self, file, change, add=()):
-        """Rewrites some parts of a file from the PS2 and adds others."""
-        d = read(self.data, file + '.ssf'); all_parts = self.parts(file); assert all(n in {p[1] for p in all_parts} for n in change), change
+        """Rewrites some parts of a file and adds others."""
+        d = self.read(file + '.ssf'); all_parts = self.parts(file); assert all(n in {p[1] for p in all_parts} for n in change), change
         contents = [(v, change[n](d[at:at + size]) if n in change else d[at:at + size]) for v, n, at, size in all_parts[1:]]
         self.write(file, all_parts[0][0], contents + list(add))
 

@@ -1,9 +1,9 @@
-"""deadly_fighters.py <GameCube disc of Deadly Alliance> <its PS2 disc, or -> <geninclude> <data>
+"""deadly_fighters.py <GameCube disc of Deadly Alliance> <its PS2 disc> <geninclude> <data>
 Makes the fighters who are only in Deadly Alliance into fighters of this game, from your own disc of that one. Deception's disc has
 ten of them, begun and left unfinished: they stand where those are, and the other five begin as copies of its Johnny Cage. The two
 games share most of their fighting, so the scripts with each attack's speed, reach, damage and combinations are rewritten word for
 word in Deception's form, and nothing is looked up from the old game while playing. Every fighter gets files of their own, so whoever
-shares a style with them keeps the usual one."""
+shares a style with them keeps the usual one. Deception itself may come from either of its discs. Nothing is written before all of it is ready."""
 import bisect, collections, os, re, struct, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from deadly_alliance import Iso, members, animation, picture, chunks, stop, sounds
@@ -74,7 +74,6 @@ CALLS.update({177: '_set_block_requirement', 213: '_got_hit_fx', 214: '_set_atta
 NUMBER = {}                                         # and in Deception's
 for source, number in FUNCTION.items(): NUMBER.setdefault(NAMES[source - 1], number)
 BUTTON = {7: 0, 4: 5, 6: 10, 5: 15}                 # the four attacks, as the scripts and as the lists of moves number them
-HIT_SOUNDS = {**{376 + i: 3457 + i for i in range(4)}}
 
 class Old:
     """One of Deadly Alliance's scripts: its functions, each a list of calls."""
@@ -103,6 +102,13 @@ VOICE = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 5, 7: 5, 8: 6, 9: 7, 10: 8, 11: 
 SOUND = {}                                          # sounds of fights: Deadly Alliance's numbers and Deception's
 for old, new, n in ((376, 3457, 12), (388, 3469, 3), (391, 3472, 4), (395, 3476, 2), (397, 3478, 3), (400, 3481, 4), (404, 3485, 2), (406, 3488, 4), (410, 3492, 3), (413, 3495, 6),
                     (419, 3501, 3), (422, 3504, 4), (426, 3508, 6), (432, 3514, 4), (436, 3518, 5)): SOUND.update({old + i: new + i for i in range(n)})
+THERE = dict(gamecube=False, columns=6, letters=bytes.maketrans(b'BYAX', b'YAXB'))      # Deception's disc, and its lists of moves for the pause menu: a row's words, and how it names the four attacks
+def from_gamecube():
+    """When Deception's own files are its GameCube disc's: they number functions as the source does, and the sounds of fights 53 lower."""
+    NUMBER.clear()
+    for n, name in enumerate(NAMES, 1): NUMBER.setdefault(name, n)
+    for old in SOUND: SOUND[old] -= 53
+    THERE.update(gamecube=True, columns=5, letters=bytes(range(256)))
 HARM = 0.75 / 0.8                                  # a hit takes 0.75 of its number there and 0.8 here
 whole = lambda v: struct.unpack('<f', struct.pack('<I', v))[0]
 real = lambda v: struct.unpack('<I', struct.pack('<f', v))[0]
@@ -185,12 +191,6 @@ class Slots:
         self.used.add(self.to[n]); return self.to[n]
     def prepare(self, there): self.used = {self.to[i] for i in there if i in self.to}
 
-def clip(x, big):                                   # an animation, from either disc
-    if not x: return b''
-    if big: x = turned(x)
-    return animation(x)
-def turned(x): sys.exit('the GameCube disc alone is not enough yet')
-
 THROW = 23                          # its place among the attacks of a style
 LISTS = ('quick', 'med_range', 'long_range', 'low_attack', 'threed_attack', 'reversal_attack', 'escape_attack', 'taunt_attack', 'charge_attack', 'knock_down_attack', 'pop_up_attack', 'throw_attack', 'anti_air_attack')
 STAY = 0xFFFFFFFF
@@ -200,7 +200,7 @@ START = 100                         # what src/deadly.c does as a fighter begins
 class Fighter:
     def __init__(self, cube, two, program, files, name, row, here):
         self.program, self.files, self.here, self.cube, self.who, self.row = program, files, here, cube, name, row
-        self.parts = cube_members(cube.file('artgc/%s.ssf' % name)); self.two = two(name + '.ssf') if two else None
+        self.parts = cube_members(cube.file('artgc/%s.ssf' % name)); self.two = two(name + '.ssf')
         self.common = Old(cube_members(cube.file('artgc/misc_anims_list.ssf'))[0][1])
         hands = [clip_name(x, True) for _, x in cube_members(cube_members(cube.file('artgc/misc_anims_list.ssf'))[2][1])]
         there = {i[1].split(b'__')[-1].decode(): k for k, i in enumerate(Section(files.part('misc_anims_list', 'shared_anims.sec')).items) if i[2]}
@@ -224,8 +224,7 @@ class Fighter:
         return c.table(name + '_desc', kinds(bytes.fromhex('04850102020202020202020204850085850403020202020102020285')),
                        [[part(w[0]), bones, w[2], *u(w[3], 3), *u(w[4], 3), *u(w[5], 3), part(w[6]), trail, w[8], anchors, ends, part(w[11]), 0, *w[13:17], *((206, 0, real(-0.2), real(0.5)) if w[17] else (0, 0, 0, 0)), hangs]])
     def clips(self, part):
-        if self.two: return [clip(x, False) for _, x in members(self.two[part][1])[1]]
-        return [clip(x, True) for _, x in cube_members(self.parts[part][1])]
+        return [animation(x) if x else b'' for _, x in self.members(part)]
     def style(self, part, row, new, base, poses, keep, weapon=None, impale=0, weapons=()):
         """One style: its script and its animations, both in the shape of one that Deception has, and the sign with its name in that game's lettering."""
         old = Old(self.parts[part][1]); s = Script(self.files.part(*base)); u = self.program.u; 
@@ -312,7 +311,7 @@ class Fighter:
         for i, n in enumerate(styles): put(s.cells, 4 * (t[2] + i), s.add_string(s.text, n.encode() + b'.mko'))
         self.specials(s, c, base[:-4])
         listed = next(t for t in s.defs if s.string(s.names, t[0]).endswith(b'_movelist')); rows = self.listed(); s.cells += struct.pack('<I', s.defs.index(listed) + 1); listed[2:] = [len(s.cells) // 4, len(rows)]
-        for style, name, buttons in rows: s.cells += struct.pack('<6I', style, s.add_string(s.text, name), 0, *(s.add_string(s.text, buttons) for _ in 'ab'), 0)
+        for style, name, buttons in rows: s.cells += struct.pack('<%dI' % THERE['columns'], style, s.add_string(s.text, name), 0, *(s.add_string(s.text, buttons) for _ in range(THERE['columns'] - 4)), 0)
         return s.bytes()
     def specials(self, s, c, name):
         """Which special moves the computer has at each distance. Deadly Alliance keeps one list for each fighter and says with bits where a move
@@ -339,7 +338,7 @@ class Fighter:
         text = 24 + (len(who) + 10 + 3 & ~3); at = x.index(b'\1\3\0\xd0', text); out = []; word = lambda o: x[text + o:x.index(b'\0', text + o)]
         while x[at:at + 4] == b'\1\3\0\xd0':
             style, name, buttons = struct.unpack_from('>3I', x, at + 4); at += 16
-            out.append((style, word(name).replace(b'\n', b' ').upper(), word(buttons).translate(bytes.maketrans(b'BYAX', b'YAXB'))))
+            out.append((style, word(name).replace(b'\n', b' ').upper(), word(buttons).translate(THERE['letters'])))
         return out
 def clip_name(x, big): return re.sub(r'\.M?K?A?$', '', x[4:24].split(b'\0')[0].decode('latin1').upper()) if x else ''
 
@@ -397,7 +396,7 @@ def make(fighter, common_pictures, styles):
     """The files of one of the thirteen that this game has no more than a beginning of."""
     f, files, here, short = fighter, fighter.files, fighter.here, fighter.here[5:]
     if not re.search(TABLE % here, files.listing, re.S):        # Deception has nothing of them: a copy of Johnny Cage to begin with
-        d = read(files.data, 'mkda_cage.ssf')
+        d = files.read('mkda_cage.ssf')
         files.listing = 'extern const MkFileEntry %s_file_table[];\n' % here + files.listing; rows = files.new_part('ssf_' + here, here + '.ssf', here); contents = []
         for v, n, at, size in files.parts('mkda_cage')[1:]:
             if n in ('sh_mkda_cage.sec', 'cage_anims.sec'): name = f.sh if n[:2] == 'sh' else f.anims; v = files.new_part(name.replace('.', '_'), name, here)
@@ -418,13 +417,13 @@ def make(fighter, common_pictures, styles):
             for i in range(11): s.find(b'BLOOD%d' % (i + 1))[2] = s.find(b'DA_%d' % (first + i))[2]
             s.items = [i for i in s.items if i[1] not in [b'DA_%d' % n for n in range(first, first + 11)]]
         s.items += [[2, n, picture(members(f.gameart[0][1])[1][i][1])] for n, i in ((b'DA_REVERSAL', 0x85), (b'DA_POWERUP', 0x86), (b'DA_SMOKE', 0x7B), (b'DA_SPARK', 0x7C), *[(b'DA_MIST', 0x83)] * (f.who == 'subzerette'), *[(b'DA_SHARDS', 0x12)] * (f.who == 'cyrax'))]
-        if f.face: lil = s.find(b'LILHEAD'); lil[2] = small_face(lil[2], *f.face)
+        if f.face: lil = s.find(b'LILHEAD'); lil[2] = small_face(picture(members(f.gameart[0][1])[1][0x15][1]) if THERE['gamecube'] else lil[2], *f.face)      # in the place of a picture of its size in the PS2's form
         return s.bytes()
     def poses(d):
         s = Section(d); there = f.clips(10)
         for i, item in enumerate(s.items[:33]): x = there[i] if i < len(there) else b''; item[0], item[1], item[2] = 5, item[1].split(b'__')[0] + b'__' + (clip_name(x, False).encode() or b'NULL'), x
         return s.bytes()
-    files.change(here, {here + '.mko': lambda d: own, f.sh: art, f.anims: poses}, add); files.save()
+    files.change(here, {here + '.mko': lambda d: own, f.sh: art, f.anims: poses}, add)
 
 LARGE = {'SONYA': (1, 10), 'KITANA': (0, 53), 'FROST': (1, 0), 'REPTILE': (1, 14), 'NITARA': (1, 16), 'KANO': (0, 59), 'CYRAX': (0, 63), 'HSU_HAO': (0, 65), 'MAVADO': (0, 55), 'DRAHMIN': (0, 51),
          'DA_SCORPION': (0, 45), 'DA_SUBZERO': (0, 47), 'DA_RAIDEN': (1, 4), 'DA_KENSHI': (0, 49), 'DA_LIMEI': (0, 67), 'DA_BORAICHO': (1, 8)}
@@ -467,20 +466,23 @@ def small_face(like, top, body, middle):
     return bytes(to.x)
 
 def main():
-    cube = Cube(sys.argv[1]); files = Files(sys.argv[3], sys.argv[4]); two = None; program = Program(cube.file('mk5gc_release.elf'))
-    if sys.argv[2] != '-':
-        iso = Iso(sys.argv[2]); pak, _ = iso.find('MKDA.PAK'); count, at, text = struct.unpack_from('<3I', iso.read(pak, 20), 8)
-        index = iso.read(pak + at, 12 * count + text); names = {}
-        for i in range(count):
-            n, start, size = struct.unpack_from('<3I', index, 12 * i); n += 12 * count
-            names[index[n:index.index(b'\0', n)].decode().split('\\')[-1].lower()] = pak + start, size
-        two = lambda name: members(iso.read(*names[name]))[1]
-    jax = Fighter(cube, two, program, files, 'jax', 1, 'mkda_jax'); reaction_scripts(program, jax.common, files, jax.shared); files.save(); here = 'mkda_jax'; own = jax.moves('mkda_jax.mko', ('da_muay_thai', 'da_judo', 'da_tonfa'))
+    if len(sys.argv) != 5 or not all(os.path.isfile(f) for f in sys.argv[1:3]): stop('the fighters need both of its discs: deadly_fighters.py <GameCube disc> <PS2 disc> <geninclude> <data>')
+    files = Files(sys.argv[3], sys.argv[4])
+    if 'da_tonfa' in files.listing: stop('the fighters are there already: run setup.py first')
+    cube = Cube(sys.argv[1]); program = Program(cube.file('mk5gc_release.elf')); iso = Iso(sys.argv[2])
+    pak, _ = iso.find('MKDA.PAK'); count, at, text = struct.unpack_from('<3I', iso.read(pak, 20), 8)
+    index = iso.read(pak + at, 12 * count + text); names = {}
+    for i in range(count):
+        n, start, size = struct.unpack_from('<3I', index, 12 * i); n += 12 * count
+        names[index[n:index.index(b'\0', n)].decode().split('\\')[-1].lower()] = pak + start, size
+    two = lambda name: members(iso.read(*names[name]))[1]
+    if os.path.exists(sys.argv[4] + '/gamecube'): from_gamecube()            # whose files setup.py found
+    jax = Fighter(cube, two, program, files, 'jax', 1, 'mkda_jax'); reaction_scripts(program, jax.common, files, jax.shared); here = 'mkda_jax'; own = jax.moves('mkda_jax.mko', ('da_muay_thai', 'da_judo', 'da_tonfa'))
     add = jax.style(5, 4, 'da_muay_thai', (here, 'muaythai.mko'), (here, 'muaythai_anims.sec'), 0) + jax.style(7, 46, 'da_judo', (here, 'judo.mko'), (here, 'judo_anims.sec'), 0)
     add += jax.style(9, 31, 'da_tonfa', (here, 'j_tonfa.mko'), (here, 'tonfa_anims.sec'), 6)
     def reversal(d):                                # the word that slides in when one of them turns a blow around
         s = Section(d)
-        if two: s.items.append([2, b'DA_REVERSAL', picture(members(two('gameart.ssf')[0][1])[1][0x85][1])])
+        s.items.append([2, b'DA_REVERSAL', picture(members(two('gameart.ssf')[0][1])[1][0x85][1])])
         return s.bytes()
     files.change(here, {'mkda_jax.mko': lambda d: own, 'sh_mkda_jax.sec': reversal}, add)
     shang = Fighter(cube, two, program, files, 'shangtsung', 2, 'mkda_shang'); here = 'mkda_shang'; mine = shang.moves('mkda_shang.mko', ('da_snake', 'da_crane', 'da_straight_sword'))
@@ -491,7 +493,7 @@ def main():
         s.items[at:at] = [[4, n, struct.pack('<2i', *which) + chunks(x[8:])] for n, (_, x), which in zip((b'WEAPON', b'WEAPON_TR', b'WEAPON_RF'), art[4:7], ((0, 0), (1, 1), (2, 1)))]      # and which pictures here are theirs
         s.items += [[3, b'WP_STRAIGHTSWORD_000', picture(art[24][1])], [3, b'STRAIGHTSWORD_TRAIL_000', picture(art[25][1])]] + [[2, n, picture(art[i][1])] for n, i in ((b'DA_FIRE', 19), (b'DA_GLOW', 20), (b'DA_SOUL', 22))]
         return reversal(s.bytes())
-    files.change(here, {'mkda_shang.mko': lambda d: mine, 'sh_mkda_shang.sec': sword}, add); files.save()
+    files.change(here, {'mkda_shang.mko': lambda d: mine, 'sh_mkda_shang.sec': sword}, add)
     def pictures(d):                                # for the character select: the small one of each, then the large one in two pieces
         s = Section(d); art = [members(x)[1] for kind, x in two('pselart.ssf')[:2]]
         for name, small, page, large in ((b'JAX', 9, 1, 12), (b'SHANG_TSUNG', 15, 1, 2), (b'SONYA', 17, 1, 10), (b'KITANA', 27, 0, 53), (b'CAGE', 23, 0, 61), (b'QUAN_CHI', 13, 0, 57), (b'KANO', 25, 0, 59), (b'CYRAX', 21, 0, 63),
@@ -499,13 +501,12 @@ def main():
                                          (b'DA_SCORPION', 3, 0, 45), (b'DA_SUBZERO', 19, 0, 47), (b'DA_RAIDEN', 31, 1, 4), (b'DA_KENSHI', 7, 0, 49), (b'DA_LIMEI', 11, 0, 67), (b'DA_BORAICHO', 41, 1, 8)):
             s.items += [[2, n + name + m, picture(x[1])] for n, m, x in ((b'HEAD_', b'', art[0][small]), (b'BODY_', b'_TOP', art[page][large]), (b'BODY_', b'', art[page][large + 1]))]
         return s.bytes()
-    if two: files.change('pselect', {'pselect_art.sec': pictures}); files.save()
+    files.change('pselect', {'pselect_art.sec': pictures})
     lost = jax.reactions.lost | shang.reactions.lost
-    if two:
-        count = collections.Counter(x for who, *_ in CAST for kind, x in members(two(who + '.ssf')[2][1])[1] if kind == 2)
-        for who, row, here, *styles in CAST[2:]:
-            f = Fighter(cube, two, program, files, who, row, here); f.gameart = two('gameart.ssf'); name = 'DA_' * f.both + here[5:].upper().replace('HSUHAO', 'HSU_HAO'); f.face = name in EYES and (*(members(two('pselart.ssf')[LARGE[name][0]][1])[1][LARGE[name][1] + i][1] for i in (0, 1)), EYES[name]); make(f, count, styles); lost |= f.reactions.lost
-        open(sys.argv[4] + '/sound/da_fighters.bank', 'wb').write(sounds(iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')), cues(program)))
+    count = collections.Counter(x for who, *_ in CAST for kind, x in members(two(who + '.ssf')[2][1])[1] if kind == 2)
+    for who, row, here, *styles in CAST[2:]:
+        f = Fighter(cube, two, program, files, who, row, here); f.gameart = two('gameart.ssf'); name = 'DA_' * f.both + here[5:].upper().replace('HSUHAO', 'HSU_HAO'); f.face = name in EYES and (*(members(two('pselart.ssf')[LARGE[name][0]][1])[1][LARGE[name][1] + i][1] for i in (0, 1)), EYES[name]); make(f, count, styles); lost |= f.reactions.lost
+    files.changed['sound/da_fighters.bank'] = sounds(iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')), cues(program)); files.save()
     print('reactions not found:', lost)
 # The PS2's numbers of the banks of sounds: what the fighters shout, and by the GameCube's number the announcer, the sounds of fights and the fighters' own
 SHOUTS = (72, 71, 67, 70, 73, 75, 68, 69, 77, 76)

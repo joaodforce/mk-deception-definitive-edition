@@ -642,7 +642,7 @@ protected:
    game's own: its ends in their size, the middle of the roof a little narrower, and for each place the bars around one and its bare stone.
    src/deadlypage.c has who stands where. The copies come from the first place of the second row.
    Chess Kombat's screen on the PS2's disc has eight by three places, so three of our 26 fighters had none. It gets the same board; without
-   Deadly Alliance's fighters, one of nine by three. */
+   Deadly Alliance's fighters, one of nine by three. The GameCube's disc has nine by three there already. */
 struct GridShape {
     int cells, columns, rows; float size, head_x, head_y, board_x, board_y;        /* of the places, and the first face there and here */
     float roof, seam, end, low, tip;        /* where the frame is cut: the right end of the roof's middle, the first picture's end, the frame's right end and lower end; how much higher the roof's ends are cut */
@@ -1991,8 +1991,11 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         SEScreen_t** to = &made->screens[i];
         *to = r.screen();
         if (!strcmp(made->names[i], "op_options")) add_options(*to);
-#ifdef MKD_PS2
         if (deadly_here() && (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_practice"))) WideGrid wide(*to, grid_fight);
+#ifdef MKD_GAMECUBE
+        if (deadly_here() && !strcmp(made->names[i], "bg_player_select")) WideGrid wide(*to, grid_fight);      /* the same board on that disc */
+#endif
+#ifdef MKD_PS2
         if (!strcmp(made->names[i], "bg_player_select")) WideGrid wide(*to, deadly_here() ? grid_chess : grid_chess_small);
         if (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_arena") || !strcmp(made->names[i], "p_practice")) { usual_back((*to)->objects, false); usual_back((*to)->objects, true); }
 #endif
