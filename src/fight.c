@@ -257,6 +257,7 @@ void service_game_timers(void);
 unsigned int tour_buttons(void);
 void tour_where(void);
 void tour_objects(void), tour_spots(void), tour_visit(void);
+static void round_for_tests(void);
 void fight_step(void) {
     flow_step();
     practice_step(held);
@@ -296,6 +297,7 @@ void fight_step(void) {
     if (getenv("MKD_PUSH") && g_game_info.plyr1.mirror_a && mode_of_play != 9) push_for_tests();
     if (getenv("MKD_PICK")) pick_for_tests();
     if (getenv("MKD_AT")) hold_for_tests();
+    if (getenv("MKD_ROUND")) round_for_tests();
     tell_scripts();
     service_game_timers();
     if (ck_mcard_msg()) mcard_msg_handler();     /* a question that stops everything else */
@@ -460,6 +462,22 @@ static void hold_for_tests(void) {
     float dx = x - at->x, dz = z - at->z, d = sqrtf(dx * dx + dz * dz), step = d > 0.3f ? 0.3f / d : 1;      /* the game takes back a jump across the room */
     at->x += dx * step; at->z += dz * step;
     p[0]->mirror_a->pos.value.x = at->x + fx / l * 1.1f; p[0]->mirror_a->pos.value.z = at->z + fz / l * 1.1f;
+}
+
+/* For tests: MKD_ROUND=1 leads both round the arena, to its edges and half way, in line with the edge and across it: what the camera then sees. 100 ticks for each place. */
+static void round_for_tests(void) {
+    PlyrInfo* p[2] = {&g_game_info.plyr0, &g_game_info.plyr1}; static int ticks;
+    if (g_game_info.flag_bits.controllers_disabled || !p[0]->mirror_a || !p[1]->mirror_a) return;
+    for (int i = 0; i < 2; i++) if (p[i]->life < 0.5f) p[i]->life = 0.5f;
+    int n = ticks / 100, now = ticks++ % 100, way = n % 3; float a = 6.2831853f / 24 * (n / 3 % 24), far = n / 72 % 2 ? 4 : 16;
+    extern int force_midpoint_calculation_update;
+    for (int i = 0; i < 2; i++) set_constrain_last_pos(i, (Vec*)&p[i]->mirror_a->pos.value);        /* the line they fight along follows them */
+    force_midpoint_calculation_update = 1;      /* or the camera waits until one of them stirs */
+    if (now > 55) return;
+    RwV3d *at = &p[1]->mirror_a->pos.value, *first = &p[0]->mirror_a->pos.value;
+    float dx = far * cosf(a) - at->x, dz = far * sinf(a) - at->z, d = sqrtf(dx * dx + dz * dz), step = d > 0.3f ? 0.3f / d : 1, side = way == 0 ? 3.1415927f : way == 1 ? 1.5707963f : -1.5707963f, apart = n / 144 % 2 ? 3.5f : 1.3f;
+    at->x += dx * step; at->z += dz * step;
+    first->x = at->x + cosf(a + side) * apart; first->z = at->z + sinf(a + side) * apart;
 }
 
 /* For tests: MKD_PICK keeps the first fighter beside the arena's weapon until it is picked up. */

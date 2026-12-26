@@ -685,6 +685,7 @@ int main(int argc, char** argv) {
         if (sent_afresh && draw_from) renderer_forget(); sent_afresh = 0;
         if (agreeing) test_agree(i);
         if (in_arena) arena_update(eye_matrix);
+        if (in_arena && getenv("MKD_BLOCKED") && i % atoi(getenv("MKD_BLOCKED")) == 0) { extern void arena_blocked(int); arena_blocked(i); }
         if (report && i % report == 0) fight_report(i);
         if (turn_every && draw_from && i > draw_from && i % turn_every == 0) filter_turn();
         if (draw_from && getenv("MKD_RESIZE")) { int at = 0; float shape = 0; sscanf(getenv("MKD_RESIZE"), "%d,%f", &at, &shape); if (i == at) renderer_resize(shape); }      /* for tests: as if the window changed */

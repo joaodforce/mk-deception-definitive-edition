@@ -1120,6 +1120,114 @@ static float at_the_lens(const float eye[4][4], const float* at) {
 /* Carries what the game's code did to each part over to the renderer. */
 extern MkObj* konquest_hero(void);
 extern void chest_seen(SceneLights* s, MkObj* object, int kind, const float right[3], const float up[3], const float ahead[3], const float at[3]);
+static int within(int x, int low, int high) { return x < low ? low : x > high ? high : x; }
+static int listed_at;
+static void see_through(SceneModel* m) {
+    float left = 1 - m->aside * 0.75f;
+    for (int k = 0; k < m->material_count; k++) m->materials[k].color[3] = fminf(m->materials[k].color[3], left);     /* it may be so already */
+    m->no_depth_write = 1; if (m->order < 0x12) m->order = 0x12;
+}
+/* What stands between the camera and the fighters turns see-through. The original does so with a few things only, and goes by their middle: a column whose middle is
+   beside a fighter may cover him all the same. Here 18 lines go from the camera to both, and three have to meet something that hides what is behind it.
+   All that has a share in it fades, such as a post and the pole on it. It is fainter than the original's, whose front and back add up, and comes and goes softly. This is only how things are drawn; the fight knows nothing of it. */
+enum { SIGHTS = 18, IN_THE_WAY = 3 };
+typedef struct Sights { float eye[3], to[SIGHTS][3], floor; } Sights;
+static int crosses(const float at[3], const float d[3], const float low[3], const float high[3]) {      /* does the line at + 0..1 d go through the box */
+    float in = 0, out = 1;
+    for (int k = 0; k < 3; k++) {
+        if (fabsf(d[k]) < 1e-6f) { if (at[k] < low[k] || at[k] > high[k]) return 0; continue; }
+        float a = (low[k] - at[k]) / d[k], b = (high[k] - at[k]) / d[k];
+        in = fmaxf(in, fminf(a, b)); out = fminf(out, fmaxf(a, b));
+    }
+    return in <= out;
+}
+static unsigned in_the_way(SceneModel* m, const Sights* l) {     /* which of the lines it crosses */
+    const NativeMesh* n = m->mesh; const float (*w)[4] = m->world; float low[3], high[3]; unsigned open = 0, met = 0;
+    if (!m->measured || n->plain) {
+        for (int k = 0; k < 3; k++) { m->low[k] = 1e9f; m->high[k] = -1e9f; }
+        for (unsigned v = 0; v < n->vertex_count; v++) for (int k = 0; k < 3; k++) { m->low[k] = fminf(m->low[k], n->vertices[v].pos[k]); m->high[k] = fmaxf(m->high[k], n->vertices[v].pos[k]); }
+        m->measured = 1;
+    }
+    for (int k = 0; k < 3; k++) { low[k] = high[k] = w[3][k]; for (int a = 0; a < 3; a++) { float p = w[a][k] * m->low[a], q = w[a][k] * m->high[a]; low[k] += fminf(p, q); high[k] += fmaxf(p, q); } }
+    if (high[1] < l->floor + 0.3f) return 0;
+    if (high[0] - low[0] > 8 && high[2] - low[2] > 8) {         /* the whole hall in one piece stays as it is */
+        int around = 1;
+        for (int r = 0; r < SIGHTS; r += 9) around &= l->to[r][0] > low[0] && l->to[r][0] < high[0] && l->to[r][2] > low[2] && l->to[r][2] < high[2];
+        if (around) return 0;
+    }
+    float d[SIGHTS][3];
+    for (int r = 0; r < SIGHTS; r++) { for (int k = 0; k < 3; k++) d[r][k] = l->to[r][k] - l->eye[k]; if (crosses(l->eye, d[r], low, high)) open |= 1u << r; }
+    if (!open) return 0;
+    float back[3][3], eye[3], ray[SIGHTS][3], least[3], most[3], size = 0;     /* the lines as the model sees them, which spares turning all its corners */
+    for (int k = 0; k < 3; k++) for (int a = 0; a < 3; a++) back[k][a] = w[(k + 1) % 3][(a + 1) % 3] * w[(k + 2) % 3][(a + 2) % 3] - w[(k + 1) % 3][(a + 2) % 3] * w[(k + 2) % 3][(a + 1) % 3];
+    for (int a = 0; a < 3; a++) size += w[0][a] * back[0][a];
+    if (fabsf(size) < 1e-9f) return 0;
+    for (int k = 0; k < 3; k++) {
+        eye[k] = 0; for (int a = 0; a < 3; a++) eye[k] += back[k][a] * (l->eye[a] - w[3][a]) / size;
+        least[k] = most[k] = eye[k];
+        for (int r = 0; r < SIGHTS; r++) { ray[r][k] = 0; for (int a = 0; a < 3; a++) ray[r][k] += back[k][a] * d[r][a] / size; least[k] = fminf(least[k], eye[k] + ray[r][k]); most[k] = fmaxf(most[k], eye[k] + ray[r][k]); }
+    }
+    for (int j = 0; open && j < n->sub_count; j++) {
+        const SceneMaterial* s = &m->materials[n->subs[j].material];
+        if (s->hidden || s->color[3] < 0.5f) continue;
+        for (unsigned t = 0; open && t + 2 < n->subs[j].index_count; t += 3) {
+            const unsigned int* at = &n->indices[n->subs[j].first_index + t]; const NativeVertex* v[3] = {&n->vertices[at[0]], &n->vertices[at[1]], &n->vertices[at[2]]};
+            const float *p0 = v[0]->pos, *p1 = v[1]->pos, *p2 = v[2]->pos; float e1[3], e2[3], b[3], c[3]; int far = 0;
+            for (int k = 0; k < 3; k++) far |= (p0[k] < least[k] && p1[k] < least[k] && p2[k] < least[k]) || (p0[k] > most[k] && p1[k] > most[k] && p2[k] > most[k]);
+            if (far) continue;
+            for (int k = 0; k < 3; k++) { e1[k] = p1[k] - p0[k]; e2[k] = p2[k] - p0[k]; b[k] = eye[k] - p0[k]; }
+            c[0] = b[1] * e1[2] - b[2] * e1[1]; c[1] = b[2] * e1[0] - b[0] * e1[2]; c[2] = b[0] * e1[1] - b[1] * e1[0];
+            float up = e2[0] * c[0] + e2[1] * c[1] + e2[2] * c[2];
+            for (int r = 0; r < SIGHTS; r++) if (open >> r & 1) {
+                const float* g = ray[r]; float h[3] = {g[1] * e2[2] - g[2] * e2[1], g[2] * e2[0] - g[0] * e2[2], g[0] * e2[1] - g[1] * e2[0]}, det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
+                if (fabsf(det) < 1e-9f) continue;
+                float x = (b[0] * h[0] + b[1] * h[1] + b[2] * h[2]) / det, y = (g[0] * c[0] + g[1] * c[1] + g[2] * c[2]) / det, z = up / det;
+                if (x < 0 || y < 0 || x + y > 1 || z < 0.01f || z > 0.95f || l->eye[1] + z * d[r][1] < l->floor + 0.12f) continue;
+                float solid = v[0]->color[3] + x * (v[1]->color[3] - v[0]->color[3]) + y * (v[2]->color[3] - v[0]->color[3]);       /* 128 is full */
+                if (s->pixels) {
+                    float uv[2]; for (int k = 0; k < 2; k++) { uv[k] = v[0]->uv[k] + x * (v[1]->uv[k] - v[0]->uv[k]) + y * (v[2]->uv[k] - v[0]->uv[k]) + s->slide[k]; uv[k] -= floorf(uv[k]); }
+                    solid *= s->pixels[(within((int)(uv[1] * s->height), 0, s->height - 1) * s->width + within((int)(uv[0] * s->width), 0, s->width - 1)) * 4 + 3] / 255.0f;
+                }
+                if (solid < 80) continue;       /* glass, smoke, the gaps of a fence */
+                open &= ~(1u << r); met |= 1u << r;
+            }
+        }
+    }
+    return met;
+}
+static void clear_view(void) {
+    extern int exec_tick_ctr, native_fight_camera(void); extern MkProc* get_camera_proc(void);
+    static int last; static float was[3]; static int off = -1;
+    const MkObj *o[2] = {g_game_info.plyr0.mirror_a, g_game_info.plyr1.mirror_a}, *c = camera_item.obj;
+    int ticks = within(exec_tick_ctr - last, 0, 10), cut = exec_tick_ctr < last; Sights l;
+    if (off < 0) off = getenv("MKD_CLEAR") && atoi(getenv("MKD_CLEAR")) == 0;      /* for tests */
+    if (off || (ticks == 0 && !cut && listed_at == count)) { for (int i = 0; i < count; i++) if (list[i].aside > 0) see_through(&list[i]); return; }
+    last = exec_tick_ctr; listed_at = count;
+    int looks = c && o[0] && o[1] && !racing && !in_might && get_camera_proc() && native_fight_camera();
+    if (looks) {
+        const float at[3] = {c->pos.value.x, c->pos.value.y, c->pos.value.z};
+        cut |= fabsf(at[0] - was[0]) + fabsf(at[1] - was[1]) + fabsf(at[2] - was[2]) > 1.5f; memcpy(was, at, 12); memcpy(l.eye, at, 12);
+        l.floor = g_game_info.ground_height;
+        float mx = (o[0]->pos.value.x + o[1]->pos.value.x) / 2 - at[0], mz = (o[0]->pos.value.z + o[1]->pos.value.z) / 2 - at[2], far = sqrtf(mx * mx + mz * mz) + 1e-6f;
+        for (int r = 0; r < SIGHTS; r++) {
+            static const float high[3] = {-0.4f, 0.15f, 0.6f}; const Vec* p = &o[r / 9]->pos.value; float side = (r % 3 - 1) * 0.2f;
+            l.to[r][0] = p->x - mz / far * side; l.to[r][1] = p->y + high[r / 3 % 3]; l.to[r][2] = p->z + mx / far * side;
+        }
+    }
+    unsigned met = 0; int all = 0;
+    for (int i = 0; i < count; i++) {
+        SceneModel* m = &list[i]; m->meets = 0;
+        if (looks && owners[i]->oid == 0x1004 && m->order >= 0x10 && m->scenery && !m->hidden && !m->sky && !m->bones && !m->copy_count && m->mesh && m->blend_to != 2) met |= m->meets = in_the_way(m, &l);
+    }
+    for (; met; met &= met - 1) all++;
+    for (int i = 0; i < count; i++) {
+        SceneModel* m = &list[i];
+        if (all >= IN_THE_WAY && m->meets) m->aside_until = exec_tick_ctr + 40;
+        int away = m->aside_until > exec_tick_ctr && m->aside_until <= exec_tick_ctr + 40;
+        m->aside = cut ? away : away ? fminf(1, m->aside + ticks / 8.0f) : fmaxf(0, m->aside - ticks / 20.0f);
+        if (m->aside > 0) see_through(m);
+    }
+}
 void arena_update(const float eye[4][4]) {
     static int listed, hide_from = -1, hide_to;
     if (count == 0) return;
@@ -1346,7 +1454,7 @@ void arena_update(const float eye[4][4]) {
     memcpy(scene_lights->shadow_axes[1], &ShadowDirectionMatrix.up, 12);
     memcpy(scene_lights->shadow_axes[2], &ShadowDirectionMatrix.at, 12);
     scene_lights->shadow_strength = ShadowStrength;
-    if (!in_konquest) show_glows();
+    if (!in_konquest) { show_glows(); clear_view(); }
     if (in_konquest) {
         MkObj* hero = konquest_hero();
         for (int i = 0; i < count; i++) list[i].casts_shadow = hero && owners[i] == (native_standin(hero) ? native_standin(hero) : hero) && list[i].bones;
@@ -1382,6 +1490,67 @@ void arena_update(const float eye[4][4]) {
 }
 
 /* For tools/check_parts.py: what the game's code left on each part. */
+extern float p_camera_proc(void); extern MkProc* get_camera_proc(void); extern int camera_mode;
+/* For tests (MKD_BLOCKED=ticks): what of the arena stands between the camera and the fighters. Asks for nine places on each. */
+void arena_blocked(int tick) {
+    const MkObj* o[2] = {g_game_info.plyr0.mirror_a, g_game_info.plyr1.mirror_a};
+    if (!camera_item.obj || !o[0] || !o[1]) return;
+    const float eye[3] = {camera_item.obj->pos.value.x, camera_item.obj->pos.value.y, camera_item.obj->pos.value.z};
+    float dx = o[1]->pos.value.x - o[0]->pos.value.x, dz = o[1]->pos.value.z - o[0]->pos.value.z;
+    float to[18][3], mx = o[0]->pos.value.x + dx / 2 - eye[0], mz = o[0]->pos.value.z + dz / 2 - eye[2], l = sqrtf(mx * mx + mz * mz) + 1e-6f;
+    for (int i = 0; i < 18; i++) { const Vec* p = &o[i / 9]->pos.value; float side = (i % 3 - 1) * 0.2f; to[i][0] = p->x - mz / l * side; to[i][1] = p->y + (float[]){-0.4f, 0.15f, 0.6f}[i / 3 % 3]; to[i][2] = p->z + mx / l * side; }
+        unsigned all = 0;
+    enum { ACROSS = 12, DOWN = 7 }; static unsigned char covered[DOWN][ACROSS]; memset(covered, 0, sizeof covered); int filled = 0;
+    const RwMatrix* view = camera_mat; float wide_y = Camera->viewWindow.x * 0.75f, wide_x = wide_y * 16 / 9;
+    for (int i = 0; i < count; i++) {
+        const SceneModel* m = &list[i]; const NativeMesh* n = m->mesh;
+        if (m->hidden || !m->scenery || m->sky || m->bones || m->blend_to == 2 || n == 0) continue;
+        for (int k = 0; k < (m->copy_count ? m->copy_count : 1); k++) {
+            const float (*w)[4] = m->copy_count ? (const float (*)[4])m->copies[k] : m->world;
+            unsigned hit = 0; int piece = 0, own = 0; float near = 1e9f;
+            for (int j = 0; j < n->sub_count; j++) {
+                const SceneMaterial* s = &m->materials[n->subs[j].material];
+                if (s->hidden || s->color[3] < 0.4f) continue;
+                for (unsigned t = 0; t + 2 < n->subs[j].index_count; t += 3) {
+                    float p[3][3], e1[3], e2[3], b[3], c[3];
+                    const NativeVertex* v[3];
+                    for (int q = 0; q < 3; q++) { v[q] = &n->vertices[n->indices[n->subs[j].first_index + t + q]]; for (int r = 0; r < 3; r++) p[q][r] = w[0][r] * v[q]->pos[0] + w[1][r] * v[q]->pos[1] + w[2][r] * v[q]->pos[2] + w[3][r]; }
+                    for (int r = 0; r < 3; r++) e1[r] = p[1][r] - p[0][r], e2[r] = p[2][r] - p[0][r], b[r] = eye[r] - p[0][r];
+                    c[0] = b[1] * e1[2] - b[2] * e1[1]; c[1] = b[2] * e1[0] - b[0] * e1[2]; c[2] = b[0] * e1[1] - b[1] * e1[0];
+                    float up = e2[0] * c[0] + e2[1] * c[1] + e2[2] * c[2];
+                    float flat[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]}, fl = sqrtf(flat[0] * flat[0] + flat[1] * flat[1] + flat[2] * flat[2]);
+                    if (m->order < 0xD && fl > 0 && fabsf(flat[1]) < 0.7f * fl) for (int g = 0; g < DOWN; g++) for (int f = 0; f < ACROSS; f++) if (!covered[g][f]) {
+                        float sx = ((f + 0.5f) / ACROSS * 2 - 1) * wide_x, sy = (1 - (g + 0.5f) / DOWN * 2) * wide_y, d[3] = {view->at.x + view->right.x * sx + view->up.x * sy, view->at.y + view->right.y * sx + view->up.y * sy, view->at.z + view->right.z * sx + view->up.z * sy};
+                        float h[3] = {d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]}, det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2]; if (fabsf(det) < 1e-9f) continue;
+                        float x = (b[0] * h[0] + b[1] * h[1] + b[2] * h[2]) / det, y = (d[0] * c[0] + d[1] * c[1] + d[2] * c[2]) / det, z = up / det;
+                        if (x < 0 || y < 0 || x + y > 1 || z < 0.05f || z > l * 0.75f) continue;
+                        covered[g][f] = 1; own++;
+                    }
+                    for (int r = 0; r < 18; r++) if (!(hit >> r & 1)) {
+                        float d[3] = {to[r][0] - eye[0], to[r][1] - eye[1], to[r][2] - eye[2]}, h[3] = {d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]};
+                        float det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2]; if (fabsf(det) < 1e-9f) continue;
+                        float x = (b[0] * h[0] + b[1] * h[1] + b[2] * h[2]) / det, y = (d[0] * c[0] + d[1] * c[1] + d[2] * c[2]) / det, z = up / det;
+                        if (x < 0 || y < 0 || x + y > 1 || z < 0.01f || z > 0.97f) continue;
+                        if (eye[1] + z * d[1] < g_game_info.ground_height + 0.12f) continue;      /* the floor under one who lies on it */
+                        if (s->pixels && m->cutoff >= 0 && (m->order >= 0xD)) {
+                            float u = v[0]->uv[0] + x * (v[1]->uv[0] - v[0]->uv[0]) + y * (v[2]->uv[0] - v[0]->uv[0]) + s->slide[0], q = v[0]->uv[1] + x * (v[1]->uv[1] - v[0]->uv[1]) + y * (v[2]->uv[1] - v[0]->uv[1]) + s->slide[1];
+                            int px = (int)((u - floorf(u)) * s->width), py = (int)((q - floorf(q)) * s->height); px = within(px, 0, s->width - 1); py = within(py, 0, s->height - 1);
+                            if (s->pixels[(py * s->width + px) * 4 + 3] < 60) continue;
+                        }
+                        hit |= 1u << r; piece = j; near = fminf(near, z * sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]));
+                    }
+                }
+            }
+            filled += own;
+            if (own > 3) { const MkSobj* s = MK_ATOMIC_PLUGIN(atomics[i])->sobj; printf("beside %d part %d id %x of %x order %x covers %d\n", tick, i, s ? s->id_flags & 0xFFF : 0, owners[i]->oid, m->order, own); }
+            if (!hit) continue;
+            all |= hit; const MkSobj* s = MK_ATOMIC_PLUGIN(atomics[i])->sobj; const RpMaterial* a = atomics[i]->geometry->matList.materials[n->subs[piece].material];
+            printf("by %d part %d id %x of %x order %x %s %d at %.1f m\n", tick, i, s ? s->id_flags & 0xFFF : 0, owners[i]->oid, m->order, a->texture ? a->texture->name : "-", __builtin_popcount(hit), near);
+        }
+    }
+    printf("blocked %d %d by %d over %.2f mode %d game %d eye %.2f %.2f %.2f turn %.3f far %.1f at %.2f %.2f and %.2f %.2f apart %.2f state %d filled %d intro %d\n", tick, __builtin_popcount(all), (int)((char*)(get_camera_proc() ? get_camera_proc()->entry : 0) - (char*)p_camera_proc), g_game_info.ground_height, camera_mode, get_game_state(), eye[0], eye[1], eye[2], camera_item.obj->ang.y, l, o[0]->pos.value.x, o[0]->pos.value.z, o[1]->pos.value.x, o[1]->pos.value.z, sqrtf(dx * dx + dz * dz), g_game_info.active_level, filled, g_game_info.flag_bits.intro_done);
+}
+
 static void list_state(void) {
     for (int i = 0; getenv("MKD_FRAMES") && i < count; i++) if (owners[i]->oid >= 0xC000) {
         MkSobj *mine = MK_ATOMIC_PLUGIN(atomics[i])->sobj, *first = obj_first_sobj(owners[i]);

@@ -353,6 +353,15 @@ In the original, projectiles only look at how far the opponent is, never at what
 - If a pull still has to be given up, the spear goes back to its owner instead of staying in the opponent.
 - `src/spear.c` does all this. Fatalities and Puzzle Kombat keep the spear as it was.
 
+## Nothing in front of the fighters
+
+The original keeps the view clear in two ways. Each arena's script lists walls that go when the camera looks from their side, and a few objects turn see-through. The second test only asks whether an object's middle lies between the fighters, so a column beside it can cover one of them. Most objects are on no list at all: the Netherbelly's rails, the Lost Tomb's sarcophagi, the Sky Temple's hammer.
+
+- **A real test.** `clear_view` in `src/arena.c` draws 18 lines from the camera to the two fighters each tick. When three of them meet something solid, all that has a share in it fades over 8 ticks and comes back when the view has been clear for 40. Only parts of the arena fade, never the ground, a hall made in one piece, a weapon or a projectile. It runs under the fight's own camera, not in entrances, falls and fatalities.
+- **Only the drawing.** The fight itself knows nothing of it, so online play and replays stay the same. It takes up to 0.1 ms a tick on the Mac.
+- **Deadly Alliance's walls.** A round's start empties the list of walls and has the level's script fill it again. Our versions of that game's arenas have no such script, so nothing was hidden in eight of them. `bgnd_swap_level` now keeps their list.
+- **Checking it.** `python3 tools/clear_view.py` leads two fighters round the edge of every arena and says what blocks the view; with `fights` it lets two computer players fight. `MKD_CLEAR=0` switches the fading off.
+
 ## One fix to the original picture
 
 In the Beetle Lair, the corridor behind the closed door runs behind the windows to its left. Up close, the PS2 shows it as a dark slab outside. We draw it only where it is seen through the doorway, so the windows show sky. This is the only place where we knowingly leave the original's scenery.

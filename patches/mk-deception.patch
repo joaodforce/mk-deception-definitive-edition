@@ -1459,7 +1459,7 @@ index 65238fe0..4819a721 100644
          destroy_fade_box();
          turn_camera_off();
 diff --git a/src/game/bgnd.c b/src/game/bgnd.c
-index d4916c05..94853203 100644
+index d4916c05..0129048b 100644
 --- a/src/game/bgnd.c
 +++ b/src/game/bgnd.c
 @@ -1,4 +1,8 @@
@@ -1606,7 +1606,20 @@ index d4916c05..94853203 100644
          g_game_info.misc = g_game_info.section->misc + level;
  
          if (g_game_info.misc->lights_bgnd != 0) {
-@@ -6903,7 +6959,7 @@ void bgnd_create_named_npc_in_slot(
+@@ -4507,7 +4563,12 @@ void bgnd_swap_level(int level) {
+         if (hider != 0) {
+             hider->flag_bits.disabled = 1;
+         }
++#ifdef MKD_NATIVE
++        extern int stage_hides_walls(void);     /* Deadly Alliance's have no script of a level that would name them again */
++        if (hider != 0 && !stage_hides_walls()) {
++#else
+         if (hider != 0) {
++#endif
+             destroy_list(&hider->walls);
+         }
+         if (g_game_info.misc->script != 0) {
+@@ -6903,7 +6964,7 @@ void bgnd_create_named_npc_in_slot(
      MkObj* object;
  
      command = 0;
@@ -1615,7 +1628,7 @@ index d4916c05..94853203 100644
      npc->object = 0;
      npc->anim_process = 0;
      npc->animation = 0;
-@@ -10376,7 +10432,11 @@ float p_sh_throw_plyr_in_grinder(void) {
+@@ -10376,7 +10437,11 @@ float p_sh_throw_plyr_in_grinder(void) {
      plyr_obj->flags.moving = 0;
      xfer_proc(plyr_anim_proc, p_animate);
      blend_to_ani(shared_ani[17], 0, 1.0f);
@@ -1627,7 +1640,7 @@ index d4916c05..94853203 100644
      random_hit(4);
      do {
          distance = dist_xz_to_xz(&plyr_obj->pos.value, &target);
-@@ -10945,6 +11005,11 @@ int is_bgnd_locked(int bgnd_id) {
+@@ -10945,6 +11010,11 @@ int is_bgnd_locked(int bgnd_id) {
      if (bgnd_id < 0) {
          return 1;
      }
@@ -13893,7 +13906,7 @@ index 968307d6..a2bdb13b 100644
                       !is_special_move_available(plyr_pdata, 0x4244)))
                      goto next_sequence;
 diff --git a/src/runtime/cam.c b/src/runtime/cam.c
-index 4c9cb066..3dde3722 100644
+index 4c9cb066..0319d8b0 100644
 --- a/src/runtime/cam.c
 +++ b/src/runtime/cam.c
 @@ -526,6 +526,14 @@ static RwCamera* CameraCreate(int width, int height, int zbuffer) {
@@ -14009,7 +14022,22 @@ index 4c9cb066..3dde3722 100644
      cmdscript_setup_execution(((struct CameraScriptPdata*)apdata)->script_slot,
                                ((struct CameraScriptPdata*)apdata)->function_index);
      cmdscript_execute(((struct CameraScriptPdata*)apdata)->script_slot);
-@@ -4330,7 +4397,7 @@ static float p_animate_camera_move(void) {
+@@ -4087,6 +4154,14 @@ int keep_camera_out_of_danger_zones(Vec* position) {
+ }
+ 
+ 
++#ifdef MKD_NATIVE
++/* The camera that goes along with the fight, or with a special move; not the ones that show an entrance, a fatality or a fall. */
++int native_fight_camera(void) {
++    MkProc* p = get_camera_proc();
++    return p != 0 && camera_mode == 1 && ((void*)p->entry == (void*)p_camera_proc || (void*)p->entry == (void*)p_special_move_cam);
++}
++#endif
++
+ void toggle_danger_zone(int index) {
+     if (index < 0 || index > number_of_danger_zones) {
+         return;
+@@ -4330,7 +4405,7 @@ static float p_animate_camera_move(void) {
                          }
                          break;
                      case 1:
@@ -14018,7 +14046,7 @@ index 4c9cb066..3dde3722 100644
                                          event->volume);
                          break;
                      case 2:
-@@ -5206,3 +5273,11 @@ static void mkproc_sleep(void) {
+@@ -5206,3 +5281,11 @@ static void mkproc_sleep(void) {
  static void mkproc_jump_sleep(MkProcEntryFn entry) {
      aproc->vtbl->jump_sleep(entry, 0.0f);
  }

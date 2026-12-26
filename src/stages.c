@@ -1630,9 +1630,11 @@ static RpAtomic* first_ground(RpAtomic* a, void* unused) {
     return a;
 }
 
+static int hides_walls;
+int stage_hides_walls(void) { return hides_walls; }      /* so that the start of a round leaves them on the list */
 void stage_begin(const char* art) {
     extern int objects_update_themselves;
-    memset(&air, 0, sizeof air); bank = 0; sky_in_haze = painted_ground = 0;
+    memset(&air, 0, sizeof air); bank = 0; sky_in_haze = painted_ground = hides_walls = 0;
     if (!objects_update_themselves) return;     /* only looked at */
     for (int i = 0; art && i < STAGES; i++) if (!strcmp(stages[i].art, art)) {
         static struct { void (*callback)(void*); int status; void* result; } response;
@@ -1644,6 +1646,7 @@ void stage_begin(const char* art) {
         g_game_info.section->secondary_music_id = -1;
         in_haze = i > 8;
         stages[i].start();
+        hides_walls = 1;
         obj_create_sobjs(place());
         RpClumpForAllAtomics(place()->clumps[0], first_ground, 0);
     }

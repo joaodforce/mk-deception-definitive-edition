@@ -81,6 +81,8 @@ typedef struct SceneModel {
     float feet[3];                  /* of whom it is the shadow */
     int flat_shadow;                /* not seen itself: one of Konquest's people pressed flat, to darken the ground */
     int casts_shadow;               /* on the floor, from around the model's own place */
+    float low[3], high[3]; int measured;    /* how far it reaches, once somebody asked */
+    unsigned meets; float aside; int aside_until;   /* it stands before the fighters: 1 while it is see-through for that */
     float opening[4], seen_from[4]; /* seen only through an opening in a wall: from x, to x, the wall's z, 1 if so; and the camera's place */
     int glowed_on;                  /* the scene's point lights reach it */
     SceneLights *lights, *usual_lights;     /* boned models with their own lamp; 0 means the scene's */
