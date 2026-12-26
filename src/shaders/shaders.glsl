@@ -5,20 +5,22 @@
 // With HDR on, the picture's alpha holds how much light of its own is at each dot, a sixteenth of it, so that strong lights and
 // several layers have room. The colours themselves stay as they are without HDR. What is added to the picture is light, and so is what goes
 // beyond white on a solid thing; anything else covers it.
-// Scenery comes in three sizes, since a graphics chip pays for what a shader could do too: plain ones, lit ones that street lanterns
-// reach, and those with all of it, wet ground and the glow of lava besides.
+// Scenery comes in four sizes, since a graphics chip pays for what a shader could do too: plain ones, lit ones that street lanterns
+// reach, wet ground, and those with all of it, the glow of lava besides.
 #if defined(scenery_plain_fragment) || defined(scenery_glow_plain_fragment) || defined(solid_plain_fragment) || defined(solid_over_plain_fragment)
 #define PLAIN
 #elif defined(scenery_lit_fragment) || defined(scenery_glow_lit_fragment) || defined(solid_lit_fragment) || defined(solid_over_lit_fragment)
 #define LIT
+#elif defined(scenery_wet_fragment) || defined(scenery_glow_wet_fragment) || defined(solid_wet_fragment) || defined(solid_over_wet_fragment)
+#define WET
 #endif
-#if defined(scenery_plain_fragment) || defined(scenery_lit_fragment)
+#if defined(scenery_plain_fragment) || defined(scenery_lit_fragment) || defined(scenery_wet_fragment)
 #define scenery_fragment
-#elif defined(scenery_glow_plain_fragment) || defined(scenery_glow_lit_fragment)
+#elif defined(scenery_glow_plain_fragment) || defined(scenery_glow_lit_fragment) || defined(scenery_glow_wet_fragment)
 #define scenery_glow_fragment
-#elif defined(solid_plain_fragment) || defined(solid_lit_fragment)
+#elif defined(solid_plain_fragment) || defined(solid_lit_fragment) || defined(solid_wet_fragment)
 #define solid_fragment
-#elif defined(solid_over_plain_fragment) || defined(solid_over_lit_fragment)
+#elif defined(solid_over_plain_fragment) || defined(solid_over_lit_fragment) || defined(solid_over_wet_fragment)
 #define solid_over_fragment
 #endif
 #if defined(skin_glow_fragment)
@@ -258,7 +260,9 @@ layout(set = 2, binding = 0) uniform sampler2D base;
 layout(set = 2, binding = 1) uniform sampler2D shadow;
 layout(set = 2, binding = 2) uniform sampler2D mirrored;
 layout(set = 2, binding = 3) uniform sampler2D lava_map;
-layout(set = 2, binding = 4) uniform sampler2D dice_map;       // dice() for whole numbers from -128 to 127, see make_dice in renderer.c
+layout(set = 2, binding = 4) uniform sampler2D low_map;        // how low the ground lies, see make_low in renderer.c
+layout(set = 2, binding = 5) uniform sampler2D rings_map;      // see rings_fragment
+layout(set = 2, binding = 6) uniform sampler2D dull_map;       // see dull_fragment
 layout(location = 0) in vec2 uv;
 layout(location = 1) in vec2 uv2;
 layout(location = 2) in vec4 color;
@@ -299,47 +303,36 @@ vec3 lava_light() {
 }
 // Konquest's ground in the rain: darker, with a dull shine all over and puddles in the low places. wet: how wet, a clock, how much falls, how bare the ground is.
 // The world is reflected at the height that every realm's ground has, 0; it was drawn before, upside down.
-float dice(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float hills(vec2 p) { vec2 i = floor(p), k = p - i; k = k * k * (3.0 - 2.0 * k); return textureLod(dice_map, (i + k + 0.5) / 256.0, 0.0).r; }
-vec2 rings(vec2 p, float clock) {
-    vec2 sum = vec2(0);
-    for (int i = 0; i < 2; i++) {
-        vec2 q = p * (1.5 + 0.8 * float(i)) + 17.3 * float(i), cell = floor(q);
-        float age = clock * 1.1 + dice(cell + 91.0), turn = floor(age); age -= turn;
-        vec2 to = q - cell - 0.3 - 0.4 * vec2(dice(cell + turn * 1.7), dice(cell + turn * 2.3 + 40.0));
-        float d = length(to), off = d - age * 0.3;
-        sum += to / max(d, 1e-3) * sin(off * 90.0) * (1.0 - smoothstep(0.0, 0.07, abs(off))) * (1.0 - age) * (1.0 - age);
-    }
-    return sum;
-}
 vec3 soaked(vec3 c, vec3 paint) {
-    vec3 n = cross(dFdy(at), dFdx(at)), to = f.eye.xyz - at;
-    float d = length(to), wide = max(length(dFdx(at.xz)), length(dFdy(at.xz)));
-    n *= inversesqrt(max(dot(n, n), 1e-20));
-    float much = f.wet.x * smoothstep(0.93, 0.99, n.y) * (1.0 - smoothstep(0.15, 0.5, abs(at.y)));
+    vec3 x = dFdx(at), y = dFdy(at), n = cross(y, x), to = f.eye.xyz - at;
+    float much = f.wet.x * smoothstep(0.93, 0.99, n.y * inversesqrt(max(dot(n, n), 1e-20))) * (1.0 - smoothstep(0.15, 0.5, abs(at.y)));
     if (much <= 0.0) return c;
+    float away = dot(to, to), wide = sqrt(max(dot(x.xz, x.xz), dot(y.xz, y.xz)));       // how many metres a dot of the screen is
     float green = smoothstep(1.02, 1.2, paint.g / max(max(paint.r, paint.b), 0.02)), bare = f.wet.w * (1.0 - 0.8 * green), lum = dot(paint, vec3(0.3, 0.6, 0.1));
-    float low = 0.62 * hills(at.xz * 0.33) + 0.26 * hills(at.xz * 0.9 + 5.0) + 0.12 * hills(at.xz * 3.1) - 0.10 * smoothstep(0.1, 0.6, lum);      // stones stand out of the water between them
-    float pool = smoothstep(0.42, 0.49, low + 0.12 * (much - 1.0)) * bare * much, slope = to.y / d;
-    vec2 shake = vec2(0);
-    float seen = f.wet.z * (1.0 - smoothstep(0.012, 0.05, wide)) * (1.0 - smoothstep(9.0, 20.0, d));
-    if (seen > 0.0 && pool > 0.0) shake = rings(at.xz, f.wet.y) * seen;     // only puddles show them
+    float low = textureLod(low_map, at.xz / 60.0, log2(max(wide * 8.5, 1.0))).r - 0.10 * smoothstep(0.1, 0.6, lum);      // stones stand out of the water between them
+    float pool = smoothstep(0.42, 0.49, low + 0.12 * (much - 1.0)) * bare * much, glance = 1.0 - clamp(to.y * inversesqrt(away), 0.0, 1.0), g2 = glance * glance;
+    glance *= g2 * g2;
     vec2 q = gl_FragCoord.xy / (2.0 * vec2(textureSize(mirrored, 0))); q.y = 1.0 - q.y;
-    vec2 side = normalize(vec2(to.z, -to.x));
-    q += vec2(dot(shake, side), dot(shake, normalize(to.xz)) * 0.6) * 0.02 * pool;
-    vec3 clean = pool > 0.0 ? textureLod(mirrored, q, 0.0).rgb : vec3(0), dull = vec3(0);
-    for (int i = 0; i < 4; i++) dull += textureLod(mirrored, q + vec2(0, (float(i) - 1.5) * 0.035), 3.5).rgb * 0.25;       // rough ground draws lights out towards us
-    float glance = pow(1.0 - clamp(slope, 0.0, 1.0), 5.0);
     c *= mix(1.0, mix(0.78, 0.55, pool), much * mix(0.4, 1.0, bare));
-    c += dull * (0.05 + 0.30 * glance) * much * mix(0.15, 1.0, bare) * (1.0 - pool) * (0.5 + 0.9 * lum);
-    return c + (clean * (0.16 + 0.62 * glance) + max(dot(shake, vec2(0.5, 0.8)), 0.0) * 0.10 * peak(dull)) * pool;
+    if (pool > 0.0) {
+        vec2 shake = vec2(0);
+        float seen = f.wet.z * (1.0 - smoothstep(0.012, 0.05, wide));
+        if (seen > 0.0 && away < 400.0) {       // rings, in two sizes; only puddles show them
+            float fine = log2(max(wide * 96.0, 1.0)); vec2 on = to.xz * inversesqrt(dot(to.xz, to.xz));
+            shake = (textureLod(rings_map, at.xz * (1.5 / 8.0), fine).rg + textureLod(rings_map, at.xz * (2.3 / 8.0) + 17.3 / 8.0, fine + 0.6).rg) * (seen * (1.0 - smoothstep(9.0, 20.0, sqrt(away))));
+            q += vec2(dot(shake, vec2(on.y, -on.x)), dot(shake, on) * 0.6) * (0.02 * pool);
+        }
+        vec3 dull = textureLod(dull_map, q, 0.0).rgb;
+        return c + dull * ((0.05 + 0.30 * glance) * much * mix(0.15, 1.0, bare) * (1.0 - pool) * (0.5 + 0.9 * lum)) + (textureLod(mirrored, q, 0.0).rgb * (0.16 + 0.62 * glance) + max(dot(shake, vec2(0.5, 0.8)), 0.0) * 0.10 * peak(dull)) * pool;
+    }
+    return c + textureLod(dull_map, q, 0.0).rgb * ((0.05 + 0.30 * glance) * much * mix(0.15, 1.0, bare) * (0.5 + 0.9 * lum));
 }
 void main() {
     vec3 light = color.rgb;
 #ifndef PLAIN
     light += lanterns() * (f.window.z > 0 ? vec3(spot, uv2.x) : vec3(1));
 #endif
-#if !defined(PLAIN) && !defined(LIT)
+#if !defined(PLAIN) && !defined(LIT) && !defined(WET)
     if (f.lava.x > 0) light += lava_light();
 #endif
     vec4 t = texture(base, uv), over = texture(shadow, uv2), tint = vec4(min(light, vec3(1.6)), color.a), c = t * tint;
@@ -391,7 +384,7 @@ void main() { at = f.corner[gl_VertexIndex].xyz; gl_Position = f.vp * vec4(at, 1
 layout(location = 0) out vec2 uv;
 void main() { gl_Position = f.vp * vec4(f.corner[gl_VertexIndex].xyz, 1); uv = vec2(gl_VertexIndex & 1, 1 - (gl_VertexIndex >> 1)); }
 #endif
-#if defined(floor_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment) || defined(haze_fragment)
+#if defined(floor_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment) || defined(haze_fragment) || defined(dull_fragment)
 layout(set = 2, binding = 0) uniform sampler2D picture;
 #ifdef marks_fragment
 layout(location = 0) in vec3 at;
@@ -435,6 +428,26 @@ void main() {
         dark *= 1.0 - 0.22 * up;
     }
     result = vec4(dark * many.z, 0, 0, dark);
+}
+#endif
+#ifdef dull_fragment        // the reflection as rough ground shows it, which draws lights out towards us
+void main() {
+    result = vec4(0, 0, 0, 1);
+    vec2 one = 3.0 / vec2(textureSize(picture, 0));
+    for (int i = 0; i < 4; i++) for (int k = 0; k < 16; k++) result.rgb += textureLod(picture, uv + vec2(0, (float(i) - 1.5) * 0.035) + (vec2(k & 3, k >> 2) - 1.5) * one, 0.0).rgb / 64.0;
+}
+#endif
+#ifdef rings_fragment       // the rings that drops make in puddles, 8 by 8 of them, over and over: which way the water leans. Reckoned here once, and not for each dot of the screen
+layout(set = 3, binding = 0) uniform Clock { vec4 clock; };
+layout(location = 0) in vec2 uv;
+layout(location = 0) out vec4 result;
+float dice(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+void main() {
+    vec2 q = uv * 8.0, cell = floor(q);
+    float age = clock.x * 1.1 + dice(cell + 91.0), turn = floor(age); age -= turn;
+    vec2 to = q - cell - 0.3 - 0.4 * vec2(dice(cell + turn * 1.7), dice(cell + turn * 2.3 + 40.0));
+    float d = length(to), off = d - age * 0.3;
+    result = vec4(to / max(d, 1e-3) * sin(off * 90.0) * (1.0 - smoothstep(0.0, 0.07, abs(off))) * (1.0 - age) * (1.0 - age), 0, 1);
 }
 #endif
 #ifdef soft_vertex          // a triangle over the whole picture

@@ -33,13 +33,13 @@ typedef struct Box { float low[3], high[3]; } Box;
 typedef struct ModelBuffers { Box *boxes, *level; /* round each piece, and round its parts that lie flat enough for puddles; as long as nothing was resent */ SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, resent /* since it was made */, *full, *full_pictures, *lies; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; pieces that lie flat; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
 
 static SDL_GPUTexture* make_texture(const unsigned char* pixels, int w, int h);
-static SDL_GPUTexture* make_dice(void);
+static SDL_GPUTexture* make_low(void);
 static SDL_Window* window;
 static SDL_GPUDevice* gpu;
 static int hdr;             /* the picture has room for light brighter than white, see shaders.glsl; each kind of picture has its own pipelines */
 static SDL_GPUGraphicsPipeline* skin_pipelines[2];
 static SDL_GPUTexture *target, *resolved, *depth;
-static SDL_GPUTexture *mirror_target, *mirrored, *mirror_depth, *nothing, *dice;       /* what wet ground reflects; the last: for ground that is dry */
+static SDL_GPUTexture *mirror_target, *mirrored, *mirror_depth, *dull, *rings, *nothing, *low_ground;       /* what wet ground reflects; the last: for ground that is dry */
 static void forget_mirror(void);
 static int upside_down;         /* while that is drawn */
 static SDL_GPUTexture *lava_map, *hazed;
@@ -48,8 +48,8 @@ static SDL_GPUSampler *sampler, *mirror_sampler;
 static SDL_GPUSampler* samplers[16];    /* by wrap mode */
 static SDL_GPUGraphicsPipeline* glow_pipelines[2];
 static SDL_GPUGraphicsPipeline* clear_pipelines[2][2][2];     /* see-through models lit like fighters: added or mixed, hiding what is behind or not */
-static SDL_GPUShader *scenery_vertex, *scenery_fragments[2][3], *solid_fragments[2][3];       /* without and with HDR; and how much they can do */
-enum { PLAIN, LIT, ALL };       /* see shaders.glsl */
+static SDL_GPUShader *scenery_vertex, *scenery_fragments[2][4], *solid_fragments[2][4];       /* without and with HDR; and how much they can do */
+enum { PLAIN, LIT, WET, ALL };       /* see shaders.glsl */
 static float baked = 1;      /* for tests: how much of the painted light to keep */
 static float part_asked = 1;
 static int width, height, asked_w, asked_h;      /* the picture's size, and the one it was asked for at 16:9 */
@@ -403,16 +403,16 @@ int renderer_start(int w, int h, int show_window) {
     if (!start_shadows(&p)) return fail("shadows");
     scenery_vertex = shader("scenery_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
     for (int i = 0; i < 2; i++) {
-        static const char* const sizes[3] = {"plain_", "lit_", ""};
-        for (int k = 0; k < 3; k++) {
+        static const char* const sizes[4] = {"plain_", "lit_", "wet_", ""};
+        for (int k = 0; k < 4; k++) {
             char name[2][40];
             SDL_snprintf(name[0], 40, "scenery_%s%sfragment", i ? "glow_" : "", sizes[k]); SDL_snprintf(name[1], 40, "solid_%s%sfragment", i ? "over_" : "", sizes[k]);
-            scenery_fragments[i][k] = shader(name[0], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5); solid_fragments[i][k] = shader(name[1], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5);
+            scenery_fragments[i][k] = shader(name[0], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7); solid_fragments[i][k] = shader(name[1], SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7);
             if (!scenery_fragments[i][k] || !solid_fragments[i][k]) return fail("scenery shaders");
         }
     }
     static const unsigned char black[4] = {0, 0, 0, 255};
-    if ((nothing = make_texture(black, 1, 1)) == 0 || (dice = make_dice()) == 0) return fail("scenery");
+    if ((nothing = make_texture(black, 1, 1)) == 0 || (low_ground = make_low()) == 0) return fail("scenery");
     if (!scenery_vertex) return fail("scenery shaders");
     return 1;
 }
@@ -490,20 +490,32 @@ static SDL_GPUTexture* make_texture(const unsigned char* pixels, int w, int h) {
     return texture;
 }
 
-/* The numbers behind the puddles' shapes, in a picture: reckoning them for each dot took a graphics chip longer than all the rest of the ground. */
-static SDL_GPUTexture* make_dice(void) {
-    unsigned char* to = malloc(256 * 256 * 4);
-    for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++) {
-        float q[3], p[2] = {x < 128 ? x : x - 256, y < 128 ? y : y - 256}, add = 0;       /* as dice() in shaders.glsl */
-        for (int k = 0; k < 3; k++) { float v = p[k & 1] * 0.1031f; q[k] = v - floorf(v); }
-        add = q[0] * (q[1] + 33.33f) + q[1] * (q[2] + 33.33f) + q[2] * (q[0] + 33.33f);
-        for (int k = 0; k < 3; k++) q[k] += add;
-        float v = (q[0] + q[1]) * q[2]; v -= floorf(v);
-        for (int k = 0; k < 4; k++) to[(y * 256 + x) * 4 + k] = (unsigned char)(v * 255 + 0.5f);
+/* How low the ground lies, which says where puddles stand, in a picture of 60 by 60 metres: soft noise of three sizes. Reckoning it for each
+   dot of the screen took a graphics chip longer than all the rest of the ground. */
+static float dice(int x, int y) {
+    float q[3], p[2] = {x, y}, add; for (int k = 0; k < 3; k++) { float v = p[k & 1] * 0.1031f; q[k] = v - floorf(v); }
+    add = q[0] * (q[1] + 33.33f) + q[1] * (q[2] + 33.33f) + q[2] * (q[0] + 33.33f);
+    for (int k = 0; k < 3; k++) q[k] += add;
+    float v = (q[0] + q[1]) * q[2]; return v - floorf(v);
+}
+static SDL_GPUTexture* make_low(void) {
+    enum { SIDE = 1024 }; static const struct { int cells; float much; } sizes[3] = {{20, 0.62f}, {54, 0.26f}, {186, 0.12f}};
+    float* sum = calloc(SIDE * SIDE, sizeof *sum); unsigned char* to = malloc(SIDE * SIDE * 4);
+    for (int s = 0; s < 3; s++) {
+        int n = sizes[s].cells; float* at = malloc(n * n * sizeof *at);
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) at[y * n + x] = dice(x, y);
+        for (int y = 0; y < SIDE; y++) {
+            float v = (y + 0.5f) * n / SIDE; int j = (int)v, j2 = (j + 1) % n; v -= j; v = v * v * (3 - 2 * v);
+            for (int x = 0; x < SIDE; x++) {
+                float u = (x + 0.5f) * n / SIDE; int i = (int)u, i2 = (i + 1) % n; u -= i; u = u * u * (3 - 2 * u);
+                sum[y * SIDE + x] += sizes[s].much * ((at[j * n + i] * (1 - u) + at[j * n + i2] * u) * (1 - v) + (at[j2 * n + i] * (1 - u) + at[j2 * n + i2] * u) * v);
+            }
+        }
+        free(at);
     }
-    SDL_GPUTexture* made = empty_texture(256, 256, 1);
-    if (made) send_pixels(made, to, 256, 256, 0);
-    free(to);
+    for (int i = 0; i < SIDE * SIDE; i++) { to[i * 4] = to[i * 4 + 1] = to[i * 4 + 2] = (unsigned char)(sum[i] * 255 + 0.5f); to[i * 4 + 3] = 255; }
+    SDL_GPUTexture* made = make_texture(to, SIDE, SIDE);
+    free(sum); free(to);
     return made;
 }
 
@@ -1183,10 +1195,9 @@ static float at_home(float hour, const float world[4][4]) {
 
 /* ---- wet ground: what it reflects ---- */
 
-static int mirror_levels;
 static void forget_mirror(void) {
-    SDL_GPUTexture** all[] = {&mirror_target, &mirrored, &mirror_depth};
-    for (int i = 0; i < 3; i++) { if (*all[i]) SDL_ReleaseGPUTexture(gpu, *all[i]); *all[i] = 0; }
+    SDL_GPUTexture** all[] = {&mirror_target, &mirrored, &mirror_depth, &dull};
+    for (int i = 0; i < 4; i++) { if (*all[i]) SDL_ReleaseGPUTexture(gpu, *all[i]); *all[i] = 0; }
 }
 static int start_mirror(void) {
     if (mirrored) return 1;
@@ -1196,9 +1207,12 @@ static int start_mirror(void) {
     mirror_target = SDL_CreateGPUTexture(gpu, &t);
     t.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT; t.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
     mirror_depth = SDL_CreateGPUTexture(gpu, &t);
-    t.format = FINE; t.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER; t.sample_count = SDL_GPU_SAMPLECOUNT_1; t.num_levels = mirror_levels = SDL_min(6, level_count(w, h));
+    t.format = FINE; t.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER; t.sample_count = SDL_GPU_SAMPLECOUNT_1; t.num_levels = 1;
     mirrored = SDL_CreateGPUTexture(gpu, &t);
-    if (mirror_target && mirrored && mirror_depth) return 1;
+    t.width = SDL_max(w / 8, 1); t.height = SDL_max(h / 8, 1); t.num_levels = 1;
+    dull = SDL_CreateGPUTexture(gpu, &t);
+    if (rings == 0) { t.format = SDL_GPU_TEXTUREFORMAT_R16G16_FLOAT; t.width = t.height = 512; t.num_levels = 6; rings = SDL_CreateGPUTexture(gpu, &t); }
+    if (mirror_target && mirrored && mirror_depth && dull && rings) return 1;
     forget_mirror(); return 0;
 }
 
@@ -1212,6 +1226,12 @@ static int reflected(const NativeMesh* mesh, const float world[4][4]) {
     for (int a = 0; a < 3; a++) big = fmaxf(big, world[a][0] * world[a][0] + world[a][1] * world[a][1] + world[a][2] * world[a][2]);
     big = sqrtf(big) * mesh->size;
     for (int e = 0; e < 4; e++) if (mirror_sees.side[e][0] * at[0] + mirror_sees.side[e][1] * at[1] + mirror_sees.side[e][2] * at[2] + mirror_sees.side[e][3] < -big) return 0;
+    const ModelBuffers* b = mesh->gpu;
+    if (b && !b->resent) {      /* the ground itself, and what else lies flat on it, has nothing to show there */
+        float top = -1e9f;
+        for (int i = 0; i < mesh->sub_count; i++) if (b->boxes[i].low[0] <= b->boxes[i].high[0]) { float y = world[3][1]; for (int a = 0; a < 3; a++) y += fmaxf(world[a][1] * b->boxes[i].low[a], world[a][1] * b->boxes[i].high[a]); top = fmaxf(top, y); }
+        if (top < ABOVE) return 0;
+    }
     return at[1] + big >= ABOVE && away < 45 * 45 * big * big && away < (90 + big) * (90 + big);
 }
 
@@ -1365,10 +1385,11 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         frame.lantern_color[0][3] = m->burns;
         memcpy(frame.pane, m->pane, 16); frame.window[0] = m->paned; frame.window[2] = m->upright; frame.window[1] = m->paned > 0 && !model->copy_count ? at_home(lights->evening, model->world) : 0;
         SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
-        SDL_GPUTextureSamplerBinding t[5] = {{pick(b->textures[sub->material]), sampler_for(m->sampling)},
+        SDL_GPUTextureSamplerBinding t[7] = {{pick(b->textures[sub->material]), sampler_for(m->sampling)},
                                              {pick(b->shadows[sub->material]), sampler_for(m->shadow_sampling)},
-                                             {soaks ? mirrored : nothing, sampler_for(0x3300)}, {heated ? lava_map : nothing, sampler_for(0x3300)}, {dice, sampler_for(0)}};
-        SDL_BindGPUFragmentSamplers(pass, 0, t, 5);
+                                             {soaks ? mirrored : nothing, sampler_for(0x3300)}, {heated ? lava_map : nothing, sampler_for(0x3300)}, {low_ground, sampler_for(0)},
+                                             {soaks ? rings : nothing, sampler_for(0)}, {soaks ? dull : nothing, sampler_for(0x3300)}};
+        SDL_BindGPUFragmentSamplers(pass, 0, t, 7);
         for (int k = 0; k < (model->copy_count ? model->copy_count : 1); k++) {
             if (model->copy_count) {
                 if (upside_down && !model->sky && !reflected(model->mesh, model->copies[k])) continue;
@@ -1386,7 +1407,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
                 }
                 if (was_lit != frame.window[1] || memcmp(was_at, frame.lantern, sizeof was_at)) SDL_PushGPUFragmentUniformData(c, 0, &frame, sizeof frame);
             }
-            int does = (frame.wet[0] > 0 && gets_wet(b, i, frame.world)) || frame.lava[0] > 0 ? ALL : frame.lantern[0][3] > 0 && !m->burns ? LIT : PLAIN;
+            int does = frame.lava[0] > 0 ? ALL : frame.wet[0] > 0 && gets_wet(b, i, frame.world) ? WET : frame.lantern[0][3] > 0 && !m->burns ? LIT : PLAIN;
             if (bound != (hides | does << 1)) { bound = hides | does << 1; SDL_BindGPUGraphicsPipeline(pass, scenery_pipeline(model, hides, does)); }
             SDL_PushGPUVertexUniformData(c, 0, &frame, offsetof(SceneryFrame, lantern));     /* the lamps are for the dots alone */
             if (m->unlit != 1) { SDL_DrawGPUIndexedPrimitives(pass, sub->index_count, 1, sub->first_index, 0, 0); continue; }
@@ -1693,6 +1714,27 @@ void renderer_point(float* x, float* y) {
 
 /* The world as the ground reflects it: from below, at half the size, and turned upside down once more, so that what is a front stays one. Only what
    is above the ground is let through: the depth is the height above it for each metre away, which is nothing at the ground. */
+/* A picture worked out from another one, or from numbers */
+static int small_step(SDL_GPUCommandBuffer* c, SDL_GPUGraphicsPipeline** made, const char* name, SDL_GPUTextureFormat format, SDL_GPUTexture* to, SDL_GPUTexture* from, const float how[4]) {
+    if (*made == 0) {
+        SDL_GPUGraphicsPipelineCreateInfo p = {0}; SDL_GPUColorTargetDescription color = {format};
+        p.vertex_shader = shader("soft_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0); p.fragment_shader = shader(name, SDL_GPU_SHADERSTAGE_FRAGMENT, how != 0, from != 0);
+        p.target_info.color_target_descriptions = &color; p.target_info.num_color_targets = 1;
+        *made = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        SDL_ReleaseGPUShader(gpu, p.vertex_shader); SDL_ReleaseGPUShader(gpu, p.fragment_shader);
+        if (*made == 0) return fail(name);
+    }
+    SDL_GPUColorTargetInfo color = {.texture = to, .load_op = SDL_GPU_LOADOP_DONT_CARE, .store_op = SDL_GPU_STOREOP_STORE, .cycle = true};
+    SDL_GPUTextureSamplerBinding t = {from, sampler_for(0x3300)};
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(c, &color, 1, 0);
+    SDL_BindGPUGraphicsPipeline(pass, *made);
+    if (from) SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
+    if (how) SDL_PushGPUFragmentUniformData(c, 0, how, 16);
+    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    SDL_EndGPURenderPass(pass);
+    return 1;
+}
+
 static void draw_mirror(SDL_GPUCommandBuffer* c, const Sorted* sorted, int n, SceneLights* lights, const float vp[4][4]) {
     SDL_GPUColorTargetInfo color = {0};
     SDL_GPUDepthStencilTargetInfo z = {0};
@@ -1714,6 +1756,16 @@ static void draw_mirror(SDL_GPUCommandBuffer* c, const Sorted* sorted, int n, Sc
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(c, &color, 1, &z);
     float wide = shape_width() / 2, high = shape_height() / 2;
     SDL_SetGPUViewport(pass, &(SDL_GPUViewport){(int)((width / 2 - wide) / 2), (int)((height / 2 - high) / 2), wide, high, 0, 1});
+    /* Ground is seen only below the horizon, and between the bars if there are any. So only that much of the reflection is ever looked at, and a bit more, as it is blurred and shaken. */
+    float horizon = 0, flat = sqrtf(ahead[0] * ahead[0] + ahead[2] * ahead[2]);
+    if (flat > 0.2f * fabsf(ahead[1])) for (int i = -1; i <= 1; i += 2) {
+        float way[3]; for (int k = 0; k < 3; k++) way[k] = (k == 1 ? 0 : ahead[k] / flat) + i * right[k] / r2;
+        way[1] = 0; float y = 0, w = 0; for (int k = 0; k < 3; k++) { y += way[k] * up[k]; w += way[k] * ahead[k]; }
+        horizon = i < 0 ? 0.5f - y / w / 2 : fminf(horizon, 0.5f - y / w / 2);
+    }
+    float first = fmaxf(horizon, bare[0]) - 0.08f, last = fminf(bare[1] + 0.08f, 1); first = SDL_clamp(first, 0, 1);
+    int above = (int)((height / 2 - high) / 2), from = above + (int)((1 - last) * high), to = above + (int)ceilf((1 - first) * high);
+    SDL_SetGPUScissor(pass, &(SDL_Rect){0, SDL_max(from, 0), width / 2, SDL_max(SDL_min(to, height / 2) - SDL_max(from, 0), 1)});
     upside_down = 1;
     for (int i = 0; i < n; i++) {
         SceneModel* s = sorted[i].model;
@@ -1726,7 +1778,11 @@ static void draw_mirror(SDL_GPUCommandBuffer* c, const Sorted* sorted, int n, Sc
     draw_sprites(c, pass, 0, m);
     upside_down = 0;
     SDL_EndGPURenderPass(pass);
-    SDL_GenerateMipmapsForGPUTexture(c, mirrored);
+    static SDL_GPUGraphicsPipeline *dulls[2], *ringing;
+    if (small_step(c, &dulls[hdr], "dull_fragment", FINE, dull, mirrored, 0) && lights->drops > 0) {
+        float clock[4] = {lights->rain_clock};
+        if (small_step(c, &ringing, "rings_fragment", SDL_GPU_TEXTUREFORMAT_R16G16_FLOAT, rings, 0, clock)) SDL_GenerateMipmapsForGPUTexture(c, rings);
+    }
 }
 
 /* ---- lava: a map of it for the scenery, and the air that shimmers over it ---- */
