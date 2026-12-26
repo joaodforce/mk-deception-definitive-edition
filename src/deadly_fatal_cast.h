@@ -564,7 +564,7 @@ static void kano(void) {
 
 /* ---- Reptile: acid over the head, and his tongue fetches the skull that is left ---- */
 
-enum { BARF = 400, SPLATS = 120, FUMES = 100, TONGUE = 150 };
+enum { BARF = 400, SPLATS = 400, FUMES = 100, TONGUE = 150 };
 typedef struct Barf { MkHdr hdr; MkObj *obj, *on; unsigned int life, on_life; float ticks, steams; Cloud acid, splats, fumes; Flame a[BARF], b[SPLATS], c[FUMES]; } Barf;
 static float p_barf(void) {                 /* out of his mouth and down to the floor, and what it does to the head */
     Barf* b = (Barf*)pdata_of_proc(aproc); MkObj* on = MK_HDR_LIVE(b->on, b->on_life);
@@ -572,23 +572,23 @@ static float p_barf(void) {                 /* out of his mouth and down to the 
     for (int i = 0; i < b->acid.count; i++) {
         Flame* f = &b->acid.flame[i]; f->speed.y -= 0.003f * game_speed;
         if (f->at.y >= g_game_info.ground_height) continue;
-        Vec at = f->at; at.y = g_game_info.ground_height + 0.01f; if (b->splats.count < SPLATS) flame(&b->splats, at, 0.25f, 40)->angle = 0;
+        Vec at = f->at; at.y = g_game_info.ground_height + 0.01f; if (b->splats.count < SPLATS) { Flame* s = flame(&b->splats, at, 0.25f, 41); s->angle = 0; s->r = s->g = s->b = 170; }
         b->acid.flame[i--] = b->acid.flame[--b->acid.count];
     }
     if (b->ticks > 0) {
         Vec at, no = {0, 0, 0}; b->ticks -= game_speed; get_bone_world_pos(b->obj, HEAD, &at); calc_bone_world_mat(b->obj, HEAD); MKMATRIX* m = &b->obj->bones[HEAD]->matrix;
         for (int i = 0; i < 10; i++) {
-            Vec from = {sfrand(0.01f), 0.05f + sfrand(0.01f), 0.15f + sfrand(0.01f)}, way = {sfrand(0.02f), frand(0.03f), frand(0.02f)};
-            v3_x_mat_add_v3(&from, &from, m, &at); v3_x_mat_add_v3(&way, &way, m, &no);
-            Flame* f = flame(&b->acid, from, 0.2f, 1000); f->speed = way; f->r = f->g = f->b = 155; f->angle = 0;
+            Vec from = {sfrand(0.01f), 0.05f + sfrand(0.01f), 0.15f + sfrand(0.01f)}, way = {sfrand(0.02f), frand(0.03f), frand(0.02f)}, mouth, out;
+            v3_x_mat_add_v3(&mouth, &from, m, &at); v3_x_mat_add_v3(&out, &way, m, &no);
+            Flame* f = flame(&b->acid, mouth, 0.2f, 1000); f->speed = out; f->r = f->g = f->b = 115; f->angle = 0;
         }
     }
     if (b->steams > 0 && on) {
         b->steams -= game_speed; Vec at = on->pos.value; at.y += 0.03f + frand(0.06f);
-        Flame* f = flame(&b->fumes, near_to(at, 0.01f, 0, 0.01f), 0.25f, 60); f->speed = (Vec){sfrand(0.01f), frand(0.02f), sfrand(0.01f)}; f->r = f->b = 50; f->g = 150; f->alpha = 128;
+        Flame* f = flame(&b->fumes, near_to(at, 0.01f, 0, 0.01f), 0.25f, 61); f->speed = (Vec){sfrand(0.01f), frand(0.02f), sfrand(0.01f)}; f->r = 65; f->g = 108; f->b = 22; f->alpha = 128;
     }
-    for (int i = 0; i < b->fumes.count; i++) b->fumes.flame[i].alpha -= 2 * game_speed;
-    for (int i = 0; i < b->splats.count; i++) if (b->splats.flame[i].age > 20) b->splats.flame[i].alpha -= 12 * game_speed;
+    for (int i = 0; i < b->fumes.count; i++) b->fumes.flame[i].alpha = 128 * (1 - b->fumes.flame[i].age / 61);
+    for (int i = 0; i < b->splats.count; i++) b->splats.flame[i].alpha = 255 * (1 - b->splats.flame[i].age / 41);
     cloud_tick(&b->acid); cloud_tick(&b->splats); cloud_tick(&b->fumes);
     return b->ticks > 0 || b->steams > 0 || b->acid.count || b->splats.count || b->fumes.count ? 1 : -1;
 }
@@ -597,7 +597,7 @@ static Barf* barf(MkObj* on) {
     if (_create_mkproc_generic_nostack(0xA04F, 0x1F, p_barf, sizeof *b, &b) == 0 || b == 0) return 0;
     b->obj = plyr_obj; b->life = plyr_obj->hdr.instance; b->on = on; b->on_life = on ? on->hdr.instance : 0; b->ticks = 88; b->steams = 0;
     flames_start(&b->hdr, &b->acid, b->a, BARF, art, "DA_19", 64, 16, 16, 2, -1000);
-    flames_start(&b->hdr, &b->splats, b->b, SPLATS, art, "DA_20", 64, 32, 4, 2, -800);
+    flames_start(&b->hdr, &b->splats, b->b, SPLATS, art, "DA_20", 64, 32, 4, 2, -800); cloud_flat(&b->splats);
     flames_start(&b->hdr, &b->fumes, b->c, FUMES, art, "DA_21", 0, 0, 1, 1, -1000);
     return b;
 }
