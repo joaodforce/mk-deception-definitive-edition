@@ -465,7 +465,7 @@ static unsigned int part_click(void) {
 
 int pointer_wanted(void) {
     int where = flow_place();
-    if (where == PLACE_FIGHT) return fight_paused() || screen_open() || part.left;
+    if (where == PLACE_FIGHT) return fight_paused() || (screen_open() && !menu_elsewhere()) || part.left;
     if (where == PLACE_KONQUEST) return screen_open() || part.left;
     return 1;
 }

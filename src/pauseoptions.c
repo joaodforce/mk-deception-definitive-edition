@@ -49,7 +49,7 @@ static void follow(void) {
 }
 static void show(int which, int from) { topic = which; row = from; first = 0; while (!there(row)) row = (row + 1) % ROWS; follow(); }
 static int mine(void) { return !online_on() || online_me() == pause_player; }
-int pause_options_up(void) { return open; }
+int pause_options_up(void) { return open && !menu_elsewhere(); }
 int pause_options_drawn(void) { return open && mine(); }
 void pause_options_open(void) { open = 1; show(LIST, 0); before = ~0u; changed = 0; repeat = 0; if (!online_on()) sound_through_pause(1); }
 
@@ -132,17 +132,18 @@ static void set(int r, int v) {
     default: game_settings.lit_finishers = !v; break;
     }
 }
-static void heard(void) { menu_sound(0); }
+static void heard(void) { menu_sound(0); }        /* only where the menu is seen */
 
 /* Every tick: takes the buttons of both while the page is up. */
 void pause_options(unsigned int held[2]) {
     int owner = 0;
-    if (closing && !(held[0] | held[1])) closing = 0;
     if (!open && !closing) return;
     for (int i = 0; i < 2; i++) if (g_game_info.pads[i].player && g_game_info.pads[i].player->plyr_num == pause_player) owner = i;
+    if (closing && !(online_on() ? held[owner] : held[0] | held[1])) closing = 0;
+    if (!open && !closing) return;
     unsigned int now = online_on() ? held[owner] : held[0] | held[1], pressed = now & ~before;
     before = now;
-    held[0] = held[1] = 0;
+    if (online_on()) held[owner] = 0; else held[0] = held[1] = 0;      /* the other one fights on */
     if (!open) return;
     if (find_mkproc_pid(0x208B) == 0 && find_mkproc_pid(0x902B) == 0) { open = 0; sound_through_pause(0); return; }
     int along = now & (PAD_LEFT | PAD_RIGHT), way = (pressed & PAD_RIGHT) ? 1 : (pressed & PAD_LEFT) ? -1 : 0, go = (pressed & PAD_DOWN) ? 1 : (pressed & PAD_UP) ? -1 : 0;

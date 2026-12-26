@@ -934,8 +934,9 @@ The GameCube version never went online. Its code has a few traces of the PS2's o
 - **Clicks and taps.** In a menu, a click or a tap turns into the buttons that lead to what it is on, so the other computer sees nothing but buttons. On the chess board the number of the square travels in their place.
 - **Answering from the address that was asked.** A computer can be on a network twice, such as by cable and by Wi-Fi. The system would answer from either address, and the other computer's firewall drops an answer from one it did not ask. So the game answers from the address a packet was sent to (`src/udp.c`).
 - **Finding a host on an iPhone.** Apple lets an iPhone app neither send to a whole network nor always hear what is sent that way. So the game also asks each neighbour by itself every 5 seconds, and whoever has answered twice a second.
+- **Names.** The life bars show the two players' profile names instead of the fighters', and PLAYER 1 or PLAYER 2 for someone without a profile. The other player's name comes from their program, so only letters, digits, spaces, dots and hyphens get through, and no more than ten of them.
+- **Pausing stops nobody.** In fights and in Puzzle, the pause menu opens only for the player who presses Start. The game goes on behind it, and their fighter stands there undefended, as in the PS2 version, whose code still has parts of this. Both computers run the menu, so rollback works as always, but only one shows it (`menu_apart` in `src/fight.c`). One of the two at a time can have it open. If the match ends meanwhile, the menu closes. Chess has no hurry, so there the menu still stops both. Player Select and Main Menu lead both players there.
 - **Whose rules.** The host's: rounds, time, damage, blood, death traps, Skip Loading and Dark Fatalities. Volume and picture options stay your own, and so does your button configuration. Every fighter, outfit and arena is open to both. Nothing is saved, and no profile is used.
-- **Pausing and leaving** work as with two players on one computer. The pause menu's Main Menu ends the match for both.
 
 ### Motor Kombat for up to eight
 

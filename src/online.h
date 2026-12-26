@@ -8,6 +8,7 @@ int online_host(int mode, const char* name);            /* 0: not possible, onli
 int online_join(const char* invite, const char* name);  /* an invite, or 0 for the first one found on the local network, once there is one */
 void online_leave(void);
 int online_on(void);            /* 1 while the two play; then every tick is made by online_step */
+const char* online_name(int player);     /* 0 or 1: the profile's name, or PLAYER 1 or 2 without one */
 int online_replays(void);       /* these ticks were played before, with a wrong guess */
 int online_me(void);            /* which of the two is at this computer: 0 or 1 */
 int online_busy(void);          /* also while one waits for the other */

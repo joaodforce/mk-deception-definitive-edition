@@ -79,7 +79,7 @@ static void page_of_menu(void) {
 }
 float p_online_page(void) { page_of_menu(); return -1; }
 
-static const char* own_name(void) { return p1_profile_status == 1 && p1_profile.common.name[0] ? p1_profile.common.name : "PLAYER"; }
+static const char* own_name(void) { return p1_profile_status == 1 && p1_profile.common.name[0] ? p1_profile.common.name : ""; }
 static void line(int what, const char* text, const char* help) {
     int lit = *native_menu_mode() == lines + 1;
     if (lines == MOST) return;

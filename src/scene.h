@@ -217,7 +217,9 @@ int motor_seat_open(void);           /* which of these may join now by pressing 
 void motor_seats_draw(void);
 int motor_paused_by(void);           /* whose presses its pause menu gets as well */
 int flow_signs_for(void);           /* whose buttons the screen shows */
-int fight_paused(void);             /* the pause menu is open */
+int fight_paused(void);             /* the pause menu is open, for a player at this computer */
+int fight_still(void);              /* and everything waits for it; online a fight goes on */
+int menu_elsewhere(void);           /* it is only the other player's */
 int fight_person(void);             /* the first side that a person plays, or -1 */
 
 /* pointer.cpp: the mouse and the Apple TV's remote in the menus */
