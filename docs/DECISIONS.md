@@ -937,6 +937,22 @@ The GameCube version never went online. Its code has a few traces of the PS2's o
 - **Whose rules.** The host's: rounds, time, damage, blood, death traps, Skip Loading and Dark Fatalities. Volume and picture options stay your own, and so does your button configuration. Every fighter, outfit and arena is open to both. Nothing is saved, and no profile is used.
 - **Pausing and leaving** work as with two players on one computer. The pause menu's Main Menu ends the match for both.
 
+### Motor Kombat for up to eight
+
+*Armageddon* had races for eight online, and so do we. A race has its own way of going online (`src/motornet.c`), because the one for fights has each computer wait for the slowest of the others, and goes back over the whole game.
+
+- **Only the race goes back.** It is a single block of 31 KB, and a step of it takes about 0.005 ms on a Mac. So every tick each computer takes the race from where everything is known and plays it on to now, guessing that the others hold what they held. That costs next to nothing, also with eight players and a slow line.
+- **The host is the referee.** The others talk only to the host, who keeps one list of what each kart was driven with. That list is the race, so all come to the same result. The host never waits: a press that comes more than 18 ticks (0.3 seconds) late no longer counts. One player's bad line hurts only that player.
+- **Your own kart answers at once.** The others' karts are a guess for the time of the way there and back. When a guess was wrong the kart slides to its right place. With 100 ms there and back that was 0.002 units off on average and 0.7 at most, where a kart is 2 long.
+- **What was told stays true.** A lap, a death and the finish are shown only once they are certain. Other sounds are not repeated when the race goes back.
+- **The same race on every computer.** How long a speed up lasts hangs on the camera that follows the kart, and online everybody has a different one. So there all players' karts count as followed by the camera of a whole screen (`together` in `src/motor.h`).
+- **Coming and going.** Who joins during a race waits for the next one. The computer takes over the kart of whoever leaves or falls silent for 10 seconds. The pause menu does not stop the race. When the host leaves, the room closes for all.
+- **Whose rules.** The host picks the track and starts the race, and can send somebody away. Computer drivers fill the places that are left. Koins that you take go to your profile once it is certain that you took them.
+- The host sends about 1.2 Mbit/s with seven others.
+- Two computers with different tracks on their disks, or without *Armageddon*'s, are told so and do not race.
+
+`tools/race.sh` has up to eight copies of the game race each other on one computer, also over a bad line.
+
 ### Built-in Tailscale
 
 Many routers do not open a port, and some providers put many homes behind one address, where no setting helps. [Tailscale](https://tailscale.com) gets through both, and it is built in, so nobody has to install it.
@@ -966,6 +982,8 @@ The code is public, so attackers can read it too. What we did about it:
 - Without the invite there is nothing to talk to: packets that were not made with its key are dropped without an answer. Only the local network is told that someone hosts. The key is new each time, and each match gets keys of its own, so recordings cannot be opened later. The cryptography is Monocypher's.
 - Packets have a few fixed sizes and hold nothing but numbers, which are checked before use. No file, text or code is ever sent, except a short name of plain letters.
 - `tools/attack/run.sh` throws broken, copied and made-up packets at this code with the compiler's memory checks on, and lets a cheating player with the right keys loose on it.
+- In a race the others can send nothing but a stick, buttons, a driver and a name, and each of them is checked. `tools/attack/room.c` has made-up rooms of up to eight, with a guest or a host who sends whatever they like: nothing worse may happen than that they are thrown out, or that the race ends.
+- In a race only the host learns the others' internet addresses.
 - On Windows the program again starts at a different address each time, which makes such holes harder to use.
 - The router's port is only open while someone hosts or plays, for an hour at a time.
 
@@ -976,7 +994,7 @@ If the router does not open the port, the game asks a public STUN server (Google
 ## What is missing
 
 - **Windows:** `setup.py` and `build.sh` run on Windows and make the same game files as on a Mac. With Vulkan, about 1 in 50 test pictures was saved empty; we have not seen this in play, but have not found the cause either.
-- **Online:** played on one network, between computers and from an iPhone, and tested with a line made worse on purpose. Not tried yet over the real internet or on an Apple TV. The router's port was only opened on a made-up router, and the built-in Tailscale has only met a made-up Tailscale network. Both players need files from the same discs.
+- **Online:** played on one network, between computers and from an iPhone, and tested with a line made worse on purpose. Not tried yet over the real internet or on an Apple TV. The router's port was only opened on a made-up router, and the built-in Tailscale has only met a made-up Tailscale network. Both players need files from the same discs. Races online were driven by made-up players on Macs and Windows; no person has raced another yet.
 - **Konquest:** compared with the PS2 version side by side in one or two spots of each realm, by day. Nights, the insides of houses and the rest of the realms were not.
 - **iPad:** tested only in Apple's simulator. On the iPhone, frame rate, heat and HDR have not been measured.
 - **Options:** screen brightness can be changed but does nothing.

@@ -26,6 +26,7 @@
 #define motornet_show N(h22)
 #define motornet_finished N(h23)
 #define motornet_report N(h24)
+#define motornet_won N(h27)
 #define motor_take N(h25)
 #define motor_sum N(h26)
 #include "meet.h"
