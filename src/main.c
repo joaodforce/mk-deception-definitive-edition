@@ -773,6 +773,7 @@ int main(int argc, char** argv) {
             float step = SDL_min(steady((now - last) / 1e9f) * 60, 4);
             if (window_test && ticks > 60) { float ms = (now - last) / 1e6f; pictures++; late += ms > 25; uneven += moved != 1; longest = SDL_max(longest, ms); }
             float since_last = (now - last) / 1e6f; static float ours; last = now; moved = ticks;
+            if (since_last > 20 && getenv("MKD_LATE")) { extern int exec_tick_ctr; printf("late at tick %d: %.1f ms, %.1f of them the game\n", exec_tick_ctr, since_last, ours); }      /* for tests */
             if ((ON_TV && !sized) || getenv("MKD_EASE")) { extern int mode_of_play; if (fighting) ease_step(arena_place() * 31 + mode_of_play, since_last, ours); }
             if (fighting) {
                 static float owed;
