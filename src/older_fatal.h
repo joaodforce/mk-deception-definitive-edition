@@ -161,10 +161,62 @@ static void cage_older(void) {
     until(CAGE_DONE + 330);
 }
 
+/* ---- Reptile: he leaps onto his victim and eats the face. What stands there when he jumps off again is a skull, and it takes a while to fall ---- */
+enum { HE_LEAPS = 18, HE_LANDS = 40, HE_IS_OFF = 166, STANDS_AGAIN = 192, SITS = 291, LIES = 414 };
+static struct { Vec off; int bare; MkObj* skull; Held* face; float jerk; } feast;
+static void reptile_poses(float time) {
+    const float f = beat.frame, on = between(f, 26, HE_IS_OFF, 14), hold = between(f, HE_LANDS, HE_IS_OFF - 4, 10); MkObj *he = beat.he.o, *his = beat.his.o;
+    beat.he.p = older_pose(REPTILE_BITES, f < 338 ? f : 296 + fmodf(f - 296, 42)); beat.his.p = older_pose(BITTEN, f);      /* the last of his is how he stands and waits */
+    stand(&beat.his, smooth(f / 10), 0); stand(&beat.he, smooth(f / 7), 0);
+    feast.jerk *= powf(0.86f, time);
+    if (feast.jerk > 0.01f) { float j = feast.jerk * sinf(f * 1.1f); *bone_turn(his, NECK) = after(*bone_turn(his, NECK), about((Vec){0, 0, 1}, 0.35f * j)); *bone_turn(his, SPINE_LOW) = after(*bone_turn(his, SPINE_LOW), about((Vec){1, 0, 0}, -0.12f * feast.jerk)); settle(his); }
+    if (on > 0) {       /* whatever their sizes, his head is as far from the other one as it was there */
+        extern void update_mkobj(void*); Vec apart = turned(beat.face, plus(beat.he.p.shaft, beat.his.p.shaft, -1)), is = plus(joint(he, HEAD), joint(his, HEAD), -1);
+        he->pos.value = plus(he->pos.value, plus(apart, is, -1), on); update_mkobj(he); settle(he);
+    }
+    he->flags.launched = f < HE_LEAPS || f > STANDS_AGAIN;
+    if (hold > 0) {     /* he holds on to the shoulders */
+        Vec one = joint(his, ARM_L), two = joint(his, ARM_R), up = {0, 0.06f, 0}; if (size(plus(one, palm(he, 1), -1)) > size(plus(two, palm(he, 1), -1))) { Vec x = one; one = two; two = x; }
+        hand_to(he, 1, plus(one, up, 1), 0.85f * hold); hand_to(he, -1, plus(two, up, 1), 0.85f * hold); hands_close(he, beat.he.was, hold, hold);
+    }
+    /* and what is left of a face is held by both hands */
+    const float grief = between(f, 224, 286, 12);
+    if (grief > 0) { Vec front = turned(facing(his, HEAD), (Vec){0, 0, 1}), side = turned(facing(his, HEAD), (Vec){1, 0, 0}), at = plus(joint(his, HEAD), front, 0.17f); at.y += 0.06f;
+        float s = dot(side, plus(palm(his, 1), palm(his, -1), -1)) > 0 ? 0.07f : -0.07f; hand_to(his, 1, plus(at, side, s), 0.8f * grief); hand_to(his, -1, plus(at, side, -s), 0.8f * grief); }
+}
+static void reptile_watches(void) {
+    static const Shot shots[] = {{0, {3.4f, 1.3f, 0.6f}, {0, 1.25f, 0.8f}, {3.1f, 1.4f, 0.9f}, {0, 1.4f, 1.1f}}, {46, {1.7f, 1.75f, 0.75f}, {0, 1.55f, 1.6f}, {1.45f, 1.8f, 0.9f}, {0, 1.6f, 1.6f}},
+        {97, {-1.3f, 1.3f, 2.9f}, {0, 1.5f, 1.6f}, {-1.5f, 1.35f, 2.6f}, {0, 1.55f, 1.55f}}, {146, {2.9f, 1.3f, 1.4f}, {0, 1.35f, 1.1f}, {3.1f, 1.2f, 1.1f}, {0, 1.3f, 1.1f}},
+        {206, {0.75f, 1.6f, 0.55f}, {-0.1f, 1.45f, 2.1f}, {0.6f, 1.55f, 0.85f}, {-0.4f, 1.4f, 2.5f}}, {268, {1.9f, 1.2f, 1.5f}, {-0.6f, 1.05f, 2.7f}, {1.0f, 1.35f, 2.0f}, {-1.35f, 0.2f, 3.6f}},
+        {362, {-2.9f, 0.55f, 5.6f}, {-0.75f, 0.7f, 1.8f}, {-2.6f, 0.5f, 5.3f}, {-0.6f, 0.8f, 1.6f}}, {LIES + 200}};
+    film(shots, sizeof shots / sizeof *shots);
+}
+static void bite(int hard) {
+    feast.jerk = hard ? 1.4f : 1; snd_req(SOUND_RIP + (hard ? 0 : 1)); old(hard ? 370 : 371); if (hard) random_hit(4); shake_camera(hard ? 4 : 2, hard ? 0.03f : 0.015f); beat.stop = hard ? 3 : 1;
+    start_blood_particles(hard ? LARGE | RAIN | SPRAY : SPRAY | RAIN, HEAD, his_pdata, his_obj); plyr_bleed_mouth(plyr_pdata); piece(MEAT_SMALL, his_obj, HEAD, 0.03f);
+    if (hard) { shards(his_obj, CHUNKS, (Shards){HEAD, 16, 0, {0, 0.05f, 0.1f}, 0.03f, 3}); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata); plyr_bleed_large_ext(plyr_pdata, CHEST, his_pdata); }
+    drops(his_obj, HEAD);
+}
+static void reptile_older(void) {
+    memset(&feast, 0, sizeof feast); feast.skull = own_model("DA_5", 0x8225);
+    if (feast.skull) { hide_obj(feast.skull); feast.face = held(feast.skull, his_obj, NECK, none, 0); if (feast.face) feast.face->size = 1.25f; obj_set_color_for_all_materials(feast.skull, &(RwRGBA){225, 120, 105, 255}); }
+    until(4); old(1078); until(HE_LEAPS); random_voice(1); random_foot(1);
+    until(HE_LANDS); random_hit(4); random_voice_him(5); shake_camera(3, 0.025f); snd_req(SOUND_GRIP);
+    until(60); random_voice(12); until(74); bite(0); random_voice_him(14); until(88); bite(1); piece(MEAT_MEDIUM, his_obj, HEAD, 0.04f);
+    until(100); bite(0); until(113); bite(0); random_voice_him(5); until(120); bite(1); until(128); bite(0); until(139); bite(0);
+    until(150); if (feast.skull) { unhide_obj(feast.skull); obj_set_bone_collapse_flag(his_obj, HEAD); } feast.bare = 1; bite(1); stream(0, his_pdata, his_obj, NECK, none, (Vec){0, 0.05f, 0.12f});
+    until(158); bite(1); until(HE_IS_OFF); random_voice(1); random_foot(1); until(188); random_foot(2); shake_camera(2, 0.012f);
+    until(212); random_voice_him(5); drops(his_obj, HEAD); until(228); random_voice(12);
+    for (int i = 0; i < 4; i++) { until(230 + i * 14); start_blood_particles(SPRAY | RAIN, NECK, his_pdata, his_obj); drops(his_obj, HEAD); if (i == 1) random_voice_him(5); }
+    until(SITS); stream_stops(0); random_hit(13); random_foot(3); shake_camera(3, 0.025f); until(352); random_hit(4); f_fatality_finished = 1; big_pool(joint(his_obj, HEAD), 0.55f, 9);
+    until(LIES + 240);
+}
+
 int older_there(void) { return older_load(); }
 void older_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, AnimScript* limp) {
     switch (older_load() ? plyr_pdata->character_id : 0) {
     case 37: take_over(his_proc, his_anim_proc, his_anim, him, older.rows[CAGE_TEARS][0], cage_poses, cage_watches); cage_older(); break;
+    case 47: take_over(his_proc, his_anim_proc, his_anim, him, older.rows[REPTILE_BITES][0], reptile_poses, reptile_watches); reptile_older(); break;
     default: leg_beat(his_proc, his_anim_proc, his_anim, him, limp);
     }
 }
