@@ -67,6 +67,7 @@ static void dice(void* to, size_t n) {
 #endif
     if (!ok) { fprintf(stderr, "no random numbers for a key\n"); abort(); }
 }
+void net_random(void* to, size_t n) { dice(to, n); }
 static void put64(uint8_t* p, uint64_t v) { for (int i = 0; i < 8; i++) p[i] = (uint8_t)(v >> 8 * i); }
 static uint64_t get64(const uint8_t* p) { uint64_t v = 0; for (int i = 0; i < 8; i++) v |= (uint64_t)p[i] << 8 * i; return v; }
 static void head(uint8_t* p, int kind) { p[0] = 'M'; p[1] = 'K'; p[2] = 'D'; p[3] = (uint8_t)kind; }
