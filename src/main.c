@@ -307,6 +307,11 @@ static unsigned int scripted_mouse(const char* list, int tick) {
     return b;
 }
 
+/* MKD_LIGHT=1 prints the colours that made-up PlayStation gamepads get. */
+static bool SDLCALL made_light(void* which, Uint8 r, Uint8 g, Uint8 b) {
+    if (getenv("MKD_LIGHT")) printf("tick %d: light of gamepad %d is %d %d %d\n", ticks_done, (int)(size_t)which, r, g, b);
+    return true;
+}
 /* For tests: the same scripts as --input, but played on made-up gamepads and as key presses, through the ordinary window loop with
    its window hidden. MKD_MADE_PADS=ps5,xbox says what the gamepads are. */
 static const struct { unsigned int bit; int button; SDL_Scancode key; } made_of[] = {
@@ -329,6 +334,7 @@ static void pretend_pad(int which, const char* script, int tick) {
         for (int i = 0; i < which && comma; i++) { kind = comma + 1; comma = strchr(kind, ','); }
         SDL_VirtualJoystickDesc d;
         SDL_INIT_INTERFACE(&d);
+        if (kind && *kind == 'p') { d.SetLED = made_light; d.userdata = (void*)(size_t)(which + 1); }
         d.type = SDL_JOYSTICK_TYPE_GAMEPAD; d.naxes = SDL_GAMEPAD_AXIS_COUNT; d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
         if (kind) switch (*kind) {
         case 'p': d.vendor_id = 0x054C; d.product_id = 0x0CE6; d.name = "DualSense Wireless Controller"; break;
@@ -811,6 +817,7 @@ int main(int argc, char** argv) {
                 }
             } else if (step > 0) stage_step(step);
             if (quitting) break;
+            if (fighting) input_lights();
             if (fighting) show_mouse();
             stepped = SDL_GetTicksNS(); moved = ticks - moved;
             if (ON_PHONE && fighting && moved == 0) { SDL_DelayNS(1500000); continue; }      /* a screen with 120 pictures a second would show each one twice, for twice the heat */

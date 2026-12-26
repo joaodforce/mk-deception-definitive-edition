@@ -32,7 +32,8 @@ static const int first_keys[PAD_DOES] = {SDL_SCANCODE_J, SDL_SCANCODE_I, SDL_SCA
 
 /* ---- what the players chose, kept on this device alone: another one has other gamepads ---- */
 
-static struct Chosen { char mark[4]; Sint32 bound[SETS][KEY_DOES], still[2]; } chosen;
+enum { NO_VIBRATION = 1, NO_LIGHT = 2 };
+static struct Chosen { char mark[4]; Sint32 bound[SETS][KEY_DOES], still[2] /* NO_… */; } chosen;
 static int ready;
 static void usual(int set) { for (int i = 0; i < KEY_DOES; i++) chosen.bound[set][i] = set == SET_KEYS ? usual_keys[i] : i < PAD_DOES ? usual_pad[i] : -1; }
 static int good(const struct Chosen* c) {
@@ -68,8 +69,12 @@ void input_bind(int set, int what, int control) {
 }
 void input_reset(int set) { prepare(); usual(set); keep(); }
 int input_usual(int set) { prepare(); for (int i = 0; i < (set == SET_KEYS ? KEY_DOES : PAD_DOES); i++) if (chosen.bound[set][i] != (set == SET_KEYS ? usual_keys[i] : usual_pad[i])) return 0; return 1; }
-int input_vibration(int player) { prepare(); return !chosen.still[player]; }
-void input_set_vibration(int player, int on) { prepare(); chosen.still[player] = !on; keep(); }
+static int allowed(int player, int what) { prepare(); return !(chosen.still[player > 1 ? 1 : player] & what); }
+static void allow(int player, int what, int on) { prepare(); if (on) chosen.still[player] &= ~what; else chosen.still[player] |= what; keep(); }
+int input_vibration(int player) { return allowed(player, NO_VIBRATION); }
+void input_set_vibration(int player, int on) { allow(player, NO_VIBRATION, on); }
+int input_light(int player) { return allowed(player, NO_LIGHT); }
+void input_set_light(int player, int on) { allow(player, NO_LIGHT, on); }
 
 /* ---- the devices ---- */
 
@@ -80,6 +85,7 @@ typedef struct Device {
     Uint32 down, tapped;                    /* by CONTROL_: held now, and pressed since the last step, however briefly */
     unsigned int means[CONTROLS];           /* what a held button was when it went down; it stays that until it is let go */
     int pressed, started;                   /* in this step: anything new, and Start */
+    int lit; float light[3];                /* its light is ours, and the colour it has */
 } Device;
 static Device device[DEVICES] = {[KEYBOARD] = {1, 0, LOOK_KEYS}};
 static bool key_down[SDL_SCANCODE_COUNT], key_tapped[SDL_SCANCODE_COUNT];
@@ -430,8 +436,34 @@ const unsigned char* input_sign(int player, unsigned int bit, int playing) {
 
 void input_rumble(int player, int strength, int ticks) {
     int c = current[player];
-    prepare();
-    if (c < 0 || c >= MOST_PADS || chosen.still[player > 1 ? 1 : player]) return;
+    if (c < 0 || c >= MOST_PADS || !allowed(player, NO_VIBRATION)) return;
     Uint16 much = ticks ? 0xFFFF : 0;
     SDL_RumbleGamepad(device[c].pad, much, much, (Uint32)ticks * 1000 / 60);
+}
+
+/* ---- the light of a DualSense or DualShock 4 (padlight.c has the colours) ---- */
+
+static int has_light(SDL_Gamepad* g) { return SDL_GetBooleanProperty(SDL_GetGamepadProperties(g), SDL_PROP_GAMEPAD_CAP_RGB_LED_BOOLEAN, false); }      /* others have a lamp in their home button, which is left alone */
+int input_has_light(int player) { int c = pad_of(player); return c >= 0 && has_light(device[c].pad); }
+void input_lights(void) {
+    static const unsigned char usual_light[SEATS][3] = {{0, 0, 64}, {64, 0, 0}, {0, 64, 0}, {32, 0, 32}};       /* what a console gives the players */
+    static Uint64 last;
+    Uint64 at = SDL_GetTicks();
+    if (at - last < 33) return;         /* each colour is a message to the gamepad */
+    last = at;
+    for (int i = 0; i < MOST_PADS; i++) {
+        Device* d = &device[i];
+        unsigned char to[3];
+        if (!d->here || !has_light(d->pad)) continue;
+        int ours = allowed(d->player, NO_LIGHT) && pad_light(d->player, to), moved = !d->lit;
+        if (!ours && !d->lit) continue;         /* never touched */
+        if (!ours) memcpy(to, usual_light[d->player], sizeof to);
+        for (int k = 0; k < 3; k++) {           /* there in a third of a second */
+            float was = d->light[k], way = to[k] - was;
+            d->light[k] = !d->lit || fabsf(way) < 2 ? to[k] : was + way * 0.3f;
+            moved |= d->light[k] != was;
+        }
+        d->lit = 1;
+        if (moved) SDL_SetGamepadLED(d->pad, (Uint8)d->light[0], (Uint8)d->light[1], (Uint8)d->light[2]);
+    }
 }

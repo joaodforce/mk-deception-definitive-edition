@@ -64,6 +64,12 @@ int waypoints_on(void) { return !(game_settings.extras & EXTRA_NO_WAYPOINTS); }
 
 /* The realm's colour: near that of its name on the screen, and unlike the green of the teleporters that Chaosrealm has */
 static const unsigned char realm_colour[8][3] = {{70, 170, 255}, {70, 170, 255}, {70, 170, 255}, {255, 60, 25}, {30, 255, 200}, {170, 70, 255}, {255, 215, 110}, {255, 80, 190}};
+/* The same for a gamepad's light (padlight.c), which mixes it with less white. */
+void waypoint_colour(unsigned char colour[3]) {
+    const unsigned char* c = realm_colour[konquest_pdata->region_index & 7];
+    int white = c[0] < c[1] ? c[0] : c[1]; if (c[2] < white) white = c[2];
+    for (int i = 0; i < 3; i++) colour[i] = (unsigned char)(c[i] - white * 2 / 3);
+}
 
 typedef struct { MkObj* object; unsigned int instance; } Latch;
 static MkObj* alive(const void* latch) { const Latch* l = latch; return l->object && l->object->hdr.instance == l->instance ? l->object : 0; }

@@ -22,6 +22,10 @@ void input_set_vibration(int player, int on);
 int input_second(void);                             /* some device is the second player's */
 enum { JOIN_PAD = 1, JOIN_KEYS = 2 };
 int input_joins(void);                              /* the devices player one does not use: a gamepad joins with Start, the keyboard with Enter */
+int input_has_light(int player);                    /* his gamepad has one of any colour */
+int input_light(int player);
+void input_set_light(int player, int on);
+
 int input_look(int player);                         /* LOOK_ of what this player used last */
 int input_pad_look(int player);                     /* the same, but of a gamepad even if a keyboard was used */
 const char* input_pad_name(int player);             /* 0: there is none */
