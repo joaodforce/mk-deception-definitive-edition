@@ -304,8 +304,8 @@ static void show_kart(int i) {
 }
 
 /* How players share the screen: two one above the other, as in the original. It never lets more in, but its data has places for three, the first
-   above and two below, and for four, and those are used here. */
-static const float shares[SHARES][SHARES][4] = {{{0, 0, 1, 1}}, {{0, 0, 1, 0.5f}, {0, 0.5f, 1, 0.5f}}, {{0, 0, 1, 0.5f}, {0, 0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f, 0.5f}},
+   above and two below, and for four. Three have a quarter each here, as four do, and the last quarter is for the map (motorhud.c). */
+static const float shares[SHARES][SHARES][4] = {{{0, 0, 1, 1}}, {{0, 0, 1, 0.5f}, {0, 0.5f, 1, 0.5f}}, {{0, 0, 0.5f, 0.5f}, {0.5f, 0, 0.5f, 0.5f}, {0, 0.5f, 0.5f, 0.5f}},
     {{0, 0, 0.5f, 0.5f}, {0.5f, 0, 0.5f, 0.5f}, {0, 0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f, 0.5f}}};
 const float* motor_place_of(int view) { return shares[g.race.views - 1][view]; }
 int motor_shares(void) { return g.on && g.shared ? g.race.views : 0; }
@@ -529,7 +529,7 @@ float p_motor_mode(void) {
     }
     static const char* const faces[10] = {"HDBAR", "HDBRC", "HDCAG", "HDCYX", "HDJAX", "HDKIT", "HDMIL", "HDRDN", "HDSCR", "HDSUB"};
     const char* heads[MOTOR_KARTS]; for (int i = 0; i < r->count; i++) heads[i] = faces[r->kart[i].kind];
-    motorhud_load(g.file); ice_lamps();
+    motorhud_load(g.file); motorhud_map(&g.track); ice_lamps();
     motorsound_tune(0);
     if (up) {       /* the flight is over a race of its own, that never was */
         static Race grid; grid = *r; motor_near(&g.world, &grid); motornet_loaded(&g.world, &grid);

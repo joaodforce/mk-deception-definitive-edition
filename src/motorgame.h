@@ -13,6 +13,7 @@ int motor_on(void);                                 /* a race is on the screen *
 struct MotorWorld; struct Race;
 void motorhud_load(unsigned char* file);
 int motorhud_count(const struct Race* r);
+struct MotorTrack; void motorhud_map(const struct MotorTrack* t); void motorhud_map_draw(void);     /* the small map with everybody on it */
 typedef enum { HUD_NOTHING, HUD_GO, HUD_END } MotorSays;     /* the race is to go off; all is told */
 MotorSays motorhud_step(const struct MotorWorld* w, const struct Race* r, const char* const* names, const char* const* heads);
 void motorfx_load(void);     /* src/motorfx.c */

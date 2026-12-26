@@ -11,6 +11,7 @@
 #include "input.h"
 #include "minihud.h"
 #include "motormenu.h"
+#include "motorgame.h"
 #include "runtime/fonts.h"
 #include <strings.h>
 #include "scene.h"
@@ -387,6 +388,7 @@ void sprites_gather(void) {
     sprites_clear(1); sprites_clear(4); pointer_picture();
     native_menu_layer(0);
     if (motor_tracks_hides()) sprites_clear(0); else particles_gather();
+    motorhud_map_draw();
     blend_from = 5; blend_to = 6;
     layer = motor_tracks_up() ? 4 : 1; render_2d_objs(0); layer = 1;       /* the page with Motor Kombat's tracks is drawn in place of the screen, which still does all it does */
     if (motor_tracks_up()) sprites_clear(4);

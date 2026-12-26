@@ -7,6 +7,7 @@
 #include "assets.h"
 #include "motor.h"
 #include "motorgame.h"
+#include "scene.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,7 +45,7 @@ static const Layout layouts[7] = {
     {"SSS", "SSS", {554, 37}, {548, 205}, {557, 569, 582, 595}, 213, {512, 187}, {335, 35}, {405, 24}, {0, 0}, {398, 49}, {420, 49}, 0, 0.7f, 0.75f, SMALL, RIGHT, MIDDLE, 228, 210, {270, 185, 0.5f, 2}, {160, 175, 0.5f, 4}, -32, 0.5f},
     {"SSS", "SSS", {16, 241}, {37, 416}, {46, 58, 71, 84}, 424, {1, 398}, {205, 425}, {275, 414}, {0, 0}, {268, 439}, {290, 439}, 0, 0.7f, 0.75f, SMALL, LEFT, MIDDLE, 228, 210, {-245, -30, 0.5f, 2}, {-160, -40, 0.5f, 4}, 0, 0.5f},
     {"SSS", "SSS", {554, 241}, {548, 416}, {557, 569, 582, 595}, 424, {512, 398}, {335, 425}, {405, 414}, {0, 0}, {398, 439}, {420, 439}, 0, 0.7f, 0.75f, SMALL, RIGHT, MIDDLE, 228, 210, {270, -30, 0.5f, 2}, {160, -40, 0.5f, 4}, 0, 0.5f}};
-static const int layout_of[MOTOR_VIEWS][MOTOR_VIEWS] = {{0}, {1, 2}, {1, 5, 6}, {3, 4, 5, 6}};
+static const int layout_of[MOTOR_VIEWS][MOTOR_VIEWS] = {{0}, {1, 2}, {3, 4, 5}, {3, 4, 5, 6}};
 
 /* One player's part of the display. */
 typedef struct Part {
@@ -70,6 +71,7 @@ static struct {
     int ended;                  /* ticks since the race was over */
     int lifted;                 /* the dial and what is on it stand higher, as there are buttons to touch below */
     const char* const* names;   /* as motorhud_step was told */
+    const Race* race; const char* const* faces;
     const char* texts; int texts_size; const int* deaths; int death_ways;
     ScreenObj *box, *skull; Line message, boost; int message_for, flashes, rests; float flash; uint32_t message_again;
     ScreenObj *flag, *ring, *medal, *board, *head[8], *purse[KOIN_KINDS]; Line won, wins_word, mine, row[8], whose[MOTOR_VIEWS], sum[MOTOR_VIEWS][KOIN_KINDS];
@@ -308,11 +310,12 @@ static void hush(void) { away(&h.box); away(&h.skull); if (h.message.o) { pull_s
 static void message(const char* text, float time, int skull, int now, uint32_t tick) {
     if (!now && tick < h.message_again) return;
     hush(); h.message_again = tick + 30; h.message_for = (int)time;
-    h.box = put("MSGBOX", 0, (float)seen_by(0)->box, 1, MIDDLE, 60); if (h.box == 0) return;
+    int below = h.views == 4 ? 64 : 0;         /* the map is in the middle then */
+    h.box = put("MSGBOX", 0, (float)seen_by(0)->box + below, 1, MIDDLE, 60); if (h.box == 0) return;
     write_line(&h.message, NAMES, text, 320, 0, 1, 1, MIDDLE, 55); StringObj* o = h.message.o; if (o == 0) { hush(); return; }
     int left = o->render_x, y = (int)(h.box->y + (h.box->pfx2d->tex_h - o->text_h + 10) * TALLER);
     o->render_y += y - o->y; o->y = y; h.box->x = left - 8; h.box->scale_x = (float)(o->text_w + 16) / h.box->pfx2d->tex_w;
-    if (skull && (h.skull = put("MISKULL", 0, (float)seen_by(0)->skull, 1, MIDDLE, 60))) h.skull->x = left + 9 - h.skull->pfx2d->tex_w;
+    if (skull && (h.skull = put("MISKULL", 0, (float)seen_by(0)->skull + below, 1, MIDDLE, 60))) h.skull->x = left + 9 - h.skull->pfx2d->tex_w;
 }
 /* Those who share a screen are PLAYER 1 to 4, as in the original. Online everybody goes by his name. */
 static void call(char* out, int size, const Race* r, int kart) {
@@ -458,6 +461,7 @@ static void step_one(const MotorWorld* w, const Race* r, int view) {
 MotorSays motorhud_step(const MotorWorld* w, const Race* r, const char* const* names, const char* const* heads) {
     const Kart* k = &r->kart[r->eye[0].kart]; h.names = names;
     if (!h.shown) return r->over ? HUD_END : HUD_NOTHING;
+    h.race = r; h.faces = heads;
     if (r->over) { all_leave(); return ending(r, names, heads) ? HUD_END : HUD_NOTHING; }
     int go = move_signs(r->tick);
     tell(w, r);
@@ -469,4 +473,77 @@ MotorSays motorhud_step(const MotorWorld* w, const Race* r, const char* const* n
     if (k->laps_seen != h.laps_seen) { h.laps_seen = k->laps_seen; if (k->lap >= 0 && k->lap < r->laps) pass(k->lap + 1, k->lap == r->laps - 1); }
     move_pass();
     return go ? HUD_GO : HUD_NOTHING;
+}
+
+/* ---- The map ---- Armageddon has none in a race, only a small drawing on each track's picture. This one goes by the gates that the laps are
+   counted with, and lies the same way as those drawings. Everybody is on it with the face from the list at the end. */
+enum { MAP_BENDS = 2, MAP_MOST = 80 * MAP_BENDS };
+static struct { float at[MAP_MOST][2], out[MAP_MOST][2]; int count, quarters; float middle[2], wide, high; } map;     /* out: to the left of the way, as long as a line one wide needs */
+static void on_map(float x, float z, float to[2]) { x = -x; z = -z; for (int i = 0; i < map.quarters; i++) { float was = x; x = -z; z = was; } to[0] = x; to[1] = z; }
+void motorhud_map(const MotorTrack* t) {
+    memset(&map, 0, sizeof map); int n = t->gates;
+    if (n < 4 || n > MAP_MOST / MAP_BENDS) return;
+    map.quarters = t->id == TRACK_LINKUEI ? 2 : t->id == TRACK_MOTORTOWN ? 3 : 1;
+    float least[2] = {1e9f, 1e9f}, most[2] = {-1e9f, -1e9f};
+    for (int i = 0; i < n; i++) {
+        float p[4][2]; for (int k = 0; k < 4; k++) { const V3* v = &t->gate[(i + k + n - 1) % n].at; on_map(v->x, v->z, p[k]); }
+        for (int b = 0; b < MAP_BENDS; b++) for (int a = 0; a < 2; a++) {      /* a curve through all of them */
+            float u = (float)b / MAP_BENDS, v = p[1][a] + 0.5f * u * (p[2][a] - p[0][a] + u * (2 * p[0][a] - 5 * p[1][a] + 4 * p[2][a] - p[3][a] + u * (3 * (p[1][a] - p[2][a]) + p[3][a] - p[0][a])));
+            map.at[map.count + b][a] = v; least[a] = fminf(least[a], v); most[a] = fmaxf(most[a], v);
+        }
+        map.count += MAP_BENDS;
+    }
+    for (int i = 0; i < map.count; i++) {
+        const float *a = map.at[(i + map.count - 1) % map.count], *b = map.at[i], *c = map.at[(i + 1) % map.count];
+        float x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = c[0] - b[0], y2 = c[1] - b[1], l1 = hypotf(x1, y1) + 1e-6f, l2 = hypotf(x2, y2) + 1e-6f;
+        float nx = y1 / l1 + y2 / l2, ny = -x1 / l1 - x2 / l2, l = fmaxf(nx * nx + ny * ny, 1); map.out[i][0] = 2 * nx / l; map.out[i][1] = 2 * ny / l;
+    }
+    map.middle[0] = (least[0] + most[0]) / 2; map.middle[1] = (least[1] + most[1]) / 2; map.wide = most[0] - least[0]; map.high = most[1] - least[1];
+}
+static void corner(SpriteVertex* v, float x, float y, float u, float w, const unsigned char c[3], int alpha) {
+    memset(v, 0, sizeof *v); v->pos[0] = x / screen_width; v->pos[1] = y / 480; v->uv[0] = u; v->uv[1] = w; memcpy(v->color, c, 3); v->color[3] = alpha;
+}
+static void way(float x, float y, float scale, float half, const unsigned char c[3], int alpha) {       /* the whole way as a line, with soft edges */
+    enum { SOFT = 1 }; const float across[4] = {-half - SOFT, -half, half, half + SOFT}; const int seen[4] = {0, alpha, alpha, 0}; SpriteVertex v[4];
+    for (int i = 0; i < map.count; i++) for (int s = 0; s < 3; s++) {
+        for (int k = 0; k < 4; k++) {
+            int at = (i + (k == 2 || k == 3)) % map.count, side = s + (k == 1 || k == 2);
+            corner(&v[k], x + (map.at[at][0] - map.middle[0]) * scale + map.out[at][0] * across[side], y + (map.at[at][1] - map.middle[1]) * scale + map.out[at][1] * across[side], 0, 0, c, seen[side]);
+        }
+        sprite_add(1, 0, 5, 6, v);
+    }
+}
+static void disc(float x, float y, float r, const unsigned char c[3], int alpha) {
+    enum { SIDES = 16 }; SpriteVertex v[4]; float way[SIDES + 1][2];
+    for (int i = 0; i <= SIDES; i++) { float a = i * 6.2831853f / SIDES; way[i][0] = cosf(a); way[i][1] = sinf(a); }
+    for (int i = 0; i < SIDES; i += 2) { corner(&v[0], x, y, 0, 0, c, alpha); for (int k = 0; k < 3; k++) corner(&v[k + 1], x + r * way[i + k][0], y + r * way[i + k][1], 0, 0, c, alpha); sprite_add(1, 0, 5, 6, v); }
+    for (int i = 0; i < SIDES; i++) { for (int k = 0; k < 4; k++) { const float* w = way[i + (k > 1)]; int out = k == 1 || k == 2; corner(&v[k], x + (r + out) * w[0], y + (r + out) * w[1], 0, 0, c, out ? 0 : alpha); } sprite_add(1, 0, 5, 6, v); }
+}
+void motorhud_map_draw(void) {
+    static const unsigned char dark[3] = {12, 12, 14}, pale[3] = {205, 205, 210}, gold[3] = {240, 190, 60}, grey[3] = {40, 40, 44}, red[3] = {200, 30, 30};
+    static const unsigned char kart[10][3] = {{96, 120, 70}, {128, 96, 56}, {70, 120, 120}, {170, 140, 30}, {150, 60, 50}, {60, 100, 180}, {190, 80, 140}, {150, 150, 170}, {170, 120, 30}, {50, 110, 180}};      /* the drivers' colours, behind their faces */
+    const Race* r = h.race;
+    if (!h.shown || r == 0 || map.count == 0 || !motor_on() || r->over) return;
+    int touched = h.views == 1 && native_style_y; float x, y, size, face, edge = screen_width;
+    if (h.views == 1) { size = touched ? 84 : 104; x = touched ? 226 : 30 + size / 2; y = touched ? 62 : 480 - 34 - size / 2; }     /* below, at the left; with buttons to touch the thumb is there, so it goes beside the place */
+    else if (h.views == 2) { size = 84; x = edge > 740 ? 170 : 150; y = 240; }                                 /* on the line between the two, beside the lower one's place */
+    else if (h.views == 3) { size = 176; x = edge * 0.75f; y = 360; }                       /* the quarter that is nobody's */
+    else { size = 100; x = edge / 2; y = 240; }                                             /* where the four meet */
+    face = h.views == 3 ? 28 : 19;
+    if (h.views == 3) { SpriteVertex v[4]; corner(&v[0], edge / 2, 480, 0, 0, dark, 255); corner(&v[1], edge / 2, 240, 0, 0, dark, 255); corner(&v[2], edge, 240, 0, 0, dark, 255); corner(&v[3], edge, 480, 0, 0, dark, 255); sprite_add(1, 0, 5, 6, v); }
+    float scale = size / fmaxf(map.wide, map.high), thick = h.views == 3 ? 3 : 2;
+    way(x, y, scale, thick + 1.5f, h.views == 3 ? grey : dark, 200); way(x, y, scale, thick - 0.25f, pale, 255);
+    {   /* start and finish, across the way */
+        SpriteVertex v[4]; float cx = x + (map.at[0][0] - map.middle[0]) * scale, cy = y + (map.at[0][1] - map.middle[1]) * scale, ox = map.out[0][0] * (thick + 3), oy = map.out[0][1] * (thick + 3), l = hypotf(ox, oy), ax = -oy / l * 1.5f, ay = ox / l * 1.5f;
+        corner(&v[0], cx - ox - ax, cy - oy - ay, 0, 0, red, 255); corner(&v[1], cx + ox - ax, cy + oy - ay, 0, 0, red, 255); corner(&v[2], cx + ox + ax, cy + oy + ay, 0, 0, red, 255); corner(&v[3], cx - ox + ax, cy - oy + ay, 0, 0, red, 255); sprite_add(1, 0, 5, 6, v);
+    }
+    for (int own = 0; own < 2; own++) for (int i = r->count - 1; i >= 0; i--) {        /* the leader over the others, and the players here over all */
+        int k = r->order[i], here = 0; for (int e = 0; e < h.views; e++) here |= r->eye[e].kart == k;
+        if (here != own) continue;
+        float at[2], half = face / 2 * (here ? 1.25f : 0.85f); on_map(r->kart[k].body.pos.x, r->kart[k].body.pos.z, at);
+        float cx = x + (at[0] - map.middle[0]) * scale, cy = y + (at[1] - map.middle[1]) * scale; RwTexture* t = picture(h.faces[k]);
+        disc(cx, cy, half + (here ? 1.5f : 0.5f), here ? gold : dark, 255); disc(cx, cy, half, kart[r->kart[k].kind % 10], 255);
+        if (t) { static const unsigned char white[3] = {255, 255, 255}; SpriteVertex v[4]; const float q = half * 1.05f, l = 17 / 64.0f, o = 47 / 64.0f, a = 1 / 32.0f, b = 31 / 32.0f;       /* the face is only the middle of its picture */
+            corner(&v[0], cx - q, cy + q, l, b, white, 255); corner(&v[1], cx - q, cy - q, l, a, white, 255); corner(&v[2], cx + q, cy - q, o, a, white, 255); corner(&v[3], cx + q, cy + q, o, b, white, 255); sprite_add(1, t, 5, 6, v); }
+    }
 }
