@@ -24,7 +24,7 @@ int native_cell_open(int slot);
 void native_poly_corner(ScreenPoly* p, ScreenMatrixStack* of, int i, float* x, float* y);
 ScreenMgr* native_screens(void);
 int native_text_button(const char* text, float down);
-int motor_asks_track(void);
+int motor_tracks_up(void); unsigned int motor_tracks_click(float x, float y);
 int native_first_profile(const char* text);
 extern int profile_code_state[2];       /* 0: no profile is chosen, 7: there is one; else its list or a message is open */
 }
@@ -345,9 +345,9 @@ unsigned int click(const Chain* c, int user) {
     if (outfits_turn_under(mouse_x, mouse_y)) return PAD_SELECT;
     if (pointer_on_fighters(user) && outfits_under(mouse_x, mouse_y)) return pointer_outfit_button();
     if (profile_line()) return PAD_STYLE;
-    if (motor_running() == 1 && !strcmp(native_screens()->m_stack[native_screens()->m_activeCount]->GetName(), "kart_main2v2")) {      /* the arrows beside the track, or beside the driver on the player's own half */
-        float x = motor_asks_track() ? mouse_x : mouse_x + 160 - 320 * (user == 2), reach = motor_asks_track() ? 110 : 60;
-        if (!motor_asks_track() && fabsf(x - 320) > 160 && (user == 2 ? mouse_x < 320 : mouse_x > 320)) return 0;
+    if (motor_running() == 1 && !strcmp(native_screens()->m_stack[native_screens()->m_activeCount]->GetName(), "kart_main2v2")) {      /* the arrows beside the driver on the player's own half */
+        float x = mouse_x + 160 - 320 * (user == 2), reach = 60;
+        if (fabsf(x - 320) > 160 && (user == 2 ? mouse_x < 320 : mouse_x > 320)) return 0;
         return x < 320 - reach ? PAD_LEFT : x > 320 + reach ? PAD_RIGHT : PAD_3;
     }
     bool choice = false, on_it = false, takes = false, starts = false, sideways = false;
@@ -494,6 +494,7 @@ extern "C" void native_pointer(ScreenMgr* mgr, int port, int user) {
     asked = true;
     if (!moved && !pressed && settle == 0 && turned_ticks == 0) return;
     if (mgr->m_eventsEnabled == 0 || mgr->GetActionStack()->IsActionBlockingEvents()) return;
+    if (motor_tracks_up()) { if (pressed) { hold = motor_tracks_click(mouse_x, mouse_y); fresh = true; } moved = pressed = false; settle = turned_ticks = 0; return; }       /* it has nothing to do with what the screen behind it has where */
     Chain c;
     chain_of(mgr->m_stack[mgr->m_activeCount]->GetRoot(), user, &c);
     if (settle && --settle == 0) for (int i = 0; i < c.count; i++) if (c.part[i] == refused) refused = 0;
@@ -552,7 +553,7 @@ static bool leads_back(const SEObject_t* o, unsigned int bit, int depth = 0) {
     return buttons == 1 && texts == 1 && button == bit && drawn((const ScreenObject*)o->liveObject, &b) && o->liveObject->m_alpha >= 16;
 }
 static int wants_back_now(void) {
-    if (stage_pick_up() || controls_shown() || quests_up() || trader_up() || challenge_up()) return 0;     /* our own pages have a line for it */
+    if (stage_pick_up() || controls_shown() || quests_up() || trader_up() || challenge_up() || motor_tracks_up()) return 0;     /* our own pages have a line for it */
     if (pause_options_up()) return 1;
     if (!screen_open()) return flow_place() == PLACE_CHESS ? chess_goes_back() : part.left && part.how == 0;
     Chain c;

@@ -1228,12 +1228,14 @@ static void clear_view(void) {
         if (m->aside > 0) see_through(m);
     }
 }
+extern int motor_tracks_hides(void);       /* motormenu.cpp */
 void arena_update(const float eye[4][4]) {
     static int listed, hide_from = -1, hide_to;
     if (count == 0) return;
     if (getenv("MKD_HIDE")) sscanf(getenv("MKD_HIDE"), "%d,%d", &hide_from, &hide_to);      /* for tests: which part draws that? */
     if (!objects_update_themselves) { if (eye) face_camera(eye[2]); forget_dead(); update_objects(); }       /* only an arena to look at: nothing ticks */
     scene_lights->back[0] = background_color.red / 255.0f; scene_lights->back[1] = background_color.green / 255.0f; scene_lights->back[2] = background_color.blue / 255.0f;
+    if (motor_tracks_hides()) memset(scene_lights->back, 0, sizeof(float[3]));       /* the drivers' page is black at its sides */
     /* full fog at the end of the camera's view, which fatalities pull in to 10 units */
     for (int c = 0; c < 3; c++) scene_lights->fog[c] = fog_color_real[c];
     if (deadly && fog_on) memcpy(scene_lights->back, scene_lights->fog, 12);        /* that game empties the picture in the fog's colour; it shows through the sky of the Palace Grounds */
