@@ -8,7 +8,7 @@ This is an unofficial fan project, not connected to or endorsed by the owners of
 
 Arcade mode, from the main menu up the opponent tower to the ending and credits, plus versus and practice. All 26 fighters and all 22 arenas are open, with weapons, throws, blood, fatalities, hara-kiris, sound and music. Chess Kombat and Puzzle Kombat work too, against the computer or a second player. In the Krypt you can spend the koins you win, and see what you found under Kontent. Player profiles, options, the pause menu, move lists and the title videos work, and your progress is saved.
 
-With the *Armageddon* disc you can race in Motor Kombat: five tracks, ten drivers, against the computer or with up to four players on a split screen. Up to eight players can race online. It has no touch controls yet.
+With the *Armageddon* disc you can race in Motor Kombat: five tracks, ten drivers, against the computer or with up to four players on a split screen. Up to eight players can race online.
 
 Konquest can be played from the first lesson to the ending, with its realms, quests, training, chests and krypt keys. It is new and has mostly been played by an automatic test, so expect rough edges. It needs a player profile: the first start offers to create one. Press Change style in the main menu to choose another, and set the one to start with under Profiles, View Profile.
 
@@ -123,7 +123,7 @@ brew install xcodegen
 MKD_REGISTER=1 MKD_TEAM=ABCDE12345 ios/build.sh "Name of the iPhone"
 ```
 
-Without a controller there are buttons on the screen. In the menus, tap what you want, also the profile at the bottom of the main menu to change it; a stroke up or down goes through a list. In Konquest, drag in the middle of the screen to look round, touch RUN to start or stop running, tap the compass for the map, and tap the calendar to meditate. The buttons go away while a controller is connected. It has been played on an iPhone; on an iPad only in Apple's simulator. [How the buttons work](docs/DECISIONS.md#iphone-and-ipad).
+Without a controller there are buttons on the screen. In the menus, tap what you want, also the profile at the bottom of the main menu to change it; a stroke up or down goes through a list. To pick a fighter, tap the portrait, change the outfit with OUTFIT if you like, and tap SELECT. In Motor Kombat the kart drives by itself: steer with the left thumb. In Konquest, drag in the middle of the screen to look round, touch RUN to start or stop running, tap the compass for the map, and tap the calendar to meditate. The buttons go away while a controller is connected. It has been played on an iPhone; on an iPad only in Apple's simulator. [How the buttons work](docs/DECISIONS.md#iphone-and-ipad).
 
 ## Sharing saves through iCloud
 

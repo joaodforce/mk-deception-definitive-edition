@@ -33,13 +33,13 @@ static float picture_x(float x) { return width / 2 + (x - 320) * scale_of_pictur
 static float picture_y(float y) { return height / 2 + (y - 240) * scale_of_picture(); }
 
 /* Where one picks a fighter: a tap on a portrait shows who it is, and these are for the rest. The outfit's button is beside the large
-   picture, on the side it is on. SELECT is under the right thumb, or where there is no room beside the portraits, above them. */
+   picture, on the side it is on. SELECT is under the right thumb, or where there is no room beside the portraits, above them at the edge, with the outfit's below it if that is there too. */
 static int select_buttons(Button* b) {
     enum { PORTRAITS_END = 618, BESIDE = 46, OUTFIT_AT = 236 };
     float edge = SDL_max(safe[2], 16), left = SDL_max(safe[0], 16) + SMALL, right = width - edge - SMALL, x = portraits & 8 ? SDL_min(picture_x(640 - BESIDE), right) : SDL_max(picture_x(BESIDE), left), y = picture_y(OUTFIT_AT);
     int n = 0, beside = width - edge - picture_x(PORTRAITS_END) >= 2 * SELECT + 6, below = height - picture_y(480) >= 2 * SELECT + 40;
     b[n++] = beside ? (Button){SIGN_SELECT, PAD_3, (picture_x(PORTRAITS_END) + width - edge) / 2 + 3, height - SDL_max(safe[3], 17) - SELECT - 24, SELECT}
-        : below ? (Button){SIGN_SELECT, PAD_3, width - edge - SELECT - 14, height - 60 - SELECT, SELECT} : (Button){SIGN_SELECT, PAD_3, width - edge - SELECT - 6, SDL_max(safe[1], 16) + SELECT, SELECT};
+        : below ? (Button){SIGN_SELECT, PAD_3, width - edge - SELECT - 14, height - 60 - SELECT, SELECT} : (Button){SIGN_SELECT, PAD_3, width - edge - SELECT, portraits & 8 ? y - 4 * LARGE - 24 - SELECT + LARGE - 12 : y, SELECT};
     if (portraits & 2) b[n++] = (Button){SIGN_OUTFIT, pointer_outfit_button(), x, y, LARGE};
     if (portraits & 4) b[n++] = (Button){SIGN_VERSION, PAD_SELECT, x, y - LARGE * 2 - 12, LARGE};
     return n;
@@ -93,7 +93,7 @@ static int buttons(Button* b) {
 static bool with_stick(void) { return layout != TOUCH_MIGHT && layout != TOUCH_SIGHT && (layout != TOUCH_MOTOR || driving == MOTOR_DRIVES); }
 static bool floating(void) { return layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR; }      /* the stick is where the thumb comes down */
 static void stick_home(void) { stick_at[0] = SDL_max(safe[0] + 9, 40) + STICK - (layout == TOUCH_PUZZLE ? 10 : 0); stick_at[1] = height - (height > 600 ? 158 : 115); }
-static void pause_at(float at[2]) { at[0] = width / 2; at[1] = height - 32; }
+static void pause_at(float at[2]) { bool races = layout == TOUCH_MOTOR; at[0] = width * (races ? 0.67f : 0.5f); at[1] = races ? SDL_max(safe[1], 16) + PAUSE : height - 32; }      /* a race tells its news at the bottom and the wrong way at the top */
 static void back_at(float at[2]) {
     if (pause_options_up()) { at[0] = picture_x(pause_options_right()) + PAUSE + 14; at[1] = SDL_max(picture_y(64), safe[1] + PAUSE + 6); return; }      /* its window is in the corner */
     at[0] = SDL_max(safe[0], 16) + PAUSE; at[1] = SDL_max(safe[1], 16) + PAUSE + (layout == TOUCH_CHESS ? 44 : 0);

@@ -127,7 +127,9 @@ extern ChessModeState* mk_chess_pdata;
 int chess_goes_back(void) {
     enum { PIECE_CHOSEN = 1, SPELLS = 9 };
     const ChessModeState* c = mk_chess_pdata;
-    if (c == 0 || c->input_transition_busy || c->sides[c->manager.active_side]->controller->flags.drone_controlled) return 0;
+    if (c == 0 || c->input_transition_busy || (unsigned)c->manager.active_side > 1) return 0;
+    if (c->sides[c->manager.active_side] == 0 || c->sides[c->manager.active_side]->controller == 0) return 0;       /* the board is still loading */
+    if (c->sides[c->manager.active_side]->controller->flags.drone_controlled) return 0;
     return c->manager.input_state == PIECE_CHOSEN || c->manager.input_state == SPELLS;
 }
 int konquest_display(void) { return konquest_pdata != 0 && konquest_pdata->hud_visible; }
