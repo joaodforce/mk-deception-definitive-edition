@@ -38,7 +38,8 @@ static CFStringRef key(const char* file) {
     return CFStringCreateWithCStringNoCopy(0, names[i][1 + test], kCFStringEncodingASCII, kCFAllocatorNull);
 }
 static void* load(const char* file, size_t* n) {
-    CFDataRef d = CFPreferencesCopyAppValue(key(file), kCFPreferencesCurrentApplication);
+    const char* from_copy = SDL_getenv("MKD_SAVES") && SDL_strstr(file, "profiles.mkd") && !SDL_strstr(file, ".mkd.") ? SDL_getenv("MKD_FROM") : 0;       /* a test can start from a copy the game made, such as netherrealm-saved; it is only read */
+    CFDataRef d = CFPreferencesCopyAppValue(from_copy ? CFStringCreateWithCString(0, from_copy, kCFStringEncodingUTF8) : key(file), kCFPreferencesCurrentApplication);
     unsigned char* to = 0;
     if (d && CFGetTypeID(d) == CFDataGetTypeID()) {
         const unsigned char* from = CFDataGetBytePtr(d);
