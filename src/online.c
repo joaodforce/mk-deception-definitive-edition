@@ -52,6 +52,7 @@ static SDL_EnumerationResult SDLCALL add_file(void* to, const char* folder, cons
     size_t n = strlen(file); SDL_PathInfo info; char path[1536]; uint32_t h = 2166136261u;
     if (n < 4 || (strcmp(file + n - 4, ".ssf") && strcmp(file + n - 4, ".SSF"))) return SDL_ENUM_CONTINUE;
     SDL_snprintf(path, sizeof path, "%s/%s", folder, file);
+    if (*file == '.') return SDL_ENUM_CONTINUE;      /* what a Mac leaves next to files it copies elsewhere, as ._outfits.ssf */
     if (!SDL_strncasecmp(file, "motor", 5)) return SDL_ENUM_CONTINUE;
     if (!SDL_GetPathInfo(path, &info)) return SDL_ENUM_CONTINUE;
     for (const char* c = file; *c; c++) h = (h ^ (uint8_t)SDL_tolower(*c)) * 16777619u;
