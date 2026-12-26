@@ -2416,7 +2416,9 @@ int renderer_save(const char* path) {
     SDL_ReleaseGPUFence(gpu, f);
     void* pixels = SDL_MapGPUTransferBuffer(gpu, down, false);
     SDL_Surface* s = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGBA32, pixels, width * 4);
-    int good = SDL_SavePNG(s, path);
+    static FILE* film;          /* for tests: MKD_FILM=file has the pictures one after another, as they are; it can be a pipe to what makes a video */
+    if (film == 0 && getenv("MKD_FILM")) film = fopen(getenv("MKD_FILM"), "wb");
+    int good = film ? fwrite(pixels, (size_t)width * height * 4, 1, film) == 1 && fflush(film) == 0 : SDL_SavePNG(s, path);
     SDL_DestroySurface(s);
     SDL_UnmapGPUTransferBuffer(gpu, down);
     SDL_ReleaseGPUTransferBuffer(gpu, down);

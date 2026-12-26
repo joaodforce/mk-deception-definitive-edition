@@ -63,11 +63,9 @@ int deadly_fatality_inputs(int fighter, int* directions, float* to) {
     return fatalities[n].button;
 }
 
-int leg_beat_inputs(int fighter, int* directions, float* to) {
-    static const int way[] = {F, D, F, 0};
-    if (fighter != 35) return -1;
-    memcpy(directions, way, sizeof way); *to = 4;
-    return 3;
+struct AnimScript* deadly_fatality_clip(int fighter) {        /* what he does in his own */
+    struct AnimScript* c = 0; const unsigned int* unused;
+    return fatality_load(fatality_of(fighter), &c, 1, &unused) > 0 ? c : 0;
 }
 
 /* ---- what they all use ---- */

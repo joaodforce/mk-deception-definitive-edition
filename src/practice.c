@@ -33,7 +33,7 @@ extern void sound_setting(int which, float volume), menu_sound(int sound);
 extern int finisher_inputs(PlyrPdata* pdata, int which, int* directions, int* button, float* from, float* to);
 extern const char *finisher_name(PlyrPdata* pdata, int which), *finisher_distance(int which, float from);
 extern char native_button_letter(unsigned int bit);
-extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void), start_3rd_fatality(void), start_leg_beat(void);
+extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void), start_3rd_fatality(void), start_deadly_2nd(void);
 
 enum { FIGHT, FINISH };         /* the two beginnings: SNAPSHOT_PRACTICE and SNAPSHOT_FINISH */
 static int ready;       /* the beginning is remembered. Every other screen starts from a clean state, with 0 here */
@@ -89,7 +89,7 @@ static float apart(float* x, float* z) {
 }
 /* The game does the marked move, as if its buttons had been pressed at a distance where it works. */
 static void show_marked(void) {
-    static const MkProcEntryFn begins[KINDS] = {start_fatality, start_2nd_fatality, start_suicide, start_3rd_fatality, start_leg_beat};
+    static const MkProcEntryFn begins[KINDS] = {start_fatality, start_2nd_fatality, start_suicide, start_3rd_fatality, start_deadly_2nd};
     Finisher all[KINDS];
     float x, z, far = apart(&x, &z);
     if (marked >= finishers(all)) return;

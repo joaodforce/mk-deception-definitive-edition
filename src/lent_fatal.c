@@ -1,0 +1,188 @@
+/* The second fatalities of Deadly Alliance's fighters. That game gave each of them one; these are lent by fighters of Deception, whose
+   scripts and animations are on the same disc. The lender's script goes into a slot of its own and runs as if it were the fighter's. */
+#include "deadly.h"
+#include "tables.h"
+#include "game/fatality.h"
+#include "game/game_info.h"
+#include "game/plyr.h"
+#include "game/plyr_globals.h"
+#include "game/projectile.h"
+#include "runtime/cam.h"
+#include "math/gxMat.h"
+#include "math/mk_math.h"
+#include "runtime/anim_pdata.h"
+#include "runtime/asset.h"
+#include "runtime/mk_cmdscript.h"
+#include "runtime/mk_fileinfo.h"
+#include "runtime/mk_obj.h"
+#include "runtime/mk_obj_bone.h"
+#include "runtime/mk_pdata.h"
+#include "runtime/mk_proc.h"
+#include "runtime/plyr_anim_pdata.h"
+#include "runtime/plyr_pdata.h"
+#include "runtime/section.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <string.h>
+
+enum { F = 1, B, U, D };
+enum { JAX = 33, QUAN_CHI = 35, KANO = 45, KIRA = 18, DARRIUS = 24 };
+enum { LENT_SCRIPT = 46 };          /* after those of the full models, src/fullmodel.h */
+static const struct { int fighter, lender, second, button, directions[4]; } seconds[] = {
+    {QUAN_CHI, -1, 0, 3, {F, D, F}}, {JAX, DARRIUS, 0, 3, {B, D, B}}, {KANO, KIRA, 0, 2, {F, D, B}}};
+static int second_of(int fighter) { for (int i = 0; i < (int)(sizeof seconds / sizeof *seconds); i++) if (seconds[i].fighter == fighter) return i; return -1; }
+
+int deadly_2nd_inputs(int fighter, int* directions, float* to) {
+    int n = second_of(fighter);
+    if (n < 0) return -1;
+    memcpy(directions, seconds[n].directions, sizeof seconds[n].directions); *to = 4;
+    return seconds[n].button;
+}
+
+ScriptSlot* lent_fatality(int fighter, const char** animations, unsigned int* his, unsigned int* victims) {
+    int n = second_of(fighter);
+    if (n < 0 || seconds[n].lender < 0) return 0;
+    const MkFileEntry* was = get_current_ssf_file();
+    load_ssf(global_player_data[seconds[n].lender].model_files);
+    ScriptSlot* script = cmdscript_loadfile_by_name(LENT_SCRIPT, global_player_data[seconds[n].lender].model_script);
+    if (was) load_ssf(was);
+    if (script == 0 || script->table_count == 0) return 0;
+    const FatalityDefinition* d = native_fighter(get_data_table(script, script->table_count))->fatality_definition;
+    *animations = seconds[n].second ? d->secondary_section : d->primary_section;
+    *his = seconds[n].second ? d->secondary_script : d->primary_script;
+    *victims = seconds[n].second ? d->secondary_victim_script : d->primary_victim_script;
+    return script;
+}
+
+/* ---- Kano goes to his victim as Sub-Zero does, not as Kira ----
+   Everything else stays hers: when she has thrown both knives, his body takes Sub-Zero's walk from his second fatality until he is there.
+   Two of Sub-Zero's steps cover half of the way. The foot he stands on is what carries him, so that neither slides. */
+enum { FIRST = 628, LOOP = 636, LAST = 704, ROUND = 66, MOVED = 64 };            /* frames of Sub-Zero's; ROUND after LOOP he stands as in LOOP */
+enum { HERS = 511, TAKES = 300, GOES = 318, THERE = 503 };                      /* how many Kira's animation has, and those between which he walks */
+enum { OUT = 377, ROARS = 192, RISES = 690, STANDS = 814, EVERY = 2 };           /* hers after it, and from where on he does what ends his own fatality, frames RISES to STANDS */
+typedef struct Step { Quat turn[MOVED]; Vec feet[2]; float high; } Step;         /* the feet are seen from the hips, and first comes the one that stands in LOOP */
+static Step steps[LAST - FIRST + 1];
+typedef struct Walk { MkHdr hdr; AnimPdata *anim, *his; AnimScript* clip; int ready, bones; float heading; Vec hips, feet[2]; } Walk;
+
+static float smooth(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+static Quat halfway(Quat a, Quat b, float k) {
+    float r = 1 - k, s = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -k : k;
+    Quat q = {a.x * r + b.x * s, a.y * r + b.y * s, a.z * r + b.z * s, a.w * r + b.w * s};
+    float l = 1 / sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w + 1e-12f);
+    return (Quat){q.x * l, q.y * l, q.z * l, q.w * l};
+}
+static Vec mix(Vec a, Vec b, float k) { return (Vec){a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k}; }
+static Vec about_y(Vec v, float angle) { float c = cosf(angle), s = sinf(angle); return (Vec){v.x * c + v.z * s, v.y, v.z * c - v.x * s}; }
+static Vec from_hips(MkObj* o, int bone) { Vec h, v; get_bone_world_pos(o, 0, &h); get_bone_world_pos(o, bone, &v); return (Vec){v.x - h.x, v.y - h.y, v.z - h.z}; }
+
+/* His body takes poses of another animation, all within a tick, and is put back. How far that one goes on between two frames */
+static Vec learn(Walk* w, MkObj* o, AnimScript* clip, int first, int last, int every, int from, int to) {
+    AnimPdata* a = w->anim; const AnimPdata was = *a; const MkObj stood = *o;
+    const int stands = get_bid_with_flip(o, 7), other = get_bid_with_flip(o, 8);
+    Vec way = {0};
+    w->bones = o->bone_count < MOVED ? o->bone_count : MOVED;
+    for (int f = first; ; f += every) {
+        const int back = f > last;
+        for (int i = 0; i < (int)o->bone_count; i++) if (o->bones[i]) o->bones[i]->update_tick = 0;       /* or a tick's poses are mixed */
+        set_anim_script_frame(a, back ? was.script : clip, was.flags, back ? was.frame : f);
+        if (back) break;
+        update_mkobj(o); update_bone_hierarchy(&o->hdr);
+        Step* s = &steps[(f - first) / every];
+        for (int i = 0; i < w->bones; i++) if (o->bones[i]) s->turn[i] = *(Quat*)&o->bones[i]->rotation;
+        s->feet[0] = from_hips(o, stands); s->feet[1] = from_hips(o, other); s->high = a->anim_offset.y;
+        if (f == from) way = (Vec){way.x - a->anim_offset.x, 0, way.z - a->anim_offset.z};
+        if (f == to) way = (Vec){way.x + a->anim_offset.x, 0, way.z + a->anim_offset.z};
+    }
+    AnimPdata now = *a; *a = was; a->track_data = now.track_data; a->track_capacity = now.track_capacity; a->tag_frame = now.tag_frame;
+    *o = stood; update_mkobj(o); update_bone_hierarchy(&o->hdr);
+    return way;
+}
+static void learn_walk(Walk* w, MkObj* o) {
+    Vec way = learn(w, o, w->clip, FIRST, LAST, 1, LOOP, LOOP + ROUND);
+    w->heading = -atan2f(way.x, way.z);         /* he goes a little to one side there */
+    for (int f = 0; f <= LAST - FIRST; f++) for (int i = 0; i < 2; i++) steps[f].feet[i] = about_y(steps[f].feet[i], w->heading);
+    w->ready = 1;
+}
+static void pose_as(Walk* w, MkObj* o, Step* s, float in, Vec to) {
+    Quat turn = {0, sinf(w->heading / 2), 0, cosf(w->heading / 2)}, root;
+    gxQuatMul(&root, &turn, &s->turn[0]); s->turn[0] = root;
+    for (int i = 0; i < w->bones; i++) if (o->bones[i] && !o->bones[i]->flags.cloth_candidate) { Quat* q = (Quat*)&o->bones[i]->rotation; *q = halfway(*q, s->turn[i], in); }
+    to = about_y((Vec){in * to.x, 0, in * to.z}, -o->ang.y);
+    to.y = in * (s->high + g_game_info.ground_height - o->pos.value.y);
+    o->bones[0]->translation.value = to;
+    update_bone_hierarchy(&o->hdr);
+}
+static void step_at(const Walk* w, float at, int last, Step* to) {         /* the frames that were learnt, from 0 */
+    int i = (int)at; float k = at - i;
+    if (i >= last) { i = last - 1; k = 1; }
+    const Step *a = &steps[i], *b = a + 1;
+    for (int n = 0; n < w->bones; n++) to->turn[n] = halfway(a->turn[n], b->turn[n], k);
+    for (int n = 0; n < 2; n++) to->feet[n] = mix(a->feet[n], b->feet[n], k);
+    to->high = a->high + (b->high - a->high) * k;
+}
+/* Kira strokes her hair at the end; he stands as after his own. */
+static float roar(Walk* w, MkObj* o) {
+    enum { DONE = (STANDS - RISES) / EVERY };
+    AnimPdata* a = w->anim;
+    if (a->frame < ROARS) return 1;
+    if (w->ready != 3) {
+        AnimScript* own = deadly_fatality_clip(KANO);
+        if (own == 0 || own->frame_count <= STANDS) return -1;
+        learn(w, o, own, RISES, STANDS, EVERY, 0, 0); w->ready = 3; w->hips.y = 0;
+        if (getenv("MKD_WALK")) for (int i = 0; i <= DONE; i++) printf("roar %d high %.2f yaw %.2f\n", RISES + i * EVERY, steps[i].high, quat_extract_ang_y(&steps[i].turn[0]));
+    }
+    Step s; MkObj* camera = MK_HDR_LIVE(camera_item.obj, camera_item.instance);
+    if (camera == 0) return 1;
+    step_at(w, fminf(DONE, (a->frame - ROARS) / EVERY), DONE, &s);
+    w->heading = norm_angle(atan2f(camera->pos.value.x - o->pos.value.x, camera->pos.value.z - o->pos.value.z) - o->ang.y - quat_extract_ang_y(&s.turn[0]));      /* to who looks on */
+    pose_as(w, o, &s, smooth((a->frame - ROARS) / 24), (Vec){0});
+    return 1;
+}
+static float p_walk(void) {
+    enum { GATHERS = 20 };
+    Walk* w = (Walk*)pdata_of_proc(aproc); AnimPdata* a = w->anim;
+    MkObj* o = MK_HDR_LIVE(a->obj, a->obj_instance);
+    if (o == 0) return -1;
+    if (a->script == 0 || a->script->frame_count != HERS || a->frame < TAKES) {
+        if (a->script && a->script->frame_count == OUT && w->ready) return roar(w, o);
+        return 1;
+    }
+    const float haste = 1 + 0.3f * smooth((a->frame - GOES) / 20) * (1 - smooth((a->frame - THERE + 12) / 14));     /* Kira takes her time */
+    a->step = w->his->step = haste; camera_set_speed_scalar(haste);
+    if (!w->ready) learn_walk(w, o);
+    const float t = a->frame - GOES;
+    if (t <= 0) return 1;
+    const float went = 2.0f * (ROUND - 1) / (THERE - GOES - GATHERS / 2) * (t < GATHERS ? t * t / (2 * GATHERS) : t - GATHERS / 2);
+    const int second = went >= ROUND; float p = second ? went - ROUND : went;
+    Step s;
+    step_at(w, LOOP - FIRST + p, LAST - FIRST, &s);
+    if (!second && p > ROUND - 8) {             /* into the second round */
+        Step next; float k = smooth((p - ROUND + 8) / 8);
+        step_at(w, LOOP - FIRST + p - ROUND, LAST - FIRST, &next);
+        for (int i = 0; i < w->bones; i++) s.turn[i] = halfway(s.turn[i], next.turn[i], k);
+        for (int i = 0; i < 2; i++) s.feet[i] = mix(s.feet[i], next.feet[i], k);
+        s.high += (next.high - s.high) * k;
+    }
+    Vec hips, foot;
+    get_bone_world_pos(o, 0, &hips); foot = from_hips(o, get_bid_with_flip(o, 7));
+    if (w->ready == 1) {        /* the foot in front stays where it is */
+        w->hips = (Vec){hips.x + foot.x - s.feet[0].x, 0, hips.z + foot.z - s.feet[0].z}; w->ready = 2;
+    } else {
+        const float on = p < 28 ? 1 : p < 36 ? 1 - smooth((p - 28) / 8) : p < 62 ? 0 : smooth((p - 62) / 4);
+        for (int i = 0; i < 2; i++) { const float share = 1.045f * (i ? 1 - on : on); w->hips.x += share * (w->feet[i].x - s.feet[i].x); w->hips.z += share * (w->feet[i].z - s.feet[i].z); }
+    }
+    w->feet[0] = s.feet[0]; w->feet[1] = s.feet[1];
+    const float in = smooth(t / 24) * (1 - smooth((a->frame - THERE + 14) / 20));
+    if (getenv("MKD_WALK")) printf("walk %.1f went %.1f in %.2f off %.3f %.3f high %.3f %.3f\n", a->frame, went, in, w->hips.x - hips.x, w->hips.z - hips.z, s.high, hips.y);
+    pose_as(w, o, &s, in, (Vec){w->hips.x - hips.x, 0, w->hips.z - hips.z});
+    return 1;
+}
+void lent_fatality_starts(void) {
+    if (plyr_pdata->character_id != KANO) return;
+    extern const MkFileEntry fatalityanims_file_table[];
+    AnimScript* clip = clip_load(fatalityanims_file_table, "fat_anims_subzero2.sec", 1); Walk* w = 0;
+    MkProc* p = MK_LIVE(his_pdata->anim_proc, his_pdata->anim_proc_instance);
+    if (clip == 0 || p == 0) return;
+    if (_create_mkproc_generic_tinystack(0xA042, 0xC, p_walk, sizeof *w, &w) && w) { w->clip = clip; w->anim = plyr_anim_pdata; w->his = (AnimPdata*)pdata_of_proc(p); }
+}
