@@ -1,5 +1,5 @@
 /* Where lava is in a realm of Konquest, as a map from above: how much of its glow reaches a place, and how high its surface lies there. Made once,
-   when the realm's ground is there. shaders.glsl lights rocks and walls with it (lava_light) and lets the air over it shimmer (haze_fragment). */
+   when the realm's ground is there. shaders.glsl lights rocks and walls with it (lava_light) and lets the air over it shimmer (shaken). */
 #include "scene.h"
 #include <math.h>
 #include <stdio.h>
@@ -59,6 +59,7 @@ static void spread(float* v, int reach) {
     }
 }
 
+static void add_up(void);
 void lava_end(SceneLights* s) {
     extern int native_lava_glow(void), exec_tick_ctr;
     s->lava = 0; s->lava_map = map; s->lava_version = version; s->lava_clock = exec_tick_ctr % 216000 / 60.0f;
@@ -73,8 +74,16 @@ void lava_end(SceneLights* s) {
         spread(heat, 2); spread(other, 5); spread(level, 5);
         for (int i = 0; i < WIDE * WIDE; i++) {
             float all = other[i] > 1e-4f ? level[i] / other[i] : 55, h = 0.45f * heat[i] + 0.55f * other[i];
-            map[i * 4] = (unsigned char)(255 * fminf(1, h)); map[i * 4 + 1] = (unsigned char)fminf(255, fmaxf(0, all * 4)); map[i * 4 + 2] = 0; map[i * 4 + 3] = 255;
+            map[i * 4] = (unsigned char)(255 * fminf(1, h)); map[i * 4 + 1] = (unsigned char)fminf(255, fmaxf(0, all * 4)); 
         }
+        /* and which way there is more of it: from left to right and from top to bottom, a dot and a half to either side as the graphics chip would mix them */
+        for (int j = 0; j < WIDE; j++) for (int i = 0; i < WIDE; i++) {
+#define AT(x, y) map[((y) < 0 ? 0 : (y) >= WIDE ? WIDE - 1 : (y)) * WIDE * 4 + ((x) < 0 ? 0 : (x) >= WIDE ? WIDE - 1 : (x)) * 4]
+            int across = AT(i + 1, j) + AT(i + 2, j) - AT(i - 1, j) - AT(i - 2, j), down = AT(i, j + 1) + AT(i, j + 2) - AT(i, j - 1) - AT(i, j - 2);
+            map[(j * WIDE + i) * 4 + 2] = (unsigned char)fmaxf(0, fminf(255, 128 + across / 2.0f)); map[(j * WIDE + i) * 4 + 3] = (unsigned char)fmaxf(0, fminf(255, 128 + down / 2.0f));
+#undef AT
+        }
+        add_up();
         s->lava_version = ++version;
         if (getenv("MKD_AIR_SAY")) printf("lava: %d flows among %d pieces, %.1f ms\n", flows, piece_count, (SDL_GetTicksNS() - began) / 1e6);
         if (getenv("MKD_LAVA_MAP")) { FILE* f = fopen(getenv("MKD_LAVA_MAP"), "wb"); if (f) { fwrite(map, 4, WIDE * WIDE, f); fclose(f); } }
@@ -93,13 +102,18 @@ float lava_near(const float at[3], float from[3]) {
     return h;
 }
 
-/* Which parts of the picture show hot air, as left, top, right and bottom from 0 to 1. How many, at most LAVA_PARTS, one under the other and beside
-   each other, never over each other. The same steps along each way of sight as in haze_fragment, for a few ways only, so with room to spare in
-   every measure. */
-int lava_seen(const float eye[3], const float ahead[3], const float right[3], const float up[3], float parts[LAVA_PARTS][4]) {
-    enum { ACROSS = 48, DOWN = 27, APART = 4 };
-    unsigned char hot[DOWN + 1][ACROSS + 1]; int count = 0, any = 0;
-    memset(hot, 0, sizeof hot);
+/* Whether any of its glow reaches the ground between these two corners. sums: of the map's dots that have some, from the first one on. */
+static int sums[WIDE + 1][WIDE + 1];
+static void add_up(void) { for (int j = 0; j < WIDE; j++) for (int i = 0; i < WIDE; i++) sums[j + 1][i + 1] = (map[(j * WIDE + i) * 4] > 2) + sums[j][i + 1] + sums[j + 1][i] - sums[j][i]; }
+static int side(float metres, int more) { return (int)fmaxf(0, fminf(WIDE, floorf(metres / DOT + WIDE / 2) + more)); }
+int lava_reaches(float x0, float z0, float x1, float z1) {
+    int i = side(x0, -1), j = side(z0, -1), k = side(x1, 2), l = side(z1, 2);        /* with the neighbours that its dots are mixed with */
+    return sums[l][k] - sums[j][k] - sums[l][i] + sums[j][i] > 0;
+}
+
+/* Whether the picture shows hot air. The same steps along each way of sight as in heat_fragment, for a few ways only, so with room to spare. */
+int lava_seen(const float eye[3], const float ahead[3], const float right[3], const float up[3]) {
+    enum { ACROSS = 48, DOWN = 27 };
     for (int j = 0; j <= DOWN; j++) for (int i = 0; i <= ACROSS; i++) {
         float x = 2.0f * i / ACROSS - 1, y = 1 - 2.0f * j / DOWN, way[3];
         for (int k = 0; k < 3; k++) way[k] = ahead[k] + x * right[k] + y * up[k];
@@ -107,20 +121,8 @@ int lava_seen(const float eye[3], const float ahead[3], const float right[3], co
             float far = 9 + 5.5f * n + 1.2f * n * n; int at = dot_of(eye[0] + way[0] * far, eye[2] + way[2] * far);
             if (at < 0 || map[at * 4] < 20) continue;
             float above = eye[1] + way[1] * far - (map[at * 4 + 1] / 4.0f - 56);
-            if (above > -1.2f && above < 5) { hot[j][i] = 1; any = 1; break; }
+            if (above > -1.2f && above < 5) return 1;
         }
     }
-    if (!any) return 0;
-    for (int j = 0; j < DOWN; j++) {        /* each square of the picture, with the ways round it and the next ones */
-        int from = -1, to = -1;
-        for (int i = 0; i <= ACROSS; i++) {
-            int is = 0;
-            if (i < ACROSS) for (int b = j ? j - 1 : 0; b <= j + 2 && b <= DOWN; b++) for (int a = i ? i - 1 : 0; a <= i + 2 && a <= ACROSS; a++) is |= hot[b][a];
-            if (is && from < 0) from = i;
-            if (is) to = i;
-            if (from < 0 || (i < ACROSS && i - to < APART)) continue;
-            float* p = parts[count++]; p[0] = (float)from / ACROSS; p[1] = (float)j / DOWN; p[2] = (to + 1.0f) / ACROSS; p[3] = (j + 1.0f) / DOWN; from = -1;
-        }
-    }
-    return count;
+    return 0;
 }

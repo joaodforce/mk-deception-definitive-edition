@@ -5,22 +5,24 @@
 // With HDR on, the picture's alpha holds how much light of its own is at each dot, a sixteenth of it, so that strong lights and
 // several layers have room. The colours themselves stay as they are without HDR. What is added to the picture is light, and so is what goes
 // beyond white on a solid thing; anything else covers it.
-// Scenery comes in four sizes, since a graphics chip pays for what a shader could do too: plain ones, lit ones that street lanterns
-// reach, wet ground, and those with all of it, the glow of lava besides.
+// Scenery comes in five sizes, since a graphics chip pays for what a shader could do too: plain ones, lit ones that street lanterns
+// reach, wet ground, hot ones that the glow of lava reaches, and those with all of it.
 #if defined(scenery_plain_fragment) || defined(scenery_glow_plain_fragment) || defined(solid_plain_fragment) || defined(solid_over_plain_fragment)
 #define PLAIN
 #elif defined(scenery_lit_fragment) || defined(scenery_glow_lit_fragment) || defined(solid_lit_fragment) || defined(solid_over_lit_fragment)
 #define LIT
 #elif defined(scenery_wet_fragment) || defined(scenery_glow_wet_fragment) || defined(solid_wet_fragment) || defined(solid_over_wet_fragment)
 #define WET
+#elif defined(scenery_hot_fragment) || defined(scenery_glow_hot_fragment) || defined(solid_hot_fragment) || defined(solid_over_hot_fragment)
+#define HOT
 #endif
-#if defined(scenery_plain_fragment) || defined(scenery_lit_fragment) || defined(scenery_wet_fragment)
+#if defined(scenery_plain_fragment) || defined(scenery_lit_fragment) || defined(scenery_wet_fragment) || defined(scenery_hot_fragment)
 #define scenery_fragment
-#elif defined(scenery_glow_plain_fragment) || defined(scenery_glow_lit_fragment) || defined(scenery_glow_wet_fragment)
+#elif defined(scenery_glow_plain_fragment) || defined(scenery_glow_lit_fragment) || defined(scenery_glow_wet_fragment) || defined(scenery_glow_hot_fragment)
 #define scenery_glow_fragment
-#elif defined(solid_plain_fragment) || defined(solid_lit_fragment) || defined(solid_wet_fragment)
+#elif defined(solid_plain_fragment) || defined(solid_lit_fragment) || defined(solid_wet_fragment) || defined(solid_hot_fragment)
 #define solid_fragment
-#elif defined(solid_over_plain_fragment) || defined(solid_over_lit_fragment) || defined(solid_over_wet_fragment)
+#elif defined(solid_over_plain_fragment) || defined(solid_over_lit_fragment) || defined(solid_over_wet_fragment) || defined(solid_over_hot_fragment)
 #define solid_over_fragment
 #endif
 #if defined(skin_glow_fragment)
@@ -288,14 +290,14 @@ vec3 lanterns() {       // without a loop, which costs a graphics chip several t
     if (f.lantern[4].w > 0) sum += two_lanterns(4, n);
     return sum;
 }
-// the glow of lava on what stands beside it. lava: how strong, a clock, how many of the map a metre is. The map, see lava.c: how much, and how high it lies
+// the glow of lava on what stands beside it. lava: how strong, a clock, how many of the map a metre is. The map, see lava.c: how much, how high it lies, and which way there is more
 vec3 lava_light() {
-    vec2 uv = at.xz * f.lava.z + 0.5, one = 1.5 / vec2(textureSize(lava_map, 0)), m = textureLod(lava_map, uv, 0.0).rg;
+    vec2 uv = at.xz * f.lava.z + 0.5, to; vec4 m = textureLod(lava_map, uv, 0.0);
     vec3 n = cross(dFdy(at), dFdx(at));
     if (m.x < 0.01) return vec3(0);
     n *= inversesqrt(max(dot(n, n), 1e-20));
     float above = at.y - (m.y * 63.75 - 56.0);
-    vec2 to = vec2(textureLod(lava_map, uv + vec2(one.x, 0), 0.0).r - textureLod(lava_map, uv - vec2(one.x, 0), 0.0).r, textureLod(lava_map, uv + vec2(0, one.y), 0.0).r - textureLod(lava_map, uv - vec2(0, one.y), 0.0).r);
+    to = m.ba - 128.0 / 255.0;      // where there is more of it
     vec3 from = normalize(vec3(to * 6.0, -0.25 - 0.12 * max(above, 0.0)));
     from = from.xzy;
     float slow = 0.9 + 0.1 * sin(f.lava.y * 1.7 + at.x * 0.35 + 2.0 * sin(at.z * 0.27 + f.lava.y * 0.6));
@@ -350,7 +352,7 @@ void main() {
         if (all(greaterThan(q, f.pane.xy)) && all(lessThan(q, f.pane.zw))) c.rgb = max(c.rgb, f.window.y * smoothstep(f.window.x - 0.12, f.window.x + 0.12, bright) * bright * mix(vec3(1.0, 0.68, 0.36), t.rgb / max(bright, 0.01), 0.18) * 0.62);
     }
     c.rgb = f.second.x > 1 ? c.rgb + over.rgb * tint.rgb * over.a : f.second.x > 0 ? mix(c.rgb, over.rgb * tint.rgb, over.a) : c.rgb * over.a;
-#if !defined(PLAIN) && !defined(LIT)
+#if !defined(PLAIN) && !defined(LIT) && !defined(HOT)
     if (f.wet.x > 0) c.rgb = soaked(c.rgb, t.rgb);
 #endif
     result = vec4(mix(f.fog.rgb, c.rgb, clamp(clear, 0.0, 1.0)), c.a);
@@ -389,7 +391,7 @@ void main() {
 layout(location = 0) out vec2 uv;
 void main() { gl_Position = f.vp * vec4(f.corner[gl_VertexIndex].xyz, 1); uv = vec2(gl_VertexIndex & 1, 1 - (gl_VertexIndex >> 1)); }
 #endif
-#if defined(floor_fragment) || defined(far_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment) || defined(haze_fragment) || defined(same_fragment) || defined(dull_fragment)
+#if defined(floor_fragment) || defined(far_fragment) || defined(marks_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment) || defined(around_fragment) || defined(soft_fragment) || defined(heat_fragment) || defined(dull_fragment)
 layout(set = 2, binding = 0) uniform sampler2D picture;
 #ifdef marks_fragment
 layout(location = 0) in vec3 at;
@@ -399,7 +401,7 @@ layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 result;
 #endif
 #if defined(floor_fragment) || defined(far_fragment) || defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)
-layout(set = 3, binding = 0) uniform Level { vec4 level, room, square, tube, soft; };
+layout(set = 3, binding = 0) uniform Level { vec4 level, room, square, tube, soft, air; };
 #endif
 // a shadow is sharp at the feet, and softer and lighter the farther what casts it is from the ground. Twenty places in a spiral.
 #if defined(far_fragment) || defined(marks_fragment)
@@ -482,25 +484,18 @@ void main() {
     result = vec4(sum);
 }
 #endif
-#ifdef same_fragment        // the same dot of another picture
-void main() { result = texelFetch(picture, ivec2(uv * vec2(textureSize(picture, 0))), 0); }       // Direct3D wants uv to be used
-#endif
-#ifdef haze_fragment        // the picture through the hot air over lava. The way of each dot's sight; what is before the air, the hero, stays still
-layout(set = 2, binding = 1) uniform sampler2D lava_map;
+#ifdef heat_fragment        // how much the air over lava shimmers, once and small, as it changes little from dot to dot. The way of each dot's sight; what is before the air, the hero, stays still
 layout(set = 3, binding = 0) uniform Haze { vec4 eye, ahead, right, up, hero; } h;       // eye.w: a clock; ahead.w: how many of the map a metre is; right.w: height for width
 void main() {
     vec3 way = h.ahead.xyz + (uv.x * 2.0 - 1.0) * h.right.xyz + (1.0 - uv.y * 2.0) * h.up.xyz;
     float much = 0.0;
     for (int i = 0; i < 6; i++) {
         vec3 p = h.eye.xyz + way * (9.0 + 5.5 * float(i) + 1.2 * float(i * i));
-        vec2 m = textureLod(lava_map, p.xz * h.ahead.w + 0.5, 0.0).rg; float above = p.y - (m.y * 63.75 - 56.0);
+        vec2 m = textureLod(picture, p.xz * h.ahead.w + 0.5, 0.0).rg; float above = p.y - (m.y * 63.75 - 56.0);
         much += smoothstep(0.15, 0.6, m.x) * smoothstep(-0.4, 0.1, above) * (1.0 - smoothstep(0.8, 4.0, above));
     }
-    vec2 q = vec2(uv.x / h.right.w, uv.y), from = (uv - h.hero.xy) / max(h.hero.zw, vec2(1e-3));
-    much = min(much * 0.55, 1.0) * smoothstep(0.8, 1.3, length(from));
-    float t = h.eye.w;
-    vec2 wave = vec2(sin(q.y * 95.0 + t * 6.1 + 2.5 * sin(q.x * 21.0 + t * 1.3)) + 0.6 * sin(q.y * 171.0 + t * 9.7 + q.x * 60.0), 0.7 * sin(q.y * 70.0 + t * 7.3 + q.x * 48.0));
-    result = textureLod(picture, uv + wave * vec2(h.right.w, 1.0) * 0.00065 * much, 0.0);
+    vec2 from = (uv - h.hero.xy) / max(h.hero.zw, vec2(1e-3));
+    result = vec4(min(much * 0.55, 1.0) * smoothstep(0.8, 1.3, length(from)));
 }
 #endif
 #if defined(finish_fragment) || defined(bright_fragment) || defined(spread_fragment)
@@ -541,11 +536,21 @@ void main() { result = vec4(max(0.5 * around(100.0) + 0.5 * around(34.0) - 1.5 *
 #endif
 #if defined(finish_fragment) || defined(bright_fragment)
 layout(set = 2, binding = 1) uniform sampler2D glow;
+layout(set = 2, binding = 3) uniform sampler2D heat;
+// the picture shimmers in the hot air over lava, see heat_fragment. air: whether there is any, a clock, the picture's height for its width
+vec2 shaken() {
+    if (air.x <= 0) return uv;
+    float much = textureLod(heat, uv, 0.0).r, t = air.y;
+    if (much <= 0) return uv;
+    vec2 q = vec2(uv.x / air.z, uv.y);
+    vec2 wave = vec2(sin(q.y * 95.0 + t * 6.1 + 2.5 * sin(q.x * 21.0 + t * 1.3)) + 0.6 * sin(q.y * 171.0 + t * 9.7 + q.x * 60.0), 0.7 * sin(q.y * 70.0 + t * 7.3 + q.x * 48.0));
+    return uv + wave * vec2(air.z, 1.0) * 0.00065 * much;
+}
 // soft: the picture as the PS2 sent it, 448 lines that a television mixed with their neighbours. How far apart the dots taken lie, and how much of it
 vec4 seen() {
-    vec4 c = texture(picture, uv), sum = vec4(0);
+    vec2 uv = shaken(); vec4 c = textureLod(picture, uv, 0.0), sum = vec4(0);
     if (soft.z <= 0) return c;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) sum += texture(picture, uv + vec2(x, y) * soft.xy) * float((2 - abs(x)) * (2 - abs(y)));
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) sum += textureLod(picture, uv + vec2(x, y) * soft.xy, 0.0) * float((2 - abs(x)) * (2 - abs(y)));
     return mix(c, sum / 16.0, soft.z);
 }
 vec3 on_a_tube(vec3 light) { return level.w > 0 ? light + level.w * texture(glow, uv).rgb * max(1.0 - light, 0.0) : light; }
@@ -570,6 +575,10 @@ void main() {
 
 // ---- flat pictures: position, picture and colour, multiplied ----
 
+#ifdef cold_fragment        // none of that where words and bars lie
+layout(location = 0) out vec4 result;
+void main() { result = vec4(0); }
+#endif
 #ifdef sprite_vertex
 layout(set = 1, binding = 0) uniform View { mat4 vp; };
 layout(location = 0) in vec3 v_pos;
