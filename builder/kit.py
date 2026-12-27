@@ -107,6 +107,7 @@ def windows(a):
     out = OUT + '-windows'; M = a.mingw.rstrip('/'); T = 'x86_64-w64-mingw32'; here = out + '/targets/windows'; shutil.rmtree(out, ignore_errors=True); os.makedirs(out + '/bin'); os.makedirs(here + '/SDL3')
     print('== the compiler')
     for n in 'clang.exe', 'ld.lld.exe', 'llvm-objdump.exe', 'llvm-windres.exe', 'x86_64-w64-windows-gnu.cfg': shutil.copy(f'{M}/bin/{n}', out + '/bin')
+    for f in glob.glob(M + '/bin/clang-[0-9]*.exe'): shutil.copy(f, out + '/bin')
     for f in glob.glob(M + '/bin/*.dll'):
         if re.match('lib(LLVM|clang-cpp|c\\+\\+|unwind|winpthread|xml2|z)', os.path.basename(f)): shutil.copy(f, out + '/bin')
     version, = glob.glob(M + '/lib/clang/*'); to = f'{out}/lib/clang/{os.path.basename(version)}'; os.makedirs(to + '/lib/windows'); shutil.copytree(version + '/include', to + '/include')

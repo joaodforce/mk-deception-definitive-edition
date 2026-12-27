@@ -1,18 +1,21 @@
-# Makes the builder that players download. A change to main gives a test build, kept for two weeks; a tag such as v1.0 makes a draft release.
+# Makes the builders that players download, for Mac and Windows. It only starts by hand: from the Actions page, or with a tag. A tag such as try-1 gives
+# a test build, kept for two weeks; one such as v1.0 also makes a draft release.
 # Nothing here ever sees a disc or a certificate, and builder/check.py looks through the result before it is kept.
 name: Builder
 on:
-  push: {branches: [main], tags: ['v*'], paths-ignore: ['**.md']}
+  push: {tags: ['v*', 'try-*']}
   workflow_dispatch:
 permissions: {contents: read}
 env:
   SDL: 3.4.22
   LLVM: 23.1.7
-  PYTHON: cpython-3.14.11+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz
+  PYTHON: cpython-3.14.11+20261215
+  MINGW: 20261215
+  SEVENZIP: '26.06'
 jobs:
-  mac:
+  build:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -23,27 +26,42 @@ jobs:
           mkdir -p ../parts && cd ../parts
           gh release download -R libsdl-org/SDL release-$SDL -p SDL3-$SDL.dmg
           hdiutil attach -quiet -nobrowse -mountpoint sdl SDL3-$SDL.dmg && cp -R sdl/SDL3.xcframework . && hdiutil detach -quiet sdl
-          gh release download -R astral-sh/python-build-standalone 20261215 -p "$PYTHON" && tar xf "$PYTHON"
-          gh release download -R encounter/decomp-toolkit v1.8.3 -p dtk-macos-arm64 && chmod +x dtk-macos-arm64
+          gh release download -R astral-sh/python-build-standalone 20261215 -p "$PYTHON-aarch64-apple-darwin-install_only_stripped.tar.gz" -p "$PYTHON-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+          tar xf $PYTHON-aarch64*.tar.gz && mkdir windows && tar xf $PYTHON-x86_64*.tar.gz -C windows
+          gh release download -R encounter/decomp-toolkit v1.8.3 -p dtk-macos-arm64 -p dtk-windows-x86_64.exe && chmod +x dtk-macos-arm64
           curl -fsSL https://micro.mamba.pm/api/micromamba/osx-arm64/latest | tar xj bin/micromamba
-          ./bin/micromamba create -y -q -p $PWD/llvm --platform osx-arm64 -c conda-forge --override-channels clang-23=$LLVM lld=$LLVM llvm-tools-23=$LLVM
-      - run: ./tailnet/build.sh mac
+          ./bin/micromamba create -y -q -p $PWD/llvm --platform osx-arm64 -c conda-forge --override-channels clang=$LLVM lld=$LLVM llvm-tools=$LLVM
+          gh release download -R mstorsjo/llvm-mingw $MINGW -p "llvm-mingw-$MINGW-ucrt-x86_64.zip" && unzip -q llvm-mingw-*.zip && mv llvm-mingw-*-x86_64 mingw
+          gh release download -R libsdl-org/SDL release-$SDL -p SDL3-devel-$SDL-mingw.zip && unzip -q SDL3-devel-*.zip && mv SDL3-$SDL/x86_64-w64-mingw32 windows/sdl
+          gh release download -R ip7z/7zip $SEVENZIP -p 7zr.exe
+      - run: ./tailnet/build.sh mac && ./tailnet/build.sh windows
       - run: python3 tools/discs_test.py
-      - name: Our part of the game, compiled
+      - name: The Mac's kit
         run: |
           P=$PWD/../parts
           python3 builder/kit.py --targets mac,ios,appletv --llvm $P/llvm --lld $P/llvm/bin/ld64.lld --sdl $P/SDL3.xcframework --python $P/python --dtk $P/dtk-macos-arm64 --mkdnet mkdnet
-      - name: Pack it and look through it
+      - name: Pack the Mac builder and look through it
         run: python3 builder/pack.py --sdl ../parts/SDL3.xcframework --version "${GITHUB_REF_NAME#v}"
       - uses: actions/upload-artifact@v7
         with: {name: MK-Deception-Builder-mac, path: builder/out/MK-Deception-Builder-mac.zip, retention-days: 14, compression-level: 0}
+      - name: The Windows builder       # also when the Mac's failed, so that one run tells about both
+        if: ${{ !cancelled() }}
+        run: |
+          P=$PWD/../parts
+          for f in kit pack; do
+            more=$([ $f = kit ] && echo --targets windows --python $P/windows/python --dtk $P/dtk-windows-x86_64.exe --mkdnet mkdnet.exe --sevenzip $P/7zr.exe || echo --windows --version "${GITHUB_REF_NAME#v}")
+            python3 builder/$f.py --llvm $P/llvm --lld $P/llvm/bin/ld.lld --mingw $P/mingw --sdl $P/windows/sdl $more
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: {name: MK-Deception-Builder-windows, path: builder/out/MK-Deception-Builder-windows.zip, retention-days: 14, compression-level: 0}
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: mac
+    needs: build
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
       - uses: actions/download-artifact@v8
         with: {merge-multiple: true}
       - env: {GH_TOKEN: '${{ github.token }}'}
-        run: gh release create "$GITHUB_REF_NAME" --draft -R "$GITHUB_REPOSITORY" --title "MK Deception Builder ${GITHUB_REF_NAME#v}" --notes "Bring your own discs. On a Mac, the first start needs System Settings, Privacy & Security, Open Anyway." *.zip
+        run: gh release create "$GITHUB_REF_NAME" --draft -R "$GITHUB_REPOSITORY" --title "MK Deception Builder ${GITHUB_REF_NAME#v}" --notes "Bring your own discs. On a Mac, the first start needs System Settings, Privacy & Security, Open Anyway. On Windows, press More info, Run anyway." *.zip
