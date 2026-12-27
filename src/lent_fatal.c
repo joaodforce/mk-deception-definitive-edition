@@ -206,7 +206,7 @@ static float p_walk(void) {
     return 1;
 }
 /* Frost goes her own way when he is frozen (src/ice_grenade.h). */
-enum { ALL_ICE = 224 };
+enum { ALL_ICE = 207 };
 typedef struct Turn { MkHdr hdr; AnimPdata* anim; MkProc* she; unsigned int life; } Turn;
 static float p_frozen(void) {
     extern float start_ice_grenade(void); Turn* t = (Turn*)pdata_of_proc(aproc); MkProc* she = MK_LIVE(t->she, t->life);

@@ -288,12 +288,12 @@ extern void native_ice_model(MkObj* obj), freeze_player(void), unfreeze_player(v
 extern RpMaterial* material_set_color(RpMaterial* material, void* color);
 extern RpGeometry* RpGeometryForAllMaterials(RpGeometry* geometry, RpMaterialCallBack callback, void* data);
 enum { COLD_AIR = 300, RAY_OF_ICE = 60, ICE_PIECES = 9 };
-typedef struct Gather { MkHdr hdr; MkObj* obj; unsigned int life; int bone; float ticks, more; Cloud cloud; Flame flames[COLD_AIR]; } Gather;
+typedef struct Gather { MkHdr hdr; MkObj* obj; unsigned int life; int bone; float ticks, more, rate; Cloud cloud; Flame flames[COLD_AIR]; } Gather;
 static float p_gather(void) {               /* cold that is drawn into her hand */
     Gather* g = (Gather*)pdata_of_proc(aproc); Vec to;
     if (MK_HDR_LIVE(g->obj, g->life) == 0) return -1;
     get_bone_world_pos(g->obj, g->bone, &to); g->ticks += game_speed;
-    if (g->ticks < 150) for (g->more += 7 * game_speed; g->more >= 1; g->more -= 1) {
+    if (g->ticks < 150) for (g->more += g->rate * game_speed; g->more >= 1; g->more -= 1) {
         float a = sfrand(3.1416f), up = sfrand(1); Vec at = {to.x + cosf(a) * sqrtf(1 - up * up), to.y + up, to.z + sinf(a) * sqrtf(1 - up * up)};
         flame(&g->cloud, at, 0.2f, 45)->alpha = 12;
     }
@@ -394,7 +394,7 @@ static void frost(void) {
     ice_stage = -1; ray_on = 1;
     plyr_anim_pdata->step = 0.5f; old(216);
     if (_create_mkproc_generic_nostack(0x6014, 0x1F, p_gather, sizeof *g, &g) && g) {
-        g->obj = plyr_obj; g->life = plyr_obj->hdr.instance; g->bone = plyr_obj->flags.bit0A_6 ? HAND_L : HAND_R; g->ticks = g->more = 0;
+        g->obj = plyr_obj; g->life = plyr_obj->hdr.instance; g->bone = plyr_obj->flags.bit0A_6 ? HAND_L : HAND_R; g->ticks = g->more = 0; g->rate = 7;
         flames_start(&g->hdr, &g->cloud, g->flames, COLD_AIR, art_of(plyr_pdata), "DA_18", 0, 0, 1, 1, -2000);
     }
     ani_to_end();
