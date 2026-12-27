@@ -366,7 +366,7 @@ static void through_neck(Fans* g, MkObj* fan) {
     fan->ang = (Vec){0, g->o->ang.y, 0}; update_mkobj(fan); update_bone_hierarchy(&fan->hdr); Vec now; get_bone_offset_world_pos(fan, 0, (Vec*)&middle, &now);
     fan->pos.value.x += m.x - now.x; fan->pos.value.y += m.y - now.y; fan->pos.value.z += m.z - now.z; update_obj_pos(fan); update_bone_hierarchy(&fan->hdr);
 }
-AnimScript* hand_pose(const char* name) { for (int i = SHARED_ANI_HAND_ANIMS; i < SHARED_ANI_HAND_ANIMS + 64 && i < SHARED_ANI_COUNT; i++) if (shared_ani[i] && !strcmp(shared_ani[i]->name, name)) return shared_ani[i]; return 0; }
+static AnimScript* hand_pose(const char* name) { for (int i = SHARED_ANI_HAND_ANIMS; i < SHARED_ANI_HAND_ANIMS + 64 && i < SHARED_ANI_COUNT; i++) if (shared_ani[i] && !strcmp(shared_ani[i]->name, name)) return shared_ani[i]; return 0; }
 static AnimPdata* fingers(const PlyrPdata* p, int n) { const MkProcLatch* l = n ? &p->left_hand_anim : &p->right_hand_anim; MkProc* h = MK_LIVE(l->proc, l->instance); return h ? (AnimPdata*)pdata_of_proc(h) : 0; }
 static float p_fans(void) {
     Fans* g = (Fans*)pdata_of_proc(aproc);
