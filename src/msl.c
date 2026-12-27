@@ -15,7 +15,7 @@
 typedef struct Wave { uint32_t rate, channels, start, size; } Wave;                 /* size: bytes of one channel */
 typedef struct Sound { uint32_t first, count; } Sound;
 typedef struct Command { int32_t wave, type, flags, repeat, target, passes, delay, duration; int16_t volume, pan; int32_t pitch; } Command;
-enum { PLAY = 1, SLIDE = 2, MARK = 5, GO_BACK = 6, END = 7, STOP_WAVE = 8, DUCKS = 1 };
+enum { PLAY = 1, SLIDE = 2, MARK = 5, GO_BACK = 6, END = 7, STOP_WAVE = 8, PLAY_LATER_PART = 9, DUCKS = 1 };    /* the last is ours: a wave from `duration` ms on */
 typedef struct Bank {
     struct Bank* next;
     char name[40];
@@ -193,6 +193,7 @@ static void start_wave(Playing* p, int which) {
     v->wave = &p->bank->waves[c->wave];
     for (int i = 0; i < 2; i++) v->channel[i].data = p->bank->data + v->wave->start + (i < (int)v->wave->channels ? i * v->wave->size : 0);
     for (int i = 0; i < 2 && p->bank->factors; i++) v->channel[i].factors = p->bank->factors[c->wave][i];
+    if (c->type == PLAY_LATER_PART) for (int i = 0; i < 2; i++) v->channel[i].at = (uint32_t)((int64_t)c->duration * v->wave->rate / 1000 / (p->bank->factors ? 14 : 28)) * (p->bank->factors ? 8 : 16);
     step_voice(v); step_voice(v);
 }
 
@@ -200,12 +201,12 @@ static void run_commands(Playing* p) {
     for (int guard = 0; guard < 200 && p->at < p->count && now >= p->next; guard++) {
         const Command* c = &p->commands[p->at];
         switch (c->type) {
-        case PLAY: start_wave(p, p->at); break;
+        case PLAY: case PLAY_LATER_PART: start_wave(p, p->at); break;
         case SLIDE: {
             Slide* s = &p->slide; Levels* what = &p->level;
             if (c->flags & 2) { s = &slide_everything; what = &everything; }
             else if (c->flags & 1) { s = &slide_duck; what = &duck; }
-            else if (c->target >= 0 && c->target < p->count && p->commands[c->target].type == PLAY) { s = &p->voice[c->target].slide; what = &p->voice[c->target].level; }
+            else if (c->target >= 0 && c->target < p->count && (p->commands[c->target].type == PLAY || p->commands[c->target].type == PLAY_LATER_PART)) { s = &p->voice[c->target].slide; what = &p->voice[c->target].level; }
             *s = (Slide){1, now, now + c->duration, *what, levels_of(c)};
             break;
         }
@@ -327,16 +328,58 @@ static Bank* load(const char* name) {
     return b;
 }
 
+/* A bank of which only some sounds are wanted, and not the tens of megabytes of all: the others stay silent. */
+void* sound_some_of(const char* name, const int* ids, int count) {
+    char path[128], called[40];
+    uint32_t head[5];
+    Bank* b;
+    snprintf(called, sizeof called, "some of %s", name);
+    for (b = banks; b; b = b->next) if (!strcmp(b->name, called)) return b->sound_count ? b : 0;
+    snprintf(path, sizeof path, "data/sound/%s.bank", name);
+    b = calloc(1, sizeof *b); snprintf(b->name, sizeof b->name, "%s", called);
+    b->next = banks; banks = b;
+    SDL_IOStream* f = SDL_IOFromFile(path, "rb");
+    if (f == 0) return 0;
+    if (SDL_ReadIO(f, head, sizeof head) == sizeof head && (!memcmp(head, "BANK", 4) || !memcmp(head, "BNKG", 4))) {
+        const int gc = ((char*)head)[3] == 'G';
+        const size_t tables = head[1] * sizeof(Wave) + head[2] * sizeof(Sound) + head[3] * sizeof(Command) + ((head[4] + 1) & ~1u) * 2 + (gc ? head[1] * sizeof *b->factors : 0);
+        char* t = malloc(tables);
+        if (t && SDL_ReadIO(f, t, tables) == tables) {
+            b->wave_count = head[1]; b->command_count = head[3]; b->id_count = head[4];
+            b->waves = (Wave*)t; b->sounds = (Sound*)(b->waves + head[1]); b->commands = (Command*)(b->sounds + head[2]); b->ids = (int16_t*)(b->commands + head[3]);
+            if (gc) b->factors = (const void*)(b->ids + ((head[4] + 1) & ~1u));
+            int16_t* wanted = calloc(head[4], sizeof *wanted); uint8_t* data = 0; uint32_t at = 0;
+            for (int i = 0; i < count; i++) {
+                const int which = (uint32_t)ids[i] < head[4] ? b->ids[ids[i]] - 1 : -1;
+                if (which < 0 || (uint32_t)which >= head[2]) continue;
+                for (uint32_t c = 0; c < b->sounds[which].count; c++) {
+                    const Command* say_it = &b->commands[b->sounds[which].first + c];
+                    if (say_it->type != PLAY || say_it->wave < 0 || (uint32_t)say_it->wave >= head[1]) continue;
+                    Wave* w = &b->waves[say_it->wave]; const uint32_t size = w->size * w->channels; uint8_t* more = realloc(data, at + size);
+                    if (more == 0) continue;
+                    data = more;
+                    if (SDL_SeekIO(f, (Sint64)(sizeof head + tables) + w->start, SDL_IO_SEEK_SET) < 0 || SDL_ReadIO(f, data + at, size) != size) continue;
+                    w->start = at; at += size; wanted[ids[i]] = (int16_t)(which + 1);
+                }
+            }
+            b->ids = wanted; b->data = data; b->sound_count = data ? head[2] : 0;
+        } else free(t);
+    }
+    SDL_CloseIO(f);
+    return b->sound_count ? b : 0;
+}
+
 /* The next sound asked for is only the first of its waves, for so long (ms), fading in and out: a piece of a bed that never ends. 0: as it is */
-static struct { int rises, lasts, falls; } next_short;
-void sound_short(int rises, int lasts, int falls) { next_short.rises = rises; next_short.lasts = lasts; next_short.falls = falls; }
+static struct { int from, rises, lasts, falls; } next_short;
+void sound_part(int from, int rises, int lasts, int falls) { next_short.from = from; next_short.rises = rises; next_short.lasts = lasts; next_short.falls = falls; }
+void sound_short(int rises, int lasts, int falls) { sound_part(0, rises, lasts, falls); }
 static const Command* shortened(const Command* c, int count, int* now_count) {
     static Command made[8][4]; static int turn;
     Command* m = made[turn++ % 8];
     while (count > 0 && c->type != PLAY) c++, count--;
     if (count == 0) return 0;
     memset(m, 0, sizeof made[0]);
-    m[0] = (Command){.wave = c->wave, .type = PLAY, .flags = c->flags, .volume = 0, .pitch = 4096};
+    m[0] = (Command){.wave = c->wave, .type = next_short.from ? PLAY_LATER_PART : PLAY, .duration = next_short.from, .flags = c->flags, .volume = 0, .pitch = 4096};
     m[1] = (Command){.type = SLIDE, .duration = next_short.rises, .volume = 16383, .pitch = 4096};
     m[2] = (Command){.type = SLIDE, .delay = next_short.lasts, .duration = next_short.falls, .volume = 0, .pitch = 4096};
     m[3] = (Command){.type = END, .delay = next_short.falls};

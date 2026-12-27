@@ -2606,7 +2606,7 @@ index 89a1a42c..57afaab5 100644
      } else {
          screen_x = -0x40;
 diff --git a/src/game/fatality.c b/src/game/fatality.c
-index 2526bd84..ad475a36 100644
+index 2526bd84..ab0bc086 100644
 --- a/src/game/fatality.c
 +++ b/src/game/fatality.c
 @@ -1,5 +1,9 @@
@@ -2959,7 +2959,22 @@ index 2526bd84..ad475a36 100644
          if (player->player_slot >= 3) {
              player->player_slot = 0;
          }
-@@ -1118,6 +1312,9 @@ void bone_matcher_reset_dest_mat_rot(MkObj* object, int bone_index) {
+@@ -1102,7 +1296,14 @@ void bone_matcher_set_ang_pos(
+             angles, &object->bones[bone_index]->rotation);
+     }
+     if (offset != 0) {
++#ifdef MKD_NATIVE
++        extern Vec lent_head(Vec at);       /* lent_fatal.c: whose head it is */
++        Vec at = lent_head(*offset);
++        offset = &at;
++        bone_matcher_parent_set_offset(matcher, offset);
++#else
+         bone_matcher_parent_set_offset(matcher, offset);
++#endif
+     }
+ }
+ 
+@@ -1118,6 +1319,9 @@ void bone_matcher_reset_dest_mat_rot(MkObj* object, int bone_index) {
  void obj_hide_material_by_id(MkObj* object, int id) {
      RpMaterial* material;
  
@@ -2969,7 +2984,7 @@ index 2526bd84..ad475a36 100644
      material = obj_find_material_by_id(object, id);
      if (material != 0) {
          hide_material(material);
-@@ -1653,6 +1850,11 @@ void fkbm_obj_face_obj(
+@@ -1653,6 +1857,11 @@ void fkbm_obj_face_obj(
  
  static float end_of_fatality(void) {
      xfer_proc(plyr_anim_proc, p_anim_idle);
@@ -2981,7 +2996,7 @@ index 2526bd84..ad475a36 100644
      if (g_game_info.field_200 != 3) {
          xfer_proc(fatality_state.victim_anim_proc, p_anim_idle);
          xfer_proc(fatality_state.victim_proc, player_sleep_forever);
-@@ -1987,6 +2189,9 @@ void start_bodyslam_bodysplat(
+@@ -1987,6 +2196,9 @@ void start_bodyslam_bodysplat(
      MkObj* object;
      int slot;
  
@@ -2991,7 +3006,7 @@ index 2526bd84..ad475a36 100644
      if (_create_mkproc_generic_nostack(
              0x601D, FAT_PROC_PRIORITY, p_bodyslam_bodysplat,
              sizeof(FatalityBodySplatPdata),
-@@ -2040,14 +2245,19 @@ float p_bodyslam_bodysplat(void) {
+@@ -2040,14 +2252,19 @@ float p_bodyslam_bodysplat(void) {
  }
  
  static float call_fatality_script_function(void) {
@@ -3012,7 +3027,7 @@ index 2526bd84..ad475a36 100644
  }
  
  MkObj* fatality_ashrah_get_doll(
-@@ -2072,6 +2282,7 @@ MkObj* fatality_ashrah_get_doll(
+@@ -2072,6 +2289,7 @@ MkObj* fatality_ashrah_get_doll(
              doll, fatality_state.attacker_object, destination_bone,
              angles, scale, offset, 1, 0.0f);
          fatality_state.fake_bone_matcher = matcher;
@@ -3020,7 +3035,7 @@ index 2526bd84..ad475a36 100644
      }
      return doll;
  }
-@@ -2081,7 +2292,7 @@ MkObj* fatality_boraicho_get_torch(
+@@ -2081,7 +2299,7 @@ MkObj* fatality_boraicho_get_torch(
      MkObj* torch = load_named_model_for_player(
          "TORCH", fatality_state.player->plyr_num,
          fatality_state.player->plyr_num, 0);
@@ -3029,7 +3044,7 @@ index 2526bd84..ad475a36 100644
      RpMaterial* material;
      FatalityFakeBoneMatcher* matcher;
      int destination_bone;
-@@ -2100,6 +2311,7 @@ MkObj* fatality_boraicho_get_torch(
+@@ -2100,6 +2318,7 @@ MkObj* fatality_boraicho_get_torch(
              torch, fatality_state.attacker_object, destination_bone,
              angles, 0, offset, 1, 0.0f);
          fatality_state.fake_bone_matcher = matcher;
@@ -3037,7 +3052,7 @@ index 2526bd84..ad475a36 100644
          if (fatality_state.context->flags_14_bits.alternate_costume) {
              obj_create_sobjs(torch);
              material = obj_find_material_by_id(torch, 1);
-@@ -2134,8 +2346,8 @@ int fatality_boraicho_light_fart_torch(MkObj* torch) {
+@@ -2134,8 +2353,8 @@ int fatality_boraicho_light_fart_torch(MkObj* torch) {
  }
  
  MkObj* fatality_boraicho_get_jug(Vec* angles, Vec* offset) {
@@ -3048,7 +3063,7 @@ index 2526bd84..ad475a36 100644
      const int* bone_tags;
      MkObj* jug;
      RpMaterial* material;
-@@ -2208,6 +2420,7 @@ MkObj* fatality_boraicho_get_jug(Vec* angles, Vec* offset) {
+@@ -2208,6 +2427,7 @@ MkObj* fatality_boraicho_get_jug(Vec* angles, Vec* offset) {
              0,
              0.0f);
          fatality_state.range34.fields34.bone_matcher = matcher;
@@ -3056,7 +3071,7 @@ index 2526bd84..ad475a36 100644
          matcher->flags.copy_bone_matrix = 1;
          YXZ_angles_to_MKMATRIX(
              angles, jug->bones[0]->parent_matrix);
-@@ -2402,6 +2615,9 @@ RaidenLightningBoltPdata* ft_raiden_summon_lightning_bolt(
+@@ -2402,6 +2622,9 @@ RaidenLightningBoltPdata* ft_raiden_summon_lightning_bolt(
      }
      zero_pdata_payload(sizeof(RaidenLightningBoltPdata), &data->hdr);
      slot = player->plyr_num == 0 ? 0x3000B : 0x4000B;
@@ -13218,7 +13233,7 @@ index c388376f..d690919a 100644
          return 0;
      }
 diff --git a/src/game/sound.c b/src/game/sound.c
-index 2a642cdf..ef50077f 100644
+index 2a642cdf..ab1bdecd 100644
 --- a/src/game/sound.c
 +++ b/src/game/sound.c
 @@ -65,12 +65,36 @@ typedef struct SoundBankLoadMode {
@@ -13366,7 +13381,18 @@ index 2a642cdf..ef50077f 100644
      check_and_load_sound_bank_async(bank, 0x15);
      wait_for_a_sound_bank_to_load(bank);
  }
-@@ -1116,12 +1182,19 @@ static int snd_calculate_volume(struct SoundRequest* request) {
+@@ -1026,6 +1092,10 @@ MslSoundHandle pan_vol_pitch_snd_req(
+             pitch = 1.5f;
+         }
+         entry = &mk_sound_table[sound_id];
++#ifdef MKD_NATIVE
++        extern int lent_cry(const char* bank, int sound, MslSoundHandle* handle);
++        if (lent_cry(sbank_data[entry->bank_index].name, entry->bank_sound_id, &handle)) return handle;
++#endif
+         handle = mslBankPlayVolPanPitch(
+             request.bank, entry->bank_sound_id, entry->track, entry->priority, request.volume,
+             pan, pitch, entry->play_flags);
+@@ -1116,12 +1186,19 @@ static int snd_calculate_volume(struct SoundRequest* request) {
      }
      sound_id = request->sound_id;
      if (sound_id >= 0 && (unsigned int)sound_id < SOUND_COUNT) {
@@ -13388,7 +13414,7 @@ index 2a642cdf..ef50077f 100644
          if (request->bank != 0) {
              subgroup_index = mk_sound_table[request->sound_id].subgroup;
              if (subgroup_index < SOUND_SUBGROUP_COUNT) {
-@@ -1134,9 +1207,16 @@ static int snd_calculate_volume(struct SoundRequest* request) {
+@@ -1134,9 +1211,16 @@ static int snd_calculate_volume(struct SoundRequest* request) {
                           subgroup_volume[subgroup_index].volume);
                      bank_index = mk_sound_table[request->sound_id].bank_index;
                      if (request->apply_group_volume != 0 && mode_of_play == 6 &&
@@ -13406,7 +13432,7 @@ index 2a642cdf..ef50077f 100644
                      if (request->volume < 0.0f) {
                          request->volume = 0.0f;
                      }
-@@ -1157,16 +1237,23 @@ MslSoundHandle plyr_snd_req_no_plyr_proc(
+@@ -1157,16 +1241,23 @@ MslSoundHandle plyr_snd_req_no_plyr_proc(
      int player_bank = -1;
      int voice_offset = 0;
  
@@ -13432,7 +13458,7 @@ index 2a642cdf..ef50077f 100644
                  voice_offset = p2_char_fvoice ? 0 : 0x5C;
              }
          }
-@@ -1375,8 +1462,10 @@ MslSoundHandle random_hit(int group) {
+@@ -1375,8 +1466,10 @@ MslSoundHandle random_hit(int group) {
  int init_sounds(void) {
      current_sound_shuffle_state = 0;
      current_konq_sound_shuffle_state = 0;

@@ -225,7 +225,34 @@ static float p_ending(void) {
     if (e->anim->script == 0 || strncmp(e->anim->script->name, endings[e->which].clip, strlen(endings[e->which].clip)) || e->anim->frame < endings[e->which].from) return 1;
     turned_by = endings[e->which].turned; xfer_player_proc(he, start_lent_ending); return -1;
 }
+/* ---- Shang Tsung takes Liu Kang's: the head that comes out of the other one is his, and so is what is heard ----
+   He sits higher on his neck than Liu Kang. Liu Kang's cries give way to what Shang Tsung says in Konquest, when he has seen Shujinko
+   fight, and to a shout of his own. Only his two lines are read from that realm's voices. */
+enum { HE_SAYS = 508, HE_LAUGHS = 511, SHOUTS = 117 + 21, AFTER = 226 };
+static int is_shang(void) { return plyr_pdata && plyr_pdata->character_id == SHANG_TSUNG; }       /* both come from the script of who does it */
+static void* his_lines(void) { extern void* sound_some_of(const char*, const int*, int); static const int lines[] = {HE_SAYS, HE_LAUGHS}; return sound_some_of("konq_er2_map_vo", lines, 2); }
+static unsigned int says(int line, int from, int lasts, float volume) {
+    extern void sound_part(int, int, int, int), sound_of_setting(int, float); extern unsigned int mslBankPlayVolPanPitch(void*, int, int, int, float, float, float, unsigned int);
+    void* lines = his_lines(); if (lines == 0) return 0;
+    sound_part(from, 15, lasts, 60); sound_of_setting(4, volume);
+    unsigned int h = mslBankPlayVolPanPitch(lines, line, -1, 1, volume * game_settings.volume[4], 0, 1, 1);
+    sound_part(0, 0, 0, 0); return h;
+}
+typedef struct Laugh { MkHdr hdr; int waited; } Laugh;
+static float p_laughs(void) { Laugh* l = (Laugh*)pdata_of_proc(aproc); if (l->waited++ == 0) return AFTER; says(HE_LAUGHS, 0, 480, 1); return -1; }
+int lent_cry(const char* bank, int sound, unsigned int* handle) {
+    extern int f_fatality_was_done; extern unsigned int heard(int, int, float);
+    if (!is_shang() || !f_fatality_was_done || strcmp(bank, "c_liukang") || sound < 35 || sound > 40) return 0;
+    if (sound >= 38) *handle = says(HE_SAYS, 5930, 2680, 1);
+    else { Laugh* l = 0; *handle = heard(SHOUTS, 4, 1); if (_create_mkproc_generic_tinystack(0xA045, 0xC, p_laughs, sizeof *l, &l) && l) l->waited = 0; }
+    return 1;
+}
+Vec lent_head(Vec at) {
+    if (is_shang()) at.y -= 0.06f;
+    return at;
+}
 void lent_fatality_starts(void) {
+    if (is_shang()) his_lines();
     for (int i = 0; i < (int)(sizeof endings / sizeof *endings); i++) if (endings[i].fighter == (int)plyr_pdata->character_id) {
         Ending* e = 0; if (_create_mkproc_generic_tinystack(0xA044, 0xC, p_ending, sizeof *e, &e) && e) { e->anim = plyr_anim_pdata; e->he = aproc; e->life = aproc->instance; e->which = i; }
     }
