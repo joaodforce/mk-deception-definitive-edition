@@ -17,10 +17,10 @@ static void ball_appears(void) {
 }
 int ice_ball_now(IceBall* b) {
     if (MK_HDR_LIVE(ball.o, ball.life) == 0 || ball.state == NO_BALL) return 0;
-    Vec way = unit(plus(ball.to, ball.from, -1)), axis = ball.state == HELD_UP ? (Vec){0.35f, 1, 0.2f} : (Vec){way.z, 0.25f, -way.x}; const int gone = ball.state == GONE;
-    memset(b, 0, sizeof *b); memcpy(b->at, &ball.at, 12); memcpy(b->from, &ball.from, 12); memcpy(b->axis, &axis, 12);
+    const int gone = ball.state == GONE;
+    memset(b, 0, sizeof *b); memcpy(b->at, &ball.at, 12); memcpy(b->from, &ball.from, 12);
     b->size = 0.105f * fmaxf(0, ball.size); b->turn = ball.turn; b->age = ball.age; b->draws = ball.state == HELD_UP ? between(beat.frame, GATHERS, PRESSED + 4, 8) : 0;
-    b->cracked = smooth((beat.frame - PRESSED + 3) / 6); b->flown = ball.state == HELD_UP ? 0 : fminf(1, ball.ticks / FLIES); b->gone = gone ? ball.ticks - FLIES + 0.01f : 0; b->fade = gone ? 1 - smooth(b->gone / 26) : 1;
+    b->tight = smooth((beat.frame - PRESSED + 3) / 6); b->flown = ball.state == HELD_UP ? 0 : fminf(1, ball.ticks / FLIES); b->gone = gone ? ball.ticks - FLIES + 0.01f : 0; b->fade = gone ? 1 - smooth(b->gone / 26) : 1;
     return 1;
 }
 static int her_hand(void) { return plyr_obj->flags.bit0A_6 ? HAND_L : HAND_R; }
@@ -28,12 +28,12 @@ static void ball_goes_on(float time) {
     if (beat.frame >= DRAWS) plyr_anim_pdata->step = beat.rate = 0.5f + 0.5f * smooth((beat.frame - 72) / 10) - 0.25f * between(beat.frame, 92, PRESSED + 6, 10);      /* time for the ball to grow */
     MkObj* o = MK_HDR_LIVE(ball.o, ball.life); const float f = beat.frame;
     if (o == 0) return;
-    ball.age += time; ball.turn += (ball.state == IN_FLIGHT ? 0.3f : 0.025f) * time; if (ball.state == GONE) ball.ticks += time;
+    ball.age += time; ball.turn += (ball.state == IN_FLIGHT ? 1.7f : 0.8f + 0.9f * smooth((beat.frame - PRESSED + 6) / 14)) * time; if (ball.state == GONE) ball.ticks += time;
     if (ball.state == HELD_UP) {        /* it grows out of the cold, and then she presses it together */
         Vec hand = joint(plyr_obj, her_hand()), other = joint(plyr_obj, her_hand() == HAND_L ? HAND_R : HAND_L), arm = unit(plus(hand, joint(plyr_obj, her_hand() == HAND_L ? 0x14 : 0x15), -1));
         const float both = smooth((f - OVERHEAD + 14) / 14);
-        ball.size = 1.9f * smooth((f - GATHERS) / 44) - 1.0f * smooth((f - PRESSED + 6) / 14) + 0.1f * sinf(f * 0.5f) * between(f, 80, PRESSED - 8, 10);
-        ball.at = mix(plus(hand, arm, 0.1f + 0.07f * ball.size), plus(mix(hand, other, 0.5f), (Vec){0, 1, 0}, 0.16f + 0.1f * ball.size), both);
+        ball.size = 1.25f * smooth((f - GATHERS) / 44) - 0.5f * smooth((f - PRESSED + 6) / 14) + 0.04f * sinf(f * 0.5f) * between(f, 80, PRESSED - 8, 10);
+        ball.at = mix(plus(hand, arm, 0.08f + 0.09f * ball.size), plus(mix(hand, other, 0.5f), (Vec){0, 1, 0}, 0.11f + 0.1f * ball.size), both);
     } else if (ball.state == IN_FLIGHT) {
         ball.ticks += time; float k = fminf(1, ball.ticks / FLIES); ball.at = mix(ball.from, ball.to, k); ball.at.y += 0.5f * k * (1 - k);
     }
