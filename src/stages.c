@@ -567,6 +567,15 @@ void stage_draw(void) {
 
 /* ---- sounds: a stage's bank has the tune, the one while the loser may be finished, the one at the end, and then what else is heard there ---- */
 enum { TUNE, TUNE_FINISH, TUNE_END, SURROUNDINGS, SURROUNDINGS_0 = SURROUNDINGS, SURROUNDINGS_1 };
+enum { WIND = 100, JUKEBOX = 200 };
+static void* tunes;        /* the Katakombs' music: Deadly Alliance's Lin Kuei Temple, or one of Deception's own */
+static int lin_kuei;       /* else a tune of Deception's, with four parts: the first rounds, the later ones, the finishing move and the end */
+static unsigned int play_tune(int part) {
+    float volume = lin_kuei ? 0.55f : 0.6f;       /* as loud as in the stage it comes from; Deception's as its table has it */
+    if (tunes == 0) return 0;
+    sound_of_setting(0, volume);
+    return mslBankPlayVolPanPitch(tunes, part, 0, 0x40, volume * game_settings.volume[0], 0, 1, 0);
+}
 static unsigned int play(int id, float volume) {
     enum { MUSIC, AROUND };
     int which = id < SURROUNDINGS ? MUSIC : AROUND;
@@ -574,8 +583,8 @@ static unsigned int play(int id, float volume) {
     sound_of_setting(which, volume);
     return mslBankPlayVolPanPitch(bank, id, which == MUSIC ? 0 : -1, 0x40, volume * game_settings.volume[which], 0, 1, 0);       /* one tune at a time, and anything else beside it */
 }
-enum { WIND = 100 };
 unsigned int stage_sound(int id) {
+    if (id >= JUKEBOX) return play_tune(id - JUKEBOX);
     if (id != WIND) return play(id, id < SURROUNDINGS ? 0.55f : 0.24f);
     if (bank == 0) return 0;
     sound_of_setting(1, 0.23f);
@@ -1548,8 +1557,28 @@ static void* sound_bank(char* file) {
     mslBankLoadAsync(0, 0, file, &response);
     return response.status ? 0 : response.result;
 }
+/* The stage's table names a tune that Kuatan Palace and the Nexus have too. João wants the Lin Kuei Temple's of Deadly Alliance; without that disc it is
+   Deception's ninth, which is on the disc but plays in none of its arenas. Online each side hears what it has. */
+static void music_of_katakombs(void) {
+    const char* test = getenv("MKD_TUNE");      /* 1 to 12: that tune of Deception's */
+    int tune = test ? atoi(test) : 9, temple = !test && disc_file("da_icepalace.ssf") != 0;
+    int* id = &g_game_info.section->music_id_round_0_1;
+    if (tune < 1 || tune > 12) return;
+    lin_kuei = temple;
+    if (temple) tunes = sound_bank("da_icepalace.msb");
+    else {
+#ifdef MKD_PS2
+        char file[24]; snprintf(file, sizeof file, "music_tune_%d.msb", tune);
+        tunes = sound_bank(file);
+#else
+        id[0] = 0x1BA8 + 4 * (tune - 1); id[1] = id[0] + 1; id[3] = id[0] + 2; id[4] = id[0] + 3; return;       /* all in one bank, which is there already */
+#endif
+    }
+    if (tunes == 0) return;
+    id[0] = 0x7DA0000 | JUKEBOX; id[1] = id[0] + !temple; id[3] = id[1] + 1; id[4] = id[1] + 2;      /* id[2] is what is heard around */
+}
 static void katakombs(void) {
-    bank = sound_bank("bg_sky_temple.msb");
+    bank = sound_bank("bg_sky_temple.msb"); music_of_katakombs();
     g_game_info.section->secondary_music_id = 0x7DA0000 | WIND;
     katakombs_begin((void*[]){sound_bank("c_subzero.msb"), sound_bank("bg_beetle_lair.msb"), sound_bank("c_dragon_king.msb"), sound_bank("pf_fat_snake.msb")});
 }
@@ -1663,7 +1692,7 @@ int stage_hides_walls(void) { return hides_walls; }      /* so that the start of
 void stage_begin(const char* art) {
 
     extern int objects_update_themselves;
-    memset(&air, 0, sizeof air); bank = 0; sky_in_haze = painted_ground = hides_walls = 0; katakombs_ends();
+    memset(&air, 0, sizeof air); bank = tunes = 0; sky_in_haze = painted_ground = hides_walls = 0; katakombs_ends();
     if (!objects_update_themselves) return;     /* only looked at */
     if (art && !strcmp(art, KATAKOMBS_ART)) { katakombs(); return; }
     for (int i = 0; art && i < STAGES; i++) if (!strcmp(stages[i].art, art)) {
