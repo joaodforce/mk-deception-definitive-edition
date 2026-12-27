@@ -54,7 +54,7 @@ int deadly_2nd_inputs(int fighter, int* directions, float* to) {
 
 int deadly_lender(int fighter, int* lender, int* which, float* later) {
     int n = second_of(fighter);
-    if (n < 0 || seconds[n].lender < 0) return 0;
+    if (n < 0 || seconds[n].lender < 0 || fighter == FROST) return 0;       /* hers ends another way, and says when */
     *lender = seconds[n].lender; *which = seconds[n].which; *later = fighter == KANO ? -40 : 0;      /* he walks faster than Kira */
     return 1;
 }
@@ -205,7 +205,17 @@ static float p_walk(void) {
     pose_as(w, o, &s, in, (Vec){w->hips.x - hips.x, 0, w->hips.z - hips.z});
     return 1;
 }
+/* Frost goes her own way when he is frozen (src/ice_grenade.h). */
+enum { ALL_ICE = 250 };
+typedef struct Turn { MkHdr hdr; AnimPdata* anim; MkProc* she; unsigned int life; } Turn;
+static float p_frozen(void) {
+    extern float start_ice_grenade(void); Turn* t = (Turn*)pdata_of_proc(aproc); MkProc* she = MK_LIVE(t->she, t->life);
+    if (she == 0) return -1;
+    if (t->anim->frame < ALL_ICE) return 1;
+    xfer_player_proc(she, start_ice_grenade); return -1;
+}
 void lent_fatality_starts(void) {
+    if (plyr_pdata->character_id == FROST) { Turn* t = 0; if (_create_mkproc_generic_tinystack(0xA043, 0xC, p_frozen, sizeof *t, &t) && t) { t->anim = plyr_anim_pdata; t->she = aproc; t->life = aproc->instance; } }
     if (plyr_pdata->character_id == CYRAX) cyrax_leaves_bomb();
     if (plyr_pdata->character_id != KANO) return;
     extern const MkFileEntry fatalityanims_file_table[];
