@@ -226,7 +226,7 @@ static void until(float frame) {
 }
 static void struck(int hard) {
     beat.stop = hard ? 3 : 2; beat.going = 0.085f;
-    random_hit(hard ? 13 : 4); snd_req(SOUND_RIP + 1); shake_camera(hard ? 4 : 3, hard ? 0.045f : 0.03f);
+    random_hit(hard ? 13 : 4); shake_camera(hard ? 4 : 3, hard ? 0.045f : 0.03f);
     for (int i = 0; i < (hard ? 3 : 1); i++) piece(MEAT_SMALL, his_obj, CHEST, 0.035f);        /* two blows a second: more would hide them */
     start_blood_particles(SPRAY | LARGE, CHEST, his_pdata, his_obj); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
 }
@@ -258,10 +258,12 @@ static void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
     enum { HITS = 268, BLOW = 30, BLOWS = 60, ENOUGH = 0 };
     take_over(his_proc, his_anim_proc, his_anim, him, him_frames[0], pose_both, watch);
     beat.rate = 0.7f;           /* that game takes a frame a tick here too, but with these bodies the leg comes off too fast to follow; the beating keeps its time */
-    until(38); snd_req(SOUND_GRIP); random_voice_him(5); shake_camera(1, 0.01f);
+    until(38); random_hit(15);        /* his clothes rustle */
+    random_voice_him(5); shake_camera(1, 0.01f);
     until(77); random_hit(1); random_voice_him(5);        /* his foot, against the body */
     shake_camera(2, 0.015f);
-    for (int i = 0; i < 3; i++) { until(86 + i * 10); snd_req(SOUND_GRIP); start_blood_particles(SPRAY, THIGH, his_pdata, his_obj); }
+    for (int i = 0; i < 3; i++) { until(86 + i * 10); if (i == 0) snd_req(SOUND_GRIP);        /* once: it lasts until the leg is off */
+        start_blood_particles(SPRAY, THIGH, his_pdata, his_obj); }
     until(SEVERED);
 
     random_voice_him(14); snd_req(SOUND_RIP); shake_camera(4, 0.04f); beat.stop = 3;
