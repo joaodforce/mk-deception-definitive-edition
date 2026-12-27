@@ -707,6 +707,7 @@ Fifteen fighters whom Deception does not let you choose come from the same disc:
   - Mortal Kombat 4 never turned its movement over, so whoever won from the right was suddenly seen on the left. `src/leg_beat.h` works everything out for the left side and turns both bodies and the camera over at the end of each tick.
   - A stain of blood could hang in the air. That was in Deception's own particle code: drops that reach the ground and drops just born shared memory for a tick, and a stain could take the place of a drop in the air. Fixed for all effects (`pfx_run`).
   - Not mirrored on purpose: Drahmin's two (his club), and Jax's and Mavado's own, because Deadly Alliance's program turns those two the same way from either side.
+- **Li Mei's own fatality, against the original.** Three mistakes: the victim is turned round for the first kick and has to be turned back before the last one, or it throws him to the wrong side; `shake_hit_voice` takes the ticks, then the strength (the camera shook a hundred times too hard and showed only the floor); and her kicks tear off Deadly Alliance's own pieces, whose pictures are now in `data/fatalities.ssf`.
 - **Changed on purpose, for a fair fight.** These are not as in Deadly Alliance:
   - While a weapon is in the opponent, a combo ends in the second style and does not lead back to the first, or it would never end.
   - Onaga cannot be impaled.

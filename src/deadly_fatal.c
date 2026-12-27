@@ -451,7 +451,7 @@ static void subzero(void) {
 /* ---- Li Mei: a spin that carries the victim along, and a kick that takes the head ---- */
 
 static float lm_falls(void) {
-    shake_hit_voice(2, 2, -1, 0.02f); force_away(0.2f, 6, 0.8f, 8);
+    shake_hit_voice(2, 0.02f, 2, -1); force_away(0.2f, 6, 0.8f, 8);
     blend_to_ani(clip[4], 3, 0.5f); set_ani_speed(0.5f); ani_to_frame_x(20);
     blend_to_ani(clip[3], 3, 0.05f);
     ani_to_frame_x(53); random_hit(9);
@@ -462,7 +462,7 @@ static float lm_falls(void) {
 static void both_ways(PlyrPdata* owner, MkObj* obj, int bone, Vec at, Vec way) { stream(0, owner, obj, bone, at, way); way.x = -way.x; stream(1, owner, obj, bone, at, way); }
 static void limei(void) {
     static const Vec sides = {0.2f, 0.7f, 0.2f};
-    int foot = get_bid_with_flip(plyr_obj, 8); Vec at;
+    int foot = get_bid_with_flip(plyr_obj, 8); float faced; const RwV3d* ahead; Vec at;
     ani_to_frame_x(48); random_hit(7); random_voice(10);
     ani_to_frame_x(132); random_hit(7); ani_to_frame_x(161); random_hit(7); ani_to_frame_x(170); random_hit(7);
     ani_to_frame_x(178); random_voice(1);
@@ -472,22 +472,22 @@ static void limei(void) {
     noise(KICK); plyr_obj->pos_vel.x = plyr_obj->pos_vel.y = plyr_obj->pos_vel.z = 0;
     victim_anim->frame = victim_anim->high_frame - 2;
     transition_to_anim_script_frame(victim_anim, clip[2], 3, 0.5f, 186);
-    his_obj->ang.y = norm_angle(his_obj->ang.y + 3.14159265f);
-    spray(LARGE | GLOP, plyr_obj, foot, his_pdata); meat(his_obj, 3);
+    faced = his_obj->ang.y; his_obj->ang.y = norm_angle(faced + 3.14159265f);
+    spray(LARGE | GLOP, plyr_obj, foot, his_pdata); ahead = &plyr_obj->field_24->at; shards(his_obj, SKINS, (Shards){3, 200, 1, {0.1f * ahead->x, 0.1f * ahead->y, 0.1f * ahead->z}, 0.07f, 1.75f});
     ani_x_more_frames(10); random_voice_him(14);
     get_bone_world_pos(plyr_obj, foot, &at); his_obj->pos.value.x = at.x; his_obj->pos.value.z = at.z;
     ani_to_frame_x(199); spray(SPRAY | BURST_FAST, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, 6, none, sides);
     ani_to_frame_x(245); noise(SWING); noise(SNAP); stream_stops(0); stream_stops(1); spray(SPRAY, plyr_obj, foot, his_pdata);
     ani_to_frame_x(337); spray(SPRAY, plyr_obj, foot, his_pdata); noise(SWING2);
-    ani_to_frame_x(357); noise(SWING); noise(SNAP2); meat(his_obj, 3); spray(SPRAY | BURST_FAST, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, 6, none, sides);
+    ani_to_frame_x(357); noise(SWING); noise(SNAP2); ahead = &plyr_obj->field_24->at; shards(his_obj, SKINS, (Shards){3, 200, 0, {-0.05f * ahead->x, -0.05f * ahead->y, -0.05f * ahead->z}, 0.05f, 0.75f}); spray(SPRAY | BURST_FAST, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, 6, none, sides);
     ani_to_frame_x(380); get_bone_world_pos(plyr_obj, foot, &at); pool(at);
     ani_to_blend_frame(10); stream_stops(0); stream_stops(1);
     xfer_proc(plyr_anim_proc, p_anim_idle); rest(60); xfer_proc(plyr_anim_proc, p_animate);
     plyr_anim_pdata->step = 0.7f; blend_to_ani(clip[1], 3, 0.1f);
     ani_to_frame_x(11);
-    f_fatality_finished = 1; random_voice(0); meat(his_obj, HEAD); plyr_anim_pdata->step = 0.5f;
+    f_fatality_finished = 1; random_voice(0); ahead = &plyr_obj->field_24->at; shards(his_obj, CHUNKS, (Shards){HEAD, 200, 1, {0.1f * ahead->x, 0.01f, 0.1f * ahead->z}, 0.08f, 2}); plyr_anim_pdata->step = 0.5f;
     obj_set_bone_collapse_flag(his_obj, HEAD); for (int i = 0; i < 5; i++) piece(i < 2 ? MEAT_MEDIUM : MEAT_SMALL, his_obj, NECK, 0.04f);
-    he_does(lm_falls);
+    his_obj->ang.y = faced; he_does(lm_falls);
     spray(SPRAY | BURST_FAST | GLOP, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, NECK, none, sides);
     ani_to_end();
     while (reacting) rest(10);

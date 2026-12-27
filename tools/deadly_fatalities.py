@@ -2,7 +2,7 @@
 import struct
 # file, how many animations its fatality has for the one who does it (from 33 on) and for the victim (from 38 on), models among the fighter's own: (which, name)
 # and pictures of effects, some of them shared by all
-FATALITIES = [('rayden', 1, 1, (), ((23, 'DA_ARC'), (20, 'DA_SPARK'), (24, 'DA_BURNT'), (14, 'DA_BURST'), ('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x7B, 'DA_SMOKE'))), ('scorpion', 1, 5, ((3, 'DA_SKULL'),), ()), ('subzero', 1, 2, ((6, 'DA_SPINE'),), ()), ('limei', 2, 2, (), ()),
+FATALITIES = [('rayden', 1, 1, (), ((23, 'DA_ARC'), (20, 'DA_SPARK'), (24, 'DA_BURNT'), (14, 'DA_BURST'), ('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x7B, 'DA_SMOKE'))), ('scorpion', 1, 5, ((3, 'DA_SKULL'),), ()), ('subzero', 1, 2, ((6, 'DA_SPINE'),), ()), ('limei', 2, 2, (), (('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x70, 'DA_SKINS'))),
               ('blind', 5, 13, ((5, 'DA_EYE'), (6, 'DA_MIND')), ((18, 'DA_AURA'),)), ('drunkenfighter', 3, 1, (), ()), ('shangtsung', 1, 1, ((2, 'DA_BEAM'),), ((21, 'DA_SOUL'), (22, 'DA_SOUL_TAIL'), ('gameart', 0x6F, 'DA_CHUNKS'), ('gameart', 0x70, 'DA_SKINS'))),
               ('jax', 1, 0, (), (('gameart', 0x70, 'DA_SKINS'),)),
               # of these every animation from 33 to 42, and their own pictures and models are with their moves
