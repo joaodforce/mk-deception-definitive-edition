@@ -821,6 +821,9 @@ MkObj* outfit_skull(PlyrInfo* p, int* slot) {
 void outfit_skull_opens(MkObj* skin, float open) { for (int i = 0; i < 2; i++) if (skulls[i].skin == skin && skulls[i].life == skin->hdr.instance) skulls[i].open = open; }
 int outfit_skull_jaw(const MkObj* skin, float* open) { for (int i = 0; i < 2; i++) if (skulls[i].skin == skin && skulls[i].life == skin->hdr.instance) { *open = skulls[i].open; return 1; } return 0; }
 void outfit_skull_burns(PlyrInfo* p, int slot) { start_fire(p->plyr_num, slot); }
+int outfit_is_monster(const PlyrInfo* p) { return outfit_section(slot_of(p)) / 2 == MONSTER; }
+/* where the picture of that fire is, for who has none in his own outfit; -1 without that game's disc */
+int outfit_fire_slot(const PlyrInfo* p) { extern int outfit_beside(int handle, int n); return there(0) ? outfit_beside(0x7D0002 + p->plyr_num, 6) : -1; }
 int outfit_is_skull(const PlyrInfo* p) { return outfit_section(slot_of(p)) / 2 == 3; }
 
 /* ---- the character select ---- */

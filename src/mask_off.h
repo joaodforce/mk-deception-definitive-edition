@@ -6,8 +6,8 @@ enum { S_WRENCH = 0x7E10, S_BREATH, S_BURNS, S_FIRE };                      /* s
 enum { REACHES = 392, GRABS = 420, HOLDS_OUT = 486, LETS_GO_OF_IT = 498 };   /* frames of the wrench */
 enum { CROUCHES = 22, LEANS_BACK = 40, BLOWS_OUT = 56, LUNGES = 110, BREATH_LAST = 131 };     /* and of the breath: between the last but one he bends down to the ground, which is left out */
 enum { FIRE_BLAST = 0x10000 | 453, HELLFIRE = 0x10000 | 715 };      /* Onaga's fire without his roar, which João did not want here, and Scorpion's when he calls the flames up */
-enum { OFF_AT = 30, THROWS_AT = 104, BREATHES = 124, BENDS = 150, FIRE_AT = 166, CATCHES = 181, CHARS = 190, BARE_AT = 276, FIRE_ENDS = 274, STILL_AT = 322, CRUMBLES = 338, POSES_AT = 388, ALL_DONE = 616 };   /* ticks */
-static struct { AnimScript *wrench, *breath, *caught, *writhes; MkObj *skull, *bones, *he, *him; unsigned int skull_life, bones_life; int slot, already, falls; float hot, knocked, looks; } mask;
+enum { OFF_AT = 30, THROWS_AT = 104, BREATHES = 124, BENDS = 150, FIRE_AT = 166, LIGHTS = 88, CATCHES = 181, CHARS = 190, BARE_AT = 276, FIRE_ENDS = 274, STILL_AT = 322, CRUMBLES = 338, POSES_AT = 388, ALL_DONE = 616 };   /* ticks */
+static struct { AnimScript *wrench, *breath, *caught, *writhes; MkObj *skull, *bones, *he, *him; unsigned int skull_life, bones_life; int slot, already, own, falls; float hot, knocked, looks; } mask;
 
 /* ---- the fire ---- */
 enum { STREAM = 640, ON_HIM = 460, SMOKES = 120, GLOW = 160 };
@@ -27,6 +27,10 @@ static float p_breath(void) {
         }
         for (int i = 0; i < b->fire.count; i++) { Flame* l = &b->fire.flame[i]; if (l->age > l->life - 9) l->speed = plus((Vec){0, 0.002f, 0}, l->speed, 0.84f); }       /* it breaks on him */
         if (frand(1) < 0.5f) { Flame* l = flame(&b->bits, plus(at, ahead, frand(far)), 0.05f + frand(0.06f), 40); l->speed = plus(around((Vec){0, 0.01f, 0}, 0.012f), ahead, 0.04f); }
+    }
+    if (mask.own && f >= LIGHTS && f < LIGHTS + 12) for (int i = 0; i < 4; i++) {      /* the monster's head goes up in flames at once */
+        Flame* l = flame(&b->burning, around(joint(mask.he, HEAD), 0.07f), 0.14f + frand(0.16f), 14 + frand(14)); l->at.y += 0.06f; l->speed = (Vec){sfrand(0.009f), 0.010f + frand(0.020f), sfrand(0.009f)}; l->alpha = 200; l->fade = 0.96f; l->angle = sfrand(3.1f); l->age = 4 + frand(5); l->life += l->age;
+        if (i == 0) { l = flame(&b->bits, around(joint(mask.he, HEAD), 0.1f), 0.05f + frand(0.05f), 45); l->speed = (Vec){sfrand(0.02f), 0.012f + frand(0.02f), sfrand(0.02f)}; }
     }
     if (mask.hot > 0 && !mask.falls) {
         for (float n = (f < BARE_AT ? 4.5f : 7) * mask.hot * t; n > 0 && frand(1) < n; n -= 1) {
@@ -54,6 +58,7 @@ static void mask_watches(void) {
     while (n < LAST - 1 && beat.frame >= mask_seen[n + 1].at) n++;
     const Place *b = &mask_seen[n], *c = b + 1, *a = n ? b - 1 : b, *d = n + 1 < LAST ? c + 1 : c; const float now = c->at - b->at, k = fminf(1, (beat.frame - b->at) / now);
     Vec eye = placed(other_way(flow(a->eye, b->eye, c->eye, d->eye, b->at - a->at, now, d->at - c->at, k, n == 0, n + 1 == LAST))), look = placed(other_way(flow(a->look, b->look, c->look, d->look, b->at - a->at, now, d->at - c->at, k, n == 0, n + 1 == LAST)));
+    if (mask.own) { const float close = 0.34f * (1 - smooth((beat.frame - LIGHTS - 22) / 34)); eye = plus(eye, plus(look, eye, -1), close); look.y += 0.62f * close; eye.y += 0.3f * close; }
     set_camera_position(&eye); look_at_target(&look);
 }
 /* his jaw, as an angle: shut under the hood, a little open as he leans back, wide while the fire comes */
@@ -71,6 +76,13 @@ static void bones_follow(void) {
     for (int i = 0; i < 26 && i < (int)b->bone_count && i < (int)o->bone_count; i++) if (b->bones[i] && o->bones[i]) *bone_turn(b, i) = *bone_turn(o, i);
     b->bones[0]->translation.value = o->bones[0]->translation.value; b->flags.transform_dirty = 1; settle(b);
 }
+/* The monster lowers his head, and throws it back as it catches fire */
+static void head_nods(void) {
+    const float f = beat.frame, down = 0.62f * smooth((f - LIGHTS + 38) / 26) * (1 - smooth((f - LIGHTS + 3) / 8)), up = 0.42f * smooth((f - LIGHTS + 1) / 9) * (1 - smooth((f - LIGHTS - 16) / 22));
+    MkObj* o = mask.he; const Quat turn = after(after(beat.face, about((Vec){1, 0, 0}, up - down)), undo(beat.face)), half = halfway((Quat){0, 0, 0, 1}, turn, 0.5f);
+    const Quat below = in_world(o, before(NECK)), neck = after(half, in_world(o, NECK)), head = after(turn, in_world(o, HEAD));
+    *bone_turn(o, NECK) = even(after(undo(below), neck)); *bone_turn(o, HEAD) = even(after(undo(neck), head)); settle(o);
+}
 static void head_aims(void) { if (mask.looks > 0) looks_at(mask.he, joint(mask.him, CHEST), mask.looks); }
 static void mask_goes_on(float time) {
     extern void outfit_skull_opens(MkObj*, float), outfit_fire_back(const PlyrInfo*, float); (void)time; outfit_fire_back(plyr_pdata->plyr_info, mask.looks);
@@ -80,9 +92,10 @@ static void mask_goes_on(float time) {
     if (mask.falls) { const float hard = boneman_goes_on(0); if (hard > 0 && beat.frame > mask.knocked + 4) { mask.knocked = beat.frame; noise(BOUNCE + randu0(3)); } }
 }
 static int mask_loads(void) {
-    extern const MkFileEntry liukang_file_table[], dragonking_file_table[], scorpion_file_table[]; extern MkObj* outfit_skull(PlyrInfo*, int*); extern int outfit_is_skull(const PlyrInfo*);
+    extern const MkFileEntry liukang_file_table[], dragonking_file_table[], scorpion_file_table[]; extern MkObj* outfit_skull(PlyrInfo*, int*); extern int outfit_is_skull(const PlyrInfo*), outfit_is_monster(const PlyrInfo*), outfit_fire_slot(const PlyrInfo*);
     AnimScript* none_of[CLIPS]; const unsigned int* words;
     memset(&mask, 0, sizeof mask); mask.he = plyr_obj; mask.him = his_obj; mask.already = outfit_is_skull(plyr_pdata->plyr_info);
+    if (outfit_is_monster(plyr_pdata->plyr_info) && (mask.slot = outfit_fire_slot(plyr_pdata->plyr_info)) >= 0) mask.already = mask.own = 1;       /* João: his head looks like a skull as it is, so he keeps it and sets it on fire */
     mask.wrench = clip_from(S_WRENCH, liukang_file_table, "fat_anims_liukang_headrip.sec", 4); mask.breath = clip_from(S_BREATH, dragonking_file_table, "dragon_king_anims.sec", 37);
     mask.caught = clip_from(S_BURNS, scorpion_file_table, "scorpion_anims.sec", 21); mask.writhes = clip_of(S_BURNS, 22); clip_from(S_FIRE, dragonking_file_table, "sh_dragonking.sec", 0);
     if (!mask.wrench || !mask.breath || !mask.caught || !mask.writhes) return 0;
@@ -107,6 +120,10 @@ void mask_off(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, Plyr
         if (MK_HDR_LIVE(mask.skull, mask.skull_life)) { mask.skull->flags.hidden = 0; outfit_skull_burns(plyr_pdata->plyr_info, mask.slot); }
         random_hit(15); snd_req(HELLFIRE); shake_camera(1, 0.01f);
         until(THROWS_AT); hood_thrown(turned(beat.face, other_way((Vec){-0.013f, 0.012f, -0.004f})));
+    }
+    else if (mask.own) {
+        beat.frame = LIGHTS - 48; carry_starts(); if (MK_HDR_LIVE(carry, carry_life)) carry->adds = head_nods;
+        until(LIGHTS); outfit_skull_burns(plyr_pdata->plyr_info, mask.slot); random_hit(15); snd_req(HELLFIRE); shake_camera(1, 0.012f);
     }
     else beat.frame = BREATHES - 40;       /* a skull already: no more than a look */
     until(BREATHES - 2); carry_starts(); until(BREATHES); goes_into(mask.breath, CROUCHES, 22, to, 0, 0); xfer_proc(plyr_anim_proc, p_animate);
