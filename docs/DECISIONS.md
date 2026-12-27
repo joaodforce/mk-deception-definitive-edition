@@ -738,7 +738,7 @@ For polishing one by one later.
 - **Cyrax:** the computer is not warned that one of his bombs is about to go off, as it is in Deadly Alliance, so it does not step away. The blood and the pieces in the fatality are Deception's own.
 - **Scorpion, Sub-Zero, Raiden, Kenshi, Li Mei and Bo' Rai Cho** (their Deadly Alliance versions): the blood and pieces of their fatalities are Deception's own, as in the third fatality below. How fast the smoke, dust, ice and sparks of their special moves fade was set from that game's program and not compared side by side with the running game.
 - **Kenshi:** the computer uses his slam seldom, because that game allows it at one distance only.
-- **Hsu Hao:** the heart that beats in his chest is missing on the chess board, where only its red frame shows. The blood of the fatality is Deception's own.
+- **Hsu Hao:** the light that runs round in his chest and back is drawn at full strength, although its picture is marked as nearly see-through, because the PS2 does the same. It is missing on the chess board, where only its red frame shows. The blood of the fatality is Deception's own.
 
 ### A third fatality
 
