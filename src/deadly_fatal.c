@@ -119,7 +119,9 @@ static void noise_later(int id, int ticks) {
 }
 
 /* blood: sprays by the bits of Deception's kinds, and streams that go on until they are stopped */
-enum { SPRAY = 1, LARGE = 2, RAIN = 4, BURST = 8, BURST_FAST = 16 };
+/* The two games number their blood differently, so a number of Deadly Alliance's must not be used as it is. Its 1 (10 ticks) is SPRAY, its 8 (71 ticks) is LARGE
+   (70 here), 2 is BURST, 4 is BURST_FAST and 16 is GLOP. Deception's own 4, RAIN, never ends by itself: from a victim's torn neck only, not from whoever is still to pose. */
+enum { SPRAY = 1, LARGE = 2, RAIN = 4, BURST = 8, BURST_FAST = 16, GLOP = 32 };
 static void spray(int kinds, MkObj* obj, int bone, PlyrPdata* owner) { start_blood_particles(kinds, bone, owner, obj); }
 typedef struct Stream { MkHdr* it; unsigned int life; } Stream;
 static Stream streams[4];
@@ -289,10 +291,10 @@ static void raiden(void) {
     unsigned int held_life = held ? held->hdr.instance : 0;
     if (held) held->child_weight = 0.8f;
     ani_to_frame_x(26);
-    spray(SPRAY | LARGE | RAIN, his_obj, CHEST, his_pdata); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
+    spray(LARGE, his_obj, CHEST, his_pdata); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata);
     obj_set_bone_collapse_flag(plyr_obj, hand); noise(DEEP); random_voice_him(5);
     ani_to_frame_x(62);
-    spray(SPRAY | LARGE | RAIN, his_obj, CHEST, his_pdata); noise(DEEP);
+    spray(LARGE, his_obj, CHEST, his_pdata); noise(DEEP);
     obj_set_bone_collapse_flag(plyr_obj, other); random_voice_him(5);
     ani_to_frame_x(120);
     his_obj->flags.launched = 0; if (held) held->child_weight = 0.2f;
@@ -316,7 +318,7 @@ static void raiden(void) {
     if (held && held->hdr.instance == held_life) held->hdr.typed_vtbl->destroy(&held->hdr);
     effects &= ~(1 << ARC);
     Vec at; get_bone_world_pos(his_obj, 3, &at);
-    effect(his_obj, BURNT); effect(his_obj, CHUNKS); effect(his_obj, BURSTS); spray(RAIN | BURST_FAST, his_obj, 3, his_pdata);
+    effect(his_obj, BURNT); effect(his_obj, CHUNKS); effect(his_obj, BURSTS); spray(BURST_FAST | GLOP, his_obj, 3, his_pdata);
     hide_player(his_pdata, 1); pool(at);
     f_fatality_finished = 1;
     ani_to_frame_x(330); effects = 0;
@@ -341,7 +343,7 @@ static float sc_hangs(void) {
     for (;;) { ani_to_end(); ani_1_frame(); rest(1); }
 }
 static float sc_hit(void) {
-    random_voice(14); spray(LARGE | RAIN, plyr_obj, HEAD, plyr_pdata);
+    random_voice(14); spray(LARGE, plyr_obj, HEAD, plyr_pdata);
     head_streams(HEAD, (Vec){0.75f, 0.1f, 0});
     blend_to_ani(clip[1], 3, 0.1f); ani_to_frame_x(10); ani_to_blend_frame(10);
     return go(sc_hangs);
@@ -405,7 +407,7 @@ static void subzero(void) {
     static const int bones[] = {0x1000, 0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1006, 0x1007, 0x1008, 0x1009, 0x100A, 0x100B, 0x100C, 0x100D, 0x100E, 0x100F, 0x1010, 0x1011, 0x1012, 0x1013, 0x1014, 0x1015, 0x1016,
         0x1017, 0x1018, 0x1019, 0x101A, 0x101B, 0x101C, 0x101D, 0x101E, 0x101F, 0x1020, 0x1021, 0x1022, 0x1023, 0x1024, 0x1025, 0x1026, 0x1027, 0x1028, 0x1029, 0x102A, 0x102B, 0x102C, 0x102D, 0x1036, 0x1037,
         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A, 0x200B, 0x200C, 0x200D, 0};
-    static const int at[] = {152, 250, 333, 430}, kinds[] = {SPRAY | LARGE | RAIN, LARGE, LARGE, SPRAY | LARGE | RAIN};
+    static const int at[] = {152, 250, 333, 430}, kinds[] = {LARGE | GLOP, SPRAY, SPRAY, LARGE};
     int hand = get_bid_with_flip(plyr_obj, HAND_R); BoneMatcherState* held = 0; unsigned int held_life = 0; Vec p;
     transition_to_anim_script(victim_anim, clip[1], 3, 0.1f);
     MkObj* spine = load_named_model_from_slot(FATALITY_SLOT, "DA_SPINE", 0x6005, 0);
@@ -432,7 +434,7 @@ static void subzero(void) {
     if (held && held->hdr.instance == held_life) held->hdr.typed_vtbl->destroy(&held->hdr);
     held = 0;
     if (spine) { spine->pos.value = his_obj->pos.value; spine->flags.hidden = 0; held = start_bone_matcher(plyr_obj, HAND_R, spine, 3, 0); held_life = held ? held->hdr.instance : 0; }
-    spray(SPRAY | LARGE | RAIN, plyr_obj, hand, his_pdata); meat(his_obj, 3);
+    spray(LARGE, plyr_obj, hand, his_pdata); meat(his_obj, 3);
     piece(HEART, his_obj, 3, 0.03f); piece(MEAT_MEDIUM, his_obj, 3, 0.03f); piece(MEAT_LARGE, his_obj, 3, 0.03f); piece(MEAT_SMALL, his_obj, 3, 0.04f);
     ani_to_frame_x(710);
     if (held && held->hdr.instance == held_life) held->hdr.typed_vtbl->destroy(&held->hdr);
@@ -466,13 +468,13 @@ static void limei(void) {
     victim_anim->frame = victim_anim->high_frame - 2;
     transition_to_anim_script_frame(victim_anim, clip[2], 3, 0.5f, 186);
     his_obj->ang.y = norm_angle(his_obj->ang.y + 3.14159265f);
-    spray(SPRAY | LARGE | RAIN, plyr_obj, foot, his_pdata); meat(his_obj, 3);
+    spray(LARGE | GLOP, plyr_obj, foot, his_pdata); meat(his_obj, 3);
     ani_x_more_frames(10); random_voice_him(14);
     get_bone_world_pos(plyr_obj, foot, &at); his_obj->pos.value.x = at.x; his_obj->pos.value.z = at.z;
-    ani_to_frame_x(199); spray(SPRAY | RAIN, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, 6, none, sides);
-    ani_to_frame_x(245); noise(SWING); noise(SNAP); stream_stops(0); stream_stops(1); spray(LARGE, plyr_obj, foot, his_pdata);
-    ani_to_frame_x(337); spray(LARGE, plyr_obj, foot, his_pdata); noise(SWING2);
-    ani_to_frame_x(357); noise(SWING); noise(SNAP2); meat(his_obj, 3); spray(SPRAY | LARGE | RAIN, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, 6, none, sides);
+    ani_to_frame_x(199); spray(SPRAY | BURST_FAST, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, 6, none, sides);
+    ani_to_frame_x(245); noise(SWING); noise(SNAP); stream_stops(0); stream_stops(1); spray(SPRAY, plyr_obj, foot, his_pdata);
+    ani_to_frame_x(337); spray(SPRAY, plyr_obj, foot, his_pdata); noise(SWING2);
+    ani_to_frame_x(357); noise(SWING); noise(SNAP2); meat(his_obj, 3); spray(SPRAY | BURST_FAST, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, 6, none, sides);
     ani_to_frame_x(380); get_bone_world_pos(plyr_obj, foot, &at); pool(at);
     ani_to_blend_frame(10); stream_stops(0); stream_stops(1);
     xfer_proc(plyr_anim_proc, p_anim_idle); rest(60); xfer_proc(plyr_anim_proc, p_animate);
@@ -481,7 +483,7 @@ static void limei(void) {
     f_fatality_finished = 1; random_voice(0); meat(his_obj, HEAD); plyr_anim_pdata->step = 0.5f;
     obj_set_bone_collapse_flag(his_obj, HEAD); for (int i = 0; i < 5; i++) piece(i < 2 ? MEAT_MEDIUM : MEAT_SMALL, his_obj, NECK, 0.04f);
     he_does(lm_falls);
-    spray(SPRAY | LARGE | RAIN, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, NECK, none, sides);
+    spray(SPRAY | BURST_FAST | GLOP, plyr_obj, foot, his_pdata); both_ways(his_pdata, his_obj, NECK, none, sides);
     ani_to_end();
     while (reacting) rest(10);
     rest(60);
@@ -748,7 +750,7 @@ static void jax(void) {
     f_fatality_finished = 1; xfer_player_proc(victim, player_sleep_forever);
     obj_set_bone_collapse_flag(his_obj, HEAD);
     get_bone_world_pos(his_obj, NECK, &at); get_bone_world_pos(his_obj, 0, &down); v3_sub_v3(&way, &at, &down);
-    spray(LARGE | RAIN | BURST, his_obj, NECK, his_pdata); plyr_bleed_large_ext(his_pdata, NECK, his_pdata);
+    spray(LARGE | BURST, his_obj, NECK, his_pdata); plyr_bleed_large_ext(his_pdata, NECK, his_pdata);
     big_pool((Vec){at.x + way.x, 0, at.z + way.z}, 1, 10);
     piece(HEART, his_obj, NECK, 0.03f); piece(MEAT_MEDIUM, his_obj, NECK, 0.03f); piece(MEAT_LARGE, his_obj, NECK, 0.03f);
     shards(his_obj, SKINS, (Shards){NECK, 200, 1, {0.1f * way.x, 0.025f, 0.1f * way.z}, 0.03f, 1.75f});
