@@ -55,6 +55,7 @@ void match_art(void) {
     load_art_section(0, &sec_sysart);
     load_art_section(0x10005, &sec_fightingart);
     for (int i = 0; i < 7; i++) load_font(fonts[i]);
+    { extern int native_training, get_pause_menu_ssh(void); extern char* get_pause_menu_name(void); extern void preload_screen_data(); if (native_training) preload_screen_data(get_pause_menu_name(), get_pause_menu_ssh()); }      /* its list has the menu's letters */
 }
 
 /* Between ticks, when no process is running: the fight from its first round again. What outlives it is put aside on the host's stack. */
