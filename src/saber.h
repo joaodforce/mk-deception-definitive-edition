@@ -4,20 +4,20 @@
    third cut Cyrax goes on as a kata of Deadly Alliance ends, and what the script does meanwhile is left out. */
 enum { ANI_TO = 128, ANI_TO_END = 155, HIS_VOICE = 1431, HITS = 174, ONE_SOUND = 161, SWORDS_STAY = 1443, LIGHT_AT = 40, HEAD_GOES = 153, ARMS_GO = 190, LEGS_GO = 211, TURNS_OUT = 238, STANDS_AT = 372, GOES_ON = 396, KATA_FROM = 2846, WIDE_FROM = 342 };
 #define STANDS_FOR 42.0f        /* ticks from the last cut until he falls apart */
-static struct { int on, cuts, mute, fell, swings, lit, kind, blow, drawn, flesh; MslSoundHandle hum, cut, thump; float hush; int wide, swept; float clock, parts, since, shown; Vec eye; AnimPdata *anim, *his; AnimScript* kata; } saber_;
+static struct { int on, cuts, mute, fell, swings, lit, drawn, flesh; MslSoundHandle hum, cut, thump; float hush; int wide, swept; float clock, parts, since, shown; Vec eye; AnimPdata *anim, *his; AnimScript* kata; } saber_;
 extern const MkFileEntry mkda_cyrax_file_table[];
 /* the blades' own voice (src/blade_sounds.c) instead of steel */
-static MslSoundHandle blade_noise(int id, float volume) { sound_of_setting(3, volume); return mslBankPlayVolPanPitch(blade_sounds(saber_.kind), id, -1, 1, volume * game_settings.volume[3], 0, 1, 1); }
+static MslSoundHandle blade_noise(int id, float volume) { sound_of_setting(3, volume); return mslBankPlayVolPanPitch(blade_sounds(), id, -1, 1, volume * game_settings.volume[3], 0, 1, 1); }
 /* before each cut the hum holds its breath, and comes back after it */
 static void blade_hushes(void) {
-    static const short at[] = {HEAD_GOES, ARMS_GO, LEGS_GO}; extern void mslSoundSetVol(MslSoundHandle, float); const float f = plyr_anim_pdata->frame; if (!saber_.blow || !saber_.hum) return;
+    static const short at[] = {HEAD_GOES, ARMS_GO, LEGS_GO}; extern void mslSoundSetVol(MslSoundHandle, float); const float f = plyr_anim_pdata->frame; if (!saber_.hum) return;
     const int soon = saber_.cuts < 3 && f > at[saber_.cuts] - 9; if (soon && saber_.drawn == saber_.cuts) { saber_.drawn++; blade_noise(BLADES_DRAW, 0.35f); }
     const float to = soon ? 0.12f : saber_.fell ? 0.6f : 1; saber_.hush += (to - saber_.hush) * fminf(1, (to < saber_.hush ? 0.30f : 0.05f) * game_speed);
     mslSoundSetVol(saber_.hum, 0.22f * game_settings.volume[3] * saber_.hush);
 }
 /* and after the blow, when it no longer covers them, the game's own sounds of a body that comes apart */
 static void flesh_sounds(void) {
-    static const float at[] = {6, 8, 20}; extern void mslSoundSetVol(MslSoundHandle, float); if (saber_.blow != 2 || saber_.cuts == 0) return;
+    static const float at[] = {6, 8, 20}; extern void mslSoundSetVol(MslSoundHandle, float); if (saber_.cuts == 0) return;
     const float left = 1 - 0.80f * smooth((saber_.since - 3) / 4) + 0.35f * smooth((saber_.since - 26) / 16);        /* the blades step back for them, and burn on after */
     if (saber_.since < 60) { mslSoundSetVol(saber_.cut, 0.8f * game_settings.volume[3] * left); mslSoundSetVol(saber_.thump, 0.85f * game_settings.volume[3] * fminf(left, 0.45f + 0.55f * (saber_.since < 5))); }
     if (saber_.flesh / 3 < saber_.cuts - 1) saber_.flesh = 3 * (saber_.cuts - 1);
@@ -67,9 +67,9 @@ static void saber_cuts(int which) {
         stream_stops(1); blade_noise(BLADES_DIE, 0.6f); drops_dead(way); return;
     }
     #undef SPEED
-    saber_.cut = blade_noise(BLADE_CUT + which, saber_.blow == 2 ? 0.8f : saber_.blow ? 1.1f : 0.8f);
-    if (saber_.blow) saber_.thump = blade_noise(BLADE_BLOW + which, saber_.blow == 2 ? 0.85f : 1.1f);
-    shake_camera(2, saber_.blow ? 0.03f : 0.02f);
+    saber_.cut = blade_noise(BLADE_CUT + which, 0.8f);
+    saber_.thump = blade_noise(BLADE_BLOW + which, 0.85f);
+    shake_camera(2, 0.03f);
 }
 /* Shujinko has walked on 1.24 m by then, and a little to the side. The camera would look for him there */
 static void camera_comes_back(void) {
@@ -102,7 +102,7 @@ int saber(float to);
 int saber_leaves_out(unsigned int function, const void* args) {
     if (!saber_.on) return 0;
     if (function == HITS && saber_.mute == 0) {         /* 18 is a sword in the air, 13 and 5 are what it does to him */
-        const int which = *(const int*)args; if (which == 18) blade_noise(BLADE_SWING + saber_.swings++ % 3, saber_.blow ? 0.45f : 0.6f);
+        const int which = *(const int*)args; if (which == 18) blade_noise(BLADE_SWING + saber_.swings++ % 3, 0.45f);
         if (which == 18 || which == 13 || which == 5) return 1;
     }
     if (saber_.mute == 3 && saber_.kata && function == SWORDS_STAY) { weapon_bm_ignore(1, 1); }        /* Shujinko's script says it of one: once it ends, a sword would turn to how a hand holds it in a fight */
@@ -121,7 +121,7 @@ int saber(float to) {
         if (saber_.cuts < 3 && a->frame >= at[saber_.cuts]) { saber_cuts(saber_.cuts++); saber_.since = 0; if (saber_.cuts == 3) saber_.mute = 1, carry_starts(); }
         if (saber_.mute == 1 && saber_.fell && saber_.since > STANDS_FOR + 14) { saber_.mute = 2; kata_starts(); }
         if (!saber_.fell && saber_.cuts == 3 && saber_.since >= STANDS_FOR) saber_.fell = 1, saber_slows(), saber_cuts(3);
-        if (!saber_.lit && a->frame >= LIGHT_AT) { saber_.lit = 1; blade_noise(BLADES_LIGHT, 0.6f); saber_.hum = blade_noise(BLADES_HUM, saber_.kind ? 0.32f : 0.22f); saber_.hush = 1; }
+        if (!saber_.lit && a->frame >= LIGHT_AT) { saber_.lit = 1; blade_noise(BLADES_LIGHT, 0.6f); saber_.hum = blade_noise(BLADES_HUM, 0.22f); saber_.hush = 1; }
         blade_hushes(); flesh_sounds(); if (saber_.mute < 2) saber_slows(); else {
             static const short swings[] = {KATA_FROM + 14, KATA_FROM + 36, KATA_FROM + 84}; if (saber_.kata && saber_.swept < 3 && a->frame >= swings[saber_.swept]) { blade_noise(BLADE_SWING + saber_.swept, saber_.swept < 2 ? 0.6f : 0.4f); saber_.swept++; }
             if (saber_.shown == 0) camera_set_speed_scalar(1);
@@ -134,13 +134,8 @@ int saber(float to) {
     }
     return 1;
 }
-/* which of the sounds: MKD_BLADES 0 to 2, or `all` by turns, for comparing: the window then says which */
-static int blow_kind(void) {
-    const char* e = getenv("MKD_BLADES"); if (e == 0) return 1; if (*e != 'a') return atoi(e) % 3;
-    extern void window_says(const char*); static const char* const says[] = {"Blades A: the first version", "Blades B: with impact", "Blades C: with impact and flesh"}; const int k = blades_by_turns(); window_says(says[k]); return k;
-}
 void saber_starts(void) {
-    memset(&saber_, 0, sizeof saber_); saber_.anim = plyr_anim_pdata; saber_.his = pdata_of_proc(his_pdata->anim_proc); saber_.on = 1; saber_.parts = 1; saber_.blow = blow_kind(); blade_sounds(saber_.kind = BLADES_FIRST);
+    memset(&saber_, 0, sizeof saber_); saber_.anim = plyr_anim_pdata; saber_.his = pdata_of_proc(his_pdata->anim_proc); saber_.on = 1; saber_.parts = 1; blade_sounds();
     saber_.kata = clip_load(mkda_cyrax_file_table, "da_kata_anims.sec", 0);
 }
 /* in the other hand one like his own */
