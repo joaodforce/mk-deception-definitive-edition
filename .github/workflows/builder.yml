@@ -42,6 +42,10 @@ jobs:
           python3 builder/kit.py --targets mac,ios,appletv --llvm $P/llvm --lld $P/llvm/bin/ld64.lld --sdl $P/SDL3.xcframework --python $P/python --dtk $P/dtk-macos-arm64 --mkdnet mkdnet
       - name: Pack the Mac builder and look through it
         run: python3 builder/pack.py --sdl ../parts/SDL3.xcframework --version "${GITHUB_REF_NAME#v}"
+      - name: Try the Mac builder
+        run: |
+          ditto -x -k builder/out/MK-Deception-Builder-mac.zip ../try && C="../try/MK Deception Builder.app/Contents"
+          "$C/Resources/kit/python/bin/python3" builder/try.py "$C/Resources/kit" "$C/MacOS/MK Deception Builder"
       - uses: actions/upload-artifact@v7
         with: {name: MK-Deception-Builder-mac, path: builder/out/MK-Deception-Builder-mac.zip, retention-days: 14, compression-level: 0}
       - name: The Windows builder       # also when the Mac's failed, so that one run tells about both
@@ -55,9 +59,23 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: {name: MK-Deception-Builder-windows, path: builder/out/MK-Deception-Builder-windows.zip, retention-days: 14, compression-level: 0}
+  windows:
+    if: ${{ !cancelled() }}
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {name: MK-Deception-Builder-windows}
+      - name: Try the Windows builder
+        shell: pwsh
+        run: |
+          Expand-Archive MK-Deception-Builder-windows.zip ..\try
+          & "..\try\MK Deception Builder\kit\python\python.exe" builder\try.py "..\try\MK Deception Builder\kit" "..\try\MK Deception Builder\MK Deception Builder.exe"
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
