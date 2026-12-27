@@ -329,7 +329,7 @@ static Bank* load(const char* name) {
 }
 
 /* Samples that were worked out, packed as the PS2 packs its own: 28 of them to 16 bytes, by whichever of its five ways fits best */
-void* sound_bank_made(const char* name, short** samples, const int* counts, int count, int rate) {
+void* sound_bank_made(const char* name, short** samples, const int* counts, const int* rates, int count) {
     static const int f[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}};
     Bank* b = calloc(1, sizeof *b); size_t size = 0; uint8_t* out;
     for (int i = 0; i < count; i++) size += (size_t)(counts[i] + 27) / 28 * 16;
@@ -338,8 +338,8 @@ void* sound_bank_made(const char* name, short** samples, const int* counts, int 
     uint32_t at = 0;
     for (int i = 0; i < count; i++) {
         const int blocks = (counts[i] + 27) / 28; int last = 0, before = 0;
-        b->waves[i] = (Wave){rate, 1, at, blocks * 16}; b->sounds[i] = (Sound){2 * i, 2}; b->ids[i] = i + 1;
-        b->commands[2 * i] = (Command){.wave = i, .type = PLAY, .repeat = 1, .volume = 16383, .pitch = 4096}; b->commands[2 * i + 1] = (Command){.wave = -1, .type = END, .delay = (int)(counts[i] * 1000LL / rate)};
+        b->waves[i] = (Wave){rates[i], 1, at, blocks * 16}; b->sounds[i] = (Sound){2 * i, 2}; b->ids[i] = i + 1;
+        b->commands[2 * i] = (Command){.wave = i, .type = PLAY, .repeat = 1, .volume = 16383, .pitch = 4096}; b->commands[2 * i + 1] = (Command){.wave = -1, .type = END, .delay = (int)(counts[i] * 1000LL / rates[i])};
         for (int k = 0; k < blocks; k++, at += 16) {
             double best = 1e30; int end_last = 0, end_before = 0;
             for (int way = 0; way < 5; way++) for (int shift = 0; shift < 13; shift++) {

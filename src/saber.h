@@ -4,10 +4,10 @@
    third cut Cyrax goes on as a kata of Deadly Alliance ends, and what the script does meanwhile is left out. */
 enum { ANI_TO = 128, ANI_TO_END = 155, HIS_VOICE = 1431, HITS = 174, ONE_SOUND = 161, SWORDS_STAY = 1443, LIGHT_AT = 40, HEAD_GOES = 153, ARMS_GO = 190, LEGS_GO = 211, TURNS_OUT = 238, STANDS_AT = 372, GOES_ON = 396, KATA_FROM = 2846, WIDE_FROM = 342 };
 #define STANDS_FOR 42.0f        /* ticks from the last cut until he falls apart */
-static struct { int on, cuts, mute, fell, swings, lit; int wide, swept; float clock, parts, since, shown; Vec eye; AnimPdata *anim, *his; AnimScript* kata; } saber_;
+static struct { int on, cuts, mute, fell, swings, lit, dark; int wide, swept; float clock, parts, since, shown; Vec eye; AnimPdata *anim, *his; AnimScript* kata; } saber_;
 extern const MkFileEntry mkda_cyrax_file_table[];
 /* the blades' own voice (src/blade_sounds.c) instead of steel */
-static MslSoundHandle blade_noise(int id, float volume) { sound_of_setting(3, volume); return mslBankPlayVolPanPitch(blade_sounds(), id, -1, 1, volume * game_settings.volume[3], 0, 1, 1); }
+static MslSoundHandle blade_noise(int id, float volume) { sound_of_setting(3, volume); return mslBankPlayVolPanPitch(blade_sounds(saber_.dark), id, -1, 1, volume * game_settings.volume[3], 0, 1, 1); }
 typedef struct Drop { MkHdr hdr; MkObj* o; unsigned int life; Vec at, axis; Quat turn; float ticks, fell, speed, hips; int down; } Drop;
 /* What is left of him: it falls, and tips over away from the cut */
 static float p_drop(void) {
@@ -105,7 +105,7 @@ int saber(float to) {
         if (saber_.cuts < 3 && a->frame >= at[saber_.cuts]) { saber_cuts(saber_.cuts++); saber_.since = 0; if (saber_.cuts == 3) saber_.mute = 1, carry_starts(); }
         if (saber_.mute == 1 && saber_.fell && saber_.since > STANDS_FOR + 14) { saber_.mute = 2; kata_starts(); }
         if (!saber_.fell && saber_.cuts == 3 && saber_.since >= STANDS_FOR) saber_.fell = 1, saber_slows(), saber_cuts(3);
-        if (!saber_.lit && a->frame >= LIGHT_AT) { saber_.lit = 1; blade_noise(BLADES_LIGHT, 0.6f); blade_noise(BLADES_HUM, 0.22f); }
+        if (!saber_.lit && a->frame >= LIGHT_AT) { saber_.lit = 1; blade_noise(BLADES_LIGHT, 0.6f); blade_noise(BLADES_HUM, 0.34f); }
         if (saber_.mute < 2) saber_slows(); else {
             static const short swings[] = {KATA_FROM + 14, KATA_FROM + 36, KATA_FROM + 84}; if (saber_.kata && saber_.swept < 3 && a->frame >= swings[saber_.swept]) { blade_noise(BLADE_SWING + saber_.swept, saber_.swept < 2 ? 0.6f : 0.4f); saber_.swept++; }
             if (saber_.shown == 0) camera_set_speed_scalar(1);
@@ -118,8 +118,10 @@ int saber(float to) {
     }
     return 1;
 }
+/* which of the two sounds: MKD_BLADES 0 clean, 1 dark, 2 by turns, for comparing */
+static int saber_dark(void) { const char* e = getenv("MKD_BLADES"); return e == 0 ? 0 : *e == '2' ? blades_by_turns() : *e == '1'; }
 void saber_starts(void) {
-    memset(&saber_, 0, sizeof saber_); saber_.anim = plyr_anim_pdata; saber_.his = pdata_of_proc(his_pdata->anim_proc); saber_.on = 1; saber_.parts = 1;
+    memset(&saber_, 0, sizeof saber_); saber_.anim = plyr_anim_pdata; saber_.his = pdata_of_proc(his_pdata->anim_proc); saber_.on = 1; saber_.parts = 1; blade_sounds(saber_.dark = saber_dark());
     saber_.kata = clip_load(mkda_cyrax_file_table, "da_kata_anims.sec", 0);
 }
 /* in the other hand one like his own */
