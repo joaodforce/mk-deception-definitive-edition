@@ -31,6 +31,7 @@
 enum { F = 1, B, U, D };
 enum { FIRST_ONE, SECOND_ONE, OLD = -1 };
 #include "deadly_own.h"
+#include "runtime/bone_matcher.h"
 enum { SCORPION, SUBZERO = 3, NIGHTWOLF = 5, LIMEI = 9, BORAICHO, KENSHI = 12, LIU_KANG = 16, KIRA = 18, KABAL, KOBRA, RAIDEN = 23, DARRIUS, SHAO_KAHN = 31 };
 /* OLD is one that he had in Mortal Kombat 4 (src/older_fatal.h), and `more` that it needs the player's disc of that game. What goes with a lent move besides its script and its animations comes from the lender's files when `more` is set: things and effects. */
 static const struct { int fighter, lender, which, more, button, directions[4]; } seconds[] = {
@@ -105,6 +106,7 @@ static Vec mix(Vec a, Vec b, float k) { return (Vec){a.x + (b.x - a.x) * k, a.y 
 static Vec about_y(Vec v, float angle) { float c = cosf(angle), s = sinf(angle); return (Vec){v.x * c + v.z * s, v.y, v.z * c - v.x * s}; }
 static Vec from_hips(MkObj* o, int bone) { Vec h, v; get_bone_world_pos(o, 0, &h); get_bone_world_pos(o, bone, &v); return (Vec){v.x - h.x, v.y - h.y, v.z - h.z}; }
 
+static void (*learning)(MkObj*);          /* looks at each pose */
 /* His body takes poses of another animation, all within a tick, and is put back. How far that one goes on between two frames */
 static Vec learn(Walk* w, MkObj* o, AnimScript* clip, int first, int last, int every, int from, int to) {
     AnimPdata* a = w->anim; const AnimPdata was = *a; const MkObj stood = *o;
@@ -117,6 +119,7 @@ static Vec learn(Walk* w, MkObj* o, AnimScript* clip, int first, int last, int e
         set_anim_script_frame(a, back ? was.script : clip, was.flags, back ? was.frame : f);
         if (back) break;
         update_mkobj(o); update_bone_hierarchy(&o->hdr);
+        if (learning) learning(o);
         Step* s = &steps[(f - first) / every];
         for (int i = 0; i < w->bones; i++) if (o->bones[i]) s->turn[i] = *(Quat*)&o->bones[i]->rotation;
         s->feet[0] = from_hips(o, stands); s->feet[1] = from_hips(o, other); s->high = a->anim_offset.y; s->off = (Vec){a->anim_offset.x, 0, a->anim_offset.z};
@@ -305,7 +308,61 @@ static float p_brim(void) {
     }
     return 1;
 }
+/* ---- Kitana holds her fans as she does in a fight ----
+   Kira's animations have daggers in mind: they leave Kitana's fingers stretched and her fans beside them. The fingers, and how a folded fan lies in the hand,
+   are taken from the stance of her fans. She draws them folded and snaps them open: then the pivot is in her fist, as in her own moves. */
+enum { RIBS = 8, SNAPS = 16, SNAPPED = 8 };           /* ticks after she has drawn them, and how many it takes */
+typedef struct Seat { Quat turn; Vec child, parent; Quat ribs[2][RIBS]; } Seat;       /* the ribs open and folded */
+typedef struct Grip { MkHdr hdr; Walk w; MkObj* o; unsigned int life; PlyrPdata* me; AnimScript *clip, *hand[2]; Seat seat[2]; float clock; } Grip;
+static Grip* learns;
+static AnimPdata* hand_of(Grip* g, int n) { MkProcLatch* l = n ? &g->me->left_hand_anim : &g->me->right_hand_anim; MkProc* p = MK_LIVE(l->proc, l->instance); return p ? (AnimPdata*)pdata_of_proc(p) : 0; }
+static MkObj* fan_in(Grip* g, int n, BoneMatcherState** how) {
+    PlyrWeaponMirrorSlot* s = g->me->mirror_slots ? &g->me->mirror_slots->weapon[n] : 0; if (s == 0) return 0;
+    MkObj* fan = MK_HDR_LIVE(s->primary.obj, s->primary.instance); *how = MK_HDR_LIVE(s->secondary.matcher, s->secondary.instance);
+    return fan && *how && !fan->flags.hidden ? fan : 0;
+}
+static int is_rib(const MkObj* fan, int k) { return k < (int)fan->bone_count && fan->bones[k] && k != fan->fallback_bone_index; }
+static void learn_ribs(int folded) {
+    BoneMatcherState* how; MkObj* fan;
+    for (int n = 0; n < 2; n++) if ((fan = fan_in(learns, n, &how)) != 0) for (int k = 0; k < RIBS; k++) if (is_rib(fan, k)) learns->seat[n].ribs[folded][k] = *(Quat*)&fan->bones[k]->rotation;
+}
+static Quat other_side(Quat q) { q.y = -q.y; q.z = -q.z; return q; }
+static void learn_seats(MkObj* o) {
+    learn_ribs(1);
+    for (int n = 0; n < 2; n++) {
+        BoneMatcherState* how; MkObj* fan = fan_in(learns, n, &how); Seat* s = &learns->seat[n]; AnimPdata* fingers = hand_of(learns, n);
+        learns->hand[n] = fingers ? fingers->hand_anim_script : 0;
+        if (fan == 0) continue;
+        Quat hand = o->bones[how->parent_bid]->rotation_90, lies = *(Quat*)&fan->bones[fan->fallback_bone_index]->rotation; hand = (Quat){-hand.x, -hand.y, -hand.z, hand.w};
+        gxQuatMul(&s->turn, &hand, &lies); s->child = how->child_offset; s->parent = how->parent_offset;
+        if (fan->flags.bit0A_6) { s->turn = other_side(s->turn); s->child.x = -s->child.x; }
+    }
+}
+static float p_grip(void) {
+    Grip* g = (Grip*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(g->o, g->life); BoneMatcherState *how[2]; MkObj* fan[2];
+    if (o == 0) return -1;
+    if ((fan[0] = fan_in(g, 0, &how[0])) == 0 || (fan[1] = fan_in(g, 1, &how[1])) == 0) return 1;
+    if (g->w.ready == 0) {
+        learns = g; learn_ribs(0); learning = learn_seats; learn(&g->w, o, g->clip, 0, 0, 1, 0, 0); learning = 0; g->w.ready = 1;
+    }
+    if (g->clock <= SNAPS && g->clock + game_speed > SNAPS) { extern unsigned int random_hit(int); random_hit(14); }
+    g->clock += game_speed;
+    const float open = smooth((g->clock - SNAPS) / SNAPPED);
+    for (int n = 0; n < 2; n++) {
+        const Seat* s = &g->seat[n]; BoneMatcherState* h = how[n]; AnimPdata* fingers = hand_of(g, n);
+        h->parent_offset = s->parent; h->child_offset = h->parent_translation = h->mirrored_parent_translation = mix(s->child, (Vec){0}, open); h->mirrored_parent_translation.x *= -1;
+        if (fan[n]->flags.bit0A_6) h->child_offset.x *= -1;
+        h->parent_rotation = halfway(s->turn, (Quat){0, 0, 0, 1}, open); h->mirrored_parent_rotation = other_side(h->parent_rotation);
+        for (int k = 0; k < RIBS; k++) if (is_rib(fan[n], k)) *(Quat*)&fan[n]->bones[k]->rotation = halfway(s->ribs[1][k], s->ribs[0][k], open);
+        if (fingers && g->hand[n]) { fingers->hand_anim_script = fingers->next_hand_script = g->hand[n]; }
+    }
+    return 1;
+}
 void lent_fatality_starts(void) {
+    if (plyr_pdata->character_id == KITANA && plyr_pdata->weapon_styles[2]) {
+        Grip* g = 0;
+        if (_create_mkproc_generic_tinystack(0xA049, 0xC, p_grip, sizeof *g, &g) && g) { g->w.anim = plyr_anim_pdata; g->o = plyr_obj; g->life = plyr_obj->hdr.instance; g->me = plyr_pdata; g->clip = plyr_pdata->weapon_styles[2]->duck_exit_animation; g->w.ready = 0; g->clock = 0; }
+    }
     if (plyr_pdata->character_id == KUNG_LAO) {
         extern const char* hat_place(const PlyrPdata*); Brim* b = 0; MkProc* p = MK_LIVE(his_pdata->anim_proc, his_pdata->anim_proc_instance);
         if (p && _create_mkproc_generic_tinystack(0xA047, 0xC, p_brim, sizeof *b, &b) && b) {
