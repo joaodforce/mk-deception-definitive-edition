@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Makes the game on the player's computer with what is in the kit around this file. The builder's window runs it; so can you:
 
-    build.py --work FOLDER --gamecube GAME [--ps2 GAME] [--deadly-alliance GAME] [--armageddon GAME] --make mac=FOLDER
+    build.py --work FOLDER --gamecube GAME [--ps2 GAME] [--deadly-alliance GAME] [--deadly-alliance-gamecube GAME]
+             [--armageddon GAME] [--mortal-kombat-4 GAME] --make mac=FOLDER
 
 Lines that start with "@" are for the window: "@ 3/7 text" is a step, "@! text" what went wrong, "@= file" what was made."""
 import argparse, glob, json, os, plistlib, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-KIT = os.path.dirname(os.path.abspath(__file__)); GAMES = 'gamecube', 'ps2', 'deadly-alliance', 'armageddon'
+KIT = os.path.dirname(os.path.abspath(__file__)); GAMES = 'gamecube', 'ps2', 'deadly-alliance', 'deadly-alliance-gamecube', 'armageddon', 'mortal-kombat-4'
 WINDOWS = sys.platform == 'win32'; EXE = '.exe' if WINDOWS else ''; NAME = 'MK Deception'
 TARGETS = {'windows': ('x86_64-w64-windows-gnu', '', ''), 'mac': ('arm64-apple-macos14.0', 'macos', '14.0'), 'ios': ('arm64-apple-ios17.0', 'ios', '17.0'), 'appletv': ('arm64-apple-tvos17.0', 'tvos', '17.0')}
 
@@ -35,14 +36,16 @@ class Build:
         def stamp(f): s = os.stat(f); return [f, s.st_size, int(s.st_mtime)]
         for f in games.values():
             if not os.path.exists(f): raise Trouble(f'{f} is not there any more.')
+        if 'deadly-alliance-gamecube' in games and 'deadly-alliance' not in games: raise Trouble('The fighters of Deadly Alliance need its PlayStation 2 disc too. Add that one, or take its GameCube disc away.')
         rules = [open(f, 'rb').read().hex() for f in sorted(glob.glob(self.path('tools', '*.py')) + glob.glob(self.path('patches', '*')) + [self.path('setup.py')])]
         import hashlib
         now = json.dumps([hashlib.sha1(''.join(rules).encode()).hexdigest(), {g: stamp(f) for g, f in games.items()}]); mark = self.path('read.json')
         if os.path.exists(mark) and open(mark).read() == now: return
         if os.path.exists(mark): os.remove(mark)
         shutil.rmtree(self.path('data'), ignore_errors=True)
-        free = shutil.disk_usage(self.work).free; packed = [g for g, f in games.items() if f.lower().endswith(('.7z', '.zip'))]
-        need = 1.8 + 1.5 * ('ps2' in games) + max([0] + [1.4 if g == 'gamecube' else 4.4 for g in packed])      # what is made, and the largest image while it is unpacked
+        free = shutil.disk_usage(self.work).free; size = {'gamecube': 1.4, 'deadly-alliance-gamecube': 1.4, 'mortal-kombat-4': 0.7}
+        packed = {g: size.get(g, 4.4) for g, f in games.items() if f.lower().endswith(('.7z', '.zip'))}; both = sum(packed.get(g, 0) for g in ('deadly-alliance', 'deadly-alliance-gamecube'))     # these two are read together
+        need = 1.8 + 1.5 * ('ps2' in games) + max([both, *packed.values()])      # what is made, and the largest images while they are unpacked
         if free < need * (1 << 30): raise Trouble(f'There is not enough free space: {need:.1f} GB are needed, and {free / (1 << 30):.1f} GB are free.')
         for d in 'apple-tv', 'ios': os.makedirs(self.path(d), exist_ok=True)
         p = subprocess.Popen([PYTHON, self.path('setup.py'), *(x for g, f in games.items() for x in ('--' + g, f))], cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', **HIDDEN); last = ''
@@ -210,13 +213,23 @@ class Build:
 
 def look(file):
     """Which game a file is. An archive is only told by the names in it: the build opens it."""
-    sys.path.insert(0, KIT + '/source/tools'); sys.path.insert(1, KIT + '/source'); os.environ['MKD_KIT'] = KIT; sys.dont_write_bytecode = True; import archives, discs, setup
+    sys.path.insert(0, KIT + '/source/tools'); sys.path.insert(1, KIT + '/source'); os.environ['MKD_KIT'] = KIT; sys.dont_write_bytecode = True; import archives, discs, setup, mk4
+    if file.lower().endswith(('.cue', '.bin')) or os.path.isdir(os.path.join(file, 'ANI')):
+        try: disc = mk4.Folder(file) if os.path.isdir(file) else mk4.Disc(mk4.image(file)); there = disc.read('F0EE.AP0') and disc.read('FX.VB', 'SND')
+        except (SystemExit, OSError): there = None
+        if not there: raise Trouble(f'{os.path.basename(file)} is not the PlayStation disc of Mortal Kombat 4.')
+        return 'mortal-kombat-4'
     if os.path.isfile(file) and not file.lower().endswith(discs.IMAGES):
-        inside = [n for n in archives.names(file) if n.lower().endswith(discs.IMAGES)]
+        inside = [n for n in archives.names(file) if n.lower().endswith((*discs.IMAGES, '.bin'))]
         if not inside: raise Trouble(f'{os.path.basename(file)} is not a disc image or an archive with one inside.')
         name = (os.path.basename(file) + ' ' + inside[0]).lower(); cube = 'gamecube' in name or not inside[0].lower().endswith('.iso')
-        return 'deadly-alliance' if 'deadly' in name and not cube else 'armageddon' if 'armageddon' in name and not cube else ('gamecube' if cube else 'ps2') if 'deception' in name else 'archive'
-    try: kind, disc = discs.open_game(file, setup.DTK); discs.check(kind, disc, *setup.needs(kind)); return kind
+        if inside[0].lower().endswith('.bin'): return 'mortal-kombat-4' if 'kombat 4' in name or 'mk4' in name else 'archive'
+        return ('deadly-alliance-gamecube' if cube else 'deadly-alliance') if 'deadly' in name else 'armageddon' if 'armageddon' in name and not cube else ('gamecube' if cube else 'ps2') if 'deception' in name else 'archive'
+    try:
+        kind, disc = discs.open_game(file, setup.DTK)
+        try: wanted = setup.needs(kind)
+        except OSError: wanted = [], []       # some lists come out of the game's source, which is not here yet; setup looks again
+        discs.check(kind, disc, *wanted); return kind
     except discs.Problem as e: raise Trouble(str(e)[:1].upper() + str(e)[1:] + '.')
 
 def main():

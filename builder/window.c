@@ -9,14 +9,16 @@
 #define STBTT_STATIC
 #include "../third_party/stb/stb_truetype.h"
 
-enum { W = 860, H = 700, DISCS = 4, KINDS = 3 };
+enum { W = 860, H = 750, DISCS = 6, KINDS = 3, ROW = 56 };
 typedef struct { Uint8 r, g, b, a; } Color;
 static const Color GOLD = {238, 190, 92, 255}, CREAM = {243, 230, 208, 255}, DIM = {190, 160, 140, 255}, RED = {255, 128, 104, 255}, GREEN = {160, 214, 130, 255};
 static const struct { const char *key, *name, *adds; } discs[DISCS] = {
     {"gamecube", "Deception, GameCube", "Required"},
     {"ps2", "Deception, PlayStation 2", "Optional: sharper pictures, clearer music and voices"},
-    {"deadly-alliance", "Deadly Alliance, PlayStation 2", "Optional: Test Your Might and Sight, more arenas and outfits"},
-    {"armageddon", "Armageddon, PlayStation 2", "Optional: Motor Kombat"}};
+    {"deadly-alliance", "Deadly Alliance, PlayStation 2", "Optional: Test Your Might and Sight, arenas, outfits and fatalities"},
+    {"deadly-alliance-gamecube", "Deadly Alliance, GameCube", "Optional, with the one above: fifteen more fighters"},
+    {"armageddon", "Armageddon, PlayStation 2", "Optional: Motor Kombat"},
+    {"mortal-kombat-4", "Mortal Kombat 4, PlayStation", "Optional, with the fighters: two more fatalities"}};
 static const struct { const char *key, *name, *about; } kinds[KINDS] = {
 #ifdef SDL_PLATFORM_WINDOWS
     {"windows", "Windows game", "Ready to play"}
@@ -157,7 +159,7 @@ static void take(const char* file) { if (waits < 16) waiting[waits++] = SDL_strd
 static void build(void) {
     static char script[1100], makes[KINDS][1100]; const char* a[40]; int n = 0; char log_[1100];
     snprintf(script, sizeof script, "%sbuild.py", kit); a[n++] = python(); a[n++] = "-u"; a[n++] = script; a[n++] = "--work"; a[n++] = work;
-    static const char* const keys[DISCS] = {"--gamecube", "--ps2", "--deadly-alliance", "--armageddon"};
+    static const char* const keys[DISCS] = {"--gamecube", "--ps2", "--deadly-alliance", "--deadly-alliance-gamecube", "--armageddon", "--mortal-kombat-4"};
     for (int i = 0; i < DISCS; i++) if (slot[i].file && !slot[i].bad) { a[n++] = keys[i]; a[n++] = slot[i].file; }
     for (int i = 0; i < KINDS; i++) if (wanted[i] && there[i]) { snprintf(makes[i], sizeof makes[i], "%s=%s", kinds[i].key, folder); a[n++] = "--make"; a[n++] = makes[i]; }
     a[n] = 0; SDL_CreateDirectory(work); snprintf(log_, sizeof log_, "%slog.txt", work); if (journal) SDL_CloseIO(journal); journal = SDL_IOFromFile(log_, "w");
@@ -221,16 +223,16 @@ static void ground(void) {
 static void choose(void) {
     float y = 148; int any = 0, needs = 0, busy = looking >= 0;
     text(&body, 40, 116, 16, DIM, 0, "Drop your games here, as disc images, archives or folders, or choose them one by one.");
-    for (int i = 0; i < DISCS; i++, y += 72) {
+    for (int i = 0; i < DISCS; i++, y += ROW) {
         int has = slot[i].file != 0;
-        box(40, y, W - 80, 64, (Color){20, 8, 9, 200}); edge(40, y, W - 80, 64, has ? (Color){238, 190, 92, 150} : (Color){238, 190, 92, 45});
-        text(&body, 58, y + 10, 19, has ? GOLD : CREAM, 0, discs[i].name);
-        if (has) fitted(&body, 58, y + 35, 15, GREEN, 0, 480, last_part(slot[i].file)); else text(&body, 58, y + 35, 15, i ? DIM : RED, 0, discs[i].adds);
-        if (has) { if (over(W - 86, y + 18, 28, 28)) hand = 1; cross(W - 77, y + 28, over(W - 86, y + 18, 28, 28) ? CREAM : DIM); if (clicked && over(W - 86, y + 18, 28, 28)) { SDL_free(slot[i].file); slot[i].file = 0; } }
+        box(40, y, W - 80, ROW - 6, (Color){20, 8, 9, 200}); edge(40, y, W - 80, ROW - 6, has ? (Color){238, 190, 92, 150} : (Color){238, 190, 92, 45});
+        text(&body, 58, y + 6, 18, has ? GOLD : CREAM, 0, discs[i].name);
+        if (has) fitted(&body, 58, y + 28, 15, GREEN, 0, 480, last_part(slot[i].file)); else text(&body, 58, y + 28, 15, i ? DIM : RED, 0, discs[i].adds);
+        if (has) { if (over(W - 86, y + 11, 28, 28)) hand = 1; cross(W - 77, y + 21, over(W - 86, y + 11, 28, 28) ? CREAM : DIM); if (clicked && over(W - 86, y + 11, 28, 28)) { SDL_free(slot[i].file); slot[i].file = 0; } }
         else {
-            static const SDL_DialogFileFilter games[] = {{"Disc images and archives", "iso;ciso;gcm;rvz;7z;zip"}};
-            if (button(W - 278, y + 16, 108, 32, "Choose file", 0, !busy)) SDL_ShowOpenFileDialog(chosen, (void*)(intptr_t)i, window, games, 1, 0, false);
-            if (button(W - 162, y + 16, 108, 32, "Folder", 0, !busy)) SDL_ShowOpenFolderDialog(chosen, (void*)(intptr_t)i, window, 0, false);
+            static const SDL_DialogFileFilter games[] = {{"Disc images and archives", "iso;ciso;gcm;rvz;cue;bin;7z;zip"}};
+            if (button(W - 278, y + 9, 108, 32, "Choose file", 0, !busy)) SDL_ShowOpenFileDialog(chosen, (void*)(intptr_t)i, window, games, 1, 0, false);
+            if (button(W - 162, y + 9, 108, 32, "Folder", 0, !busy)) SDL_ShowOpenFolderDialog(chosen, (void*)(intptr_t)i, window, 0, false);
         }
     }
     y += 10; text(&title, 40, y, 19, GOLD, 0, "MAKE"); y += 28;

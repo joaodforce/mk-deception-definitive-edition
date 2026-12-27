@@ -14,7 +14,7 @@ from mko import Files, Script, Section, FUNCTION, NAMES, TABLE, put, read, u32
 
 class Cube:
     def __init__(self, file):
-        kind, self.disc = discs.open_game(file, os.path.join(ROOT, 'game/build/tools/dtk' + '.exe' * (sys.platform == 'win32')))
+        kind, self.disc = discs.open_game(file, os.path.join(os.environ['MKD_KIT'] + '/bin' if 'MKD_KIT' in os.environ else ROOT + '/game/build/tools', 'dtk' + '.exe' * (sys.platform == 'win32')))
         if kind != 'deadly-alliance-gamecube': stop(f'{self.disc.name} is {discs.TITLES[kind]}, and not {discs.TITLES["deadly-alliance-gamecube"]}')
     def file(self, name): return self.disc.whole('files/' + name)
 def cube_members(b):
