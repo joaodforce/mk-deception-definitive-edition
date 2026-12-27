@@ -53,6 +53,24 @@ static void wins(float at, Vec towards, float off, float last) {
     while (plyr_anim_pdata->frame < plyr_anim_pdata->high_frame - 2 && beat.frame < last) until(beat.frame + 1);
     goes_into(loop, 0, 20, plyr_obj->ang.y, 0, 0);
 }
+/* The end of a lent move (src/lent_fatal.c): what follows there is only the lender standing. He goes into his own pose, turned to who looks on, while the camera draws back from where it is until all of him is seen. */
+static struct { Vec eye, look; float off; } ends;
+static void ends_poses(float time) { (void)time; }
+static void ends_watches(void) {
+    extern void set_camera_position(Vec*), look_at_target(Vec*); const float k = smooth(beat.frame / 100); Vec there = joint(plyr_obj, HIPS), off = plus(ends.eye, there, -1), eye, look = there; off.y = 0;
+    eye = plus(there, unit(off), 2.9f); eye.y = g_game_info.ground_height + 1.25f; look.y = g_game_info.ground_height + 1.05f; eye = mix(ends.eye, eye, k); look = mix(ends.look, look, k);
+    set_camera_position(&eye); look_at_target(&look);
+}
+void lent_wins(float turned_by) {
+    extern void xfer_camera(MkProcEntryFn, int); extern float p_hold_camera_in_place(void); MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance);
+    memset(&beat, 0, sizeof beat); posing = 0; beat.face = (Quat){0, 0, 0, 1}; beat.rate = 1; beat.poses = ends_poses; beat.watches = ends_watches;
+    if (c) {
+        ends.eye = c->pos.value; Vec ahead = {sinf(c->ang.y) * cosf(c->ang.x), -sinf(c->ang.x), cosf(c->ang.y) * cosf(c->ang.x)}; ends.look = plus(ends.eye, ahead, 2);
+        xfer_camera(p_hold_camera_in_place, 1);
+        wins(3, ends.eye, turned_by, 110); until(118);
+    }
+    f_fatality_finished = 1; until(180);
+}
 /* ---- Johnny Cage: he takes his victim by the neck and spins him round, holds him from behind and pulls until the upper half comes off. He lifts it over
         his head and throws it down behind him, while the legs sink to their knees and fall over. Three movements of that game go on at once, the legs' and the torso's too ---- */
 enum { SPINE_LOW = 3, ARM_L = 15, ARM_R = 17, HUGS = 128, TEARS = 225, NAMED = 262, LETS_GO = 339, LANDS = 347, CAGE_DONE = 376 };
