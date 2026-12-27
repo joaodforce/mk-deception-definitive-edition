@@ -15,7 +15,7 @@ static const char* const does[KEY_DOES] = {"ATTACK 1", "ATTACK 2", "ATTACK 3", "
 static const char* const tabs[SETS] = {"PLAYER 1", "PLAYER 2", "KEYBOARD"};
 enum { LEFT = 60, RIGHT = 580, GAP = 20, TOP = 138, TAB_TOP = 66, FOOT = 436 };
 enum { SHUT, SHOWN, LISTENS };
-static int state, set, at, over_game, before, closing, own, behind;      /* at: a line, first the buttons, then the vibration, the haptics and the light if there are any, and the reset */
+static int state, set, at, over_game, before, closing, own, behind, who;      /* who: opened it, player one or two; at: a line, first the buttons, then the vibration, the haptics and the light if there are any, and the reset */
 
 static int buttons(void) { return set == SET_KEYS ? KEY_DOES : PAD_DOES; }
 static int vibrates(void) { return set != SET_KEYS; }
@@ -37,7 +37,7 @@ int controls_hides(const char* picture) { return behind && !own && strncmp(pictu
 void controls_open(int in_game) {
     if (state != SHUT) return;
     state = SHOWN; over_game = in_game; behind = !in_game; before = ~0; closing = 0; at = 0;
-    set = input_look(0) == LOOK_KEYS ? SET_KEYS : SET_PAD_1;
+    who = flow_signs_for(); set = input_look(who) == LOOK_KEYS ? SET_KEYS : who ? SET_PAD_2 : SET_PAD_1;
 }
 
 /* Where a line is, for the picture and the mouse alike. */
@@ -162,7 +162,7 @@ void controls_draw(void) {
     native_menu_layer(1);
     if (over_game) { sprites_clear(1); box(-400, 0, 1040, 480, 0, 215); }
     words("CONTROLS", 320, 38, 1.3f, 1, 255);
-    sign(input_sign(0, PAD_STYLE, 0), LEFT + 14, TAB_TOP + 9, 34); sign(input_sign(0, PAD_THROW, 0), RIGHT - 14, TAB_TOP + 9, 34);
+    sign(input_sign(who, PAD_STYLE, 0), LEFT + 14, TAB_TOP + 9, 34); sign(input_sign(who, PAD_THROW, 0), RIGHT - 14, TAB_TOP + 9, 34);
     for (int i = 0; i < SETS; i++) {
         tab_place(i, &l, &r);
         box(l, TAB_TOP - 6, r, TAB_TOP + 24, i == set, i == set ? 190 : 120);
@@ -189,10 +189,10 @@ void controls_draw(void) {
         else sign(input_picture(set, input_bound(set, i)), r - 22, y, set == SET_KEYS ? 25 : 34);
     }
     if (state == LISTENS) {
-        sign(set == SET_KEYS ? input_sign(0, pointer_usual_back(), 0) : input_picture(set, CONTROL_START), 280, FOOT + 8, 26); words("CANCEL", 300, FOOT + 8, 0.85f, 0, 200);
+        sign(set == SET_KEYS || input_look(who) == LOOK_KEYS ? input_sign(who, pointer_usual_back(), 0) : input_picture(set, CONTROL_START), 280, FOOT + 8, 26); words("CANCEL", 300, FOOT + 8, 0.85f, 0, 200);
     } else {
-        sign(input_sign(0, PAD_3, 0), 190, FOOT + 8, 26); words("CHANGE", 210, FOOT + 8, 0.85f, 0, 200);
-        sign(input_sign(0, pointer_usual_back(), 0), 380, FOOT + 8, 26); words("BACK", 400, FOOT + 8, 0.85f, 0, 200);
+        sign(input_sign(who, PAD_3, 0), 190, FOOT + 8, 26); words("CHANGE", 210, FOOT + 8, 0.85f, 0, 200);
+        sign(input_sign(who, pointer_usual_back(), 0), 380, FOOT + 8, 26); words("BACK", 400, FOOT + 8, 0.85f, 0, 200);
     }
     native_menu_layer(0);
     own = 0;

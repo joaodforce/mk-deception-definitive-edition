@@ -15033,7 +15033,7 @@ index da9d738d..50c86508 100644
          return;
      }
 diff --git a/src/platform/io.c b/src/platform/io.c
-index 968307d6..20a0313e 100644
+index 968307d6..5353da1c 100644
 --- a/src/platform/io.c
 +++ b/src/platform/io.c
 @@ -1,5 +1,12 @@
@@ -15049,7 +15049,7 @@ index 968307d6..20a0313e 100644
  
  #include "game/controller.h"
  #include "game/game_info.h"
-@@ -21,6 +28,9 @@
+@@ -21,15 +28,25 @@
  
  #include "game/fatality.h"
  #include "runtime/cfile.h"
@@ -15059,7 +15059,23 @@ index 968307d6..20a0313e 100644
  
  static float p_switch_log_fadeoff(void);
  
-@@ -38,7 +48,11 @@ struct SwitchLogEntry p2_pad_switch_log[30];
+ static char* error_log_path = "/logs/errorlog.txt";
+ 
++#ifdef MKD_PS2          /* the letters of its font; the GameCube's are in another order */
++const char* practice_font_offset_tbl[16] = {
++    "L", "R", "l", "r", "A", "B", "X", "Y",
++    " ", " ", " ", " ", "(", "/", "{", ":"
++};
++#else
+ const char* practice_font_offset_tbl[16] = {
+     " ", "R", "l", "r", "Y", "X", "A", "B",
+     " ", " ", " ", " ", "(", "/", "{", ":"
+ };
++#endif
+ 
+ struct SwitchLogEntry p1_switch_log[30];
+ struct SwitchLogEntry p2_switch_log[30];
+@@ -38,7 +55,11 @@ struct SwitchLogEntry p2_pad_switch_log[30];
  int practice_p1_list[5];
  int practice_p2_list[5];
  
@@ -15071,7 +15087,7 @@ index 968307d6..20a0313e 100644
  int p1_log_index = -1;
  int p2_log_index = -1;
  int p1_pad_log_index = -1;
-@@ -166,10 +180,19 @@ void reapply_controller_disabled_state(unsigned int state) {
+@@ -166,10 +187,19 @@ void reapply_controller_disabled_state(unsigned int state) {
      else g_game_info.flag_bits.controllers_disabled = 0;
  }
  
@@ -15091,7 +15107,7 @@ index 968307d6..20a0313e 100644
          if (g_game_info.pads[port].flag_bits.connected &&
              !g_game_info.pads[port].flag_bits.disabled) {
              if (g_game_info.pads[port].player == 0) {
-@@ -208,7 +231,12 @@ void unstack_switches(void) {
+@@ -208,7 +238,12 @@ void unstack_switches(void) {
  
  int check_switch(int port, int switch_index) {
      unsigned int switches;
@@ -15105,7 +15121,7 @@ index 968307d6..20a0313e 100644
      if (plyr_pdata != 0 && mode_of_play == 8 && current_player_is_drone()) {
          player = &g_game_info.plyr1;
          if (g_game_info.plyr0.player_state == 3) player = &g_game_info.plyr0;
-@@ -230,6 +258,9 @@ int check_switch(int port, int switch_index) {
+@@ -230,6 +265,9 @@ int check_switch(int port, int switch_index) {
  }
  
  int check_switch_edge(int port, int switch_index) {
@@ -15115,7 +15131,7 @@ index 968307d6..20a0313e 100644
      PlyrInfo* player = g_game_info.pads[port].player;
      if (mode_of_play == 8 && current_player_is_drone()) {
          unsigned int state;
-@@ -279,6 +310,9 @@ int get_stick_pos(int port, int stick, float* horizontal, float* vertical) {
+@@ -279,6 +317,9 @@ int get_stick_pos(int port, int stick, float* horizontal, float* vertical) {
      int x = 0;
      int y = 0;
      if (port < 0) return 0;
@@ -15125,7 +15141,7 @@ index 968307d6..20a0313e 100644
      if (g_game_info.flag_bits.controllers_disabled) return 0;
      if (g_game_info.pads[port].stick_pack == 0) {
          return 0;
-@@ -292,6 +326,11 @@ int get_stick_pos(int port, int stick, float* horizontal, float* vertical) {
+@@ -292,6 +333,11 @@ int get_stick_pos(int port, int stick, float* horizontal, float* vertical) {
      }
      if (__abs(x) < stick_dead_zone) x = 0;
      if (__abs(y) < stick_dead_zone) y = 0;
@@ -15137,7 +15153,7 @@ index 968307d6..20a0313e 100644
      if (x < 0) *horizontal = (float)x / 56.0f;
      else *horizontal = (float)x / 56.0f;
      if (y < 0) *vertical = (float)y / 56.0f;
-@@ -497,7 +536,7 @@ static void execute_scan_sequence_cmd(unsigned int action,
+@@ -497,7 +543,7 @@ static void execute_scan_sequence_cmd(unsigned int action,
      switch (execution_mode) {
      case 0x01000000:
          aproc->vtbl
@@ -15146,7 +15162,7 @@ index 968307d6..20a0313e 100644
          break;
      case 0x02000000:
          cmdscript_reset_stack();
-@@ -607,6 +646,11 @@ void scan_switch_sequences(unsigned int* sequence) {
+@@ -607,6 +653,11 @@ void scan_switch_sequences(unsigned int* sequence) {
                      !get_fatality_available_flag() ||
                      (action == (unsigned int)do_my_fatality &&
                       !is_special_move_available(plyr_pdata, 0x4243)) ||

@@ -360,6 +360,10 @@ static void pretend_pad(int which, const char* script, int tick) {
         if (made_of[i].button >= 0) SDL_SetJoystickVirtualButton(made[which], made_of[i].button, (now & made_of[i].bit) != 0);
         else SDL_SetJoystickVirtualAxis(made[which], made_of[i].button == -1 ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER, now & made_of[i].bit ? 32767 : -32768);
     }
+    for (const char* s = which == 0 ? getenv("MKD_MADE_STICK") : 0; s && *s; s = strchr(s, ',') ? strchr(s, ',') + 1 : 0) {       /* tick:x:y in hundredths, right and down */
+        int at, x, y;
+        if (sscanf(s, "%d:%d:%d", &at, &x, &y) == 3 && at == tick) { SDL_SetJoystickVirtualAxis(made[which], SDL_GAMEPAD_AXIS_LEFTX, (Sint16)(x * 32767 / 100)); SDL_SetJoystickVirtualAxis(made[which], SDL_GAMEPAD_AXIS_LEFTY, (Sint16)(y * 32767 / 100)); }
+    }
 }
 /* After the program was away, or a player's gamepad went: Start is pressed for them until the fight is paused. The game only
    pauses once the fighters stand ready, so this may take a while. */

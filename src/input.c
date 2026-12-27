@@ -20,7 +20,9 @@
 #include "savefile.h"
 #include "scene.h"
 
-enum { MOST_PADS = 8, STICK = 16000, TRIGGER = 8000, IDLE = 120 };
+/* How far a stick counts as a direction: 48 of 127, as in the original, which makes all eight directions equally wide. What is pressed
+   stays so until it is clearly let go; a thumb that rests just at the edge would press again and again, and two presses are a dash. */
+enum { MOST_PADS = 8, STICK = 12386, STICK_GONE = 9500, TRIGGER = 8000, TRIGGER_GONE = 5000, IDLE = 120 };
 static const unsigned int bits[KEY_DOES] = {PAD_1, PAD_2, PAD_3, PAD_4, PAD_BLOCK, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT,
     PAD_LOOK_UP, PAD_LOOK_DOWN, PAD_LOOK_LEFT, PAD_LOOK_RIGHT};
 static const int usual_pad[PAD_DOES] = {CONTROL_WEST, CONTROL_NORTH, CONTROL_SOUTH, CONTROL_EAST, CONTROL_R2, CONTROL_L1, CONTROL_R1, CONTROL_L2};
@@ -127,14 +129,14 @@ static const struct { SDL_GamepadButton button; int control; } places[] = {
     {SDL_GAMEPAD_BUTTON_START, CONTROL_START}, {SDL_GAMEPAD_BUTTON_BACK, CONTROL_SELECT}, {SDL_GAMEPAD_BUTTON_DPAD_UP, CONTROL_UP}, {SDL_GAMEPAD_BUTTON_DPAD_DOWN, CONTROL_DOWN},
     {SDL_GAMEPAD_BUTTON_DPAD_LEFT, CONTROL_LEFT}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, CONTROL_RIGHT}, {SDL_GAMEPAD_BUTTON_LEFT_PADDLE1, CONTROL_P1}, {SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1, CONTROL_P2},
     {SDL_GAMEPAD_BUTTON_LEFT_PADDLE2, CONTROL_P3}, {SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2, CONTROL_P4}, {SDL_GAMEPAD_BUTTON_TOUCHPAD, CONTROL_TOUCHPAD}};
-static Uint32 held_on(SDL_Gamepad* g) {
+static Uint32 held_on(SDL_Gamepad* g, Uint32 was) {
     Uint32 d = 0;
     for (size_t i = 0; i < SDL_arraysize(places); i++) if (SDL_GetGamepadButton(g, places[i].button)) d |= 1u << places[i].control;
-    if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TRIGGER) d |= 1u << CONTROL_R2;
-    if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > TRIGGER) d |= 1u << CONTROL_L2;
+    if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > (was >> CONTROL_R2 & 1 ? TRIGGER_GONE : TRIGGER)) d |= 1u << CONTROL_R2;
+    if (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > (was >> CONTROL_L2 & 1 ? TRIGGER_GONE : TRIGGER)) d |= 1u << CONTROL_L2;
     int x = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFTY);
-    if (x > STICK) d |= 1u << CONTROL_RIGHT; if (x < -STICK) d |= 1u << CONTROL_LEFT;
-    if (y > STICK) d |= 1u << CONTROL_DOWN; if (y < -STICK) d |= 1u << CONTROL_UP;
+    const struct { int at, control; } ways[] = {{x, CONTROL_RIGHT}, {-x, CONTROL_LEFT}, {y, CONTROL_DOWN}, {-y, CONTROL_UP}};
+    for (int i = 0; i < 4; i++) if (ways[i].at > (was >> ways[i].control & 1 ? STICK_GONE : STICK)) d |= 1u << ways[i].control;
     return d;
 }
 
@@ -250,7 +252,7 @@ static int hears(void) {
     for (int i = 0; i < MOST_PADS; i++) if (device[i].here && device[i].pressed) {
         Uint32 fresh = (Uint32)device[i].pressed;
         for (int c = 0; c < CONTROLS && heard == HEARD_NOTHING; c++) if (fresh & 1u << c) {
-            if (c == CONTROL_START) heard = HEARD_CANCEL;
+            if (c == CONTROL_START || (listening == SET_KEYS && menu_pad(device[i].look, c) == pointer_usual_back())) heard = HEARD_CANCEL;
             else if (listening != SET_KEYS && !(c >= CONTROL_UP && c <= CONTROL_RIGHT)) heard = c;
         }
     }
@@ -287,7 +289,7 @@ void input_step(int together) {
     memset(now, 0, sizeof now);
     for (int i = 0; i < MOST_PADS; i++) if (device[i].here) {
         Device* d = &device[i];
-        Uint32 held = held_on(d->pad) | d->tapped, fresh = held & ~d->down;
+        Uint32 held = held_on(d->pad, d->down) | d->tapped, fresh = held & ~d->down;
         d->tapped = 0; d->pressed = (int)fresh; d->started = fresh >> CONTROL_START & 1; d->down = held;
     }
     if (SDL_getenv("MKD_INPUT")) {
