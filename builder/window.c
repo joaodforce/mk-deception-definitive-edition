@@ -37,7 +37,7 @@ static SDL_Renderer* renderer;
 static SDL_Process* process;
 static SDL_IOStream* journal;
 static char line[4096]; static size_t line_at;
-static float mx = -1, my = -1, scale = 1; static int clicked, hand;
+static float mx = -1, my = -1, scale = 1, big = 1; static int clicked, hand;
 static char* waiting[16]; static int waits;       /* dropped files still to be looked at */
 static Uint32 CHOSEN;
 
@@ -300,16 +300,23 @@ int main(int argc, char** argv) {
     if (!folder[0]) snprintf(folder, sizeof folder, "%sApplications", home ? home : "");
 #endif
     for (int i = 0; i < KINDS; i++) if (kinds[i].key) { char f[1200]; snprintf(f, sizeof f, "%stargets/%s", kit, kinds[i].key); there[i] = SDL_GetPathInfo(f, 0); }
-    if (!SDL_CreateWindowAndRenderer("MK Deception Builder", W, H, SDL_WINDOW_HIGH_PIXEL_DENSITY | (shot ? SDL_WINDOW_HIDDEN : 0), &window, &renderer)) return 1;
+    {   /* Windows leaves it to us to be larger on a dense screen; a Mac does that itself */
+        SDL_DisplayID d = SDL_GetPrimaryDisplay(); SDL_Rect room; big = SDL_max(SDL_GetDisplayContentScale(d), 1);
+#ifdef SDL_PLATFORM_MACOS
+        big = 1;
+#endif
+        if (SDL_GetDisplayUsableBounds(d, &room)) big = SDL_min(big, SDL_max((room.h - 48) / (float)H, 0.7f));
+    }
+    if (!SDL_CreateWindowAndRenderer("MK Deception Builder", (int)(W * big), (int)(H * big), SDL_WINDOW_HIGH_PIXEL_DENSITY | (shot ? SDL_WINDOW_HIDDEN : 0), &window, &renderer)) return 1;
     SDL_SetRenderVSync(renderer, 1); load(&body, words); load(&title, heads);
     while (run) {
         SDL_Event e;
         if (!shot) SDL_WaitEventTimeout(0, process || waits ? 33 : 100);
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_EVENT_QUIT) run = 0;
-            else if (e.type == SDL_EVENT_MOUSE_MOTION) { mx = e.motion.x; my = e.motion.y; }
+            else if (e.type == SDL_EVENT_MOUSE_MOTION) { mx = e.motion.x / big; my = e.motion.y / big; }
             else if (e.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) mx = my = -1;
-            else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP && e.button.button == 1) { mx = e.button.x; my = e.button.y; clicked = 1; }
+            else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP && e.button.button == 1) { mx = e.button.x / big; my = e.button.y / big; clicked = 1; }
             else if (e.type == SDL_EVENT_DROP_FILE && state == CHOOSE) take(e.drop.data);
             else if (e.type == CHOSEN) { if (e.user.code == DISCS) snprintf(folder, sizeof folder, "%s", (char*)e.user.data1); else if (!waits) { asked_for = e.user.code; take(e.user.data1); } SDL_free(e.user.data1); }
         }
