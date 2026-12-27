@@ -640,6 +640,18 @@ The same disc adds fifteen stages to the arena choice, after Deception's own: Ho
 - **Pictures for the arena choice** are not on that disc in a form we use. `tools/stage_pictures.py` takes them with the game itself at the end of a build.
 - **Only by choice.** The arcade ladder, unless [Random Tower](#the-arcade-tower) is on, and random arenas keep to Deception's, and the stages are not offered online, as the other player may not have the disc.
 
+### Frozen Katakombs
+
+Deception's discs carry one stage that its makers never finished: artwork for two floors and a giant worm, and a script that only starts the snow and the flames. We finished it (`src/katakombs.c`, `src/worm.c`). It needs nothing but Deception's own disc, PS2 or GameCube.
+
+- **The ice.** The first strong uppercut in the middle cracks it, the second breaks it, with the disc's own broken pieces. The victim falls 20 metres and the other one jumps after, as in the Slaughterhouse. A new match starts upstairs on whole ice, and so does the round after a death trap.
+- **The lower floor.** The disc has its walls and invisible ground, but nothing to stand on that one could see. It borrows the upper floor's slabs, one wall and the gate, moved down. The sky is hidden there, as it would show through gaps, and it does not snow.
+- **The edges.** East and west are open. Invisible walls keep fighters from walking off, as in The Pit; a strong blow throws them over when death traps are on.
+- **The worm.** On the disc it is one stiff shape in two parts, skull and jaw. `worm_pose` bends the body along a line, grows it from the neck's open edge and turns the jaw, each tick from a few numbers, so going back in time online costs nothing extra. It rises now and then on the side where nobody stands, and swallows whoever is thrown over the edge. The victim is hidden once its mouth is shut.
+- **Sounds** are the discs': Sub-Zero's ice, the Beetle Lair's rumble, and for the worm the Dragon King's roar played lower with a snake's hiss.
+- **Arcade tower.** On every other tower it takes the place of one of the first six arenas; TOWER KATAKOMBS in Game Options, Kombat, leaves it out. A random tower draws it like any other.
+- For tests: `--arena data/katakombs.ssf`, `MKD_LEVEL=1` starts below, `MKD_WORM=1` or `-1` has the worm come at once on that side and `MKD_WORM_Z` says where along it. `MKD_ROUND=16` keeps the camera going round, `MKD_LIFE=tick,first,second` sets how much life is left, and online `MKD_STAGE=51` on both sides picks it. A fight started with `--arena` has no snow; one through the menus has.
+
 ### Outfits
 
 One button on the character select, square or X, changes the outfit of the fighter one is on. The large picture and a line above the name show which it is, and holding Start while choosing still gives the second outfit. With only the GameCube disc square goes back, so circle does it there; on an Xbox gamepad it is X with either. A click or touch on the large picture works too, a phone has an OUTFIT button beside it, and Play/Pause on the Apple TV's remote.
