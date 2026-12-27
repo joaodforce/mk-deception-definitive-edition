@@ -9795,7 +9795,7 @@ index 6d5eb8d6..5a42f3be 100644
          Vec beam_position;
          gxVectCopy(&beam_position, &cell->position); beam_position.y = 0.0f;
 diff --git a/src/game/moves.c b/src/game/moves.c
-index 678b5d20..58c78e2e 100644
+index 678b5d20..64a1db73 100644
 --- a/src/game/moves.c
 +++ b/src/game/moves.c
 @@ -151,6 +151,9 @@ static float do_my_2nd_fatality_remote(void);
@@ -9863,7 +9863,17 @@ index 678b5d20..58c78e2e 100644
      active_cmdscript->unk28 =
          plyr_pdata->runtime_data->script_138;
      aproc->vtbl->jump_sleep(r_call_player_char_script_function, 0.0f);
-@@ -2935,6 +2970,9 @@ void advance_active_moveset(PlyrPdata* player) {
+@@ -1751,6 +1786,9 @@ void attack_to_frame_x(AnimScript* animation, float frame, float blend_rate,
+     float whoosh_frame;
+     float voice_frame;
+ 
++#ifdef MKD_NATIVE
++    transition = deadly_same_hand(animation, transition);
++#endif
+     plyr_pdata->last_collision_tick = game_tick_ctr;
+     plyr_pdata->throw_restriction = 1;
+     clear_collision_result();
+@@ -2935,6 +2973,9 @@ void advance_active_moveset(PlyrPdata* player) {
          player->player_slot = 0;
      }
  
@@ -9873,7 +9883,7 @@ index 678b5d20..58c78e2e 100644
      player->fighter_definition = player->weapon_styles[player->player_slot];
      if (player->fighter_definition->definition == 0) {
          player->player_slot++;
-@@ -3748,6 +3786,9 @@ static float do_my_suicide_remote(void) {
+@@ -3748,6 +3789,9 @@ static float do_my_suicide_remote(void) {
  }
  
  float do_my_fatality(void) {
@@ -9883,7 +9893,7 @@ index 678b5d20..58c78e2e 100644
      if (((f_fatality_available != 0 && his_pdata->state == 0x4203) ||
           g_game_info.feature_flags.online_game != 0) &&
          (plyr_pdata->character_id != 0x1B ||
-@@ -3761,6 +3802,9 @@ float do_my_fatality(void) {
+@@ -3761,6 +3805,9 @@ float do_my_fatality(void) {
  }
  
  float do_my_2nd_fatality(void) {
@@ -9893,7 +9903,7 @@ index 678b5d20..58c78e2e 100644
      if (((f_fatality_available != 0 && his_pdata->state == 0x4203) ||
           g_game_info.feature_flags.online_game != 0) &&
          (plyr_pdata->character_id != 0x1B ||
-@@ -3773,7 +3817,39 @@ float do_my_2nd_fatality(void) {
+@@ -3773,7 +3820,39 @@ float do_my_2nd_fatality(void) {
      return 0.0f;
  }
  
@@ -9933,7 +9943,7 @@ index 678b5d20..58c78e2e 100644
      if (f_fatality_available != 0 ||
          g_game_info.feature_flags.online_game != 0) {
          f_fatality_was_done = 1;
-@@ -3837,6 +3913,9 @@ float x_attack_1(void) {
+@@ -3837,6 +3916,9 @@ float x_attack_1(void) {
          set_my_state(0x1300);
      }
  
@@ -9943,7 +9953,7 @@ index 678b5d20..58c78e2e 100644
      switch (plyr_pdata->character_id) {
      case 0:
          if (his_pdata->hit_count < 2) {
-@@ -3986,6 +4065,9 @@ float x_attack_2(void) {
+@@ -3986,6 +4068,9 @@ float x_attack_2(void) {
          set_my_state(0x1200);
      }
  
@@ -9953,7 +9963,7 @@ index 678b5d20..58c78e2e 100644
      switch (plyr_pdata->character_id) {
      case 11:
          scan_switch_sequences(&scan_hotaru_2[0].value);
-@@ -4110,6 +4192,9 @@ float x_attack_3(void) {
+@@ -4110,6 +4195,9 @@ float x_attack_3(void) {
          set_my_state(0x1300);
      }
  
@@ -9963,7 +9973,7 @@ index 678b5d20..58c78e2e 100644
      switch (plyr_pdata->character_id) {
      case 6:
          scan_switch_sequences(&scan_ermac_3[0].value);
-@@ -4229,6 +4314,9 @@ float x_attack_4(void) {
+@@ -4229,6 +4317,9 @@ float x_attack_4(void) {
          set_my_state(0x1300);
      }
  
@@ -9973,7 +9983,7 @@ index 678b5d20..58c78e2e 100644
      switch (plyr_pdata->character_id) {
      case 6:
          if (his_pdata->hit_count < 5 && moves_his_state_is_not(0x3203) == 1) {
-@@ -4366,6 +4454,11 @@ float x_attack_5(void) {
+@@ -4366,6 +4457,11 @@ float x_attack_5(void) {
      my_joypad_state_5();
      pre_attack_chores();
      throw_script = plyr_pdata->runtime_data->throw_script;
@@ -9985,7 +9995,7 @@ index 678b5d20..58c78e2e 100644
      if (throw_script == 0) {
          register_temp_throw(0x8F);
          moves_dispatch_attack(&temp_throw_switch);
-@@ -4897,8 +4990,15 @@ float p_swap_levels(void) {
+@@ -4897,8 +4993,15 @@ float p_swap_levels(void) {
          return -1.0f;
      }
  
@@ -10001,7 +10011,7 @@ index 678b5d20..58c78e2e 100644
      current_level++;
      if (current_level >= row_count - 1) {
          current_level = 0;
-@@ -4913,6 +5013,13 @@ float p_swap_levels(void) {
+@@ -4913,6 +5016,13 @@ float p_swap_levels(void) {
      return -1.0f;
  }
  
@@ -10015,7 +10025,7 @@ index 678b5d20..58c78e2e 100644
  void kill_spear(void) {
      MkProc* proc = MK_LIVE(plyr_pdata->spear_proc, plyr_pdata->spear_proc_instance);
  
-@@ -4936,7 +5043,7 @@ static float tug_in_spear(void) {
+@@ -4936,7 +5046,7 @@ static float tug_in_spear(void) {
      if (plyr_pdata->character_id == 0x19 ||
          plyr_pdata->character_id == 0x1A) {
          snd_req(0x30D);
@@ -10024,7 +10034,7 @@ index 678b5d20..58c78e2e 100644
          snd_req(0x2CF);
      }
      if (plyr_pdata->character_id != 0x19 &&
-@@ -4951,7 +5058,7 @@ static float tug_in_spear(void) {
+@@ -4951,7 +5061,7 @@ static float tug_in_spear(void) {
          play_sound_1(0x30E);
      } else if (plyr_pdata->character_id == 0x1A) {
          play_sound_1(0x310);
@@ -10033,7 +10043,7 @@ index 678b5d20..58c78e2e 100644
          play_sound_1(0x2D4);
      }
      reaction_xfer_him_nohit(0xA4);
-@@ -4985,7 +5092,7 @@ float throw_spear(void) {
+@@ -4985,7 +5095,7 @@ float throw_spear(void) {
      ani_to_frame_x(12.0f);
      if (plyr_pdata->character_id == 0x19 || plyr_pdata->character_id == 0x1A) {
          play_sound_1(0x30A);
@@ -10042,7 +10052,7 @@ index 678b5d20..58c78e2e 100644
          play_sound_1(0x2CC);
      }
      ani_to_end();
-@@ -5616,3 +5723,79 @@ void kobra_teleport_position(void) {
+@@ -5616,3 +5726,79 @@ void kobra_teleport_position(void) {
      clear_my_face_opponent_flag();
      bgnd_clear_danger_zone_callback(plyr_pdata);
  }

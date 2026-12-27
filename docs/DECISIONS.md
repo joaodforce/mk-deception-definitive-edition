@@ -701,6 +701,7 @@ Fifteen fighters whom Deception does not let you choose come from the same disc:
   - The times of everything, how long Reptile chews (three times round the same movement) and which sound comes when were taken from the running original. The cameras follow its views loosely, and the blood is Deception's.
   - Online, who has the file can play who has not. Both are told at the start, and unless both have the same file the two fatalities are left out.
 - **Changed on purpose, for a fair fight.** These are not as in Deadly Alliance:
+  - One fault of the original is mended because João asked for it: the last blow of Johnny Cage's square, square, triangle, away and triangle with the nunchaku never hit in Deadly Alliance, because it was played as its mirror image and he struck with the empty hand. Now it hits, as in Liu Kang's same combo in Deception (`deadly_same_hand` in `src/deadly.c`).
   - While a weapon is in the opponent, a combo ends in the second style and does not lead back to the first, or it would never end.
   - Onaga cannot be impaled.
   - When Hsu Hao flings somebody who is stopped by a wall, he slides back by the distance the other one did not fly. Otherwise he could throw again at once, without end.
