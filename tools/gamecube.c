@@ -262,7 +262,7 @@ int main(int count, char** words_in) {
     if (count != 3) { fprintf(stderr, "gamecube FROM TO\n"); return 2; }
     FILE* f = fopen(words_in[1], "rb"); long size;
     if (f == 0) { perror(words_in[1]); return 1; }
-    file_name = strrchr(words_in[1], '/') ? strrchr(words_in[1], '/') + 1 : words_in[1];
+    file_name = words_in[1]; for (const char* c = words_in[1]; *c; c++) if (*c == '/' || *c == '\\') file_name = c + 1;       /* Windows' own Python joins names with the other one */
     fseek(f, 0, SEEK_END); size = ftell(f); rewind(f);
     file = malloc(size); file_end = file + size;
     if (fread(file, 1, size, f) != (size_t)size) { perror(words_in[1]); return 1; }
