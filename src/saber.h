@@ -1,8 +1,9 @@
 /* Cyrax's second (src/lent_fatal.c) is what Shujinko does in his second with two swords, done with two Pulse Blades. They go through whatever they meet: the first cut takes the head, the next
-   both arms, the one after it both legs, and what is left drops where it stood. Shujinko goes on cutting, and kicks the chest away; here there is nobody left for that, so Cyrax goes from the
+   both arms, the one after it both legs; he stands there a moment longer, and then what is left drops. Shujinko goes on cutting, and kicks the chest away; here there is nobody left for that, so Cyrax goes from the
    third cut straight to how Shujinko stands after the kick, and what the script does in between is left out. */
-enum { ANI_TO = 128, ANI_TO_END = 155, HIS_VOICE = 1431, HEAD_GOES = 153, ARMS_GO = 190, LEGS_GO = 211, TURNS_OUT = 238, STANDS_AT = 372, GOES_ON = 396, GROUND = 9 };
-static struct { int on, cuts, mute; float clock; AnimPdata *anim, *his; } saber_;
+enum { ANI_TO = 128, ANI_TO_END = 155, HIS_VOICE = 1431, HEAD_GOES = 153, ARMS_GO = 190, LEGS_GO = 211, TURNS_OUT = 238, STANDS_AT = 372, GOES_ON = 396 };
+#define STANDS_FOR 42.0f        /* ticks from the last cut until he falls apart */
+static struct { int on, cuts, mute, fell; float clock, parts, since; AnimPdata *anim, *his; } saber_;
 typedef struct Drop { MkHdr hdr; MkObj* o; unsigned int life; Vec at, axis; Quat turn; float ticks, fell, speed, hips; int down; } Drop;
 /* What is left of him: it falls, and tips over away from the cut */
 static float p_drop(void) {
@@ -25,7 +26,8 @@ static void drops_dead(Vec way) {
 static void comes_off(int limb, Vec speed, Vec turn, float gravity) {
     extern struct NcsLimbUpdatePdata* limb_sever_find_existing_update_proc(PlyrInfo*, int, int); extern void obj_set_ang_vel(MkObj*, Vec*);
     extern MkObj* limb_sever_set_motion(MkObj*, int, Vec*, float, struct NcsLimbUpdatePdata*, int, float, int, float, int, int);
-    struct NcsLimbUpdatePdata* all = limb_sever_find_existing_update_proc(victim_info, limb, 0x6020); if (all == 0) return;
+    struct NcsLimbUpdatePdata* all = limb_sever_find_existing_update_proc(victim_info, limb, 0x6020); const float by = saber_.parts; if (all == 0) return;
+    speed = plus((Vec){0}, speed, by); turn = plus((Vec){0}, turn, by); gravity *= by * by;
     MkObj* o = limb_sever_set_motion(his_obj, limb, &speed, gravity, all, 1, limb > 6 ? 0.09f : 0.04f, limb > 6 ? 1 : 2, 0.25f, 0xD2, 1); limb_sever_show_z_meat_chunks(his_obj, limb, 0); if (o) obj_set_ang_vel(o, &turn);
 }
 static void saber_cuts(int which) {
@@ -38,10 +40,13 @@ static void saber_cuts(int which) {
         for (int i = 0; i < 2; i++) { const int bone = i ? 15 : 17, limb = i ? 6 : 3; const float out = dot(plus(joint(his_obj, bone), joint(his_obj, CHEST), -1), side) > 0 ? 1 : -1;
             comes_off(limb, SPEED(0.004f, 0.02f, 0.014f * out), (Vec){0.02f, 0.01f, -0.05f * out}, -0.0032f); spray(SPRAY | BURST_FAST, his_obj, bone, his_pdata); }
         random_hit(5); snd_req(SOUND_RIP);
+    } else if (which == 2) {         /* it went through both legs, but he does not know that yet */
+        for (int i = 1; i < 3; i++) spray(SPRAY | BURST_FAST, his_obj, i, his_pdata);
+        random_hit(5); stream(1, his_pdata, his_obj, NECK, none, (Vec){0.1f, 0.45f, 0});
     } else {
         for (int i = 0; i < 2; i++) { const int bone = i ? 1 : 2, limb = i ? 12 : 9; const float out = dot(plus(joint(his_obj, bone), joint(his_obj, HIPS), -1), side) > 0 ? 1 : -1;
             comes_off(limb, SPEED(i ? 0.004f : 0.001f, 0, 0.005f * out), (Vec){i ? 0.036f : 0.031f, 0, 0}, -0.0010f); spray(SPRAY | BURST_FAST, his_obj, bone, his_pdata); }
-        random_hit(5); snd_req(SOUND_RIP); drops_dead(way);
+        stream_stops(1); snd_req(SOUND_RIP); drops_dead(way); return;
     }
     #undef SPEED
     shake_camera(2, 0.02f);
@@ -50,6 +55,17 @@ static void saber_cuts(int which) {
 static void camera_comes_back(void) {
     const float y = plyr_obj->ang.y, ahead = 1.24f * 0.82f, aside = plyr_obj->flags.bit0A_6 ? 0.23f : -0.23f; RwMatrix* m = &camera_info.pdata->mat_parent;
     m->pos.x -= sinf(y) * ahead + cosf(y) * aside; m->pos.z -= cosf(y) * ahead - sinf(y) * aside;
+}
+/* As a blade goes through him, time nearly stands still, for all that moves: the two of them, the camera and what has come off */
+static void saber_slows(void) {
+    extern void camera_set_speed_scalar(float); static const short at[] = {HEAD_GOES, ARMS_GO, LEGS_GO}; const float f = plyr_anim_pdata->frame; float slow = 1;
+    saber_.since += game_speed; if (saber_.cuts > 0 && saber_.since < 80) slow = saber_.cuts < 3 ? 0.14f + 0.86f * smooth((saber_.since - 14) / 22) : 0.07f + 0.93f * smooth((saber_.since - STANDS_FOR - 10) / 26);        /* the last time he waits, low, until it is over */
+    if (saber_.cuts < 3 && f > at[saber_.cuts] - 4) slow = fminf(slow, 1 - 0.75f * smooth((f - at[saber_.cuts] + 4) / 4));
+    const float parts = saber_.fell ? 1 : slow, by = parts / saber_.parts; saber_.parts = parts; plyr_anim_pdata->step = slow; saber_.his->step = saber_.cuts < 3 ? slow : 0.22f * slow; camera_set_speed_scalar(slow);
+    if (by != 1) for (int i = 0; i < 15; i++) {
+        MkObj* o = MK_HDR_LIVE(his_pdata->severed_limbs[i].obj, his_pdata->severed_limbs[i].instance); if (o == 0) continue;
+        o->pos_vel = plus((Vec){0}, o->pos_vel, by); o->ang_vel = plus((Vec){0}, o->ang_vel, by); o->gravity *= by * by;
+    }
 }
 /* the script goes on, without what is left out of it */
 int saber_leaves_out(unsigned int function, const void* args) {
@@ -64,14 +80,15 @@ int saber(float to) {
     if (saber_.mute == 0) saber_.clock = a->frame;
     if (saber_.mute && to >= GOES_ON) saber_.mute = 0, saber_.clock = a->frame;
     while (saber_.clock + 0.01f < to) {
-        if (saber_.cuts < 3 && a->frame >= at[saber_.cuts]) { saber_cuts(saber_.cuts++); if (saber_.cuts == 3) saber_.mute = 1, carry_starts(); }
+        if (saber_.cuts < 3 && a->frame >= at[saber_.cuts]) { saber_cuts(saber_.cuts++); saber_.since = 0; if (saber_.cuts == 3) saber_.mute = 1, carry_starts(); }
         if (saber_.mute == 1 && a->frame >= TURNS_OUT) { saber_.mute = 2; goes_into(a->script, STANDS_AT, 26, plyr_obj->ang.y, 0, 0); a->step = 1; { AnimPdata* c = MK_HDR_LIVE(camera_info.pdata->anim_pdata, camera_info.pdata->anim_instance); if (c) c->frame = STANDS_AT; camera_comes_back(); } }
-        ani_1_frame(); saber_.clock = a->frame; rest(1);
+        if (!saber_.fell && saber_.cuts == 3 && saber_.since >= STANDS_FOR) saber_.fell = 1, saber_slows(), saber_cuts(3);
+        saber_slows(); ani_1_frame(); saber_.clock = a->frame; rest(1);
     }
     return 1;
 }
 void saber_starts(void) {
-    memset(&saber_, 0, sizeof saber_); saber_.anim = plyr_anim_pdata; saber_.his = pdata_of_proc(his_pdata->anim_proc); saber_.on = 1;
+    memset(&saber_, 0, sizeof saber_); saber_.anim = plyr_anim_pdata; saber_.his = pdata_of_proc(his_pdata->anim_proc); saber_.on = 1; saber_.parts = 1;
 }
 /* in the other hand one like his own */
 WeaponDefinition* second_saber(PlyrPdata* who, WeaponDefinition* lent) {
