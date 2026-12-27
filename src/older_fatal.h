@@ -53,29 +53,31 @@ static void wins(float at, Vec towards, float off, float last) {
     while (plyr_anim_pdata->frame < plyr_anim_pdata->high_frame - 2 && beat.frame < last) until(beat.frame + 1);
     goes_into(loop, 0, 20, plyr_obj->ang.y, 0, 0);
 }
-/* The end of a lent move (src/lent_fatal.c): what follows there is only the lender standing. He takes his own pose, turned to who looks on, while the camera draws back from where it is until all of him is seen. */
-static struct { Vec eye, look; float off; } ends;
+/* The end of a lent move (src/lent_fatal.c): what follows there is only the lender's flourish and standing. While the lender's camera still looks from afar he takes his own pose, only what it
+   comes to in the end, turned to where the camera is about to be. Then it cuts to him with the victim beside him, and turns to him until all of him is seen. */
+enum { ENDS_CUT = 35 };
+static struct { Vec eye, look; int cut; } ends;
 static void ends_poses(float time) { (void)time; }
 static void ends_watches(void) {
-    extern void set_camera_position(Vec*), look_at_target(Vec*); const float k = smooth(beat.frame / 100); Vec there = joint(plyr_obj, HIPS), off = plus(ends.eye, there, -1), eye, look = there; off.y = 0;
+    extern void set_camera_position(Vec*), look_at_target(Vec*), xfer_camera(MkProcEntryFn, int); extern float p_hold_camera_in_place(void);
+    if (beat.frame < ENDS_CUT) return;
+    if (!ends.cut) { ends.cut = 1; xfer_camera(p_hold_camera_in_place, 1); }
+    const float k = smooth((beat.frame - ENDS_CUT) / 100); Vec there = joint(plyr_obj, HIPS), off = plus(ends.eye, there, -1), eye, look = there; off.y = 0;
     eye = plus(there, unit(off), 2.9f); eye.y = g_game_info.ground_height + 1.25f; look.y = g_game_info.ground_height + 1.05f; eye = mix(ends.eye, eye, k); look = mix(ends.look, look, k);
     set_camera_position(&eye); look_at_target(&look);
 }
 void lent_wins(float turned_by) {
-    extern void xfer_camera(MkProcEntryFn, int); extern float p_hold_camera_in_place(void); MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance);
-    memset(&beat, 0, sizeof beat); posing = 0; beat.face = (Quat){0, 0, 0, 1}; beat.rate = 1; beat.poses = ends_poses; beat.watches = ends_watches;
-    if (c) {
-        ends.eye = c->pos.value; Vec ahead = {sinf(c->ang.y) * cosf(c->ang.x), -sinf(c->ang.x), cosf(c->ang.y) * cosf(c->ang.x)}; ends.look = plus(ends.eye, ahead, 2);
-        xfer_camera(p_hold_camera_in_place, 1);
-        /* only what that pose comes to, without the way he goes into it; and on the ground, which a lent move leaves to the lender's animation */
-        extern void* get_animation(int); extern float p_animate(void); AnimScript* loop = get_animation(31); Vec to;
-        if (loop) {
-            carry_starts(); until(3); plyr_obj->flags.launched = 1; /* that is what keeps his feet on it */ to = plus(ends.eye, joint(plyr_obj, HIPS), -1);
-            goes_into(loop, 0, 34, gxMathArcTanYX(to.x, to.z) + turned_by * (plyr_obj->flags.bit0A_6 ? -1 : 1), 0, 0); xfer_proc(plyr_anim_proc, p_animate);
-        }
-        until(60);
-    }        /* the pose breathes, and ends as it begins */
-    f_fatality_finished = 1; while (beat.frame < 600) { until(beat.frame + 1); if (plyr_anim_pdata->frame >= plyr_anim_pdata->high_frame - 1 && c) plyr_anim_pdata->frame = 0; }
+    extern void* get_animation(int); extern float p_animate(void); MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance); AnimScript* loop = get_animation(31);
+    memset(&beat, 0, sizeof beat); memset(&ends, 0, sizeof ends); posing = 0; beat.face = (Quat){0, 0, 0, 1}; beat.rate = 1; beat.poses = ends_poses; beat.watches = ends_watches;
+    if (c && loop) {
+        const float side = plyr_obj->flags.bit0A_6 ? -1 : 1; Vec there = joint(plyr_obj, HIPS), from = plus(c->pos.value, there, -1); from.y = 0;
+        Vec to = turned(about((Vec){0, 1, 0}, -0.53f * side), unit(from)); ends.eye = plus(there, to, 3.05f); ends.eye.y = g_game_info.ground_height + 1.25f;
+        ends.look = plus(ends.eye, turned(about((Vec){0, 1, 0}, -0.45f * side), to), -3); ends.look.y = g_game_info.ground_height + 0.95f;
+        carry_starts(); until(3); plyr_obj->flags.launched = 1; /* that is what keeps his feet on the ground */
+        goes_into(loop, 0, 34, gxMathArcTanYX(to.x, to.z) + turned_by * side, 0, 0); xfer_proc(plyr_anim_proc, p_animate);
+        while (beat.frame < 700) { if (beat.frame >= 100) f_fatality_finished = 1; until(beat.frame + 1); if (plyr_anim_pdata->frame >= plyr_anim_pdata->high_frame - 1) plyr_anim_pdata->frame = 0; }        /* the pose breathes, and ends as it begins */
+    }
+    f_fatality_finished = 1; until(beat.frame + 180);
 }
 /* ---- Johnny Cage: he takes his victim by the neck and spins him round, holds him from behind and pulls until the upper half comes off. He lifts it over
         his head and throws it down behind him, while the legs sink to their knees and fall over. Three movements of that game go on at once, the legs' and the torso's too ---- */
