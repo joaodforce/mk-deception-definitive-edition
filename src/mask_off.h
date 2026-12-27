@@ -13,7 +13,7 @@ static struct { AnimScript *wrench, *breath, *caught, *writhes; MkObj *skull, *b
 enum { STREAM = 640, ON_HIM = 460, SMOKES = 120, GLOW = 160 };
 typedef struct Breath { MkHdr hdr; MkObj* o; unsigned int life; float owed; Cloud fire, burning, reek, bits; Flame a[STREAM], b[ON_HIM], c[SMOKES], d[GLOW]; } Breath;
 static MkObj* who_burns(void) { MkObj* b = MK_HDR_LIVE(mask.bones, mask.bones_life); return b && !b->flags.hidden ? b : mask.him; }
-static Vec mouth(void) { const Quat q = in_world(mask.he, HEAD); return plus(joint(mask.he, HEAD), turned(q, (Vec){0, 0.02f, 0.085f}), 1); }
+static Vec mouth(void) { const Quat q = in_world(mask.he, HEAD); return plus(joint(mask.he, HEAD), turned(q, (Vec){0, 0.043f, 0.085f}), 1); }
 static float p_breath(void) {
     static const unsigned char from[] = {CHEST, CHEST, 3, 3, HEAD, 15, 17, 0, 1, 2, 20, 21, 4, 5, 24, 25};
     Breath* b = (Breath*)pdata_of_proc(aproc); if (MK_HDR_LIVE(b->o, b->life) == 0) return -1;
@@ -22,7 +22,7 @@ static float p_breath(void) {
     if (blows > 0) {
         const Vec at = mouth(), to = joint(him, CHEST), way = plus(to, at, -1); const float far = size(way); Vec ahead = unit(way); ahead.y += 0.012f * sinf(f * 0.23f); const Vec side = {ahead.z, 0, -ahead.x}; ahead = unit(plus(ahead, side, 0.012f * sinf(f * 0.17f)));
         for (b->owed += 10 * blows * t; b->owed >= 1; b->owed -= 1) {
-            const float fast = 0.115f + frand(0.03f), lasts = (far + 0.25f) / fast; Flame* l = flame(&b->fire, plus(around(at, 0.012f), ahead, frand(0.115f) - 0.10f), 0.055f + frand(0.06f), lasts + frand(9));
+            const float fast = 0.115f + frand(0.03f), lasts = (far + 0.25f) / fast; Flame* l = flame(&b->fire, plus(around(at, 0.012f), ahead, 0.0115f * fminf(10, b->owed - 1 + frand(1)) - 0.10f), 0.055f + frand(0.06f), lasts + frand(9));
             l->speed = plus(around((Vec){0}, 0.0055f), ahead, fast); l->speed.y += 0.002f; l->grow = 0.011f + frand(0.009f); l->alpha = 190; l->fade = 0.985f; l->angle = sfrand(3.1f); l->age = 3 + frand(6); l->life += l->age;      /* the picture's first round flash is left out */
         }
         for (int i = 0; i < b->fire.count; i++) { Flame* l = &b->fire.flame[i]; if (l->age > l->life - 9) l->speed = plus((Vec){0, 0.002f, 0}, l->speed, 0.84f); }       /* it breaks on him */
@@ -60,7 +60,7 @@ static void mask_watches(void) {
 static float jaw(float f) { return 0.05f * smooth((f - OFF_AT - 6) / 20) + 0.13f * smooth((f - BREATHES) / 24) + 0.40f * smooth((f - FIRE_AT + 16) / 14) * (1 + 0.05f * sinf(f * 0.9f)) - 0.52f * smooth((f - FIRE_ENDS + 6) / 34); }
 /* His head and half his neck turn to `to`, whatever the clip does with them: Onaga sweeps his from side to side. The burning skull looks where its fire goes */
 static void looks_at(MkObj* o, Vec to, float much) {
-    const Vec w = unit(plus(to, joint(o, HEAD), -1)); const Quat q = after(about((Vec){0, 1, 0}, atan2f(w.x, w.z)), about((Vec){1, 0, 0}, -asinf(w.y)));
+    const Vec w = unit(plus(to, joint(o, HEAD), -1)); const Quat q = after(about((Vec){0, 1, 0}, atan2f(w.x, w.z)), about((Vec){1, 0, 0}, -asinf(w.y) - 0.14f));       /* the middle of the open mouth lies below where the eyes look */
     const Quat below = in_world(o, before(NECK)), neck = halfway(in_world(o, NECK), q, 0.5f * much), head = halfway(in_world(o, HEAD), q, much);
     *bone_turn(o, NECK) = even(after(undo(below), neck)); *bone_turn(o, HEAD) = even(after(undo(neck), head)); settle(o);
 }
@@ -71,11 +71,11 @@ static void bones_follow(void) {
     for (int i = 0; i < 26 && i < (int)b->bone_count && i < (int)o->bone_count; i++) if (b->bones[i] && o->bones[i]) *bone_turn(b, i) = *bone_turn(o, i);
     b->bones[0]->translation.value = o->bones[0]->translation.value; b->flags.transform_dirty = 1; settle(b);
 }
+static void head_aims(void) { if (mask.looks > 0) looks_at(mask.he, joint(mask.him, CHEST), mask.looks); }
 static void mask_goes_on(float time) {
-    extern void outfit_skull_opens(MkObj*, float); (void)time;
+    extern void outfit_skull_opens(MkObj*, float), outfit_fire_back(const PlyrInfo*, float); (void)time; outfit_fire_back(plyr_pdata->plyr_info, mask.looks);
     if (MK_HDR_LIVE(mask.skull, mask.skull_life)) outfit_skull_opens(mask.skull, jaw(beat.frame));
     if (hood_goes_on()) { random_hit(15); }
-    if (mask.looks > 0) looks_at(mask.he, joint(mask.him, CHEST), mask.looks);
     bones_follow();
     if (mask.falls) { const float hard = boneman_goes_on(0); if (hard > 0 && beat.frame > mask.knocked + 4) { mask.knocked = beat.frame; noise(BOUNCE + randu0(3)); } }
 }
@@ -110,7 +110,7 @@ void mask_off(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, Plyr
     }
     else beat.frame = BREATHES - 40;       /* a skull already: no more than a look */
     until(BREATHES - 2); carry_starts(); until(BREATHES); goes_into(mask.breath, CROUCHES, 22, to, 0, 0); xfer_proc(plyr_anim_proc, p_animate);
-    until(BENDS - 2); carry_starts(); until(BENDS); goes_into(mask.breath, LUNGES, 16, to, 0, 0); xfer_proc(plyr_anim_proc, p_animate); plyr_anim_pdata->step = (float)(BREATH_LAST - LUNGES) / (FIRE_ENDS - BENDS);
+    until(BENDS - 2); carry_starts(); if (MK_HDR_LIVE(carry, carry_life)) carry->adds = head_aims; until(BENDS); goes_into(mask.breath, LUNGES, 16, to, 0, 0); xfer_proc(plyr_anim_proc, p_animate); plyr_anim_pdata->step = (float)(BREATH_LAST - LUNGES) / (FIRE_ENDS - BENDS);
     while (beat.frame < FIRE_AT) { mask.looks = smooth((beat.frame - BENDS) / 14); until(beat.frame + 1); }
     mask.looks = 1; snd_req(FIRE_BLAST); shake_camera(1, 0.01f);
     until(CATCHES); transition_to_anim_script(victim_anim, mask.caught, 3, 0.15f); victim_anim->step = 1; xfer_proc(victim_anim_proc, p_animate); snd_req(HELLFIRE); swap_active_plyr_proc(); MslSoundHandle cry = plyr_pdata->character_id == CYRAX ? plyr_snd_req(24) : random_voice(14); swap_active_plyr_proc(); mask.hot = 0.5f;

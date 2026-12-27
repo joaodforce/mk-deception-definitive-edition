@@ -714,6 +714,9 @@ static PlyrPdata* wearer(MkObj** body) {
     return *body && *body == p->mirror_a ? p->pdata : 0;
 }
 
+/* While he breathes fire himself, that of his head blows back from his face: from 0 to 1 */
+static float fire_back[2];
+void outfit_fire_back(const PlyrInfo* p, float much) { fire_back[p->plyr_num & 1] = much; }
 static float p_fire(void) {
     MkObj* body;
     PlyrPdata* p = wearer(&body);
@@ -737,6 +740,7 @@ static float p_fire(void) {
     if (!body->flags.hidden && !lost_a_limb(body, 0, 0)) {
         Vec head;
         get_bone_world_pos(body, 0x10, &head);
+        const float back = 0.075f * fire_back[side]; if (back > 0 && body->bones[0x10]) { const RwMatrix* h = &body->bones[0x10]->matrix; head.x -= back * h->at.x; head.y -= back * h->at.y - 0.5f * back; head.z -= back * h->at.z; }
         for (int i = 0; i < 5 && n < MOTES; i++) {
             Mote* m = &all[n++];
             memset(m, 0, sizeof *m);
@@ -796,7 +800,7 @@ static MkPfx* start_motes(int side, int slot, MkProcEntryFn run, const struct Fx
 }
 static void start_fire(int side, int slot) {
     MkPfx* e = start_motes(side, slot, p_fire, &fire_look, "HEAD_FIRE");
-    fire[side].count = 0;
+    fire[side].count = 0; fire_back[side & 1] = 0;
     if (e == 0) return;
     pfx_texture_animate(&e->vm, 0x40, 0x10, 0x10, 0x10, 2);
     e->vm.texture_anim.mode = 0;
