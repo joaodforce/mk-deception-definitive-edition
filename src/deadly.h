@@ -50,6 +50,7 @@ int leg_beat_load(struct AnimScript** clip);
 void older_fatality(struct MkProc* his_proc, struct MkProc* his_anim_proc, struct AnimPdata* his_anim, struct PlyrInfo* him, struct AnimScript* overhead);     /* one from Mortal Kombat 4 */
 void ice_grenade_loads(void);
 void ice_grenade(struct MkProc* his_proc, struct MkProc* his_anim_proc, struct AnimPdata* his_anim, struct PlyrInfo* him);      /* the second half of Frost's second one */
+void from_inside(struct MkProc* his_proc, struct MkProc* his_anim_proc, struct AnimPdata* his_anim, struct PlyrInfo* him);      /* and of Shang Tsung's */
 int older_there(void);          /* the player's disc of that game was read; Quan Chi's does not need it */
 /* the other fighters of Deadly Alliance have one that a fighter of Deception lends them: src/lent_fatal.c */
 int deadly_2nd_inputs(int fighter, int* directions, float* to);             /* as deadly_fatality_inputs; Quan Chi's too */

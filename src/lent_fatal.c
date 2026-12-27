@@ -225,11 +225,12 @@ static float p_ending(void) {
     if (e->anim->script == 0 || strncmp(e->anim->script->name, endings[e->which].clip, strlen(endings[e->which].clip)) || e->anim->frame < endings[e->which].from) return 1;
     turned_by = endings[e->which].turned; xfer_player_proc(he, start_lent_ending); return -1;
 }
-/* ---- Shang Tsung takes Liu Kang's: the head that comes out of the other one is his, and so is what is heard ----
-   He sits higher on his neck than Liu Kang. Liu Kang's cries give way to what Shang Tsung says in Konquest, when he has seen Shujinko
-   fight, and to a shout of his own. Only his two lines are read from that realm's voices. */
-enum { HE_SAYS = 508, HE_LAUGHS = 511, SHOUTS = 117 + 21, AFTER = 226 };
-static int is_shang(void) { return plyr_pdata && plyr_pdata->character_id == SHANG_TSUNG; }       /* both come from the script of who does it */
+/* ---- Shang Tsung goes into his victim as Liu Kang does, and what comes then is his own (src/from_inside.h) ----
+   Liu Kang loses one limb after the other as he turns into the spirit. Shang Tsung comes back, so his are drawn in instead and nothing is
+   cut off. And where Liu Kang cries he says what he says in Konquest when he has seen Shujinko fight: of that realm's voices only his two
+   lines are read. */
+enum { HE_SAYS = 508, HE_LAUGHS = 511, RISEN = 325, GONE = 101 };
+static int is_shang(void) { return plyr_pdata && plyr_pdata->character_id == SHANG_TSUNG; }
 static void* his_lines(void) { extern void* sound_some_of(const char*, const int*, int); static const int lines[] = {HE_SAYS, HE_LAUGHS}; return sound_some_of("konq_er2_map_vo", lines, 2); }
 static unsigned int says(int line, int from, int lasts, float volume) {
     extern void sound_part(int, int, int, int), sound_of_setting(int, float); extern unsigned int mslBankPlayVolPanPitch(void*, int, int, int, float, float, float, unsigned int);
@@ -238,21 +239,34 @@ static unsigned int says(int line, int from, int lasts, float volume) {
     unsigned int h = mslBankPlayVolPanPitch(lines, line, -1, 1, volume * game_settings.volume[4], 0, 1, 1);
     sound_part(0, 0, 0, 0); return h;
 }
-typedef struct Laugh { MkHdr hdr; int waited; } Laugh;
-static float p_laughs(void) { Laugh* l = (Laugh*)pdata_of_proc(aproc); if (l->waited++ == 0) return AFTER; says(HE_LAUGHS, 0, 480, 1); return -1; }
+void shang_laughs(void) { says(HE_LAUGHS, 0, 480, 1); }
 int lent_cry(const char* bank, int sound, unsigned int* handle) {
-    extern int f_fatality_was_done; extern unsigned int heard(int, int, float);
-    if (!is_shang() || !f_fatality_was_done || strcmp(bank, "c_liukang") || sound < 35 || sound > 40) return 0;
-    if (sound >= 38) *handle = says(HE_SAYS, 5930, 2680, 1);
-    else { Laugh* l = 0; *handle = heard(SHOUTS, 4, 1); if (_create_mkproc_generic_tinystack(0xA045, 0xC, p_laughs, sizeof *l, &l) && l) l->waited = 0; }
-    return 1;
+    extern int f_fatality_was_done;
+    if (!is_shang() || !f_fatality_was_done || strcmp(bank, "c_liukang") || sound < 38 || sound > 40) return 0;
+    *handle = says(HE_SAYS, 5930, 2680, 1); return 1;
 }
-Vec lent_head(Vec at) {
-    if (is_shang()) at.y -= 0.06f;
-    return at;
+typedef struct Spirit { MkHdr hdr; MkObj* o; unsigned int life; AnimPdata *anim, *his; MkProc* he; unsigned int he_life; } Spirit;
+static Spirit* spirit; static unsigned int spirit_life;
+int lent_body(const MkObj* o) { Spirit* s = MK_HDR_LIVE(spirit, spirit_life); return s && s->o == o; }
+void lent_body_returns(MkObj* o) { for (unsigned int i = 0; i < o->bone_count; i++) if (o->bones[i] && o->bones[i]->flags.scale_controlled && o->bones[i]->scale.x < 0.99f) { o->bones[i]->flags.scale_controlled = 0; o->bones[i]->scale = (Vec){1, 1, 1}; } }
+static float p_spirit(void) {
+    static const struct { float at; unsigned char bones[5]; } goes[] = {{77, {7, 8}}, {85, {4, 5}}, {93, {24, 25, 20, 21}}};
+    extern void hide_obj(void*); extern float start_from_inside(void); Spirit* s = (Spirit*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(s->o, s->life); MkProc* he = MK_LIVE(s->he, s->he_life);
+    if (o == 0 || he == 0) return -1;
+    if (s->anim->frame > GONE && !o->flags.hidden) hide_obj(o);        /* the fire hides that */
+    for (int i = 0; i < 3 && !o->flags.hidden; i++) if (s->anim->frame > goes[i].at) for (int k = 0; k < 5 && goes[i].bones[k]; k++) {
+        MkBone* b = o->bones[goes[i].bones[k]]; const float left = 0.02f + 0.98f * (1 - smooth((s->anim->frame - goes[i].at) / 9)); if (b) { b->flags.scale_controlled = 1; b->scale = (Vec){left, left, left}; }
+    }
+    if (s->his->script == 0 || s->his->frame < RISEN || !o->flags.hidden) return 1;
+    xfer_player_proc(he, start_from_inside); return -1;
 }
 void lent_fatality_starts(void) {
-    if (is_shang()) his_lines();
+    if (is_shang()) {
+        MkProc* p = MK_LIVE(his_pdata->anim_proc, his_pdata->anim_proc_instance); his_lines(); spirit = 0;
+        if (p && _create_mkproc_generic_tinystack(0xA046, 0xC, p_spirit, sizeof *spirit, &spirit) && spirit) {
+            spirit_life = spirit->hdr.instance; spirit->o = plyr_obj; spirit->life = plyr_obj->hdr.instance; spirit->anim = plyr_anim_pdata; spirit->his = (AnimPdata*)pdata_of_proc(p); spirit->he = aproc; spirit->he_life = aproc->instance;
+        }
+    }
     for (int i = 0; i < (int)(sizeof endings / sizeof *endings); i++) if (endings[i].fighter == (int)plyr_pdata->character_id) {
         Ending* e = 0; if (_create_mkproc_generic_tinystack(0xA044, 0xC, p_ending, sizeof *e, &e) && e) { e->anim = plyr_anim_pdata; e->he = aproc; e->life = aproc->instance; e->which = i; }
     }
