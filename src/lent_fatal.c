@@ -215,7 +215,7 @@ static float p_frozen(void) {
     xfer_player_proc(she, start_ice_grenade); return -1;
 }
 /* Who ends in his own winning pose instead of standing about like the lender: from which frame of the lender's last animation on, and how that pose is turned */
-static const struct { int fighter; const char* clip; float from, turned; } endings[] = {{JAX, "FT_armrip_hero_1", 516, 1.4f}};
+static const struct { int fighter; const char* clip; float from, turned; } endings[] = {{JAX, "FT_armrip_hero_1", 516, 1.4f}, {KANO, "FT_Kira_1_out", 232, 1.4f}};
 typedef struct Ending { MkHdr hdr; AnimPdata* anim; MkProc* he; unsigned int life; int which; } Ending;
 static float turned_by;
 void lent_ending(void) { extern void lent_wins(float); lent_wins(turned_by); }
