@@ -233,6 +233,7 @@ def look(file):
     except discs.Problem as e: raise Trouble(str(e)[:1].upper() + str(e)[1:] + '.')
 
 def main():
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace'); os.environ['PYTHONUTF8'] = '1'        # Windows would take its own old letters
     if sys.argv[1:2] == ['--look']:
         try: print('@?', look(sys.argv[2]), os.path.basename(sys.argv[2]), flush=True); return
         except Trouble as e: print('@!', e, flush=True); sys.exit(1)
