@@ -214,7 +214,21 @@ static float p_frozen(void) {
     if (t->anim->frame < ALL_ICE) return 1;
     xfer_player_proc(she, start_ice_grenade); return -1;
 }
+/* Who ends in his own winning pose instead of standing about like the lender: from which frame of the lender's last animation on, and how that pose is turned */
+static const struct { int fighter; const char* clip; float from, turned; } endings[] = {{KANO, "FT_Kira_1_out", 180, 1.4f}};
+typedef struct Ending { MkHdr hdr; AnimPdata* anim; MkProc* he; unsigned int life; int which; } Ending;
+static float turned_by;
+void lent_ending(void) { extern void lent_wins(float); lent_wins(turned_by); }
+static float p_ending(void) {
+    extern float start_lent_ending(void); Ending* e = (Ending*)pdata_of_proc(aproc); MkProc* he = MK_LIVE(e->he, e->life);
+    if (he == 0) return -1;
+    if (e->anim->script == 0 || strncmp(e->anim->script->name, endings[e->which].clip, strlen(endings[e->which].clip)) || e->anim->frame < endings[e->which].from) return 1;
+    turned_by = endings[e->which].turned; xfer_player_proc(he, start_lent_ending); return -1;
+}
 void lent_fatality_starts(void) {
+    for (int i = 0; i < (int)(sizeof endings / sizeof *endings); i++) if (endings[i].fighter == (int)plyr_pdata->character_id) {
+        Ending* e = 0; if (_create_mkproc_generic_tinystack(0xA044, 0xC, p_ending, sizeof *e, &e) && e) { e->anim = plyr_anim_pdata; e->he = aproc; e->life = aproc->instance; e->which = i; }
+    }
     if (plyr_pdata->character_id == FROST) { ice_grenade_loads(); Turn* t = 0; if (_create_mkproc_generic_tinystack(0xA043, 0xC, p_frozen, sizeof *t, &t) && t) { t->anim = plyr_anim_pdata; t->she = aproc; t->life = aproc->instance; } }
     if (plyr_pdata->character_id == CYRAX) cyrax_leaves_bomb();
     if (plyr_pdata->character_id != KANO) return;
