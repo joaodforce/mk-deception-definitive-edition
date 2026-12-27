@@ -795,3 +795,4 @@ void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
 #include "hat_home.h"
 #include "fan_cut.h"
 #include "home_run.h"
+#include "saber.h"

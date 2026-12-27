@@ -1,0 +1,83 @@
+/* Cyrax's second (src/lent_fatal.c) is what Shujinko does in his second with two swords, done with two Pulse Blades. They go through whatever they meet: the first cut takes the head, the next
+   both arms, the one after it both legs, and what is left drops where it stood. Shujinko goes on cutting, and kicks the chest away; here there is nobody left for that, so Cyrax goes from the
+   third cut straight to how Shujinko stands after the kick, and what the script does in between is left out. */
+enum { ANI_TO = 128, ANI_TO_END = 155, HIS_VOICE = 1431, HEAD_GOES = 153, ARMS_GO = 190, LEGS_GO = 211, TURNS_OUT = 238, STANDS_AT = 372, GOES_ON = 396, GROUND = 9 };
+static struct { int on, cuts, mute; float clock; AnimPdata *anim, *his; } saber_;
+typedef struct Drop { MkHdr hdr; MkObj* o; unsigned int life; Vec at, axis; Quat turn; float ticks, fell, speed, hips; int down; } Drop;
+/* What is left of him: it falls, and tips over away from the cut */
+static float p_drop(void) {
+    extern void update_mkobj(void*); Drop* d = (Drop*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(d->o, d->life); if (o == 0) return -1;
+    const float floor = d->hips - 0.14f; d->ticks += game_speed; d->speed += 0.0036f * game_speed; d->fell += d->speed * game_speed;
+    if (d->fell >= floor) { d->fell = floor; if (d->down == 0) { random_hit(12); shake_camera(2, 0.012f); big_pool(joint(o, HIPS), 0.4f, 6); } if (d->down++ < 2) d->speed *= -0.22f; else d->speed = 0; }
+    const float k = smooth(d->ticks / 30) * 0.4f + 0.6f * fminf(1, d->ticks * d->ticks / 900); const Quat stands = about((Vec){0, 1, 0}, o->ang.y);
+    o->flags.airborne = 1; o->pos_vel = (Vec){0};
+    *bone_turn(o, 0) = even(after(undo(stands), after(about(d->axis, 1.5f * k), after(stands, d->turn)))); update_mkobj(o); settle(o);
+    o->pos.value = plus(o->pos.value, plus(plus(d->at, (Vec){0, -d->fell, 0}, 1), joint(o, HIPS), -1), 1); update_mkobj(o); settle(o);         /* by the hips, wherever his animation has them */
+    return 1;
+}
+static void drops_dead(Vec way) {
+    Drop* d = 0; idle(his_pdata->anim_proc); his_obj->flags_word_08 &= ~(3U << 8);        /* as the script does: or he would be stood on the ground, with what he has left */
+    if (!_create_mkproc_generic_nostack(0x6018, 0xC, p_drop, sizeof *d, &d) || d == 0) return;
+    d->o = his_obj; d->life = his_obj->hdr.instance; d->at = joint(his_obj, HIPS); d->axis = cross((Vec){0, 1, 0}, way); d->turn = *bone_turn(his_obj, 0); d->ticks = d->fell = d->speed = 0; d->down = 0;
+    d->hips = joint(his_obj, HIPS).y - g_game_info.ground_height;
+}
+/* `limb`: 0 the head, 3 and 6 the arms, 9 and 12 the legs, each with all that hangs on it */
+static void comes_off(int limb, Vec speed, Vec turn, float gravity) {
+    extern struct NcsLimbUpdatePdata* limb_sever_find_existing_update_proc(PlyrInfo*, int, int); extern void obj_set_ang_vel(MkObj*, Vec*);
+    extern MkObj* limb_sever_set_motion(MkObj*, int, Vec*, float, struct NcsLimbUpdatePdata*, int, float, int, float, int, int);
+    struct NcsLimbUpdatePdata* all = limb_sever_find_existing_update_proc(victim_info, limb, 0x6020); if (all == 0) return;
+    MkObj* o = limb_sever_set_motion(his_obj, limb, &speed, gravity, all, 1, limb > 6 ? 0.09f : 0.04f, limb > 6 ? 1 : 2, 0.25f, 0xD2, 1); limb_sever_show_z_meat_chunks(his_obj, limb, 0); if (o) obj_set_ang_vel(o, &turn);
+}
+static void saber_cuts(int which) {
+    Vec way; xz_unit_vector(&way, &plyr_obj->pos.value, &his_obj->pos.value); const Vec side = {way.z, 0, -way.x}; victim_info = his_pdata->plyr_info;
+    #define SPEED(a, up, s) plus(plus((Vec){0, up, 0}, way, a), side, s)
+    if (which == 0) {
+        memset(streams, 0, sizeof streams); comes_off(0, SPEED(0.010f, 0.072f, 0.020f), (Vec){-0.07f, 0.10f, 0.04f}, -0.0034f);
+        spray(LARGE | BURST_FAST, his_obj, NECK, his_pdata); stream(0, his_pdata, his_obj, NECK, none, (Vec){0, 0.6f, 0}); random_hit(5);
+    } else if (which == 1) {
+        for (int i = 0; i < 2; i++) { const int bone = i ? 15 : 17, limb = i ? 6 : 3; const float out = dot(plus(joint(his_obj, bone), joint(his_obj, CHEST), -1), side) > 0 ? 1 : -1;
+            comes_off(limb, SPEED(0.004f, 0.02f, 0.014f * out), (Vec){0.02f, 0.01f, -0.05f * out}, -0.0032f); spray(SPRAY | BURST_FAST, his_obj, bone, his_pdata); }
+        random_hit(5); snd_req(SOUND_RIP);
+    } else {
+        for (int i = 0; i < 2; i++) { const int bone = i ? 1 : 2, limb = i ? 12 : 9; const float out = dot(plus(joint(his_obj, bone), joint(his_obj, HIPS), -1), side) > 0 ? 1 : -1;
+            comes_off(limb, SPEED(i ? 0.004f : 0.001f, 0, 0.005f * out), (Vec){i ? 0.036f : 0.031f, 0, 0}, -0.0010f); spray(SPRAY | BURST_FAST, his_obj, bone, his_pdata); }
+        random_hit(5); snd_req(SOUND_RIP); drops_dead(way);
+    }
+    #undef SPEED
+    shake_camera(2, 0.02f);
+}
+/* Shujinko has walked on 1.24 m by then, and a little to the side. The camera would look for him there */
+static void camera_comes_back(void) {
+    const float y = plyr_obj->ang.y, ahead = 1.24f * 0.82f, aside = plyr_obj->flags.bit0A_6 ? 0.23f : -0.23f; RwMatrix* m = &camera_info.pdata->mat_parent;
+    m->pos.x -= sinf(y) * ahead + cosf(y) * aside; m->pos.z -= cosf(y) * ahead - sinf(y) * aside;
+}
+/* the script goes on, without what is left out of it */
+int saber_leaves_out(unsigned int function, const void* args) {
+    (void)args; if (!saber_.on) return 0;
+    if (function == HIS_VOICE && saber_.clock >= HEAD_GOES - 1) return 1;         /* he has no head to cry with */
+    return saber_.mute && function != ANI_TO && function != ANI_TO_END && function > 30;
+}
+/* instead of ani_to_frame_x in this one */
+int saber(float to) {
+    extern int f_fatality_was_done; static const short at[] = {HEAD_GOES, ARMS_GO, LEGS_GO}; AnimPdata* a = plyr_anim_pdata;
+    if (!saber_.on || a != saber_.anim || !f_fatality_was_done) return 0;
+    if (saber_.mute == 0) saber_.clock = a->frame;
+    if (saber_.mute && to >= GOES_ON) saber_.mute = 0, saber_.clock = a->frame;
+    while (saber_.clock + 0.01f < to) {
+        if (saber_.cuts < 3 && a->frame >= at[saber_.cuts]) { saber_cuts(saber_.cuts++); if (saber_.cuts == 3) saber_.mute = 1, carry_starts(); }
+        if (saber_.mute == 1 && a->frame >= TURNS_OUT) { saber_.mute = 2; goes_into(a->script, STANDS_AT, 26, plyr_obj->ang.y, 0, 0); a->step = 1; { AnimPdata* c = MK_HDR_LIVE(camera_info.pdata->anim_pdata, camera_info.pdata->anim_instance); if (c) c->frame = STANDS_AT; camera_comes_back(); } }
+        ani_1_frame(); saber_.clock = a->frame; rest(1);
+    }
+    return 1;
+}
+void saber_starts(void) {
+    memset(&saber_, 0, sizeof saber_); saber_.anim = plyr_anim_pdata; saber_.his = pdata_of_proc(his_pdata->anim_proc); saber_.on = 1;
+}
+/* in the other hand one like his own */
+WeaponDefinition* second_saber(PlyrPdata* who, WeaponDefinition* lent) {
+    WeaponDefinition* own = who->weapon_styles[2] && who->weapon_styles[2]->definition ? who->weapon_styles[2]->definition->primary_weapon : 0;
+    if (who->character_id != 46 || own == 0) return lent;
+    static WeaponDefinition left; left = *own; left.attachment_bone = lent->attachment_bone;
+    left.attachment_position.x = -own->attachment_position.x; left.attachment_rotation.y = -own->attachment_rotation.y; left.attachment_rotation.z = -own->attachment_rotation.z;
+    return &left;
+}
