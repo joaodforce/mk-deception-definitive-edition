@@ -3,34 +3,41 @@
 <head>
 <meta charset="utf-8">
 <title>MK Deception Definitive Edition</title>
-<meta name="claude:search" content="Website for an unofficial fan port of a 2004 fighting game to Mac and Windows. It explains what the port changes, lets you tick the discs you own to see what each adds, and gives setup steps, controls and common questions. Dark red page with a drawn temple under a sun shaped like a game disc.">
+<meta name="claude:search" content="Website for an unofficial fan port of a 2004 fighting game to Mac and Windows. It explains what the port changes, lets you tick the discs you own to see what each adds, and gives setup steps, controls and common questions. Black and ember page with a drawn temple in a bladed steel frame, in front of a glowing game disc.">
 <meta name="description" content="An unofficial fan port of Mortal Kombat: Deception for Mac and Windows. Bring your own discs.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;800&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#1c070b;--panel:#2f0d14;--line:#5a2029;--ink:#f8ebe4;--soft:#d9b9b1;--red:#c9331f;--jade:#74dcbc;--head:Grenze,Georgia,serif}
+:root{color-scheme:dark;--bg:#0b0403;--panel:#1a0805;--line:#4a1c10;--ink:#f6eadb;--soft:#d3ae94;--red:#c81a08;--gold:#f5c760;--head:Cinzel,"Trajan Pro",Georgia,serif;--steel:linear-gradient(180deg,#f4f6f7,#9aa1a6 45%,#5d6469 55%,#c9ced1);--u:1px}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+body{margin:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .025' numOctaves='5' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .13 0 0 0 0 .03 .8 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='500' height='500' filter='url%28%23n%29'/%3E%3C/svg%3E"),var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 .band{padding:clamp(40px,6vw,84px) max(16px,calc((100vw - 1180px)/2),5vw)}
-.alt{background:var(--panel)}
+.alt{background:rgba(0,0,0,.55);border-block:1px solid var(--line)}
 h1,h2,h3,p,ul,ol,dl,dd{margin:0}
 h1,h2,h3{font-family:var(--head);line-height:1.05;text-wrap:balance}
-h1{font-size:clamp(36px,5.6vw,52px)}h2{font-size:clamp(32px,4vw,42px)}h3{font-size:24px}
-p{max-width:66ch}a{color:var(--jade);text-underline-offset:3px}
-:focus-visible{outline:3px solid var(--jade);outline-offset:3px}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800;background:linear-gradient(180deg,#fff 20%,#aeb5b9 50%,#6f777c 58%,#e6eaec 85%) 0 0/100% 1.05em;background-clip:text;-webkit-background-clip:text;color:transparent}h2{font-size:clamp(27px,3.6vw,38px);font-weight:800}h3{font-size:21px;font-weight:600;color:var(--gold)}
+p{max-width:66ch}a{color:var(--gold);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .lead{color:var(--soft);font-size:19px;margin-top:12px}
-.draft{background:var(--jade);color:#10231d;padding:10px max(16px,5vw)}.draft p{max-width:none}
-.tag{display:inline-block;background:var(--jade);color:#10231d;font:500 14px/1.4 "Alegreya Sans",Arial,sans-serif;padding:0 7px;border-radius:3px;white-space:nowrap}
-.hero{position:relative;background:#8e1c1b;overflow:hidden}
-.hero svg{display:block;width:100%;height:clamp(250px,40vw,500px)}
-nav{background:#7a1419;display:flex;flex-wrap:wrap;gap:0 24px;padding:8px max(16px,5vw)}
-nav a{color:#fff;text-decoration:none;font-weight:700;padding:10px 0;min-height:44px}nav a:hover{text-decoration:underline}
-.title{background:var(--bg);display:grid;grid-template-columns:3fr 2fr;gap:20px 56px;align-items:end;padding-top:clamp(24px,3vw,40px);padding-bottom:clamp(32px,4vw,56px)}
+.draft{background:var(--gold);color:#1d0c02;padding:10px max(16px,5vw)}.draft p{max-width:none}
+.tag{display:inline-block;background:var(--gold);color:#1d0c02;font:500 14px/1.4 "Alegreya Sans",Arial,sans-serif;padding:0 7px;border-radius:3px;white-space:nowrap}
+.hero{padding:clamp(10px,2vw,24px) max(10px,calc((100vw - 1240px)/2)) 0;background:radial-gradient(90% 520px at 50% 0,rgba(150,32,6,.65),transparent)}
+.frame{position:relative;padding:calc(26*var(--u))}
+.frame>:first-child{display:block;border:calc(10*var(--u)) solid #9aa1a6;border-image:linear-gradient(135deg,#f4f6f7,#7b8388 30%,#e3e7e9 50%,#666e73 75%,#cfd4d6) 1}
+.frame i{position:absolute;width:calc(96*var(--u));height:calc(96*var(--u));background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.35' stop-color='%238d959a'/%3E%3Cstop offset='.5' stop-color='%23eef1f2'/%3E%3Cstop offset='1' stop-color='%23565d62'/%3E%3C/linearGradient%3E%3Cpath d='M0 96C-2 54 14 14 96 0C82 12 78 20 96 26V36H52C42 36 36 42 36 52V96H26C20 78 12 82 0 96Z' fill='url%28%23a%29' stroke='%231a1c1e' stroke-width='1.5'/%3E%3Cpath d='M7 74C10 44 32 17 74 9' fill='none' stroke='%23fff' stroke-width='2' opacity='.8'/%3E%3C/svg%3E") 0 0/100% 100%;left:0;top:0}
+.frame i:nth-of-type(2){left:auto;right:0;transform:scaleX(-1)}.frame i:nth-of-type(3){top:auto;bottom:0;transform:scaleY(-1)}.frame i:nth-of-type(4){left:auto;right:0;top:auto;bottom:0;transform:scale(-1)}
+.hero svg{width:100%;height:clamp(230px,38vw,470px)}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:14px 6px 0}
+nav a{color:#ff8a66;text-decoration:none;font:600 16px/1 var(--head);padding:14px 16px;min-height:44px;background:linear-gradient(#2a0502,#090100);border:1px solid #8f1405}nav a:hover{color:#ffe0a0;border-color:#ff4a24}
+.title{display:grid;grid-template-columns:3fr 2fr;gap:20px 56px;align-items:end;padding-top:clamp(24px,3vw,40px);padding-bottom:clamp(32px,4vw,56px)}
 .go{display:flex;flex-wrap:wrap;gap:12px}
-.go a{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;font-weight:700;font-size:18px;text-decoration:none;border:2px solid var(--jade);border-radius:4px}
-.go .main{background:var(--jade);color:#10231d}
+.go a{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;font-weight:700;font-size:18px;text-decoration:none;border:2px solid var(--gold)}
+.go .main{background:linear-gradient(#ffe39a,#e39a1f);color:#1d0c02}
+.facts{list-style:none;margin:0;padding:0 max(16px,calc((100vw - 1180px)/2),5vw) clamp(36px,5vw,64px);display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
+.facts li{padding:14px 8px;border-block:1px solid var(--line);border-left:1px solid var(--line)}.facts li:first-child{border-left:0}
+.facts b{display:block;font:800 40px/1.1 var(--head);color:#ff5a36}
 .small{font-size:16px;color:var(--soft)}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 56px;margin-top:36px}
 .cols h3{padding-bottom:10px;border-bottom:2px solid var(--red)}
@@ -38,60 +45,61 @@ nav a{color:#fff;text-decoration:none;font-weight:700;padding:10px 0;min-height:
 .pick{display:grid;grid-template-columns:3fr 2fr;gap:32px 48px;margin-top:32px;align-items:start}
 .pick label{display:grid;grid-template-columns:52px 1fr;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .pick input{appearance:none;width:52px;height:52px;margin:0;border-radius:50%;cursor:pointer;border:2px solid var(--soft);background:radial-gradient(circle,var(--panel) 0 13%,var(--soft) 14% 18%,transparent 19%)}
-.pick input:checked{border-color:#fff;background:radial-gradient(circle,var(--panel) 0 13%,#fff 14% 18%,transparent 19%),conic-gradient(from 20deg,#fff,#f0a58f,#ffe9d6,#74dcbc,#fff,#f0a58f,#ffe9d6,#74dcbc,#fff)}
+.pick input:checked{border-color:#fff;background:radial-gradient(circle,var(--panel) 0 13%,#fff 14% 18%,transparent 19%),conic-gradient(from 20deg,#fff,#f0922e,#ffe9b0,#c2410c,#fff,#f0922e,#ffe9b0,#c2410c,#fff)}
 .pick input:disabled{cursor:default}
 .pick b{font-size:19px}.pick label>span>span{display:block;color:var(--soft)}
-.get{background:var(--red);color:#fff;padding:26px;border-radius:6px;position:sticky;top:16px}
-.nums{display:flex;gap:32px;margin:14px 0}.nums strong{display:block;font:700 60px/1 var(--head)}
+.get{background:radial-gradient(120% 90% at 50% 0,#a51c06,#3d0a03);color:#fff;border:1px solid #d8401c;padding:26px;position:sticky;top:16px}
+.nums{display:flex;flex-wrap:wrap;gap:12px 32px;margin:14px 0}.nums strong{display:block;font:800 56px/1 var(--head)}
 .get ul{padding-left:20px}.get li{margin:5px 0}
 .steps{list-style:none;padding:0;counter-reset:s;display:grid;gap:26px}
 .steps li{counter-increment:s;padding-left:58px;position:relative}
-.steps li::before{content:counter(s);position:absolute;left:0;top:-7px;font:700 46px/1 var(--head);color:#ff7a5e}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-7px;font:800 40px/1 var(--head);color:#ff5a36}
 .steps p{margin-top:6px}
 .how{display:grid;grid-template-columns:5fr 6fr;gap:32px 56px;margin-top:32px;align-items:start}
-figure{margin:0;position:sticky;top:24px}figure img{display:block;width:100%;height:auto;border-radius:6px}figcaption{margin-top:8px;color:var(--soft);font-size:16px}
+figure{margin:0;position:sticky;top:24px}figure img{width:100%;height:auto}figure .frame{--u:.62px}figcaption{margin-top:8px;color:var(--soft);font-size:16px}
 .scroll{overflow-x:auto;margin-top:28px}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:11px 14px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}thead th{border-bottom:2px solid var(--red)}
-.qa{display:grid;grid-template-columns:1fr 1fr;gap:32px 56px;margin-top:32px}.qa dt{font:700 22px/1.15 var(--head);margin-bottom:6px}
-footer{background:#8e1c1b;color:#fff}footer p+p{margin-top:12px}footer a{color:#fff}
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:32px 56px;margin-top:32px}.qa dt{font:600 20px/1.2 var(--head);color:var(--gold);margin-bottom:6px}
+footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-top:12px}footer a{color:#fff}
 @media(max-width:820px){.title,.pick,.how{grid-template-columns:1fr}.get,figure{position:static}}
-@media(max-width:600px){.cols,.qa{grid-template-columns:1fr}nav{gap:0 16px}table{font-size:15px}th,td{padding-right:8px}}
+@media(max-width:600px){.cols,.qa{grid-template-columns:1fr}.hero{--u:.5px}nav a{padding:14px 10px;font-size:15px}.facts{grid-template-columns:1fr 1fr}.facts li:nth-child(3){border-left:0}.facts li:nth-child(n+3){border-top:0}table{font-size:15px}th,td{padding-right:8px}}
 </style>
 </head>
 <body>
-<div class="draft"><p><b>Draft for review.</b> Not online. Green tags mark what may or may not be in the first release.</p></div>
+<div class="draft"><p><b>Draft for review.</b> Not online. Gold tags mark what may or may not be in the first release.</p></div>
 <header class="hero">
-<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A temple gate on a mountain ridge, in front of a huge sun shaped like a game disc">
+<div class="frame"><svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Black temple roofs and a gate in front of a huge game disc that glows like molten metal">
 <defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a1419"/><stop offset=".75" stop-color="#e4573a"/><stop offset="1" stop-color="#f29a6b"/></linearGradient>
-<linearGradient id="disc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3e2"/><stop offset="1" stop-color="#ffc49a"/></linearGradient>
-<linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8261f"/><stop offset="1" stop-color="#d9573c"/></linearGradient>
-<clipPath id="round"><circle cx="600" cy="235" r="190"/></clipPath>
+<radialGradient id="air" gradientUnits="userSpaceOnUse" cx="600" cy="215" r="720"><stop offset="0" stop-color="#e2610f"/><stop offset=".32" stop-color="#a32c07"/><stop offset=".65" stop-color="#4a1005"/><stop offset="1" stop-color="#120403"/></radialGradient>
+<radialGradient id="disc" gradientUnits="userSpaceOnUse" cx="600" cy="215" r="190"><stop offset=".2" stop-color="#fffbe6"/><stop offset=".6" stop-color="#ffdf85"/><stop offset=".9" stop-color="#f79a1c"/><stop offset="1" stop-color="#b84407"/></radialGradient>
+<filter id="rough" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".01 .025" numOctaves="5" seed="3"/><feColorMatrix values="0 0 0 0 .05 0 0 0 0 .01 0 0 0 0 0 1.9 0 0 0 -.75"/></filter>
+<clipPath id="round"><circle cx="600" cy="215" r="190"/></clipPath>
 </defs>
-<rect width="1200" height="500" fill="url(#sky)"/>
-<circle cx="600" cy="235" r="190" fill="url(#disc)"/>
+<rect width="1200" height="500" fill="url(#air)"/><rect width="1200" height="500" filter="url(#rough)"/>
+<g fill="#ff7a2e"><circle cx="483" cy="155" r="1"/><circle cx="811" cy="245" r="1"/><circle cx="184" cy="34" r="1"/><circle cx="822" cy="281" r="1.5"/><circle cx="120" cy="113" r="3"/><circle cx="1099" cy="184" r="1.5"/><circle cx="353" cy="423" r="1"/><circle cx="536" cy="109" r="1"/><circle cx="533" cy="409" r="1.5"/><circle cx="396" cy="84" r="1.5"/><circle cx="593" cy="321" r="1.5"/><circle cx="177" cy="310" r="1.5"/><circle cx="794" cy="259" r="1"/><circle cx="364" cy="126" r="2"/><circle cx="573" cy="45" r="3"/><circle cx="614" cy="3" r="1.5"/><circle cx="1172" cy="360" r="1.5"/><circle cx="1041" cy="99" r="2"/><circle cx="867" cy="306" r="1.5"/><circle cx="882" cy="231" r="1"/><circle cx="477" cy="156" r="1.5"/><circle cx="88" cy="41" r="1"/><circle cx="947" cy="320" r="1.5"/><circle cx="1062" cy="273" r="2"/><circle cx="702" cy="74" r="1"/><circle cx="136" cy="211" r="1"/><circle cx="903" cy="141" r="1"/><circle cx="728" cy="223" r="3"/><circle cx="656" cy="324" r="3"/><circle cx="406" cy="165" r="1"/><circle cx="126" cy="362" r="1"/><circle cx="568" cy="391" r="3"/><circle cx="486" cy="62" r="1.5"/><circle cx="363" cy="148" r="2"/><circle cx="52" cy="21" r="1.5"/><circle cx="169" cy="146" r="1.5"/><circle cx="37" cy="165" r="1.5"/><circle cx="658" cy="78" r="2"/><circle cx="159" cy="150" r="3"/><circle cx="392" cy="227" r="1.5"/><circle cx="279" cy="128" r="2"/><circle cx="325" cy="169" r="3"/><circle cx="19" cy="186" r="1"/><circle cx="931" cy="86" r="1.5"/><circle cx="742" cy="148" r="3"/><circle cx="198" cy="224" r="1"/><circle cx="868" cy="106" r="1"/><circle cx="121" cy="31" r="1"/><circle cx="345" cy="304" r="1"/><circle cx="83" cy="279" r="2"/><circle cx="1193" cy="127" r="1.5"/><circle cx="72" cy="62" r="3"/><circle cx="599" cy="396" r="2"/><circle cx="410" cy="244" r="1"/><circle cx="495" cy="224" r="2"/><circle cx="1007" cy="18" r="1"/><circle cx="862" cy="227" r="1"/><circle cx="876" cy="425" r="1"/><circle cx="1021" cy="96" r="1"/><circle cx="75" cy="130" r="1.5"/><circle cx="496" cy="269" r="1"/><circle cx="474" cy="213" r="1.5"/><circle cx="290" cy="166" r="1"/><circle cx="644" cy="289" r="1"/><circle cx="1166" cy="206" r="1"/><circle cx="1012" cy="198" r="1"/><circle cx="880" cy="107" r="3"/><circle cx="338" cy="172" r="1.5"/><circle cx="965" cy="409" r="1.5"/><circle cx="860" cy="270" r="1"/><circle cx="549" cy="173" r="2"/><circle cx="1016" cy="38" r="1.5"/><circle cx="391" cy="22" r="2"/><circle cx="261" cy="392" r="1.5"/><circle cx="123" cy="85" r="2"/><circle cx="1165" cy="241" r="2"/><circle cx="799" cy="111" r="1"/><circle cx="432" cy="80" r="1"/><circle cx="527" cy="59" r="2"/><circle cx="780" cy="113" r="3"/><circle cx="109" cy="103" r="1"/><circle cx="677" cy="419" r="3"/><circle cx="965" cy="269" r="2"/><circle cx="54" cy="40" r="1"/><circle cx="231" cy="250" r="3"/><circle cx="526" cy="311" r="1"/><circle cx="84" cy="185" r="1"/><circle cx="1071" cy="5" r="1.5"/><circle cx="710" cy="423" r="1"/><circle cx="174" cy="278" r="2"/></g>
+<circle cx="600" cy="215" r="204" fill="#2a0803"/><circle cx="600" cy="215" r="190" fill="url(#disc)"/>
 <g clip-path="url(#round)">
-<path d="M600 235 L380 20 L520 -10Z" fill="#fff" opacity=".75"/><path d="M600 235 L820 450 L680 480Z" fill="#fff" opacity=".6"/>
-<path d="M600 235 L860 90 L880 190Z" fill="#8fe3c8" opacity=".5"/><path d="M600 235 L340 380 L320 280Z" fill="#8fe3c8" opacity=".5"/>
-<g fill="none" stroke="#e98f68" stroke-width="1.5" opacity=".55"><circle cx="600" cy="235" r="168"/><circle cx="600" cy="235" r="140"/><circle cx="600" cy="235" r="112"/><circle cx="600" cy="235" r="84"/></g>
+<path d="M600 215L370 10L500 -20Z" fill="#fff" opacity=".7"/><path d="M600 215L830 420L700 450Z" fill="#fff" opacity=".5"/>
+<path d="M600 215L850 60L880 160Z" fill="#c43d05" opacity=".45"/><path d="M600 215L350 370L320 270Z" fill="#c43d05" opacity=".45"/>
+<g fill="none" stroke="#a84a08" stroke-width="1.5" opacity=".6"><circle cx="600" cy="215" r="168"/><circle cx="600" cy="215" r="140"/><circle cx="600" cy="215" r="112"/><circle cx="600" cy="215" r="84"/></g>
 </g>
-<circle cx="600" cy="235" r="58" fill="#f7b48c"/><circle cx="600" cy="235" r="27" fill="#c5402d"/>
-<path d="M0 330C120 260 190 300 280 240S430 330 520 340S760 330 850 270S1040 250 1200 320V500H0Z" fill="url(#mist)"/>
-<path d="M0 400C110 330 190 370 300 330S470 400 600 398S820 380 930 330S1110 350 1200 385V500H0Z" fill="#6d1318"/>
-<g fill="#2c080d">
+<circle cx="600" cy="215" r="58" fill="#c25a0c"/><circle cx="600" cy="215" r="28" fill="#1a0603"/>
+<path d="M0 372C130 300 210 340 300 300S450 372 600 372S820 330 920 296S1080 310 1200 360V500H0Z" fill="#3a0e05"/>
+<g fill="#1d0703">
+<path id="pag" d="M20 230Q60 226 95 196L130 166L165 196Q200 226 240 230L222 246H202V286Q236 290 270 282L250 306H226V356Q266 362 302 350L280 380H250V470H10V380H-20L-42 350Q-6 362 34 356V306H10L-10 282Q24 290 58 286V246H38Z"/>
+<use href="#pag" transform="translate(1200 0) scale(-1 1)"/>
+</g>
+<g fill="#f08a1c"><path d="M92 254H106V280H92ZM154 254H168V280H154ZM82 316H98V346H82ZM122 316H138V346H122ZM162 316H178V346H162ZM1032 254H1046V280H1032ZM1094 254H1108V280H1094ZM1022 316H1038V346H1022ZM1062 316H1078V346H1062ZM1102 316H1118V346H1102Z"/></g>
+<g fill="#0c0302">
 <path d="M400 268C450 268 480 252 600 252S750 268 800 268L784 292H416Z"/>
-<path d="M380 256C400 270 430 268 452 262L440 282C410 284 390 274 380 256ZM820 256C800 270 770 268 748 262L760 282C790 284 810 274 820 256Z"/>
+<path d="M376 250C400 268 430 268 452 262L440 282C410 284 388 272 376 250ZM824 250C800 268 770 268 748 262L760 282C790 284 812 272 824 250Z"/>
 <rect x="432" y="308" width="336" height="13"/><rect x="580" y="290" width="40" height="20"/>
 <path d="M462 290H486L490 440H454ZM714 290H738L746 440H710Z"/>
+<path d="M0 450C160 408 300 432 420 428H780C900 432 1040 408 1200 450V500H0Z"/>
 </g>
-<path d="M462 290H468L462 440H454ZM714 290H720L718 440H710Z" fill="#a52a22"/>
-<path d="M0 450C160 400 300 432 420 428H780C900 432 1040 400 1200 450V500H0Z" fill="#1c070b"/>
-<path d="M546 428H654L690 500H510Z" fill="#4a1016"/><path d="M541 440H659M534 454H666M526 470H674M516 488H684" stroke="#1c070b" stroke-width="3"/>
-<g fill="#2c080d"><path d="M322 436V392H314L334 372L354 392H346V436ZM854 436V392H846L866 372L886 392H878V436Z"/></g>
-<path d="M328 396H340V412H328ZM860 396H872V412H860Z" fill="#ffd9a8"/>
-<path d="M0 0H70C130 60 100 110 170 150C110 150 90 130 60 180C60 260 20 300 0 300Z" fill="#2c080d"/>
-<path d="M1200 60C1150 90 1130 80 1080 130C1130 125 1140 150 1160 200C1170 250 1185 280 1200 290Z" fill="#2c080d"/>
-</svg>
+<path d="M486 292L490 430M714 292L710 430M420 268C480 258 520 253 600 253S720 258 780 268" fill="none" stroke="#ff9a2e" stroke-width="2.5"/>
+<path d="M546 428H654L690 500H510Z" fill="#4a1406"/><path d="M541 440H659M534 454H666M526 470H674M516 488H684" stroke="#0c0302" stroke-width="3"/>
+</svg><i></i><i></i><i></i><i></i></div>
 <nav aria-label="Page"><a href="#new">What’s new</a><a href="#discs">Discs</a><a href="#setup">Setup</a><a href="#controls">Controls</a><a href="#questions">Questions</a><a href="https://github.com/joaodforce/mk-deception-definitive-edition">Source code</a></nav>
 </header>
 <main>
@@ -101,6 +109,7 @@ footer{background:#8e1c1b;color:#fff}footer p+p{margin-top:12px}footer a{color:#
 <div><div class="go"><a class="main" href="https://github.com/joaodforce/mk-deception-definitive-edition/releases">Get the builder</a><a href="#setup">How it works</a></div>
 <p class="small" style="margin-top:14px">Free, unofficial fan project. No game files included.</p></div>
 </section>
+<ul class="facts"><li><b>26</b>fighters</li><li><b>22</b>arenas</li><li><b>4K</b>picture</li><li><b>1</b>disc needed</li></ul>
 
 <section class="band alt" id="new">
 <h2>The same game, more comfortable to play</h2>
@@ -182,7 +191,7 @@ footer{background:#8e1c1b;color:#fff}footer p+p{margin-top:12px}footer a{color:#
 <li><h3>Press Build</h3><p>It reads your discs and builds the game on your own computer. Nothing from them is uploaded. If something is missing, it says what.</p></li>
 <li><h3>Play</h3><p>Press Show to find the finished game. The first start offers to create a profile, which Konquest needs.</p></li>
 </ol>
-<figure><img src="builder.png" width="1720" height="1140" alt="The builder’s window: a row for each disc with buttons to choose a file or a folder, and below them a choice of what to make"><figcaption>The builder on a Mac. It says what each disc adds.</figcaption></figure>
+<figure><div class="frame"><img src="builder.png" width="1720" height="1140" alt="The builder’s window: a row for each disc with buttons to choose a file or a folder, and below them a choice of what to make"><i></i><i></i><i></i><i></i></div><figcaption>The builder on a Mac. It says what each disc adds.</figcaption></figure>
 </div>
 <p style="margin-top:32px">Rather do it by hand, or change the code? The <a href="https://github.com/joaodforce/mk-deception-definitive-edition#setup">setup guide on GitHub</a> has the commands, also for sharing saves through iCloud.</p>
 </section>
