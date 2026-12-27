@@ -844,7 +844,7 @@ float deadly_victory(void) {
         ani_to_frame_x(who == JAX ? 230 : 236);
         if (says >= 0 && voice >= 0) heard(voice + says, 4, 0.9f);
     }
-    if (n == ESCRIMA_POSE) { ani_to_frame_x(210); if (who == DA_LIMEI) heard(voice_of(who) + 3, 4, 0.9f); random_voice(17); }
+    if (n == ESCRIMA_POSE) { ani_to_frame_x(210); if (who == DA_LIMEI) heard(voice_of(who) + 3, 4, 0.9f); random_voice(their_shout(17)); }
     ani_to_blend_frame(10);
     blend_to_ani(get_animation(POSE_LOOP), flip, 0.1f);
     set_ani_speed(poses[n].speed);

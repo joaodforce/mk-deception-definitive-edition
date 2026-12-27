@@ -11,6 +11,7 @@ int deadly_instead(int number);                         /* those that Deception 
 enum { OWN_REACTIONS = 315 };
 struct ReactionXferAddress;
 const struct ReactionXferAddress* deadly_reactions(const struct ReactionXferAddress* own);
+int their_shout(int group);       /* a group of Deadly Alliance's shouts, as Deception numbers it */
 int deadly_voice(const struct PlyrPdata* who, int asked, unsigned int* handle);       /* 0: he is not one of them */
 int deadly_here(void);                                  /* whether tools/deadly_fighters.py has made them */
 enum { DECEPTIONS = 27, DEADLY_FIGHTERS = 15 };          /* places on the character select: those of its own table, then theirs */

@@ -119,6 +119,11 @@ static void noise_later(int id, int ticks) {
 }
 
 /* blood: sprays by the bits of Deception's kinds, and streams that go on until they are stopped */
+/* The shouts stand in groups, and from the sixth on the two games number those differently as well: 16 is a death scream there and a taunt in Deception.
+   Its 6 and 7, two sorts of groans, have nothing of their own in Deception. */
+int their_shout(int group) { static const signed char ours[] = {0, 1, 2, 3, 4, 5, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}; return group < 0 || group > 17 ? -1 : ours[group]; }
+static void shout(int theirs) { random_voice(their_shout(theirs)); }
+static void he_shouts(int theirs) { random_voice_him(their_shout(theirs)); }
 /* The two games number their blood differently, so a number of Deadly Alliance's must not be used as it is. Its 1 (10 ticks) is SPRAY, its 8 (71 ticks) is LARGE
    (70 here), 2 is BURST, 4 is BURST_FAST and 16 is GLOP. Deception's own 4, RAIN, never ends by itself: from a victim's torn neck only, not from whoever is still to pose. */
 enum { SPRAY = 1, LARGE = 2, RAIN = 4, BURST = 8, BURST_FAST = 16, GLOP = 32 };
@@ -742,11 +747,11 @@ static void jax(void) {
     Vec at, down, way;
     xfer_proc(victim_anim_proc, p_anim_idle); xfer_proc(plyr_anim_proc, p_anim_idle);
     plyr_grab_other_flip_states(2, 0); blend_to_ani(clip[0], 3, 0.2f); his_obj->flags.launched = 0;
-    ani_to_frame_x(108); random_voice(14);
-    ani_to_frame_x(111); shake_hit_voice(2, 0.02f, 9, 10);
-    ani_to_frame_x(127); shake_hit_voice(2, 0.02f, 9, 10); his_obj->flags.launched = 1; plyr_obj->flags.launched = 0;
-    ani_to_frame_x(265); random_voice(11);
-    ani_to_frame_x(323); shake_hit_voice(3, 0.04f, 9, 10); noise(PUNCH);
+    ani_to_frame_x(108); shout(14);
+    ani_to_frame_x(111); shake_hit_voice(2, 0.02f, 9, their_shout(10));
+    ani_to_frame_x(127); shake_hit_voice(2, 0.02f, 9, their_shout(10)); his_obj->flags.launched = 1; plyr_obj->flags.launched = 0;
+    ani_to_frame_x(265); shout(11);
+    ani_to_frame_x(323); shake_hit_voice(3, 0.04f, 9, their_shout(10)); noise(PUNCH);
     f_fatality_finished = 1; xfer_player_proc(victim, player_sleep_forever);
     obj_set_bone_collapse_flag(his_obj, HEAD);
     get_bone_world_pos(his_obj, NECK, &at); get_bone_world_pos(his_obj, 0, &down); v3_sub_v3(&way, &at, &down);

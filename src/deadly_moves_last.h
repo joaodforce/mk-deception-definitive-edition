@@ -530,7 +530,7 @@ float hao_stomp(void) {
     if (plyr_pdata->collision_result) { if (plyr_pdata->collision_result == 2) set_my_secondary_state(0); stop_me(); ani_to_frame_x(84); }
     else {
         set_my_secondary_state(0); init_ground_move();
-        shake_hit_voice(2, 0.02f, 9, 9);
+        shake_hit_voice(2, 0.02f, 9, their_shout(9));
         ani_to_frame_x(50);
     }
     return go(p_blend_to_stance_in_10);
