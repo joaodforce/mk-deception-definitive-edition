@@ -1,5 +1,5 @@
 # Makes the builders that players download, for Mac and Windows. It only starts by hand: from the Actions page, or with a tag. A tag such as try-1 gives
-# a test build, kept for two weeks; one such as v1.0 also makes a draft release.
+# a test build, kept for two weeks, try-windows-1 only the one for Windows; one such as v1.0 also makes a draft release.
 # Nothing here ever sees a disc or a certificate, and builder/check.py looks through the result before it is kept.
 name: Builder
 on:
@@ -37,21 +37,25 @@ jobs:
       - run: ./tailnet/build.sh mac && ./tailnet/build.sh windows
       - run: python3 tools/discs_test.py
       - name: The Mac's kit
+        if: ${{ !contains(github.ref_name, 'windows') }}
         run: |
           P=$PWD/../parts
           python3 builder/kit.py --targets mac,ios,appletv --llvm $P/llvm --lld $P/llvm/bin/ld64.lld --sdl $P/SDL3.xcframework --python $P/python --dtk $P/dtk-macos-arm64 --mkdnet mkdnet
       - name: Pack the Mac builder and look through it
+        if: ${{ !contains(github.ref_name, 'windows') }}
         run: python3 builder/pack.py --sdl ../parts/SDL3.xcframework --version "${GITHUB_REF_NAME#v}"
       - name: Try the Mac builder
+        if: ${{ !contains(github.ref_name, 'windows') }}
         run: |
           ditto -x -k builder/out/MK-Deception-Builder-mac.zip ../try && C="../try/MK Deception Builder.app/Contents"
           "$C/Resources/kit/python/bin/python3" builder/try.py "$C/Resources/kit" "$C/MacOS/MK Deception Builder"
       - uses: actions/upload-artifact@v7
+        if: ${{ !contains(github.ref_name, 'windows') }}
         with: {name: MK-Deception-Builder-mac, path: builder/out/MK-Deception-Builder-mac.zip, retention-days: 14, compression-level: 0}
       - name: The Windows builder       # also when the Mac's failed, so that one run tells about both
         if: ${{ !cancelled() }}
         run: |
-          P=$PWD/../parts
+          P=$PWD/../parts; ls $P/mingw $P/mingw/bin $P/mingw/x86_64-w64-mingw32
           for f in kit pack; do
             more=$([ $f = kit ] && echo --targets windows --python $P/windows/python --dtk $P/dtk-windows-x86_64.exe --mkdnet mkdnet.exe --sevenzip $P/7zr.exe || echo --windows --version "${GITHUB_REF_NAME#v}")
             python3 builder/$f.py --llvm $P/llvm --lld $P/llvm/bin/ld.lld --mingw $P/mingw --sdl $P/windows/sdl $more

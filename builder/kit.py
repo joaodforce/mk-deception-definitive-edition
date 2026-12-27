@@ -112,9 +112,10 @@ def windows(a):
         if re.match('lib(LLVM|clang-cpp|c\\+\\+|unwind|winpthread|xml2|z)', os.path.basename(f)): shutil.copy(f, out + '/bin')
     version, = glob.glob(M + '/lib/clang/*'); to = f'{out}/lib/clang/{os.path.basename(version)}'; os.makedirs(to + '/lib/windows'); shutil.copytree(version + '/include', to + '/include')
     builtins = version + '/lib/windows/libclang_rt.builtins-x86_64.a'; shutil.copy(builtins, to + '/lib/windows')
-    shutil.copytree(f'{M}/{T}/include', f'{out}/{T}/include', symlinks=False, ignore=shutil.ignore_patterns('c++')); shutil.copytree(f'{M}/{T}/lib', f'{out}/{T}/lib', ignore=shutil.ignore_patterns('*c++*', '*asan*'))
+    heads, = [d for d in ('include', T + '/include') if os.path.exists(f'{M}/{d}/windows.h')][:1]       # one for all kinds of Windows, or one for each
+    shutil.copytree(f'{M}/{heads}', f'{out}/{heads}', ignore=shutil.ignore_patterns('c++')); shutil.copytree(f'{M}/{T}/lib', f'{out}/{T}/lib', ignore=shutil.ignore_patterns('*c++*', '*asan*'))
     # the Mac's LLVM makes ours, with the same system files
-    cc = [os.path.realpath(a.llvm) + '/bin/clang', '--no-default-config', '--target=x86_64-w64-windows-gnu', '--sysroot=' + os.path.abspath(f'{M}/{T}')]; flags = re.search(r'WINFLAGS=\((-mno-ms.*?)\)', open('build.sh').read())[1].split()
+    cc = [os.path.realpath(a.llvm) + '/bin/clang', '--no-default-config', '--target=x86_64-w64-windows-gnu', '--sysroot=' + os.path.abspath(f'{M}/{T}'), '-isystem', os.path.abspath(f'{M}/{heads}')]; flags = re.search(r'WINFLAGS=\((-mno-ms.*?)\)', open('build.sh').read())[1].split()
     link = ['-fuse-ld=lld', '--ld-path=' + a.lld, '-nostartfiles', '-nodefaultlibs', f'{M}/{T}/lib/crt2.o', '-Wl,--start-group', *(['-l' + n for n in ('mingw32', 'moldname', 'mingwex', 'msvcrt', 'kernel32', 'user32', 'shell32', 'advapi32')]), os.path.abspath(builtins), '-Wl,--end-group', '-s']
     print('== small tools')
     run(*cc, '-O2', '-Wno-four-char-constants', 'tools/gamecube.c', '-o', out + '/bin/converter.exe', *link); run(*cc, '-O2', '-D_USE_MATH_DEFINES', 'tools/icon.c', 'src/movie_file.c', '-o', out + '/bin/icon.exe', *link)

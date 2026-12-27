@@ -10,7 +10,7 @@ def picture(n, to): run('sips', '-z', n, n, 'builder/icon.png', '--out', to, std
 
 def windows(a):
     top = f'{OUT}/windows/{NAME}'; shutil.rmtree(OUT + '/windows', ignore_errors=True); os.makedirs(top); M = a.mingw.rstrip('/'); T = f'{M}/x86_64-w64-mingw32'; B, = glob.glob(M + '/lib/clang/*/lib/windows/libclang_rt.builtins-x86_64.a')
-    cc = [os.path.realpath(a.llvm) + '/bin/clang', '--no-default-config', '--target=x86_64-w64-windows-gnu', '--sysroot=' + os.path.abspath(T)]
+    cc = [os.path.realpath(a.llvm) + '/bin/clang', '--no-default-config', '--target=x86_64-w64-windows-gnu', '--sysroot=' + os.path.abspath(T), '-isystem', os.path.abspath(M + '/include')]
     with tempfile.TemporaryDirectory() as t:
         sizes = 16, 32, 48, 256; made = []
         for n in sizes:
