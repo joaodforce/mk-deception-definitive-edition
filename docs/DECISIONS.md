@@ -705,6 +705,7 @@ Fifteen fighters whom Deception does not let you choose come from the same disc:
   - Onaga cannot be impaled.
   - When Hsu Hao flings somebody who is stopped by a wall, he slides back by the distance the other one did not fly. Otherwise he could throw again at once, without end.
   - Two Drahmins share one sound of flies.
+- **Drahmin's flies:** each beats its wings in its own time, from the four pictures that game has for them. A thrown swarm leaves at the height of his head and bursts into 500 flies, as there.
 - **Drahmin's club** is on his right arm only, so he is never mirrored. Deception mirrors a fighter who changes sides, and then the bare arm struck.
 - **Their portraits** are cut so that each head is centered and as large as Deception's own. When Select turns one over, the new picture pushes the old one out in half a second, to the left for Deadly Alliance's and back to the right.
 - **The announcer** says the winner's name half a second after it is on the screen. After a fatality the name comes at once, and "Fatality" waits until it has been said: the names of Deadly Alliance's fighters take longer than Deception's. When the winner is named goes by the moment the victim is done for, as with Deception's own fatalities; a lent one takes the time of its lender. The scene plays on behind the words.
