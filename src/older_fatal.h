@@ -44,10 +44,19 @@ static void film(const Shot* shots, int count) {
     Vec eye = mix(shots[n].eye, shots[n].eye_to, k), look = mix(shots[n].look, shots[n].look_to, k); eye.z = -eye.z; look.z = -look.z; eye = placed(eye); look = placed(look);
     set_camera_position(&eye); look_at_target(&look);
 }
+/* The pose with which he wins in Deadly Alliance, out of whatever he does at `at`: towards a place, `off` it, as each pose turns him its own way. From then on the poses here leave him alone */
+static int posing;
+static void wins(float at, Vec towards, float off, float last) {
+    extern void* get_animation(int); extern float p_animate(void); AnimScript *pose = get_animation(30), *loop = get_animation(31); Vec to;
+    if (pose == 0 || loop == 0) return;
+    until(at - 3); carry_starts(); until(at); posing = 1; to = plus(placed(towards), joint(plyr_obj, HIPS), -1); goes_into(pose, 0, 24, gxMathArcTanYX(to.x, to.z) + off * (plyr_obj->flags.bit0A_6 ? -1 : 1), 0, 0); xfer_proc(plyr_anim_proc, p_animate);
+    while (plyr_anim_pdata->frame < plyr_anim_pdata->high_frame - 2 && beat.frame < last) until(beat.frame + 1);
+    goes_into(loop, 0, 20, plyr_obj->ang.y, 0, 0);
+}
 /* ---- Johnny Cage: he takes his victim by the neck and spins him round, holds him from behind and pulls until the upper half comes off. He lifts it over
         his head and throws it down behind him, while the legs sink to their knees and fall over. Three movements of that game go on at once, the legs' and the torso's too ---- */
 enum { SPINE_LOW = 3, ARM_L = 15, ARM_R = 17, HUGS = 128, TEARS = 225, NAMED = 262, LETS_GO = 339, LANDS = 347, CAGE_DONE = 376 };
-static struct { int torn, poses; float clock; Body legs; } tear;
+static struct { int torn; float clock; Body legs; } tear;
 
 /* That game's bodies hardly move while they hold each other, and as large as here that looks frozen. So on top of its movement he pulls in heaves, each harder than the last,
    and trembles with it, and his victim claws at the arm round the neck and kicks. */
@@ -87,11 +96,11 @@ static void cage_poses(float time) {
     const float f = beat.frame, legs = f < 283 ? f : fminf(309, 283 + (f - 283) * 2); MkObj *he = beat.he.o, *his = beat.his.o;
     beat.rate = 1 - 0.5f * between(f, 255, 334, 10);        /* he takes his time to show it */
     beat.he.p = older_pose(CAGE_TEARS, f);
-    if (!tear.poses) {
+    if (!posing) {
         extern void update_mkobj(void*); stand(&beat.he, smooth(f / 7), 0); const float low = 0.13f * shows(f);
         if (low > 0.001f) { Vec foot[2] = {joint(he, 7), joint(he, 8)}; Quat sole[2] = {in_world(he, 7), in_world(he, 8)}; he->pos.value.y -= low; update_mkobj(he); settle(he); for (int i = 0; i < 2; i++) foot_stays(he, i, foot[i], sole[i], 1); }
     }
-    const float closed = between(f, 22, LETS_GO - 2, 8), left = between(f, 126, LETS_GO - 2, 8); if (!tear.poses) hands_close(he, beat.he.was, left, closed);
+    const float closed = between(f, 22, LETS_GO - 2, 8), left = between(f, 126, LETS_GO - 2, 8); if (!posing) hands_close(he, beat.he.was, left, closed);
     if (!tear.torn) { beat.his.p = older_pose(SEIZED, f); stand(&beat.his, smooth(f / 14), 0); cage_strains(f); return; }
     if (tear.legs.o) { tear.legs.p = older_pose(SEIZED, legs); stand(&tear.legs, 1, 0); }
     /* the torso is as far from him as it was there, and once he lets go it falls by itself */
@@ -100,7 +109,7 @@ static void cage_poses(float time) {
     for (int n = 0; n < MOVED; n++) *bone_turn(his, moved[n]) = p.turn[n];
     const float hangs = 1 - smooth((f - LETS_GO) / 6), t = tear.clock; for (int s = 0; s < 2; s++) bend(his, s ? 17 : 15, (Vec){1, 0, 0}, hangs * 0.22f * sinf(t * 0.13f + s * 1.3f)); bend(his, NECK, (Vec){0, 0, 1}, hangs * 0.10f * sinf(t * 0.11f));
     his->ang = (Vec){0, beat.heading, 0}; his->flags.launched = 0; his->flags.airborne = 1; his->pos_vel = (Vec){0};
-    const float up = tear.poses ? 0 : 0.14f * between(f, 246, LETS_GO - 8, 14);      /* clear of his head, so that his face is seen */
+    const float up = posing ? 0 : 0.14f * between(f, 246, LETS_GO - 8, 14);      /* clear of his head, so that his face is seen */
     Vec with_him = plus(joint(he, HIPS), turned(beat.face, plus(p.hips, beat.he.p.hips, -1)), beat.he.tall), alone = placed(p.hips);
     with_him.y += up; his->pos.value = mix(with_him, alone, flies); update_mkobj(his); settle(his);
     if (up > 0.001f) for (int s = -1; s < 2; s += 2) hand_to(he, s, plus(palm(he, s), (Vec){0, 1, 0}, up), 1);
@@ -113,19 +122,8 @@ static void cage_watches(void) {         /* two cuts, both on movement; from the
         {300, {2.2f, 0.75f, -2.7f}, {0.1f, 1.65f, 0.15f}}, {328, {1.6f, 0.95f, -3.3f}, {0.1f, 1.45f, 0}}, {348, {2.0f, 1.15f, -3.0f}, {0.15f, 0.95f, -0.4f}}, {380, {2.5f, 1.25f, -2.6f}, {0.15f, 0.9f, -0.5f}}, {520, {1.9f, 1.2f, -2.6f}, {0.1f, 1.1f, -0.2f}}, {760, {1.7f, 1.2f, -2.5f}, {0.1f, 1.15f, -0.15f}}};
     if (beat.frame < HUGS) film(shots, sizeof shots / sizeof *shots); else glide(take, sizeof take / sizeof *take, 0.75f * smooth((beat.frame - CAGE_DONE) / 70));
 }
-/* then the pose with which he wins in Deadly Alliance, out of where the throw leaves him */
-#define WINS_TURNED 1.1f
-static void cage_wins(void) {
-    extern void* get_animation(int); extern float p_animate(void); Vec to = plus(placed((Vec){1.9f, 0, 2.6f}), joint(plyr_obj, HIPS), -1); AnimScript *pose = get_animation(30), *loop = get_animation(31);
-    if (pose == 0 || loop == 0) return;
-    until(CAGE_DONE - 12); carry_starts(); until(CAGE_DONE - 9); tear.poses = 1; goes_into(pose, 0, 24, gxMathArcTanYX(to.x, to.z) + WINS_TURNED * (plyr_obj->flags.bit0A_6 ? -1 : 1), 0, 0); xfer_proc(plyr_anim_proc, p_animate);
-    while (plyr_anim_pdata->frame < plyr_anim_pdata->high_frame - 2 && beat.frame < CAGE_DONE + 300) until(beat.frame + 1);
-    goes_into(loop, 0, 20, plyr_obj->ang.y, 0, 0);
-}
-static void cage_bleeds(int much) { start_blood_particles(much ? LARGE | RAIN : SPRAY | RAIN, SPINE_LOW, his_pdata, his_obj); }
-static void gushes(void) { sounds(GUSHES + randu0(GUSH_KINDS)); }
 static void cage_older(void) {
-    MkObj* legs = second_body(0); memset(&tear, 0, sizeof tear);
+    MkObj* legs = second_body(0); memset(&tear, 0, sizeof tear); posing = 0;
     until(6); random_voice(0); until(26); random_hit(4); random_voice_him(5); shake_camera(2, 0.02f); snd_req(SOUND_GRIP);
     until(67); sounds(SEIZES); random_voice_him(5);
     until(HUGS + 11); sounds(CRACKS); random_voice(1); until(156); sounds(PULLS_AT); random_voice_him(5); shake_camera(2, 0.012f);
@@ -152,7 +150,7 @@ static void cage_older(void) {
     until(307); drops(his_obj, SPINE_LOW); gushes(); until(320); cage_bleeds(0); piece(KIDNEY, his_obj, SPINE_LOW, 0.01f); gushes(); until(333); random_voice(2);
     until(LANDS); random_hit(13); sounds(DROPS_TOO); snd_req(SOUND_RIP + 1); shake_camera(4, 0.045f); meat(his_obj, CHEST); cage_bleeds(1); stream_stops(1); big_pool(joint(his_obj, CHEST), 0.6f, 9);
     until(362); sounds(DROPS_TOO); shake_camera(1, 0.012f);
-    cage_wins(); until(CAGE_DONE + 330);
+    wins(CAGE_DONE - 9, (Vec){1.9f, 0, 2.6f}, 1.1f, CAGE_DONE + 300); until(CAGE_DONE + 330);
 }
 
 /* ---- Reptile: he leaps onto his victim and eats the face. What stands there when he jumps off again is a skull, and it takes a while to fall.
@@ -171,14 +169,14 @@ static void reptile_poses(float time) {
     if (stays >= 338 && fmodf(stays - 332, 42) > 36) beat.he.p = both(beat.he.p, older_pose(REPTILE_BITES, 296), smooth((fmodf(stays - 332, 42) - 36) / 6));
     beat.his.p = f < REELS ? chewed(BITTEN, f, LATE_BY) : older_pose(BITTEN, his_is);
     if (f >= REELS && f < REELS + 16) beat.his.p = both(older_pose(BITTEN, f - CHEWED - LATE_BY), beat.his.p, smooth((f - REELS) / 16));
-    stand(&beat.his, smooth((f - 6) / 12), 0); stand(&beat.he, smooth(f / 7), 0);
+    stand(&beat.his, smooth((f - 6) / 12), 0); if (!posing) stand(&beat.he, smooth(f / 7), 0);
     feast.jerk *= powf(0.86f, time);
     if (feast.jerk > 0.01f) { float j = feast.jerk * sinf(f * 1.1f); *bone_turn(his, NECK) = after(*bone_turn(his, NECK), about((Vec){0, 0, 1}, 0.35f * j)); *bone_turn(his, SPINE_LOW) = after(*bone_turn(his, SPINE_LOW), about((Vec){1, 0, 0}, -0.12f * feast.jerk)); settle(his); }
     if (on > 0) {       /* whatever their sizes, his head is as far from the other one as it was there */
         extern void update_mkobj(void*); Vec apart = turned(beat.face, plus(beat.he.p.shaft, beat.his.p.shaft, -1)), is = plus(joint(he, HEAD), joint(his, HEAD), -1);
         he->pos.value = plus(he->pos.value, plus(apart, is, -1), on); update_mkobj(he); settle(he);
     }
-    he->flags.launched = f < HE_LEAPS || f > STANDS_AGAIN;
+    if (!posing) he->flags.launched = f < HE_LEAPS || f > STANDS_AGAIN;
     if (hold > 0) {     /* he holds on to the shoulders */
         Vec one = joint(his, ARM_L), two = joint(his, ARM_R), up = {0, 0.06f, 0}; if (size(plus(one, palm(he, 1), -1)) > size(plus(two, palm(he, 1), -1))) { Vec x = one; one = two; two = x; }
         hand_to(he, 1, plus(one, up, 1), 0.85f * hold); hand_to(he, -1, plus(two, up, 1), 0.85f * hold); hands_close(he, beat.he.was, hold, hold);
@@ -188,12 +186,12 @@ static void reptile_poses(float time) {
     if (grief > 0) { Vec front = turned(facing(his, HEAD), (Vec){0, 0, 1}), side = turned(facing(his, HEAD), (Vec){1, 0, 0}), at = plus(joint(his, HEAD), front, 0.17f); at.y += 0.06f;
         float s = dot(side, plus(palm(his, 1), palm(his, -1), -1)) > 0 ? 0.07f : -0.07f; hand_to(his, 1, plus(at, side, s), 0.8f * grief); hand_to(his, -1, plus(at, side, -s), 0.8f * grief); }
 }
-static void reptile_watches(void) {
-    static const Shot shots[] = {{0, {3.4f, 1.3f, 0.6f}, {0, 1.25f, 0.8f}, {3.1f, 1.4f, 0.9f}, {0, 1.4f, 1.1f}}, {48, {1.9f, 1.75f, 0.65f}, {0, 1.55f, 1.6f}, {1.45f, 1.8f, 0.9f}, {0, 1.6f, 1.6f}},
-        {126, {-1.3f, 1.3f, 2.9f}, {0, 1.5f, 1.6f}, {-1.6f, 1.4f, 2.4f}, {0, 1.55f, 1.55f}}, {196, {1.5f, 1.45f, 0.55f}, {0, 1.55f, 1.5f}, {1.9f, 1.4f, 0.9f}, {0, 1.5f, 1.45f}}, {266, {2.9f, 1.3f, 1.4f}, {0, 1.35f, 1.1f}, {3.1f, 1.2f, 1.1f}, {0, 1.3f, 1.1f}},
-        {328, {0.75f, 1.6f, 0.55f}, {-0.1f, 1.45f, 2.1f}, {0.6f, 1.55f, 0.85f}, {-0.4f, 1.4f, 2.5f}}, {SITS - 23, {1.9f, 1.2f, 1.5f}, {-0.6f, 1.05f, 2.7f}, {1.0f, 1.35f, 2.0f}, {-1.35f, 0.2f, 3.6f}},
-        {SITS + 71, {-2.9f, 0.55f, 5.6f}, {-0.75f, 0.7f, 1.8f}, {-2.6f, 0.5f, 5.3f}, {-0.6f, 0.8f, 1.6f}}, {LIES + 200}};
-    film(shots, sizeof shots / sizeof *shots);
+static void reptile_watches(void) {     /* round the two of them as he feeds, always from the same side; one cut, as the other starts to reel; and from where that one falls back to the winner */
+    static const Place feeds[] = {{0, {3.3f, 1.3f, 0.6f}, {0, 1.25f, 0.8f}}, {48, {2.3f, 1.5f, 0.8f}, {0, 1.5f, 1.45f}}, {112, {1.55f, 1.7f, 1.2f}, {0, 1.6f, 1.6f}}, {165, {1.4f, 1.45f, 2.35f}, {0, 1.55f, 1.55f}}, {215, {1.6f, 1.4f, 2.5f}, {0, 1.55f, 1.5f}},
+        {262, {2.4f, 1.35f, 1.75f}, {0, 1.45f, 1.35f}}, {300, {3.1f, 1.25f, 1.3f}, {0, 1.25f, 1.1f}}, {328, {3.1f, 1.2f, 1.2f}, {0, 1.25f, 1.1f}}},
+        falls[] = {{328, {0.75f, 1.6f, 0.55f}, {-0.1f, 1.45f, 2.1f}}, {400, {0.8f, 1.55f, 0.75f}, {-0.35f, 1.4f, 2.45f}}, {SITS - 20, {1.7f, 1.25f, 1.6f}, {-0.6f, 1.05f, 2.8f}}, {SITS + 40, {2.0f, 1.0f, 3.2f}, {-0.8f, 0.45f, 3.0f}}, {SITS + 95, {1.5f, 0.75f, 4.3f}, {-0.45f, 0.65f, 2.0f}},
+        {LIES + 12, {1.25f, 0.8f, 3.0f}, {-0.1f, 0.95f, 0.5f}}, {LIES + 120, {1.25f, 0.9f, 2.9f}, {0, 1.05f, 0.2f}}};
+    if (beat.frame < 328) glide(feeds, sizeof feeds / sizeof *feeds, 0); else glide(falls, sizeof falls / sizeof *falls, 0.6f * smooth((beat.frame - SITS - 75) / 60));
 }
 static void bite(int hard) {
     feast.jerk = hard ? 1.4f : 1; if (hard) snd_req(SOUND_RIP + 1); shake_camera(hard ? 3 : 2, hard ? 0.022f : 0.012f); beat.stop = hard ? 2 : 0;
@@ -201,8 +199,9 @@ static void bite(int hard) {
     if (hard) { shards(his_obj, CHUNKS, (Shards){HEAD, 16, 0, {0, 0.05f, 0.1f}, 0.03f, 3}); plyr_bleed_large_ext(his_pdata, CHEST, his_pdata); plyr_bleed_large_ext(plyr_pdata, CHEST, his_pdata); }
     drops(his_obj, HEAD);
 }
+#define REPTILE_TURNED 1.3f
 static void reptile_older(void) {
-    memset(&feast, 0, sizeof feast); feast.skull = own_model("DA_5", 0x8225);
+    memset(&feast, 0, sizeof feast); posing = 0; feast.skull = own_model("DA_5", 0x8225);
     if (feast.skull) { hide_obj(feast.skull); feast.face = held(feast.skull, his_obj, NECK, none, 0); if (feast.face) feast.face->size = 1.25f; obj_set_color_for_all_materials(feast.skull, his_pdata->character_id == 47 ? &(RwRGBA){170, 190, 95, 255} : &(RwRGBA){225, 120, 105, 255}); }
     until(HE_LEAPS); sounds(GROWL); random_foot(1);
     until(HE_LANDS + 4); random_hit(4); random_voice_him(5); shake_camera(3, 0.025f);
@@ -219,6 +218,7 @@ static void reptile_older(void) {
     until(REELS + 6); random_voice_him(5); drops(his_obj, HEAD); until(352); f_fatality_finished = 1;
     for (int i = 0; i < 6; i++) { until(362 + i * 14); start_blood_particles(SPRAY | RAIN, NECK, his_pdata, his_obj); drops(his_obj, HEAD); if (i == 3) random_voice_him(5); }
     until(SITS); stream_stops(0); random_foot(3); shake_camera(2, 0.015f); until(SITS + 32); sounds(HITS_FLOOR); shake_camera(3, 0.025f); until(SITS + 48); gushes(); until(SITS + 51); gushes(); big_pool(joint(his_obj, HEAD), 0.55f, 9);
+    wins(SITS + 58, (Vec){1.3f, 0, -3.5f}, REPTILE_TURNED, LIES + 210);
     until(LIES + 240);
 }
 
