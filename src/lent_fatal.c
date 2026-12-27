@@ -263,13 +263,12 @@ static float p_spirit(void) {
 }
 /* ---- Kung Lao does with his hat what Nightwolf does with an axe ----
    He takes it from where he wears it as in his own fatality, and with that arm drawn back he goes into Nightwolf's leap. The brim is what cuts. */
-enum { TAKEN = 67, LEAPS = 154, HOME = 604 };     /* a frame of his own, and those of Nightwolf's from where on the script looks from behind the victim, and where the arm with the axe comes down */
+enum { TAKEN = 67, LEAPS = 154, HOME = 598 };     /* a frame of his own, and those of Nightwolf's from where on the script looks from behind the victim, and where he starts to put it back (src/hat_home.h) */
 Vec lent_camera_off;
 typedef struct Brim { MkHdr hdr; AnimPdata *anim, *his; Walk w; MkObj* o; unsigned int life; int on_head, held; float clock; Vec from; } Brim;
-static int above(const MkObj* o, int bone) { const MkBone* up = o->bones[bone]->transform_parent; for (int i = 0; up && i < (int)o->bone_count; i++) if (o->bones[i] == up) return i; return -1; }
 static PlyrPdata* plyr_pdata_of(MkObj* o) { return o == 0 ? 0 : o == g_game_info.plyr0.pdata->tracked_obj.obj ? g_game_info.plyr0.pdata : g_game_info.plyr1.pdata; }
 static float p_brim(void) {
-    extern void hat_to(PlyrPdata*, MkObj*, const char*), hair(MkObj*, int), hat_glides(MkObj*, float); extern const char* hat_place(const PlyrPdata*);
+    extern void hat_to(PlyrPdata*, MkObj*, const char*), hair(MkObj*, int), hat_glides(MkObj*, float); 
     Brim* b = (Brim*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(b->o, b->life); PlyrPdata* me = plyr_pdata_of(o); AnimPdata* a = b->anim;
     if (o == 0 || me == 0 || a->script == 0 || strncmp(a->script->name, "FT_NightWolf_1.", 15) || a->frame <= 0) return b->clock > 0 ? -1 : 1;
     MkObj *blade = me->mirror_slots ? MK_HDR_LIVE(me->mirror_slots->weapon[0].primary.obj, me->mirror_slots->weapon[0].primary.instance) : 0, *hat = MK_HDR_LIVE(me->aux_weapon_latch.obj, me->aux_weapon_latch.instance);
@@ -282,7 +281,7 @@ static float p_brim(void) {
     /* Nightwolf stands there with his axe up for two seconds */
     const float haste = a->frame >= 44 && a->frame < LEAPS - 4 ? 2 : 1;      /* whole frames, or the camera is seen halfway through its cut */ a->step = b->his->step = haste; camera_set_speed_scalar(haste);
     const float f = fminf(TAKEN - 0.01f, b->clock < 57 ? b->clock : 57 + 10 * (1 - expf(-(b->clock - 57) / 10)));
-    if (!b->held && hat && f >= (b->on_head ? 30 : 38)) { hat_to(me, hat, "hat_hand_desc"); hat_glides(hat, b->on_head ? 3 : 10); hair(o, 0); b->held = 1; }
+    if (!b->held && hat && a->frame < LEAPS && f >= (b->on_head ? 30 : 38)) { hat_to(me, hat, "hat_hand_desc"); hat_glides(hat, b->on_head ? 3 : 10); hair(o, 0); b->held = 1; }
     const float in = smooth(b->clock / 8) * (a->frame < LEAPS ? 1 : 1 - smooth((a->frame - LEAPS) / 24));
     if (in > 0) {
         Step s; Vec hips; get_bone_world_pos(o, 0, &hips); step_at(&b->w, f, TAKEN, &s);
@@ -298,16 +297,9 @@ static float p_brim(void) {
         Vec side = {to.z, 0, -to.x}; if (side.x * (hand.x - chest.x) + side.z * (hand.z - chest.z) < 0) side = (Vec){-side.x, 0, -side.z};
         const float back = -0.6f * off, over = 0.38f * off; lent_camera_off = (Vec){to.x * back + side.x * over, -0.08f * off, to.z * back + side.z * over};
     }
-    /* and in the end it goes back to where he wears it: the arm does the same the other way round */
     if (a->frame >= HOME && hat) {
-        const float t = a->frame - HOME, gone = b->on_head ? 30 : 38, back = t < 16 ? 48 : fmaxf(4, t < 40 ? 48 - (48 - gone) * smooth((t - 16) / 22) : gone - 1.2f * (t - 40)), much = smooth(t / 16) * (1 - smooth((t - 52) / 22));
-        if (b->held && t >= 38) { hat_to(me, hat, hat_place(me)); hat_glides(hat, 8); hair(o, b->on_head); b->held = 0; }
-        if (much > 0) {
-            Step s; step_at(&b->w, back, TAKEN, &s);
-            for (int i = get_bid_with_flip(o, 0x19); i > 0 && i != 9; i = above(o, i)) { Quat* q = (Quat*)&o->bones[i]->rotation; *q = halfway(*q, s.turn[i], much); }
-            update_bone_hierarchy(&o->hdr);
-        }
-        if (t > 90) return -1;
+        extern int hat_returns(PlyrPdata*, MkObj*, MkObj*, float, int); const int begins = b->held; b->held = 0;
+        if (!hat_returns(me, o, hat, a->frame - HOME, begins)) return -1;
     }
     return 1;
 }

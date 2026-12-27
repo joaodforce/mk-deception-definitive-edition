@@ -785,3 +785,4 @@ void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
 #include "older_fatal.h"
 #include "ice_grenade.h"
 #include "from_inside.h"
+#include "hat_home.h"
