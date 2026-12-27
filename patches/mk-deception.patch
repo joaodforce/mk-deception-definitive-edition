@@ -3719,7 +3719,7 @@ index 2e581f81..6c9ce06d 100644
  #endif
  
 diff --git a/src/game/konquest.c b/src/game/konquest.c
-index b1024b7f..d1eb932d 100644
+index b1024b7f..7d68e0bd 100644
 --- a/src/game/konquest.c
 +++ b/src/game/konquest.c
 @@ -1,3 +1,8 @@
@@ -5551,7 +5551,20 @@ index b1024b7f..d1eb932d 100644
      }
  }
  
-@@ -13105,6 +13681,9 @@ static float p_hero_teleport(void) {
+@@ -12466,7 +13042,12 @@ int display_konquest_text(
+     window->swap_buttons = 0;
+     window->art_slot = 0x60030;
+     window->controller_port = konquest_pdata->input_port;
++    #ifdef MKD_NATIVE
++    extern const char* lessons_question(const char* usual);
++    strcpy(window->text, lessons_question(string_id ? get_string_by_id(string_id) : ""));
++#else
+     strcpy(window->text, get_string_by_id(string_id));
++#endif
+ 
+     text_window_state = 0;
+     while (text_window_state == 0) {
+@@ -13105,6 +13686,9 @@ static float p_hero_teleport(void) {
      transition_to_anim_script(
          konquest_pdata->hero_anim, konquest_animations[31], 3, 0.1f);
      konquest_pdata->hero_anim->step = 0.75f;
@@ -5561,7 +5574,7 @@ index b1024b7f..d1eb932d 100644
      obj_set_all_sobjs_priority(hero, 0x13);
      while (konquest_pdata->hero_anim->frame <
             konquest_pdata->hero_anim->high_frame) {
-@@ -13117,6 +13696,9 @@ static float p_hero_teleport(void) {
+@@ -13117,6 +13701,9 @@ static float p_hero_teleport(void) {
          _mkproc_sleep_ticks = 1.0f;
          aproc->vtbl->sleep();
      }
@@ -5571,7 +5584,7 @@ index b1024b7f..d1eb932d 100644
      grounding->animation->alpha = 0;
      obj_for_all_atomics_set_material_alpha(
          hero, grounding->animation->alpha);
-@@ -13178,6 +13760,9 @@ static float p_hero_teleport(void) {
+@@ -13178,6 +13765,9 @@ static float p_hero_teleport(void) {
      hero->pos.value.y = pdata->target.y;
      hero->pos.value.z = pdata->target.z;
      run_konquest_teleport_script("hero_do_teleport_end_effect");
@@ -5581,7 +5594,7 @@ index b1024b7f..d1eb932d 100644
      transition_to_anim_script_frame(
          konquest_pdata->hero_anim, konquest_animations[31], 3,
          1.0f, konquest_animations[31]->frame_count);
-@@ -13305,7 +13890,7 @@ void npc_play_teleported_sound(void) {
+@@ -13305,7 +13895,7 @@ void npc_play_teleported_sound(void) {
      if (!volume) {
          return;
      }
@@ -5590,7 +5603,7 @@ index b1024b7f..d1eb932d 100644
  }
  
  static float p_hero_use_portal(void) {
-@@ -13403,6 +13988,9 @@ static float p_hero_use_portal(void) {
+@@ -13403,6 +13993,9 @@ static float p_hero_use_portal(void) {
      transition_to_anim_script(
          konquest_pdata->hero_anim, konquest_animations[31], 3, 0.1f);
      konquest_pdata->hero_anim->step = 0.5f;
@@ -5600,7 +5613,7 @@ index b1024b7f..d1eb932d 100644
      obj_set_all_sobjs_priority(hero, 0x13);
  
      while (konquest_pdata->hero_anim->frame <
-@@ -13441,6 +14029,9 @@ static float p_hero_use_portal(void) {
+@@ -13441,6 +14034,9 @@ static float p_hero_use_portal(void) {
      fx_reset_emit(effect);
      fx_resume_emit(effect);
      shake_camera(5, 0.025f);
@@ -5610,7 +5623,7 @@ index b1024b7f..d1eb932d 100644
      _mkproc_sleep_ticks = 5.0f;
      aproc->vtbl->sleep();
      fade_to_white(30, 0);
-@@ -13643,6 +14234,9 @@ static float p_hero_portal_in(void) {
+@@ -13643,6 +14239,9 @@ static float p_hero_portal_in(void) {
      effect = fx_by_owner("portal_form_hero", 4);
      fx_reset_emit(effect);
      pfxhandle_spawn_at_bid_next(effect, hero, 0);
@@ -5620,7 +5633,7 @@ index b1024b7f..d1eb932d 100644
      _mkproc_sleep_ticks = 15.0f;
      aproc->vtbl->sleep();
      snd_req(SND_KONQUEST_PORTAL_EXIT);
-@@ -13667,6 +14261,9 @@ static float p_hero_portal_in(void) {
+@@ -13667,6 +14266,9 @@ static float p_hero_portal_in(void) {
      fx_reset_emit(effect);
      fx_resume_emit(effect);
      shake_camera(5, 0.025f);
@@ -5630,7 +5643,7 @@ index b1024b7f..d1eb932d 100644
      _mkproc_sleep_ticks = 5.0f;
      aproc->vtbl->sleep();
      fade_to_white(30, 0);
-@@ -14016,3 +14613,31 @@ void kill_konquest_dialog_procs(void) {
+@@ -14016,3 +14618,31 @@ void kill_konquest_dialog_procs(void) {
          pdata->attempts = 0;
      }
  }
@@ -6715,7 +6728,7 @@ index 600e0ba5..5bf01a4b 100644
          if (is_point_in_this_area(area, position)) {
              return areaIndex;
 diff --git a/src/game/konquest_npc.c b/src/game/konquest_npc.c
-index 8f00a25e..61597d07 100644
+index 8f00a25e..473a03b5 100644
 --- a/src/game/konquest_npc.c
 +++ b/src/game/konquest_npc.c
 @@ -55,6 +55,11 @@
@@ -7108,7 +7121,35 @@ index 8f00a25e..61597d07 100644
  
          if (art_id != 0) {
              npc->art_id = art_id;
-@@ -5037,7 +5065,7 @@ void hero_handle_conversation(void) {
+@@ -2997,6 +3025,14 @@ static void npc_pre_wake(void) {
+     npc_resolve_events(g_active_npc);
+ }
+ 
++#ifdef MKD_NATIVE
++int lessons_offer(KonquestNpc* npc);
++void npc_run_script(unsigned int function) {
++    npc_cmdscript_setup_execution(konquest_pdata->script_owner, function);
++    cmdscript_execute(konquest_pdata->script_owner);
++}
++#endif
++
+ float p_npc_idle(void) {
+     return 1.0f;
+ }
+@@ -3038,6 +3074,12 @@ float p_npc_proc(void) {
+         npc_event_setup(npc);
+         npc = g_active_npc;
+         event = npc_current_event(npc);
++#ifdef MKD_NATIVE
++        if (previous_state == 3 && event->script_function != 0 && lessons_offer(npc)) {
++            npc_force_state_for_npc(g_active_npc, 0);
++            return 1.0f;
++        }
++#endif
+         if (event->script_function != 0) {
+             unsigned int script_function;
+             ScriptSlot* slot;
+@@ -5037,7 +5079,7 @@ void hero_handle_conversation(void) {
  
  void npc_set_dialog_anim(int animation) {
      if (g_active_npc->animation != 0) {
@@ -7117,7 +7158,7 @@ index 8f00a25e..61597d07 100644
      }
  }
  
-@@ -5393,7 +5421,7 @@ KonquestNpc* konquest_make_monk_an_npc(void) {
+@@ -5393,7 +5435,7 @@ KonquestNpc* konquest_make_monk_an_npc(void) {
              animation->proc = 0;
              animation->object = monk;
              animation->editor_object = 0;
@@ -7126,7 +7167,7 @@ index 8f00a25e..61597d07 100644
              animation->proc = MK_LIVE(
                  konquest_pdata->hero_anim->proc, konquest_pdata->hero_anim->proc_instance);
          }
-@@ -5443,7 +5471,7 @@ static int npc_dialog_wait_for_widescreen_bars(void) {
+@@ -5443,7 +5485,7 @@ static int npc_dialog_wait_for_widescreen_bars(void) {
  
  void npc_play_dialog_and_anim_sequence(int dialog_id, int animation_id) {
      struct KonquestDialogDefinition* definitions =
@@ -7135,7 +7176,7 @@ index 8f00a25e..61597d07 100644
      struct KonquestDialogDefinition* dialog = &definitions[dialog_id];
  
      if (definitions == 0) {
-@@ -5451,11 +5479,11 @@ void npc_play_dialog_and_anim_sequence(int dialog_id, int animation_id) {
+@@ -5451,11 +5493,11 @@ void npc_play_dialog_and_anim_sequence(int dialog_id, int animation_id) {
      }
      if (check_skip_conversation_flag() == 0 &&
          npc_dialog_wait_for_widescreen_bars() != 0) {
@@ -7149,7 +7190,7 @@ index 8f00a25e..61597d07 100644
          }
          npc_wait_for_dialog();
      }
-@@ -5480,18 +5508,18 @@ void npc_play_random_dialog_sequence(void) {
+@@ -5480,18 +5522,18 @@ void npc_play_random_dialog_sequence(void) {
          konquest_pdata->random_dialog_sequences;
      int count = konquest_pdata->random_dialog_sequence_count;
  
@@ -7172,7 +7213,7 @@ index 8f00a25e..61597d07 100644
          }
          npc_wait_for_dialog();
          konquest_pdata->random_dialog_sequence_count = 0;
-@@ -5526,7 +5554,7 @@ void npc_fire_trigger(unsigned int trigger_id) {
+@@ -5526,7 +5568,7 @@ void npc_fire_trigger(unsigned int trigger_id) {
      struct KonquestTriggerStruct* trigger = find_trigger_by_id(trigger_id);
  
      if (g_active_npc != 0) {
@@ -7181,7 +7222,7 @@ index 8f00a25e..61597d07 100644
          trigger->owned_data->source_type = 3;
          execute_trigger(trigger);
      }
-@@ -5954,7 +5982,7 @@ void make_damashi_npc(MkObj* object) {
+@@ -5954,7 +5996,7 @@ void make_damashi_npc(MkObj* object) {
              animation->proc = 0;
              animation->object = object;
              animation->editor_object = 0;
@@ -7190,7 +7231,7 @@ index 8f00a25e..61597d07 100644
              animation->proc = create_mkproc_anim(
                  0x5002, p_anim_idle, &animation_pdata);
              animation_pdata->obj = object;
-@@ -5983,3 +6011,58 @@ void npc_sleep_until_model_loaded(void) {
+@@ -5983,3 +6025,58 @@ void npc_sleep_until_model_loaded(void) {
          npc_suspend_cmdscript();
      }
  }

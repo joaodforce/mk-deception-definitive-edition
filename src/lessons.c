@@ -27,6 +27,7 @@
 #include "scene.h"
 #include "files.h"
 #include "homes.h"
+#include "game/konquest_trigger.h"
 #include "stages.h"
 #include "lessons.h"
 #include "window.h"
@@ -39,8 +40,31 @@ enum { SLEEP = 1, WORDS, KOINS, ROUNDS, TIMER, TICK, ENDINGS, HEALTH, FIGHT, CON
 enum { LESSONS = 10, NOTE_TEXT = 0x9F14, TEACHER = 0x7F01 /* a number no table has */, KEPT_AT = 400 /* where the game's own lessons, which are fewer, leave their counts empty */ };
 typedef struct Move { int part, type, number, times, counts, name; } Move;
 typedef struct Fighter { int who, region, moves, count, lesson[LESSONS][2]; } Fighter;
-static const struct Teacher { int fighter, region; float x, z, turn; const char *model, *like; } teachers[] = {      /* like: somebody of that realm with a small model of him, whom he is a copy of */
-    {33, 2, -184.2f, 66.8f, 2.7f, "KON_JAX", "npc_special_forces_guarding_bridge"}};
+/* like: somebody of that realm with a small model of him, whom he is a copy of. quest: not before it is done (and `after`, where the story needs him until then).
+   own: the one who is in the realm anyway. He asks when he is spoken to, as Bo' Rai Cho does, and after a no he says what he always said;
+   the copy stands in his place only if the story has taken him away. */
+static const struct Teacher { int fighter, region; float x, z, turn; const char *model, *like; int quest, after; const char* own; } teachers[] = {
+    {33, 2, -184.2f, 66.8f, 2.7f, "KON_JAX", "npc_special_forces_guarding_bridge"},
+    {39, 5, 235.7f, 27.3f, 2.4f, "KON_NITARA", "npc_fetch_nitara", 98, 0, "npc_fetch_nitara"},
+    {41, 5, 198.2f, 101.2f, 4.3f, "KON_FROST", "npc_frost", 94, 0, "npc_frost"},
+    {47, 5, 37.6f, -23.1f, 2.9f, "KON_REPTILE", "npc_reptile", 92, 0, "npc_reptile"},
+    {50, 4, -117.0f, -68.0f, 4.2f, "KON_SCORPION", "npc_chaos_scorpion", 104, 0, "npc_chaos_scorpion"},
+    {42, 7, -83.9f, -25.7f, 0, "KON_KITANA", "npc_kitana_ring", 76, 0, "npc_kitana_ring"},
+    {49, 7, 65.1f, -228.9f, 4.1f, "KON_HSU", "npc_hsuhao_afterquest", 77, 0, "npc_hsuhao_afterquest"},
+    {48, 7, 61.8f, -229.9f, 0.8f, "KON_MAVADO", "npc_mavado_afterquest", 77, 0, "npc_mavado_afterquest"},
+    {43, 3, -74.5f, 99.8f, 1.0f, "KON_DRAHMIN", "npc_drahmin", 44, 0, "npc_drahmin"},
+    {35, 3, 48.0f, -106.0f, 0.8f, "KON_QUANCHI", "npc_quanchi", 47, 51, 0},
+    {36, 2, -90.2f, 172.4f, 3.14f, "KON_KUNGLAO", "npc_kunglao", 29, 0, "npc_kunglao"},
+    {55, 2, -81.9f, -57.1f, 0, "KON_BORAICHO", "npc_boraicho", 37, 0, "npc_boraicho"},
+    {38, 5, 134.0f, -14.0f, 2.4f, "KON_SONYA", "npc_hidden_sonya"},
+    {37, 5, -164.0f, 80.0f, 0.8f, "KON_CAGE", "npc_mission261_nightwolf"},
+    {45, 5, -82.0f, -112.0f, 0.8f, "KON_KANO", "npc_kano"},
+    {46, 3, 134.0f, 40.0f, 0.8f, "KON_CYRAX", "npc_cyrax_2"},
+    {40, 3, -170.0f, -54.0f, 0.8f, "KON_SHANGMK5", "npc_fight_shangtsung"},
+    {52, 2, -78.0f, 122.0f, 0.8f, "KON_RAIDENMK5", "npc_good_raiden"},
+    {53, 6, 156.0f, 2.0f, 0.8f, "KON_KENSHI", "npc_mission311_kenshi"},
+    {54, 4, 113.0f, 134.0f, 0.8f, "KON_LIMEI", "npc_chaos_limeifight"},
+    {51, 7, 155.0f, -4.0f, 0.8f, "KON_SUBZERO", "npc_mission360_subzero"}};
 enum { TEACHERS = sizeof teachers / sizeof *teachers };
 
 extern void menu_sound(int sound);
@@ -49,10 +73,14 @@ extern int get_konquest_game_mode(void), get_game_state(void), mode_of_play;
 extern float quest_width(const char* text);
 extern void konquest_transition_to_fight(int);
 extern MslSoundHandle bgnd_music_ptr1;
+extern int exec_tick_ctr;
+extern void set_monk_position(float x, float y, float z, float angle);
+extern int npc_get_punch_count(void), display_konquest_text(float left, float bottom, float wide, unsigned int text, unsigned int flags);
+extern void npc_run_script(unsigned int function);
 
 static OUTLIVES struct { int on, back, teacher, lesson, passed; } now;     /* the lesson that is on, or was; back: his page opens again */
-static struct { KonquestNpcData* data; } here[TEACHERS];
-static int tried, near_now, open, closing, row, page, pages, teacher;
+static struct { KonquestNpcData* data; int tried, apart; } here[TEACHERS];      /* apart: he is not one of the realm's own people today */
+static int decided, near_now, open, closing, row, page, pages, teacher;
 static unsigned int before;
 
 static const char* file(void) { static const DiscFile* f; if (f == 0) f = disc_file("da_training.bin"); return f && f->size > 12 && !memcmp(f->data, "DATR\1\0\0", 8) ? (const char*)f->data : 0; }
@@ -143,11 +171,21 @@ void lessons_move(struct ScriptSlot* script, const char* name) {
 
 /* ---- him, in the realm ---- */
 static KonquestNpc* npc(int t) { return here[t].data ? find_npc_by_data(here[t].data) : 0; }
-void lessons_load(void) { memset(here, 0, sizeof here); tried = near_now = open = closing = 0; if (now.on) { now.on = 0; now.back = 1; } }
+void lessons_load(void) { memset(here, 0, sizeof here); if (getenv("MKD_LESSON_QUESTS")) { const char* m = getenv("MKD_LESSON_QUESTS"); int kind, n, w; while (sscanf(m, "%d:%d%n", &kind, &n, &w) == 2) { set_konq_profile_value(kind, n, 1); m += w; m += *m == ','; } }        /* for tests: other marks of the story, kind:number, ... */
+    if (getenv("MKD_LESSON_QUESTS")) for (int t = 0; t < TEACHERS; t++) for (int kind = 2; kind <= 4; kind += 2) { if (teachers[t].quest) set_konq_profile_value(kind, teachers[t].quest, 1); if (teachers[t].after) set_konq_profile_value(kind, teachers[t].after, 1); } decided = near_now = open = closing = 0; if (now.on) { now.on = 0; now.back = 1; } }
+static KonquestNpc* somebody(const char* name) {
+    for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) { KonquestNpc* n = (KonquestNpc*)p->hdr; if (p->instance == n->hdr.instance && n->name && !strcmp(n->name, name)) return n; }
+    return 0;
+}
+static int earned(int t) { return (!teachers[t].quest || get_konq_profile_value(4, teachers[t].quest)) && (!teachers[t].after || get_konq_profile_value(4, teachers[t].after)); }
 int lessons_sign(int region, int n, float* x, float* z) {
     if (n >= TEACHERS) return 0;
     *x = teachers[n].x; *z = teachers[n].z;
-    if (teachers[n].region != region || !lessons_on()) *x = 1e6f;
+    if (teachers[n].region != region || !lessons_on() || !earned(n)) *x = 1e6f;
+    else if (teachers[n].own && region == konquest_pdata->region_index && !here[n].data) {
+        KonquestNpc* him = somebody(teachers[n].own);
+        if (him && !him->skip_visibility) { *x = him->data->position.x; *z = him->data->position.z; } else *x = 1e6f;
+    }
     return 1;
 }
 const char* lessons_name(int n) {        /* JAX is Jax here */
@@ -157,8 +195,7 @@ const char* lessons_name(int n) {        /* JAX is Jax here */
     return name;
 }
 static void come(int t) {
-    KonquestNpcData* like = 0;
-    for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) { KonquestNpc* n = (KonquestNpc*)p->hdr; if (p->instance == n->hdr.instance && n->name && !strcmp(n->name, teachers[t].like)) like = n->data; }
+    KonquestNpc* model = somebody(teachers[t].like); KonquestNpcData* like = model ? model->data : 0;
     if (like == 0) { fprintf(stderr, "training: nobody like %s here\n", teachers[t].model); return; }
     KonquestNpcData* d = here[t].data = game_alloc(sizeof *d);
     *d = *like;
@@ -166,7 +203,7 @@ static void come(int t) {
     d->position.x = teachers[t].x; d->position.z = teachers[t].z; d->angle_y = teachers[t].turn;
     Vec hit, up = {d->position.x, 50, d->position.z}, down = {d->position.x, -50, d->position.z};
     extern int collide_segment_against_global_collision_list_quads(const Vec*, const Vec*, Vec*);
-    d->position.y = collide_segment_against_global_collision_list_quads(&up, &down, &hit) ? hit.y : 0;
+    if (!teachers[t].quest || !teachers[t].own) d->position.y = collide_segment_against_global_collision_list_quads(&up, &down, &hit) ? hit.y : 0;
     for (int i = 0; i < 7; i++) d->events[i].script_function = 0;        /* 7 is not one: it says that the small model is his alone */
     add_npc(d);
     KonquestNpc* n = npc(t);
@@ -188,13 +225,30 @@ static void page_opens(int t, int at) {
 }
 void lessons_tick(void) {
     if (konquest_pdata == 0 || get_game_state() == 0x14) return;
-    if (free_to_talk() || !tried) for (int t = 0; t < TEACHERS; t++) {
-        int wanted = lessons_on() && teachers[t].region == konquest_pdata->region_index;
-        if (wanted && !here[t].data && tried < 3) { tried++; come(t); }
-        if (!wanted && here[t].data) { go_away(t); tried = 0; }
+    if (!decided && free_to_talk()) {        /* once in each visit, or he would appear before one's eyes */
+        decided = 1;
+        for (int t = 0; t < TEACHERS; t++) {
+            KonquestNpc* him = teachers[t].own && teachers[t].region == konquest_pdata->region_index ? somebody(teachers[t].own) : 0;
+            here[t].apart = earned(t) && !(him && !him->skip_visibility);
+        }
+    }
+    if (free_to_talk()) for (int t = 0; t < TEACHERS; t++) {
+        int wanted = here[t].apart && lessons_on() && teachers[t].region == konquest_pdata->region_index;
+        if (wanted && !here[t].data && here[t].tried < 3) { here[t].tried++; come(t); }
+        if (!wanted && here[t].data) { go_away(t); here[t].tried = 0; }
+    }
+    if (getenv("MKD_LESSON_AT") && free_to_talk() && exec_tick_ctr >= 60) {        /* for tests: before the teacher with this number, whenever nothing else is going on; again and again, for he may walk */
+        int t = atoi(getenv("MKD_LESSON_AT")); static int since; KonquestNpc* him = here[t].data ? npc(t) : teachers[t].own ? somebody(teachers[t].own) : 0;
+        MkPtr** lists[] = {&konquest_pdata->temporary_triggers, &konquest_pdata->triggers};      /* no story on the way */
+        for (int i = 0; i < 2; i++) for (MkPtr* p = *lists[i]; p; p = p->next) if (p->instance == p->hdr->instance) { struct KonquestTriggerStruct* g = (struct KonquestTriggerStruct*)p->hdr; if (g->owned_data) { g->owned_data->radius = 0; g->owned_data->position.x = 9999; } }
+        if (him && since++ % 120 == 0) {
+            const Vec* p = &him->data->position; float turn = him->data->angle_y;
+            set_monk_position(p->x + 1.7f * sinf(turn), p->y, p->z + 1.7f * cosf(turn), turn + 3.14159f);
+            printf("training: before %s, %.1f %.1f %.1f, %s\n", him->name, p->x, p->y, p->z, him->skip_visibility ? "hidden" : "there");
+        }
     }
     if (getenv("MKD_LESSON") && free_to_talk() && !now.back && !now.passed && now.lesson == 0) { static int once; if (!once++) { teacher = atoi(getenv("MKD_LESSON")) / 100; row = atoi(getenv("MKD_LESSON")) % 100 - 1; go(); return; } }      /* for tests: teacher * 100 + lesson */
-    if (now.back && free_to_talk()) { now.back = 0; if (here[now.teacher].data) page_opens(now.teacher, now.lesson + (now.passed && now.lesson < LESSONS - 1)); }
+    if (now.back && free_to_talk()) { now.back = 0; if (lessons_on()) page_opens(now.teacher, now.lesson + (now.passed && now.lesson < LESSONS - 1)); }
     int is = before_him();
     if (is == near_now) return;
     near_now = is;
@@ -209,15 +263,39 @@ void lessons_tick(void) {
     string_center_xy(NOTE_TEXT, 6, text, screen_width / 2, 0x48, 0xB);
 }
 /* The button that talks. 1: it was for him */
+static int next_of(int t) { int next = 0; while (next < LESSONS - 1 && done(t, next)) next++; return next; }
 int lessons_press(void) {
-    int t = before_him() - 1, next = 0;
+    int t = before_him() - 1;
     if (t < 0) return 0;
-    while (next < LESSONS - 1 && done(t, next)) next++;
-    page_opens(t, next);
+    page_opens(t, next_of(t));
     lessons_tick();
     return 1;
 }
 int lessons_up(void) { return open; }
+
+/* Somebody of the realm is spoken to, and this is his own process. 1: he trains him; else he says what he has to say */
+static char question[96];
+const char* lessons_question(const char* usual) { return question[0] ? question : usual; }
+static void his(const char* script, unsigned int argument) {
+    int f = get_script_function_by_name(konquest_pdata->script_owner, script);
+    if (!f) return;
+    cmdscript_set_parameters(active_cmdscript, 1, argument);
+    npc_run_script(f);
+}
+int lessons_offer(KonquestNpc* him) {
+    int t = 0, yes;
+    if (!lessons_on() || !him->name || npc_get_punch_count()) return 0;
+    while (t < TEACHERS && !(teachers[t].own && teachers[t].region == konquest_pdata->region_index && !strcmp(him->name, teachers[t].own))) t++;
+    if (t == TEACHERS || !earned(t)) return 0;
+    his("npc_start_training_interact", get_script_function_by_name(konquest_pdata->script_owner, "camera_interact_flyin"));
+    snprintf(question, sizeof question, teachers[t].fighter == 55 ? "%s offers you a second training. Do you wish to train?" : "%s offers you training. Do you wish to train?", lessons_name(t));       /* his own question comes after it */
+    yes = display_konquest_text(0.2f, 0.6f, 0.6f, 0, 19) == 1;        /* where and how the game asks it */
+    question[0] = 0;
+    if (getenv("MKD_TRAINING")) printf("training: %s asks, %s\n", him->name, yes ? "yes" : "no");
+    if (yes) for (page_opens(t, next_of(t)); open || closing; ) rest(1);        /* he stays and waits */
+    his("npc_end_interact", 0);
+    return yes;
+}
 
 /* ---- the page: first the ten lessons, then what is said before the chosen one ---- */
 static const int* said(int n) { for (const int* c = code(lesson(teacher, row), 0); *c; c += 1 + (*c & 0xFFFF)) if (*c >> 16 == WORDS && n-- == 0) return c + 1; return 0; }
@@ -290,7 +368,7 @@ void lessons_step(unsigned int held[2]) {
     else if (back) { open = 0; closing = 1; menu_sound(0); }
 }
 
-enum { LEFT = 110, RIGHT = 530, TOP = 56, BOTTOM = 424, LINES = 112, HIGH = 27 };
+enum { LEFT = 70, RIGHT = 570, TOP = 56, BOTTOM = 424, LINES = 112, HIGH = 27 };
 /* The mouse, a finger or the wheel */
 unsigned int lessons_point(const Pointer* p) {
     float x = p->x * screen_width - (screen_width - 640) / 2, y = p->y * 480;
