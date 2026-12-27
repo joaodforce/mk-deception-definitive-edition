@@ -34,7 +34,7 @@ typedef struct ModelBuffers { Box *boxes, *level; /* round each piece, and round
 
 static SDL_GPUTexture* make_texture(const unsigned char* pixels, int w, int h);
 static SDL_GPUTexture* make_low(void);
-static SDL_Window* window;
+static SDL_Window* window; static const char* title; void window_says(const char* s) { title = s; }        /* the window's title from the next picture on */
 static SDL_GPUDevice* gpu;
 static int hdr;             /* the picture has room for light brighter than white, see shaders.glsl; each kind of picture has its own pipelines */
 int renderer_glows(void) { return hdr; }
@@ -2368,6 +2368,7 @@ void renderer_draw(SceneModel** models, int count, SceneLights* lights, const fl
         SDL_GPUTexture* screen = 0; Uint32 w, h;
         SDL_WindowFlags f = SDL_GetWindowFlags(window);
         bool unseen = !(f & SDL_WINDOW_HIDDEN) && (f & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED));      /* the system might make us wait long for a picture nobody sees; the game goes on, as a controller still plays it */
+        if (title) { SDL_SetWindowTitle(window, title); title = 0; }
         if (!unseen && SDL_WaitAndAcquireGPUSwapchainTexture(c, window, &screen, &w, &h) && screen) {
             finish(c, screen, SDL_GetGPUSwapchainTextureFormat(gpu, window), w, h, hdr);
             draw_signs(c, screen, SDL_GetGPUSwapchainTextureFormat(gpu, window), w, h);
