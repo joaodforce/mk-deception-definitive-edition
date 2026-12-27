@@ -334,7 +334,14 @@ static void whirl(Fans* g, int n, MkObj* fan) {
    chest, so that is held back. */
 enum { TO_NECK = 13, TIPS = 7, FLIES_ON = 80, NECK_BONE = 0xD };          /* ticks */
 static int beheaded;
-int he_is_silent(void) { extern int f_fatality_was_done; return beheaded && f_fatality_was_done; }
+static int fans_fly; static unsigned int scream;
+/* (Cyrax, a machine, has no death cry in the game: another of his) he screams when the first fan hits him, until the second one cuts that off with his head: 1 when the script's own cry (the group) is not to be heard */
+int he_is_silent(int group) {
+    extern int f_fatality_was_done;
+    if (!f_fatality_was_done) return 0;
+    if (fans_fly && !beheaded && group == 20) { swap_active_plyr_proc(); scream = plyr_pdata->character_id == CYRAX ? plyr_snd_req(24) : random_voice(14); swap_active_plyr_proc(); return scream != 0; }
+    return beheaded || (fans_fly && group == 14);
+}
 static void let_go_by_script(MkObj* fan) {
     extern MkPtr* active_proc_list;
     for (MkPtr* l = active_proc_list; l; l = l->next) { MkProc* p = MKPROC_FROM_HDR(l->hdr); if (l->instance == p->instance && p->pid == 0x500F && ((BoneMatcherState*)pdata_of_proc(p))->child_obj == fan) ((BoneMatcherState*)pdata_of_proc(p))->flags.inactive = 1; }
@@ -342,13 +349,14 @@ static void let_go_by_script(MkObj* fan) {
 static void through_neck(Fans* g, MkObj* fan) {
     extern void fan_beheads(PlyrInfo*); const Vec middle = {0, 0, 0.2f}; Vec m, neck, way; Quat* q = (Quat*)&fan->bones[0]->rotation; MkObj* he = MK_HDR_LIVE(g->his, g->his_life);
     if (he == 0) return;
-    if (g->cuts == 0) { g->from = (Vec){fan->pos.value.x + g->middle[1].x, fan->pos.value.y + g->middle[1].y, fan->pos.value.z + g->middle[1].z}; beheaded = 1; random_hit(14); }
+    if (g->cuts == 0) { g->from = (Vec){fan->pos.value.x + g->middle[1].x, fan->pos.value.y + g->middle[1].y, fan->pos.value.z + g->middle[1].z}; random_hit(14); }
     let_go_by_script(fan); fan->pos_vel.x = fan->pos_vel.y = fan->pos_vel.z = 0; const float was = g->cuts, t = g->cuts += game_speed;
     if (was < TO_NECK) get_bone_world_pos(he, NECK_BONE, &neck); else neck = g->from;
     xz_unit_vector(&way, &g->o->pos.value, &he->pos.value);
     if (was < TO_NECK) m = mix(g->from, neck, fminf(1, t / TO_NECK)); else m = (Vec){g->from.x + way.x * 0.17f * (t - TO_NECK), g->from.y + 0.012f * (t - TO_NECK), g->from.z + way.z * 0.17f * (t - TO_NECK)};
     if (was < TO_NECK && t >= TO_NECK) {
         MkObj *me = plyr_obj, *him = his_obj; PlyrPdata *mine = plyr_pdata, *their = his_pdata; plyr_obj = g->o; plyr_pdata = g->me; his_obj = he; his_pdata = g->his_pdata;
+        beheaded = 1; if (scream) snd_stop(scream); scream = 0;
         g->from = neck; fan_beheads(g->his_pdata->plyr_info);
         plyr_obj = me; plyr_pdata = mine; his_obj = him; his_pdata = their;
     }
@@ -380,8 +388,8 @@ static float p_fans(void) {
     return 1;
 }
 void lent_fatality_starts(void) {
-    beheaded = 0;
-    if (plyr_pdata->character_id == KITANA) { Fans* g = 0; if (_create_mkproc_generic_tinystack(0xA049, 0xC, p_fans, sizeof *g, &g) && g) { g->o = plyr_obj; g->life = plyr_obj->hdr.instance; g->me = plyr_pdata; g->fist = hand_pose("fist.mka"); g->his = his_obj; g->his_life = his_obj->hdr.instance; g->his_pdata = his_pdata; g->cuts = 0;  for (int n = 0; n < 2; n++) { g->open[n] = g->flown[n] = 0; g->middle[n] = (Vec){0}; } } }
+    beheaded = fans_fly = 0; scream = 0;
+    if (plyr_pdata->character_id == KITANA) { Fans* g = 0; if (_create_mkproc_generic_tinystack(0xA049, 0xC, p_fans, sizeof *g, &g) && g) { g->o = plyr_obj; g->life = plyr_obj->hdr.instance; g->me = plyr_pdata; fans_fly = 1; g->fist = hand_pose("fist.mka"); g->his = his_obj; g->his_life = his_obj->hdr.instance; g->his_pdata = his_pdata; g->cuts = 0;  for (int n = 0; n < 2; n++) { g->open[n] = g->flown[n] = 0; g->middle[n] = (Vec){0}; } } }
     if (plyr_pdata->character_id == KUNG_LAO) {
         extern const char* hat_place(const PlyrPdata*); Brim* b = 0; MkProc* p = MK_LIVE(his_pdata->anim_proc, his_pdata->anim_proc_instance);
         if (p && _create_mkproc_generic_tinystack(0xA047, 0xC, p_brim, sizeof *b, &b) && b) {

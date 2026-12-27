@@ -2261,7 +2261,7 @@ index dcd8311d..a15166b0 100644
          if (p1_rumble_on == 0) {
              return;
 diff --git a/src/game/ejb.c b/src/game/ejb.c
-index b822ab90..aa4817e1 100644
+index b822ab90..382c5f99 100644
 --- a/src/game/ejb.c
 +++ b/src/game/ejb.c
 @@ -39,6 +39,9 @@
@@ -2289,7 +2289,7 @@ index b822ab90..aa4817e1 100644
  
  void random_voice_him(int group) {
 +#ifdef MKD_NATIVE
-+    { extern int he_is_silent(void); if (he_is_silent()) return 0; }        /* no head, no cry (src/lent_fatal.c) */
++    { extern int he_is_silent(int); if (he_is_silent(group)) return; }        /* no head, no cry (src/lent_fatal.c) */
 +#endif
      swap_active_plyr_proc();
      random_voice(group);
