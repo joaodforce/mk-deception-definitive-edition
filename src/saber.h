@@ -60,14 +60,17 @@ static void camera_comes_back(void) {
     const float y = plyr_obj->ang.y, ahead = 1.24f * 0.82f, aside = plyr_obj->flags.bit0A_6 ? 0.23f : -0.23f; RwMatrix* m = &camera_info.pdata->mat_parent;
     m->pos.x -= sinf(y) * ahead + cosf(y) * aside; m->pos.z -= cosf(y) * ahead - sinf(y) * aside;
 }
+/* His own attack turns not quite half way back to the pose, and then he would go back the way he came: so he turns on by this much while it plays */
+#define TURNS_ON 1.9f
 /* From the low cut he whirls round once, both blades out (one of his own attacks with them, but on the spot), and stands as Shujinko does. The camera steps back in the middle of the turn */
 static void saber_flourish(void) {
-    extern void camera_set_speed_scalar(float); AnimPdata* a = plyr_anim_pdata; AnimScript* shujinko = a->script; const float heading = plyr_obj->ang.y; int cut = 0;
-    const float CUT = 6, OUT = 24, INTO = 20;
+    extern void camera_set_speed_scalar(float), update_mkobj(void*); AnimPdata* a = plyr_anim_pdata; AnimScript* shujinko = a->script; const float heading = plyr_obj->ang.y; int cut = 0;
+    const float CUT = 6, OUT = 16, INTO = 18, MORE = plyr_obj->flags.bit0A_6 ? TURNS_ON : -TURNS_ON;
     camera_set_speed_scalar(1); blade_noise(BLADE_SWING, 0.6f); if (saber_.spin) goes_into(saber_.spin, 0, 9, heading, 0, 0);
     while (saber_.spin && a->frame < OUT) {
-        const Vec was = plyr_obj->pos.value; a->step = 1; ani_1_frame();
-        Vec at = plyr_obj->pos.value, face = {0, plyr_obj->ang.y, 0}; at.x = was.x + 0.15f * (at.x - was.x); at.z = was.z + 0.15f * (at.z - was.z); move_player(plyr_obj, &at, &face);
+        const Vec was = joint(plyr_obj, HIPS); a->step = 1; ani_1_frame(); update_mkobj(plyr_obj); settle(plyr_obj);
+        Vec at = plyr_obj->pos.value, face = {0, heading + MORE * smooth((a->frame - 4) / (OUT + 3 - 4)), 0}; move_player(plyr_obj, &at, &face); update_mkobj(plyr_obj); settle(plyr_obj);
+        const Vec is = joint(plyr_obj, HIPS); at.x += 0.85f * (was.x - is.x); at.z += 0.85f * (was.z - is.z); move_player(plyr_obj, &at, &face);
         if (!cut && a->frame >= CUT) { AnimPdata* c = MK_HDR_LIVE(camera_info.pdata->anim_pdata, camera_info.pdata->anim_instance); cut = 1; if (c) c->frame = STANDS_AT - (OUT - CUT); camera_comes_back(); }
         rest(1);
     }
