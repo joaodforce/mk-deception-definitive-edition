@@ -12733,7 +12733,7 @@ index 973c45d4..0c842a53 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
 diff --git a/src/game/reactions.c b/src/game/reactions.c
-index 8375705a..71684692 100644
+index 8375705a..11d5abb2 100644
 --- a/src/game/reactions.c
 +++ b/src/game/reactions.c
 @@ -66,6 +66,10 @@ static float p_image_fader(void);
@@ -12764,8 +12764,8 @@ index 8375705a..71684692 100644
 +#ifdef MKD_NATIVE
 +        if (!blocked && block_type != 1 && big_boss == 0 &&
 +            ((g_game_info.plyr0.life != 0.0f && g_game_info.plyr1.life != 0.0f) || both_special)) {
-+            extern MkProcEntryFn katakombs_hit(PlyrPdata* victim, int flags);
-+            MkProcEntryFn falls = katakombs_hit(victim, tbl_xfer_addresses[selected_reaction].flags);
++            extern MkProcEntryFn katakombs_hit(PlyrPdata* victim, int flags, int power);
++            MkProcEntryFn falls = katakombs_hit(victim, tbl_xfer_addresses[selected_reaction].flags, tbl_xfer_addresses[selected_reaction].power_level);
 +            if (falls) { dispatch_pair.call_type = 1; dispatch_pair.entry = falls; dispatch_reaction = 0; }
 +        }
 +#endif

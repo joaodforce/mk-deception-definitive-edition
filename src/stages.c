@@ -1551,7 +1551,7 @@ static void* sound_bank(char* file) {
 static void katakombs(void) {
     bank = sound_bank("bg_sky_temple.msb");
     g_game_info.section->secondary_music_id = 0x7DA0000 | WIND;
-    katakombs_begin(sound_bank("c_subzero.msb"), sound_bank("bg_beetle_lair.msb"));
+    katakombs_begin((void*[]){sound_bank("c_subzero.msb"), sound_bank("bg_beetle_lair.msb"), sound_bank("c_dragon_king.msb"), sound_bank("pf_fat_snake.msb")});
 }
 
 static const struct { const char *file, *art, *name; void (*start)(void); } stages[STAGES] = {

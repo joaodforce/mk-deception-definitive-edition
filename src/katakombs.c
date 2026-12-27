@@ -4,6 +4,7 @@
 #include "deadly_own.h"
 #include "stages.h"
 #include "flames.h"
+#include "worm.h"
 #include "game/bgnd.h"
 #include "runtime/cam_shake.h"
 #include "runtime/mk_plugins.h"
@@ -19,20 +20,23 @@ extern void bgnd_reset_players_animation_height(void), run_reaction_cleanup_func
 extern void bgnd_hide_sobj(unsigned int id), bgnd_unhide_sobj(unsigned int id), bgnd_launch_plyr_up_and_forward(float ground, float gravity, float up, float forward, int duration, float damping, int animation);
 extern void camera_runs(void (*what)(void)), camera_set_attacker(MkObj* o), camera_set_victim(MkObj* o), hide_atomic(RpAtomic* a), unhide_atomic(RpAtomic* a);
 extern void bgnd_current_rx_set_info(int id, float value), ck_rumble_controller(int player, int strength, int ticks);
-extern int exec_tick_ctr;
+extern int exec_tick_ctr, randu0(int below);
 extern void native_lamp_color(int lamp, float red, float green, float blue);
+extern void bgnd_level_fatality_start(int which), bgnd_level_fatality_end(void), kill_plyr_life(int player), ani_loop_more_frames(float frames);
+extern int are_death_traps_on(void), is_blood_disabled(void);
 extern void set_background_color(int red, int green, int blue, int alpha);
 extern float r_call_script_function(void);
 extern void* get_animation(int id);
 
-enum { FIRST = 70, LAST = 172, PIECES = LAST - FIRST + 1, BELOW = 13, UPPER = 0, LOWER = 1, STAGE_PROC = 0x3061, EDGE = 0x29 };
+enum { FIRST = 70, LAST = 172, PIECES = LAST - FIRST + 1, BELOW = 13, UPPER = 0, LOWER = 1, WORM = 180, STAGE_PROC = 0x3061, EDGE = 0x29 };
 #define DEPTH 20.0f
-static const float MIDDLE = 7.5f, HOLE = 2.7f;
+static const float MIDDLE = 7.5f, HOLE = 2.7f, EDGE_AT = 7.4f;
 typedef struct Piece { MkSobj* part; RwMatrix rest; Vec middle, at, speed, axis; float turn, turning; int waits, state; } Piece;       /* state: 1 it lies crooked, 2 it falls, 3 it is gone */
 static struct {
     int on, cracks, landing, waits, alone;         /* landing: player + 1 whose back is about to crack the ice */
     Piece piece[PIECES];
     MkSobj* below[BELOW]; RwMatrix rest[BELOW];      /* what the lower floor borrows */
+    MkSobj* worm[2]; WormPose pose; int beast, ticks, rests; float mouth;       /* what the worm does, for how long, and until it does something */
     RpAtomic *bowl, *sky[4]; int skies;     /* the lights that the upper floor mirrors; the sky with its mountains */
 } k;
 
@@ -42,7 +46,7 @@ int katakombs_on(void) { return k.on; }
 /* From the disc too: Sub-Zero's ice as it bursts, and the Beetle Lair's thunder of stone. */
 extern unsigned int mslBankPlayVolPanPitch(void* bank, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags);
 extern void sound_of_setting(int which, float share);
-static void *ice_sounds, *cave_sounds;
+static void *ice_sounds, *cave_sounds, *roars, *hisses;
 enum { ICE_CRACKS = 12, ICE_BREAKS = 15, ICE_TINKLES = 16, CAVE_THUNDERS = 8 };
 static unsigned int sounds(void* bank, int id, float volume, float pitch) {
     if (bank == 0) return 0;
@@ -64,10 +68,19 @@ static void dust(Vec at, float wide, int many, float up) {        /* snow in a c
         f->speed = (Vec){sfrand(0.045f), up * (0.4f + frand(1)), sfrand(0.045f)}; f->falls = 1; f->r = 200; f->g = 230; f->b = 255;
     }
 }
+static void red(void) {                 /* out between the teeth */
+    float side = k.pose.x > 0 ? 1 : -1, way = k.mouth > 0 ? 1 : -1;
+    if (air && !is_blood_disabled()) for (int i = 0; i < 32; i++) {
+        float lip[3]; worm_lip(&k.pose, i % 4 ? -side * way * (0.15f + frand(0.75f)) : sfrand(0.9f), lip);         /* most of it where it is seen */
+        Flame* f = flame(&air->puffs, (Vec){lip[0], lip[1], lip[2]}, 0.15f + frand(0.3f), 55);
+        f->alpha = 230; f->fade = 0.965f; f->grow = 0.014f; f->speed = (Vec){-side * (0.01f + frand(0.05f)), 0.01f + frand(0.05f), way * (0.01f + frand(0.06f))}; f->falls = 1; f->r = 135; f->g = f->b = 4;
+    }
+}
 static void air_tick(void) {
     float floor = g_game_info.ground_height;
     for (int i = 0; i < air->chips.count; i++) { Flame* f = &air->chips.flame[i]; f->speed.y -= 0.004f * game_speed;
         if (f->at.y < floor + 0.02f && f->at.y > floor - 0.3f && f->speed.y < 0) { f->speed.y *= -0.3f; f->speed.x *= 0.6f; f->speed.z *= 0.6f; } }
+    for (int i = 0; i < air->puffs.count; i++) if (air->puffs.flame[i].falls) air->puffs.flame[i].speed.y -= 0.0025f * game_speed;
     cloud_tick(&air->puffs); cloud_tick(&air->chips);
 }
 
@@ -122,14 +135,63 @@ enum { SLAB = 190 };
 static const unsigned char below[BELOW] = {40, 41, 42, 60, SLAB, SLAB + 1, SLAB + 2, SLAB + 3, SLAB + 4, SLAB + 5, SLAB + 6, SLAB + 7, SLAB + 8};
 static int in_the_middle(const Vec* at) { return at->x * at->x + at->z * at->z < MIDDLE * MIDDLE; }
 static int katakombs_warns(void) { return k.on && k.cracks && g_game_info.active_level == UPPER; }
+/* ---- the worm ---- */
+enum { SLEEPS, LOOKS, EATS };
+enum { WORM_ROARS = 14, WORM_CALLS = 12, WORM_HISSES = 0 };
+#define DEEP (-DEPTH - 40)
+static float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+static void show_worm(int on) { for (int i = 0; i < 2; i++) if (k.worm[i]) (on ? unhide_sobj : hide_sobj)(k.worm[i]); }
+static void wakes(int what) { k.beast = what; k.ticks = 0; show_worm(1); }
+static void sleeps(void) { k.beast = SLEEPS; k.rests = 1500 + randu0(2400); show_worm(0); }
+static void roar(float volume, float pitch) { sounds(roars, WORM_ROARS, volume, pitch); sounds(hisses, WORM_HISSES, volume * 0.6f, 0.7f); }
+static void splinters(void) { dust((Vec){k.pose.x > 0 ? 9.3f : -9.3f, -DEPTH, k.pose.z}, 1.4f, 8, 0.06f); }     /* it brushes the edge of the ice */
+/* It comes up beside the ice, looks at them, opens its mouth and is gone again. */
+static void looks_up(void) {
+    WormPose* w = &k.pose; int t = k.ticks; float side = w->x > 0 ? 1 : -1, up = -DEPTH + 4.2f;
+    if (t == 1) sounds(cave_sounds, CAVE_THUNDERS, 0.6f, 0.7f);
+    if (t == 78) { shake_camera(3, 0.02f); splinters(); }
+    if (t == 105) roar(0.75f, 0.62f);
+    if (t == 224) sounds(cave_sounds, CAVE_THUNDERS, 0.4f, 1.3f);       /* its jaws meet */
+    w->top = DEEP + (up - DEEP) * (ease(t / 110.0f) - ease((t - 270) / 110.0f));
+    w->open = 0.1f + ease((t - 95) / 40.0f) * 0.8f - ease((t - 215) / 9.0f) * 0.8f + 0.06f * sinf(t * 0.5f) * ease((t - 130) / 20.0f) * (1 - ease((t - 200) / 10.0f));
+    w->lean_x = -side * 1.1f * ease((t - 60) / 80.0f); w->lean_z = 1.6f * sinf(t * 0.025f); w->wave = t * 0.06f; w->turn = side > 0 ? 3.14159f : 0;
+    if (t > 385) sleeps();
+}
+/* Somebody was knocked off the ice. It takes them out of the air. */
+enum { MEETS = 58, SHUTS = 67 };
+static void eats(void) {
+    WormPose* w = &k.pose; int t = k.ticks; float side = w->x > 0 ? 1 : -1, shut = ease((t - MEETS) / (float)(SHUTS - MEETS));
+    if (t == 1) sounds(cave_sounds, CAVE_THUNDERS, 0.8f, 0.8f);
+    if (t == 30) roar(0.9f, 0.7f);
+    if (t == 48) { shake_camera(4, 0.04f); splinters(); }
+    if (t == SHUTS - 2) { sounds(cave_sounds, CAVE_THUNDERS, 0.9f, 1.4f); shake_camera(5, 0.05f); }
+    w->top = DEEP + (-DEPTH + 2.6f - DEEP) * ease((t + 20) / 85.0f) + 2.4f * ease((t - MEETS) / 26.0f) - (-DEPTH + 5 - DEEP) * ease((t - 165) / 80.0f);
+    w->open = ease((t - 15) / 25.0f) * (1 - shut) + (0.08f + 0.2f * fmaxf(0, sinf((t - SHUTS) * 0.2f))) * shut * (1 - ease((t - 135) / 15.0f));       /* it chews */
+    w->lean_x = -side * 0.5f * shut; w->lean_z = 2.2f * shut * sinf((t - SHUTS) * 0.13f) * (1 - ease((t - 140) / 30.0f)); w->wave = t * 0.08f; w->turn = k.mouth;
+    if (t > 250) { k.beast = SLEEPS; k.rests = 3000; show_worm(0); }
+}
+static void worm_ticks(void) {
+    if (g_game_info.active_level != LOWER || k.worm[0] == 0 || k.worm[1] == 0) return;
+    if (k.beast == SLEEPS) {
+        MkObj *a = g_game_info.plyr0.mirror_a, *b = g_game_info.plyr1.mirror_a;
+        if (k.rests-- > 0 || a == 0 || b == 0 || g_game_info.flag_bits.level_transition_active || g_game_info.flag_bits.level_fatality_active || g_game_info.flag_bits.controllers_disabled) return;
+        float side = a->pos.value.x + b->pos.value.x > 0 ? -1 : 1;       /* where nobody stands: its jaw reaches over the ice */
+        const char* e = getenv("MKD_WORM"); if (e) side = atof(e);       /* for tests: on which side */
+        else if (a->pos.value.x * side > 4 || b->pos.value.x * side > 4) return;
+        wakes(LOOKS); k.pose.x = side * 12.3f; k.pose.z = sfrand(2.5f);
+    }
+    k.ticks++; if (k.beast == EATS) eats(); else looks_up();
+    worm_pose(&k.pose);
+}
+
 static float p_stage(void) {
     if (k.landing) { PlyrInfo* who = k.landing == 1 ? &g_game_info.plyr0 : &g_game_info.plyr1; Vec at;
         if (k.waits > 0) k.waits--;
         else if (who->mirror_a) { get_bone_world_pos(who->mirror_a, 0, &at); if (at.y < g_game_info.ground_height + 0.3f) { k.landing = 0; crack(&at); } }
     }
-    pieces(); air = (Air*)apdata; if (air) air_tick();
-    int thin = katakombs_warns();        /* the light by the life bar: here the next strong blow does more than hurt */
-    for (int i = 0; i < 2; i++) { PlyrInfo* p = i ? &g_game_info.plyr1 : &g_game_info.plyr0; if (p->mirror_a) p->fighting_lights.green_trigger = thin && in_the_middle(&p->mirror_a->pos.value); }
+    pieces(); worm_ticks(); air = (Air*)apdata; if (air) air_tick();
+    int thin = katakombs_warns(), falls_off = g_game_info.active_level == LOWER && !g_game_info.flag_bits.level_fatality_active && are_death_traps_on();        /* the light by the life bar: here the next strong blow does more than hurt */
+    for (int i = 0; i < 2; i++) { PlyrInfo* p = i ? &g_game_info.plyr1 : &g_game_info.plyr0; if (p->mirror_a) p->fighting_lights.green_trigger = (thin && in_the_middle(&p->mirror_a->pos.value)) || (falls_off && fabsf(p->mirror_a->pos.value.x) > EDGE_AT); }
     return 1;
 }
 static RpAtomic* look(RpAtomic* a, void* unused) {
@@ -138,6 +200,7 @@ static RpAtomic* look(RpAtomic* a, void* unused) {
     const char* name = l->numMaterials && l->materials[0]->texture ? l->materials[0]->texture->name : "";
     if (!strcmp(name, "KK_Reflection")) k.bowl = a;
     if (!strcmp(name, "KK_Sky") && k.skies < 4) k.sky[k.skies++] = a;
+    if (id == WORM || id == WORM + 1) worm_part((NativeMesh*)m, id - WORM, RwFrameGetLTM(a->object.parent)->pos.y);
     if (id < FIRST || id > LAST || m == 0) return a;
     float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
     const RwMatrix* w = RwFrameGetLTM(a->object.parent);
@@ -159,20 +222,21 @@ static void tell_walls(void) {
         for (MkPtr* c = o->shapes; c; c = c->next) { CollisionShape* s = &((CollisionObj*)c->hdr)->shape; printf("obstacle %x type %d shape %d:", o->obstacle_id, o->type, s->type);
             if ((s->type & 7) == 4) for (int i = 0; i < 4; i++) { Vec v = s->quad.vertices[i].value; printf("  %.1f %.1f %.1f", v.x, v.y, v.z); } printf("\n"); } }
 }
-void katakombs_begin(void* ice, void* cave) {
+void katakombs_begin(void* const banks[4]) {
     Air* data = 0; MkObj* place = g_game_info.bgnd_obj;
     memset(&k, 0, sizeof k);
     obj_create_sobjs(place);
     RpClumpForAllAtomics(place->clumps[0], look, 0);
     for (int i = 0; i < PIECES; i++) k.piece[i].part = obj_find_sobj_by_id(place, FIRST + i);
     for (int i = 0; i < BELOW; i++) if ((k.below[i] = obj_find_sobj_by_id(place, below[i]))) k.rest[i] = *RwFrameGetLTM(k.below[i]->atomic->object.parent);
+    for (int i = 0; i < 2; i++) k.worm[i] = obj_find_sobj_by_id(place, WORM + i);
     MkProc* p = _create_mkproc_generic_nostack(STAGE_PROC, 0x1C, p_stage, sizeof *data, &data);
     if (p) {
         mk_insert(&p->hdr, &place->child_list);
         flames_start(&data->hdr, &data->puffs, data->puff, PUFFS, ARENA_PICTURES, "SNOWPUFF", 0, 0, 1, 1, -1000);
         flames_start(&data->hdr, &data->chips, data->chip, CHIPS, ARENA_PICTURES, "SNOWPUFF", 0, 0, 1, 1, -1000);
     }
-    ice_sounds = ice; cave_sounds = cave;
+    ice_sounds = banks[0]; cave_sounds = banks[1]; roars = banks[2]; hisses = banks[3];
     edge(-9.4f); edge(9.4f);
     if (getenv("MKD_WALLS")) tell_walls();
     k.on = 1;
@@ -183,6 +247,11 @@ void katakombs_ends(void) { k.on = 0; }
 void katakombs_level(int level) {
     if (!k.on) return;
     if (level == UPPER) whole_again();
+    for (int i = 0; i < 2; i++) if (k.worm[i]) {        /* its points are where they are in the world */
+        static const RwMatrix rest = {.right = {1, 0, 0}, .up = {0, 1, 0}, .at = {0, 0, 1}}; static const Vec none = {0, 0, 0}, up = {0, 1, 0};
+        place_part(k.worm[i], &rest, &none, &none, &up, 0);
+    }
+    sleeps(); if (getenv("MKD_WORM")) k.rests = 60;
     if (k.bowl) (level == UPPER ? unhide_atomic : hide_atomic)(k.bowl);
     /* Below, its walls leave gaps through which one would see the sky under the horizon. There it is dark. */
     BgndDataTable* s = g_game_info.section;
@@ -278,8 +347,59 @@ static float falls(void) {              /* the victim */
     return go(j_getup_back_6);
 }
 
+/* ---- off the edge ---- */
+static void at_the_abyss(void) {        /* from the ice, along its edge */
+    float side = k.pose.x > 0 ? 1 : -1, way = k.mouth > 0 ? 1 : -1;
+    camera_special_function(0); camera_set_movement_rate(0); camera_set_rotation_rate(0.12f);
+    camera_set_movement_offset_explicit(side * 3.6f, -DEPTH + 1.7f, k.pose.z + way * 8.2f); camera_set_movement_mode(4);
+    camera_set_lookat_offset_explicit(0, 0.4f, 0); camera_set_lookat_focus(camera_get_victim()); camera_set_look_mode(9); camera_set_glitch_flag();
+    rest(SHUTS + 100);
+    camera_set_look_mode(0); camera_set_movement_mode(0);        /* and it does not follow them into the deep */
+    rest(5000);
+}
+static float swallowed(void) {          /* as The Pit's script has it, up to where something waits below */
+    int me = plyr_pdata->plyr_num; MkProc* other = get_player_proc(his_obj); Vec* at = &plyr_obj->pos.value;
+    float side = at->x > 0 ? 1 : -1, z = fmaxf(-3.5f, fminf(3.5f, at->z));
+    bgnd_level_fatality_start(22);
+    bgnd_takeover_plyr(plyr_pdata->plyr_info); bgnd_takeover_plyr(his_pdata->plyr_info);
+    run_reaction_cleanup_function(his_pdata);
+    get_cmdscript_for_proc(other)->unk28 = WAITS_IN_STANCE; xfer_player_proc(other, r_call_script_function);
+    k.mouth = z > 0 ? -1.5708f : 1.5708f; k.pose = (WormPose){.x = side * 12.3f, .z = z, .top = DEEP, .turn = k.mouth}; wakes(EATS);
+    run_camera(at_the_abyss);
+    face_opponent_now(); init_air_move_no_aniproc(); stop_me(); head_tracking_off(); tightrope_restrictions_off();
+    random_voice(20); random_hit(4); random_hit(5); shake_camera(3, 0.04f); ck_rumble_controller(me, 6, 20);
+    blend_to_ani(get_animation(201), 0, 0.1f); set_ani_speed(1);
+    if (his_obj->pos.value.x * side > 5.4f) his_obj->pos.value.x = side * 5.4f;     /* the picture has just changed; closer it would go through them */
+    Vec from = *at; int caught = 0;
+    for (int t = 0; t < 235; t++) {
+        float mouth[3]; worm_mouth(&k.pose, mouth);
+        if (!caught) {
+            float part = t / (float)MEETS;
+            *at = (Vec){from.x + (side * 12.3f - from.x) * (part > 1 ? 1 : part), from.y + 0.165f * t - 0.0027f * t * t, from.z + (z - from.z) * (part > 1 ? 1 : part)};
+            if (t >= MEETS - 8 && mouth[1] > at->y - 0.4f) caught = t;
+        }
+        if (caught) {
+            float in = ease((t - caught) / 8.0f); Vec to = {mouth[0], mouth[1] - 1.1f, mouth[2]};
+            at->x += (to.x - at->x) * in; at->y += (to.y - at->y) * in; at->z += (to.z - at->z) * in;
+        }
+        if (t == SHUTS) {
+            random_voice(5); random_hit(9); ck_rumble_controller(me, 10, 40);
+            red(); kill_plyr_life(me);
+        }
+        if (t == SHUTS + 2) hide_player(plyr_pdata, 1);        /* the next round shows them again */
+        plyr_obj->pos_vel.x = plyr_obj->pos_vel.y = plyr_obj->pos_vel.z = 0; plyr_obj->ground_colls_y = -DEPTH - 80;
+        ani_loop_more_frames(1);
+    }
+    bgnd_level_fatality_end();
+    while (1) rest(5000);
+}
+
 /* A blow lands. The flags are those of the list of reactions: 0x80 throws him up high. */
-MkProcEntryFn katakombs_hit(PlyrPdata* victim, int flags) {
+MkProcEntryFn katakombs_hit(PlyrPdata* victim, int flags, int power) {
+    if (k.on && g_game_info.active_level == LOWER && !g_game_info.flag_bits.level_fatality_active && (flags & 0x100) && power >= 3 && are_death_traps_on()) {
+        float x = victim->plyr_info->mirror_a->pos.value.x, his = (side_of(victim) ? &g_game_info.plyr0 : &g_game_info.plyr1)->mirror_a->pos.value.x;
+        if (fabsf(x) > EDGE_AT && (x > 0 ? x - his : his - x) > 0.3f) { bgnd_current_rx_set_info(7, 0); return swallowed; }
+    }
     if (!k.on || g_game_info.active_level != UPPER || g_game_info.flag_bits.level_transition_active || !(flags & 0x80)) return 0;
     if (!in_the_middle(&victim->plyr_info->mirror_a->pos.value)) return 0;
     if (k.cracks) { k.cracks = 0; bgnd_current_rx_set_info(7, 0); return falls; }       /* that says who hit whom, for the script that the attacker waits in */
