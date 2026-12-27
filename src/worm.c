@@ -90,7 +90,7 @@ static void place(const WormPose* w, const float p[3], const float n[3], float a
     for (int k = 0; k < 3; k++) { at[k] += side[0] * ex[k] + side[1] * ez[k]; normal[k] = around[0] * ex[k] + n[1] * up[k] + around[1] * ez[k]; }
 }
 static void jaws(const WormPose* w, int jaw, float p[3], float n[3]) {
-    float angle = jaw ? -0.95f * w->open : 0.5f * w->open * soft((p[1] + 1) / 3.5f);
+    float angle = jaw ? -0.95f * w->open * (1 - 0.85f * w->back) : (0.5f + 0.4f * w->back) * w->open * soft((p[1] + 1) / 3.5f);
     if (angle == 0) return;
     float c = cosf(angle), s = sinf(angle), x = p[0] - hinge[0], y = p[1] - hinge[1], nx = n[0];
     p[0] = hinge[0] + x * c - y * s; p[1] = hinge[1] + x * s + y * c; n[0] = nx * c - n[1] * s; n[1] = nx * s + n[1] * c;

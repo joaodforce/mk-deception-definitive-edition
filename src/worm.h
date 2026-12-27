@@ -8,6 +8,7 @@ typedef struct WormPose {
     float open;             /* the jaws: 0 shut, 1 wide */
     float turn;             /* which way the lower jaw is: 0 east, in radians */
     float lean_x, lean_z;   /* how far the head hangs over */
+    float back;             /* 1: its jaw stays where it is and the skull bends back further */
     float wave;             /* goes on while it moves */
 } WormPose;
 void worm_part(NativeMesh* mesh, int jaw, float up);       /* `up`: where its frame had it */

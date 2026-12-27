@@ -36,7 +36,7 @@ static struct {
     int on, cracks, landing, waits, alone;         /* landing: player + 1 whose back is about to crack the ice */
     Piece piece[PIECES];
     MkSobj* below[BELOW]; RwMatrix rest[BELOW];      /* what the lower floor borrows */
-    MkSobj* worm[2]; WormPose pose; int beast, ticks, rests; float mouth;       /* what the worm does, for how long, and until it does something */
+    MkSobj* worm[2]; WormPose pose; int beast, ticks, rests; float view;       /* what the worm does, for how long, and until it does something */
     RpAtomic *bowl, *sky[4]; int skies;     /* the lights that the upper floor mirrors; the sky with its mountains */
 } k;
 
@@ -69,11 +69,11 @@ static void dust(Vec at, float wide, int many, float up) {        /* snow in a c
     }
 }
 static void red(void) {                 /* out between the teeth */
-    float side = k.pose.x > 0 ? 1 : -1, way = k.mouth > 0 ? 1 : -1;
+    float side = k.pose.x > 0 ? 1 : -1, way = k.view;
     if (air && !is_blood_disabled()) for (int i = 0; i < 32; i++) {
-        float lip[3]; worm_lip(&k.pose, i % 4 ? side * way * (0.15f + frand(0.75f)) : sfrand(0.9f), lip);         /* most of it where it is seen */
+        float lip[3]; worm_lip(&k.pose, i % 4 ? -side * way * (0.15f + frand(0.75f)) : sfrand(0.9f), lip);         /* most of it where it is seen */
         Flame* f = flame(&air->puffs, (Vec){lip[0], lip[1], lip[2]}, 0.15f + frand(0.3f), 55);
-        f->alpha = 230; f->fade = 0.965f; f->grow = 0.014f; f->speed = (Vec){-side * (0.01f + frand(0.05f)), 0.01f + frand(0.05f), way * (0.01f + frand(0.06f))}; f->falls = 1; f->r = 135; f->g = f->b = 4;
+        f->alpha = 230; f->fade = 0.965f; f->grow = 0.014f; f->speed = (Vec){-side * frand(0.03f), 0.01f + frand(0.05f), way * (0.01f + frand(0.06f))}; f->falls = 1; f->r = 135; f->g = f->b = 4;
     }
 }
 static void air_tick(void) {
@@ -145,17 +145,18 @@ static void wakes(int what) { k.beast = what; k.ticks = 0; show_worm(1); }
 static void sleeps(void) { k.beast = SLEEPS; k.rests = 1500 + randu0(2400); show_worm(0); }
 static void roar(float volume, float pitch) { sounds(roars, WORM_ROARS, volume, pitch); sounds(hisses, WORM_HISSES, volume * 0.6f, 0.7f); }
 static void splinters(void) { dust((Vec){k.pose.x > 0 ? 9.3f : -9.3f, -DEPTH, k.pose.z}, 1.4f, 8, 0.06f); }     /* it brushes the edge of the ice */
-/* It comes up beside the ice, looks at them, opens its mouth and is gone again. */
+/* It peeks over the edge of the ice, side on, so that its jaws open along the gap, and is gone again. */
+#define GAP 12.2f               /* the gap between the ice and the walk along the wall is from 9 to 15 wide here, and as long as 5.8 to either side */
 static void looks_up(void) {
-    WormPose* w = &k.pose; int t = k.ticks; float side = w->x > 0 ? 1 : -1, up = -DEPTH + 4.2f;
+    WormPose* w = &k.pose; int t = k.ticks; float side = w->x > 0 ? 1 : -1;
     if (t == 1) sounds(cave_sounds, CAVE_THUNDERS, 0.6f, 0.7f);
-    if (t == 78) { shake_camera(3, 0.02f); splinters(); }
-    if (t == 105) roar(0.75f, 0.62f);
+    if (t == 84) { shake_camera(3, 0.02f); splinters(); }
+    if (t == 120) roar(0.75f, 0.62f);
     if (t == 224) sounds(cave_sounds, CAVE_THUNDERS, 0.4f, 1.3f);       /* its jaws meet */
-    w->top = DEEP + (up - DEEP) * (ease(t / 110.0f) - ease((t - 270) / 110.0f));
-    w->open = 0.1f + ease((t - 95) / 40.0f) * 0.8f - ease((t - 215) / 9.0f) * 0.8f + 0.06f * sinf(t * 0.5f) * ease((t - 130) / 20.0f) * (1 - ease((t - 200) / 10.0f));
-    w->lean_x = -side * 1.1f * ease((t - 60) / 80.0f); w->lean_z = 1.6f * sinf(t * 0.025f); w->wave = t * 0.06f; w->turn = side > 0 ? 3.14159f : 0;
-    if (t > 385) sleeps();
+    w->top = DEEP + (-DEPTH + 0.9f - DEEP) * (ease(t / 105.0f) - ease((t - 250) / 110.0f)) + 0.8f * (ease((t - 105) / 35.0f) - ease((t - 215) / 40.0f));
+    w->open = 0.05f + ease((t - 108) / 35.0f) * 0.7f - ease((t - 215) / 9.0f) * 0.7f + 0.05f * sinf(t * 0.5f) * ease((t - 140) / 20.0f) * (1 - ease((t - 200) / 10.0f));
+    w->back = 0.3f; w->lean_x = -side * 0.2f; w->lean_z = 0.4f * sinf(t * 0.025f); w->wave = t * 0.06f;
+    if (t > 365) sleeps();
 }
 /* Somebody was knocked off the ice. It takes them out of the air. */
 enum { MEETS = 58, SHUTS = 67 };
@@ -165,9 +166,9 @@ static void eats(void) {
     if (t == 30) roar(0.9f, 0.7f);
     if (t == 48) { shake_camera(4, 0.04f); splinters(); }
     if (t == SHUTS - 2) { sounds(cave_sounds, CAVE_THUNDERS, 0.9f, 1.4f); shake_camera(5, 0.05f); }
-    w->top = DEEP + (-DEPTH + 2.6f - DEEP) * ease((t + 20) / 85.0f) + 2.4f * ease((t - MEETS) / 26.0f) - (-DEPTH + 5 - DEEP) * ease((t - 165) / 80.0f);
-    w->open = ease((t - 15) / 25.0f) * (1 - shut) + (0.08f + 0.2f * fmaxf(0, sinf((t - SHUTS) * 0.2f))) * shut * (1 - ease((t - 135) / 15.0f));       /* it chews */
-    w->lean_x = -side * 0.5f * shut; w->lean_z = 2.2f * shut * sinf((t - SHUTS) * 0.13f) * (1 - ease((t - 140) / 30.0f)); w->wave = t * 0.08f; w->turn = k.mouth;
+    w->top = DEEP + (-DEPTH + 3.4f - DEEP) * ease((t + 20) / 80.0f) + 0.8f * ease((t - MEETS) / 26.0f) - (-DEPTH + 4.2f - DEEP) * ease((t - 165) / 80.0f);
+    w->open = ease((t - 15) / 25.0f) * (1 - shut) + (0.04f + 0.12f * fmaxf(0, sinf((t - SHUTS) * 0.2f))) * shut * (1 - ease((t - 135) / 15.0f));       /* it chews */
+    w->back = 1; w->lean_x = 0; w->lean_z = 1.1f * shut * sinf((t - SHUTS) * 0.13f) * (1 - ease((t - 140) / 30.0f)); w->wave = t * 0.08f;
     if (t > 250) { k.beast = SLEEPS; k.rests = 3000; show_worm(0); }
 }
 static void worm_ticks(void) {
@@ -178,7 +179,7 @@ static void worm_ticks(void) {
         float side = a->pos.value.x + b->pos.value.x > 0 ? -1 : 1;       /* where nobody stands: its jaw reaches over the ice */
         const char* e = getenv("MKD_WORM"); if (e) side = atof(e);       /* for tests: on which side */
         else if (a->pos.value.x * side > 4 || b->pos.value.x * side > 4) return;
-        wakes(LOOKS); k.pose.x = side * 12.3f; k.pose.z = (randu0(2) ? 1 : -1) * (3 + frand(1)); if (getenv("MKD_WORM_Z")) k.pose.z = atof(getenv("MKD_WORM_Z"));
+        wakes(LOOKS); k.pose.x = side * GAP; k.pose.z = sfrand(1); k.pose.turn = randu0(2) ? 1.5708f : -1.5708f; if (getenv("MKD_WORM_Z")) k.pose.z = atof(getenv("MKD_WORM_Z"));
     }
     k.ticks++; if (k.beast == EATS) eats(); else looks_up();
     worm_pose(&k.pose);
@@ -351,9 +352,9 @@ static float falls(void) {              /* the victim */
 
 /* ---- off the edge ---- */
 static void at_the_abyss(void) {        /* from the ice, along its edge */
-    float side = k.pose.x > 0 ? 1 : -1, way = k.mouth > 0 ? 1 : -1;
+    float side = k.pose.x > 0 ? 1 : -1, way = k.view;
     camera_special_function(0); camera_set_movement_rate(0); camera_set_rotation_rate(0.12f);
-    camera_set_movement_offset_explicit(side * 3.6f, -DEPTH + 1.7f, k.pose.z + way * 8.2f); camera_set_movement_mode(4);
+    camera_set_movement_offset_explicit(side * 2.6f, -DEPTH + 1.9f, k.pose.z + way * 5); camera_set_movement_mode(4);
     camera_set_lookat_offset_explicit(0, 0.4f, 0); camera_set_lookat_focus(camera_get_victim()); camera_set_look_mode(9); camera_set_glitch_flag();
     rest(SHUTS + 100);
     camera_set_look_mode(0); camera_set_movement_mode(0);        /* and it does not follow them into the deep */
@@ -361,12 +362,12 @@ static void at_the_abyss(void) {        /* from the ice, along its edge */
 }
 static float swallowed(void) {          /* as The Pit's script has it, up to where something waits below */
     int me = plyr_pdata->plyr_num; MkProc* other = get_player_proc(his_obj); Vec* at = &plyr_obj->pos.value;
-    float side = at->x > 0 ? 1 : -1, z = fmaxf(-3.5f, fminf(3.5f, at->z));
+    float side = at->x > 0 ? 1 : -1, z = fmaxf(-2.2f, fminf(2.2f, at->z)); if (getenv("MKD_WORM_Z")) z = atof(getenv("MKD_WORM_Z"));
     bgnd_level_fatality_start(22);
     bgnd_takeover_plyr(plyr_pdata->plyr_info); bgnd_takeover_plyr(his_pdata->plyr_info);
     run_reaction_cleanup_function(his_pdata);
     get_cmdscript_for_proc(other)->unk28 = WAITS_IN_STANCE; xfer_player_proc(other, r_call_script_function);
-    k.mouth = atan2f(z > 0 ? -1 : 1, side);        /* its teeth to the picture, its lower jaw out over the abyss */ k.pose = (WormPose){.x = side * 12.3f, .z = z, .top = DEEP, .turn = k.mouth}; wakes(EATS);
+    k.view = z > 0 ? -1 : 1; k.pose = (WormPose){.x = side * GAP, .z = z, .top = DEEP, .turn = side > 0 ? 3.14159f : 0}; wakes(EATS);       /* its flat underside to the ice and to the picture */
     run_camera(at_the_abyss);
     face_opponent_now(); init_air_move_no_aniproc(); stop_me(); head_tracking_off(); tightrope_restrictions_off();
     random_voice(20); random_hit(4); random_hit(5); shake_camera(3, 0.04f); ck_rumble_controller(me, 6, 20);
@@ -377,7 +378,7 @@ static float swallowed(void) {          /* as The Pit's script has it, up to whe
         float mouth[3]; worm_mouth(&k.pose, mouth);
         if (!caught) {
             float part = t / (float)MEETS;
-            *at = (Vec){from.x + (side * 12.3f - from.x) * (part > 1 ? 1 : part), from.y + 0.165f * t - 0.0027f * t * t, from.z + (z - from.z) * (part > 1 ? 1 : part)};
+            *at = (Vec){from.x + (side * GAP - from.x) * (part > 1 ? 1 : part), from.y + 0.165f * t - 0.0027f * t * t, from.z + (z - from.z) * (part > 1 ? 1 : part)};
             if (t >= MEETS - 8 && mouth[1] > at->y - 0.4f) caught = t;
         }
         if (caught) {
