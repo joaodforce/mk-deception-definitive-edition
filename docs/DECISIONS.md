@@ -489,6 +489,7 @@ The pause menus of the fights, Chess, Puzzle and Konquest have a line OPTIONS th
 - **The faint lines** above and below what is not chosen are the original's. On the PS2 they can hardly be seen, and they only stood out here while they overlapped.
 - The page's own lines are 28 apart. More than eleven roll, with a bar at the side: so far only Konquest's.
 - The page's window is built from the pause menu's own pieces, which are in memory in every mode: roof, sides, foot, the line under the title, the textured background, the letters and the light behind the chosen line (`src/window.c`). They stand to each other as in the menu and only the straight parts are longer, so Konquest gets its red cloth and the other modes their brown leather and the dragon. The quest list uses the same window.
+- The music starts at 50% instead of the original's 75%: João found it too loud beside the blows and voices. Whoever has saved settings keeps theirs.
 - Music and surroundings go on while the page is open, and sounds that are already playing follow a new volume. The original only used it for the next sound.
 - The page saves its own settings when it closes, and nothing else that may have changed since the last save.
 - **Online**, only the player who paused sees the page and changes only their own game. Blood Level and Dark Fatalities are the host's rules, so they are not on it. HDR turns on without its setup. The page is part of what both computers play, by the buttons alone, so they stay in step; the changes are saved after the match.
