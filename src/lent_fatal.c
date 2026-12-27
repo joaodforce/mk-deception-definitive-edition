@@ -388,16 +388,6 @@ static float p_fans(void) {
     }
     return 1;
 }
-/* ---- Drahmin's club is shorter than the hammer: the victim comes down closer to him, moved while he is out of sight ---- */
-enum { OUT_OF_SIGHT = 215 };
-typedef struct Closer { MkHdr hdr; AnimPdata* anim; MkObj *o, *his; unsigned int life; } Closer;
-static float p_closer(void) {
-    Closer* c = (Closer*)pdata_of_proc(aproc); MkObj* he = MK_HDR_LIVE(c->his, c->life); Vec way;
-    if (he == 0) return -1;
-    if (c->anim->frame < OUT_OF_SIGHT) return 1;
-    const float by = 0.3f;
-    xz_unit_vector(&way, &c->o->pos.value, &he->pos.value); he->pos.value.x -= way.x * by; he->pos.value.z -= way.z * by; return -1;
-}
 void lent_fatality_starts(void) {
     beheaded = fans_fly = 0; scream = 0;
     if (plyr_pdata->character_id == KITANA) { Fans* g = 0; if (_create_mkproc_generic_tinystack(0xA049, 0xC, p_fans, sizeof *g, &g) && g) { g->o = plyr_obj; g->life = plyr_obj->hdr.instance; g->me = plyr_pdata; fans_fly = 1; g->fist = hand_pose("fist.mka"); g->his = his_obj; g->his_life = his_obj->hdr.instance; g->his_pdata = his_pdata; g->cuts = 0;  for (int n = 0; n < 2; n++) { g->open[n] = g->flown[n] = 0; g->middle[n] = (Vec){0}; } } }
@@ -417,7 +407,7 @@ void lent_fatality_starts(void) {
         Ending* e = 0; if (_create_mkproc_generic_tinystack(0xA044, 0xC, p_ending, sizeof *e, &e) && e) { e->anim = plyr_anim_pdata; e->he = aproc; e->life = aproc->instance; e->which = i; }
     }
     if (plyr_pdata->character_id == FROST) { ice_grenade_loads(); Turn* t = 0; if (_create_mkproc_generic_tinystack(0xA043, 0xC, p_frozen, sizeof *t, &t) && t) { t->anim = plyr_anim_pdata; t->she = aproc; t->life = aproc->instance; } }
-    if (plyr_pdata->character_id == DRAHMIN) { Closer* c = 0; if (_create_mkproc_generic_tinystack(0xA06F, 0xC, p_closer, sizeof *c, &c) && c) { c->anim = plyr_anim_pdata; c->o = plyr_obj; c->his = his_obj; c->life = his_obj->hdr.instance; } }
+    if (plyr_pdata->character_id == DRAHMIN) { extern void home_run_starts(void); home_run_starts(); }
     if (plyr_pdata->character_id == CYRAX) cyrax_leaves_bomb();
     if (plyr_pdata->character_id != KANO) return;
     extern const MkFileEntry fatalityanims_file_table[];
