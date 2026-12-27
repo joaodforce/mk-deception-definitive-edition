@@ -22,8 +22,10 @@ It runs on Macs with Apple silicon and on 64-bit Windows 10 and 11. Windows is n
 |---|---|
 | GameCube | Required, and enough to play |
 | PS2 | Optional, for the best result: sharper textures and clearer music and voices |
-| PS2, *Mortal Kombat: Deadly Alliance* | Optional: adds its Test Your Might and Test Your Sight to Kontent in the main menu, for one or two players, fifteen of its stages to the arena choice, and two outfits each for six fighters |
+| PS2, *Mortal Kombat: Deadly Alliance* | Optional: adds its Test Your Might and Test Your Sight to Kontent in the main menu, for one or two players, fifteen of its stages to the arena choice, and two outfits and a third fatality each for six fighters |
+| GameCube, *Mortal Kombat: Deadly Alliance* | Optional: with the PS2 disc of the same game, adds fifteen more fighters to play as, and that game's own versions of six who are in both |
 | PS2, *Mortal Kombat: Armageddon* | Optional: adds Motor Kombat, its kart racing, to the main menu, for up to four players on one screen |
+| PlayStation, *Mortal Kombat 4* | Optional: with the fighters from *Deadly Alliance*, gives Johnny Cage and Reptile the second fatality they had in that game. The others have theirs without it |
 
 With both, everything you see and hear comes from the PS2 disc, except Goro and Shao Kahn, who are only on the GameCube disc. You can play as them either way. [More about the two discs](docs/DECISIONS.md#two-discs).
 
@@ -61,7 +63,11 @@ With both, everything you see and hear comes from the PS2 disc, except Goro and 
 
    If you have the PS2 disc too, add `--ps2 "path/to/ps2 game"`. You can also do that later.
 
-   For the minigames, stages and outfits of *Mortal Kombat: Deadly Alliance*, add `--deadly-alliance "path/to/deadly alliance game"`. If the game is already set up, `python3 tools/deadly_alliance.py "path/to/deadly alliance.iso"` adds only those. Do that before you build, so that the build can take the pictures of the stages.
+   For the minigames, stages, outfits and fatalities of *Mortal Kombat: Deadly Alliance*, add `--deadly-alliance "path/to/deadly alliance game"`. If the game is already set up, `python3 tools/deadly_alliance.py "path/to/deadly alliance.iso"` adds only those. Do that before you build, so that the build can take the pictures of the stages.
+
+   For the fighters of *Deadly Alliance*, add `--deadly-alliance-gamecube "path/to/deadly alliance gamecube game"` as well. They need both discs of that game, and setup has to run as a whole for them. On the character select, Select (C on the keyboard) turns the portrait of a fighter who is in both games over to the other version.
+
+   For Johnny Cage's and Reptile's second fatalities, add `--mortal-kombat-4 "path/to/mortal kombat 4 game"`, or run `python3 tools/mk4.py "path/to/mortal kombat 4.bin"` if the game is already set up.
 
    For Motor Kombat, add `--armageddon "path/to/armageddon game"`, or run `python3 tools/armageddon.py "path/to/armageddon.iso"` if the game is already set up.
 
