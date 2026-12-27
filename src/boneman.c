@@ -124,7 +124,7 @@ int hood_goes_on(void) {
     return lands;
 }
 /* before the next fight, or the next look at this one */
-void hood_on_again(MkObj* body) { if (hood.body == body && body && hood.body_life == body->hdr.instance && hood.nodes) { head_only(body, ALL_OF_HIM); hood.nodes = 0; } }
+void hood_on_again(MkObj* body) { extern void arena_burns(MkObj*, float, const Vec*); if (body) arena_burns(body, 0, 0); if (hood.body == body && body && hood.body_life == body->hdr.instance && hood.nodes) { head_only(body, ALL_OF_HIM); hood.nodes = 0; } }
 
 MkObj* boneman_loads(int slot) {
     static const int bones[] = {0x1000, 0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1006, 0x1007, 0x1008, 0x1009, 0x100A, 0x100B, 0x100C, 0x100D, 0x100E, 0x100F, 0x1010, 0x1011, 0x1012, 0x1013, 0x1014, 0x1015, 0x1016,

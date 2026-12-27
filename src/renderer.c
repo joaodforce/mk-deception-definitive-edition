@@ -27,7 +27,7 @@ typedef struct VertexFrame {
 
 typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4], lantern[6][4], lantern_color[6][4], pane[4], window[4], wet[4], eye[4], lava[4]; } SceneryFrame;
 
-typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], face[4], lamp_at[2][4], lamp_shade[2][4]; } Surface;
+typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], face[4], lamp_at[2][4], lamp_shade[2][4], burn[4]; } Surface;
 
 typedef struct Box { float low[3], high[3]; } Box;
 typedef struct ModelBuffers { Box *boxes, *level; /* round each piece, and round its parts that lie flat enough for puddles; as long as nothing was resent */ SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, resent /* since it was made */, *full, *full_pictures, *lies; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; pieces that lie flat; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
@@ -38,7 +38,7 @@ static SDL_Window* window;
 static SDL_GPUDevice* gpu;
 static int hdr;             /* the picture has room for light brighter than white, see shaders.glsl; each kind of picture has its own pipelines */
 int renderer_glows(void) { return hdr; }
-static SDL_GPUGraphicsPipeline* skin_pipelines[2];
+static SDL_GPUGraphicsPipeline *skin_pipelines[2], *burn_pipelines[2];
 static SDL_GPUTexture *target, *resolved, *depth;
 static SDL_GPUTexture *mirror_target, *mirrored, *mirror_depth, *dull, *rings, *nothing, *low_ground;       /* what wet ground reflects; the last: for ground that is dry */
 static void forget_mirror(void);
@@ -314,9 +314,12 @@ static int start_picture(void) {
     SDL_GPUShader* plain = shader(hdr ? "skin_over_fragment" : "skin_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2);
     SDL_GPUShader* glow = shader(hdr ? "skin_glow_fragment" : "skin_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2);
     SDL_GPUShader* clear[2] = {shader(hdr ? "clear_glow_fragment" : "clear_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2), shader("clear_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2)};
-    if (!skin || !plain || !glow || !clear[0] || !clear[1]) return fail("shaders");
+    SDL_GPUShader* burn = shader(hdr ? "skin_over_burn_fragment" : "skin_burn_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2);
+    if (!skin || !plain || !glow || !burn || !clear[0] || !clear[1]) return fail("shaders");
     p.vertex_shader = skin; p.fragment_shader = plain;
     if ((skin_pipelines[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p)) == 0) return fail("pipeline");
+    p.fragment_shader = burn;
+    if ((burn_pipelines[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p)) == 0) return fail("burning pipeline");
     /* sword trails: added to what is behind them */
     p.depth_stencil_state.enable_depth_write = false; p.fragment_shader = glow;
     set_blend(&color.blend_state, 2, 2);
@@ -326,7 +329,7 @@ static int start_picture(void) {
         p.fragment_shader = clear[mixed]; p.depth_stencil_state.enable_depth_write = hides;
         if ((clear_pipelines[hdr][mixed][hides] = SDL_CreateGPUGraphicsPipeline(gpu, &p)) == 0) return fail("see-through pipeline");
     }
-    SDL_ReleaseGPUShader(gpu, skin); SDL_ReleaseGPUShader(gpu, plain); SDL_ReleaseGPUShader(gpu, glow); SDL_ReleaseGPUShader(gpu, clear[0]); SDL_ReleaseGPUShader(gpu, clear[1]);
+    SDL_ReleaseGPUShader(gpu, skin); SDL_ReleaseGPUShader(gpu, plain); SDL_ReleaseGPUShader(gpu, burn); SDL_ReleaseGPUShader(gpu, glow); SDL_ReleaseGPUShader(gpu, clear[0]); SDL_ReleaseGPUShader(gpu, clear[1]);
 
     /* shadows: a square with a picture of one on it, and those of Konquest's townspeople */
     p = like_fighter;
@@ -920,7 +923,7 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     aim_highlight(share_count ? scene->eye_at : lights->eye_at, lights->shine_dir, frame.half_right, frame.half_up);
     SDL_PushGPUVertexUniformData(c, 0, &frame, sizeof frame);
 
-    SDL_BindGPUGraphicsPipeline(pass, glows ? glow_pipelines[hdr] : model->order >= 0x12 ? clear_pipelines[hdr][model->blend_to != 2][!model->no_depth_write] : skin_pipelines[hdr]);
+    SDL_BindGPUGraphicsPipeline(pass, glows ? glow_pipelines[hdr] : model->order >= 0x12 ? clear_pipelines[hdr][model->blend_to != 2][!model->no_depth_write] : model->burn[0] != 0 ? burn_pipelines[hdr] : skin_pipelines[hdr]);
     bind_mesh(pass, b);
     unsigned char order[256];
     int pieces = piece_order(model, order), through = 0;
@@ -950,7 +953,7 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         for (int k = 0; k < 3; k++) s.shine[k] = glows ? 0 : m->iced == 2 ? s.shine[k] : m->iced ? 0.4f : s.shine[k] * lights->shine_color[k];
         if (model->limbs_off) use_limb(c, &frame, model, m->limb);
         if (glows) for (int k = 0; k < 4; k++) s.ambient[k] = 1;
-        memcpy(s.eyes, m->eyes, 16); memcpy(s.gaze, m->gaze, 16); memcpy(s.around, m->around, 16); memcpy(s.slide, m->slide, 16);
+        memcpy(s.eyes, m->eyes, 16); memcpy(s.gaze, m->gaze, 16); memcpy(s.around, m->around, 16); memcpy(s.burn, model->burn, 16); memcpy(s.slide, m->slide, 16);
         s.glare[0] = m->glare > 0 ? m->glare : 1; s.glare[1] = glows ? 1 : model->fades && !m->blended ? -1 : 0; s.glare[2] = m->eye_kind; s.glare[3] = m->limb == 0 ? b->chin : 1000;
         if (hdr) glare(pass, m->glow ? m->glare : 0);
         SDL_PushGPUVertexUniformData(c, 1, &s, sizeof s);

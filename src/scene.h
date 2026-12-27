@@ -85,6 +85,7 @@ typedef struct SceneModel {
     float low[3], high[3]; int measured;    /* how far it reaches, once somebody asked */
     unsigned meets; float aside; int aside_until;   /* it stands before the fighters: 1 while it is see-through for that */
     float opening[4], seen_from[4]; /* seen only through an opening in a wall: from x, to x, the wall's z, 1 if so; and the camera's place */
+    float burn[4];                  /* a fighter whom fire eats away: how far it has come, 0 to 1, and from where on the body */
     int glowed_on;                  /* the scene's point lights reach it */
     SceneLights *lights, *usual_lights;     /* boned models with their own lamp; 0 means the scene's */
 } SceneModel;

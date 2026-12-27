@@ -34,6 +34,7 @@ extern int outfits_by_touch;                            /* touch.c has buttons f
 int outfits_choices(int user);                          /* pointer_on_portraits' bits from 2 on */
 unsigned int outfits_one_button(int user);              /* the Apple TV's remote has one button for all of that: it goes through the outfits, then turns the portrait. 0: not here */
 struct MkObj* outfit_lightning_on(const struct MkObj* skin);
+int outfit_skull_jaw(const struct MkObj* skin, float* open);      /* the skull under Deadly Alliance's Scorpion's hood: how far its jaw is open, as an angle */
 #ifdef __cplusplus
 }
 #endif
