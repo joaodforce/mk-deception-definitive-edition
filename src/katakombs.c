@@ -71,7 +71,7 @@ static void dust(Vec at, float wide, int many, float up) {        /* snow in a c
 static void red(void) {                 /* out between the teeth */
     float side = k.pose.x > 0 ? 1 : -1, way = k.mouth > 0 ? 1 : -1;
     if (air && !is_blood_disabled()) for (int i = 0; i < 32; i++) {
-        float lip[3]; worm_lip(&k.pose, i % 4 ? -side * way * (0.15f + frand(0.75f)) : sfrand(0.9f), lip);         /* most of it where it is seen */
+        float lip[3]; worm_lip(&k.pose, i % 4 ? side * way * (0.15f + frand(0.75f)) : sfrand(0.9f), lip);         /* most of it where it is seen */
         Flame* f = flame(&air->puffs, (Vec){lip[0], lip[1], lip[2]}, 0.15f + frand(0.3f), 55);
         f->alpha = 230; f->fade = 0.965f; f->grow = 0.014f; f->speed = (Vec){-side * (0.01f + frand(0.05f)), 0.01f + frand(0.05f), way * (0.01f + frand(0.06f))}; f->falls = 1; f->r = 135; f->g = f->b = 4;
     }
@@ -178,7 +178,7 @@ static void worm_ticks(void) {
         float side = a->pos.value.x + b->pos.value.x > 0 ? -1 : 1;       /* where nobody stands: its jaw reaches over the ice */
         const char* e = getenv("MKD_WORM"); if (e) side = atof(e);       /* for tests: on which side */
         else if (a->pos.value.x * side > 4 || b->pos.value.x * side > 4) return;
-        wakes(LOOKS); k.pose.x = side * 12.3f; k.pose.z = sfrand(2.5f);
+        wakes(LOOKS); k.pose.x = side * 12.3f; k.pose.z = (randu0(2) ? 1 : -1) * (3 + frand(1)); if (getenv("MKD_WORM_Z")) k.pose.z = atof(getenv("MKD_WORM_Z"));
     }
     k.ticks++; if (k.beast == EATS) eats(); else looks_up();
     worm_pose(&k.pose);
@@ -364,7 +364,7 @@ static float swallowed(void) {          /* as The Pit's script has it, up to whe
     bgnd_takeover_plyr(plyr_pdata->plyr_info); bgnd_takeover_plyr(his_pdata->plyr_info);
     run_reaction_cleanup_function(his_pdata);
     get_cmdscript_for_proc(other)->unk28 = WAITS_IN_STANCE; xfer_player_proc(other, r_call_script_function);
-    k.mouth = z > 0 ? -1.5708f : 1.5708f; k.pose = (WormPose){.x = side * 12.3f, .z = z, .top = DEEP, .turn = k.mouth}; wakes(EATS);
+    k.mouth = atan2f(z > 0 ? -1 : 1, side);        /* its teeth to the picture, its lower jaw out over the abyss */ k.pose = (WormPose){.x = side * 12.3f, .z = z, .top = DEEP, .turn = k.mouth}; wakes(EATS);
     run_camera(at_the_abyss);
     face_opponent_now(); init_air_move_no_aniproc(); stop_me(); head_tracking_off(); tightrope_restrictions_off();
     random_voice(20); random_hit(4); random_hit(5); shake_camera(3, 0.04f); ck_rumble_controller(me, 6, 20);
