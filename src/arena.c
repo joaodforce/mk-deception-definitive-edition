@@ -529,9 +529,9 @@ MkObj* arena_model_from(unsigned char* file, const char* name, int type, int fig
 }
 
 /* Bones that a mode of ours turns by itself, without the game's animation: the wheels of a kart. One matrix for each, in the model's own space. */
-static struct { MkObj* object; const RwMatrix* bones; } posed[64];
+static struct { MkObj* object; const RwMatrix* bones; unsigned int life; } posed[64];
 void arena_pose(MkObj* object, const RwMatrix* bones) {
-    for (int i = 0; i < 64; i++) if (posed[i].object == object || posed[i].object == 0) { posed[i].object = object; posed[i].bones = bones; return; }
+    for (int i = 0; i < 64; i++) if (posed[i].object == object || posed[i].object == 0) { posed[i].object = object; posed[i].bones = bones; posed[i].life = object->hdr.instance; return; }
 }
 /* A stiff model that goes with the first bone of another, as that one's clip moves it: what is left of a car that is blown through the air. */
 static struct { MkObj *rider, *on; } rides[8];
@@ -540,7 +540,7 @@ void arena_ride(MkObj* rider, MkObj* on) {
 }
 static MkObj* ridden_by(const MkObj* rider) { for (int i = 0; i < 8 && rides[i].rider; i++) if (rides[i].rider == rider) return rides[i].on; return 0; }
 static const RwMatrix* pose_of(const MkObj* object) {
-    for (int i = 0; i < 64 && posed[i].object; i++) if (posed[i].object == object) return posed[i].bones;
+    for (int i = 0; i < 64 && posed[i].object; i++) if (posed[i].object == object && posed[i].life == object->hdr.instance) return posed[i].bones;
     return 0;
 }
 RpHAnimHierarchy* arena_skeleton(MkObj* object, RpSkin** skin) {

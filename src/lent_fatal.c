@@ -44,7 +44,7 @@ static const struct { int fighter, lender, which, more, button, directions[4]; }
     {FROST, SUBZERO, FIRST_ONE, 1, 1, {D, B, B}}, {KITANA, MILEENA, SECOND_ONE, 1, 2, {F, F, B}},
     {DRAHMIN, SHAO_KAHN, FIRST_ONE, 1, 0, {D, D, F}}, {CYRAX, SHUJINKO, SECOND_ONE, 1, 0, {D, F, D}},
     {MAVADO, KABAL, FIRST_ONE, 1, 3, {B, F, B}}, {HSU_HAO, KOBRA, SECOND_ONE, 1, 1, {F, D, F}},
-    {DA_SCORPION, SCORPION, FIRST_ONE, 1, 2, {D, F, F}}, {DA_SUBZERO, SCORPION, FIRST_ONE, 1, 3, {D, F, D}}, {DA_RAIDEN, RAIDEN, SECOND_ONE, 1, 3, {D, B, F}},
+    {DA_SCORPION, OLD, 0, 0, 2, {D, F, F}}, {DA_SUBZERO, SCORPION, FIRST_ONE, 1, 3, {D, F, D}}, {DA_RAIDEN, RAIDEN, SECOND_ONE, 1, 3, {D, B, F}},
     {DA_KENSHI, KENSHI, SECOND_ONE, 1, 1, {D, D, F}}, {DA_LIMEI, LIMEI, FIRST_ONE, 1, 1, {B, D, F}}, {DA_BORAICHO, BORAICHO, FIRST_ONE, 1, 2, {D, F, D}}};
 static int second_of(int fighter) { for (int i = 0; i < (int)(sizeof seconds / sizeof *seconds); i++) if (seconds[i].fighter == fighter) return i; return -1; }
 

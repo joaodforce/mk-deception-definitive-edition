@@ -803,6 +803,18 @@ static void start_fire(int side, int slot) {
 }
 static void start_mist(int side, int slot) { mist[side].count = 0; start_motes(side, slot, p_mist, &mist_look, "ARM_MIST"); }
 
+/* The burning skull of Deadly Alliance's second outfit under the hood of his others (src/mask_off.h): a skin on his own bones of which only the head is seen */
+MkObj* outfit_skull(PlyrInfo* p, int* slot) {
+    static const int bones[] = {0x1000, 0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1006, 0x1007, 0x1008, 0x1009, -1, -1, 0x100C, 0x100D, 0x100E, 0x100F, 0x1010, 0x1011, 0x1012, 0x1013, 0x1014, 0x1015, 0x1016, 0x1017, 0x1018, 0x1019, 0};
+    extern int outfit_beside(int handle, int n); extern void head_only(MkObj*, int); static int next;
+    if (!there(0) || (*slot = outfit_beside(0x7D0002 + p->plyr_num, 6 + p->flags_14_bits.alternate_palette)) < 0) return 0;
+    MkObj* skin = load_named_model_from_slot(*slot, "COSTUME", 0x500D, 0); if (skin == 0 || !build_bones_tbl(skin, bones)) return 0;
+    head_only(skin, 0); skin->light_flags = p->mirror_a->light_flags; skin->flags.hidden = 1; insert_fgnd_mkobj(skin); mk_insert(&skin->hdr, &p->mirror_a->child_list);
+    next = (next + 1) & 3; worn[next].skin = skin; worn[next].life = skin->hdr.instance; worn[next].body = p->mirror_a; return skin;
+}
+void outfit_skull_burns(PlyrInfo* p, int slot) { start_fire(p->plyr_num, slot); }
+int outfit_is_skull(const PlyrInfo* p) { return outfit_section(slot_of(p)) / 2 == 3; }
+
 /* ---- the character select ---- */
 
 extern unsigned char* picture_file(const char* name, int* width, int* height);

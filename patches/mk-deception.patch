@@ -15417,7 +15417,7 @@ index 65b3a807..1037c6f6 100644
 +}
 +#endif
 diff --git a/src/runtime/mk_obj.c b/src/runtime/mk_obj.c
-index f0a5710e..e25502b4 100644
+index f0a5710e..c42e2438 100644
 --- a/src/runtime/mk_obj.c
 +++ b/src/runtime/mk_obj.c
 @@ -1,3 +1,6 @@
@@ -15542,7 +15542,18 @@ index f0a5710e..e25502b4 100644
      if (new_sobj != 0) {
          new_sobj->hdr.vtbl = MK_VTABLE_ADDRESS(vtbl_mksobj);
          mk_set_instance(&new_sobj->hdr.instance);
-@@ -3288,6 +3334,11 @@ void limb_sever_show_z_meat_chunks_all_plyr_num(int plyr) {
+@@ -3203,6 +3249,10 @@ void limb_sever_reset_limbs(PlyrInfo* player) {
+     MkPfx* effect;
+     int i;
+ 
++#ifdef MKD_NATIVE
++    extern void hood_on_again(MkObj* body);     /* Scorpion's, src/mask_off.h */
++    hood_on_again(player->mirror_a);
++#endif
+     limb_set = 0;
+     fighter = player->pdata;
+     if (player->mirror_a != 0) {
+@@ -3288,6 +3338,11 @@ void limb_sever_show_z_meat_chunks_all_plyr_num(int plyr) {
  }
  
  static unsigned int limb_get_mat_id_offset_for_plyr(MkObj* obj) {
@@ -15554,7 +15565,7 @@ index f0a5710e..e25502b4 100644
      if (get_player_number(obj) == 0) {
          if (g_game_info.plyr0.pdata->sidekick_active != 0) {
              return 0x400;
-@@ -3421,6 +3472,16 @@ static void _move_bones_from_obj_to_limbobj(
+@@ -3421,6 +3476,16 @@ static void _move_bones_from_obj_to_limbobj(
  
  
  
@@ -15571,7 +15582,7 @@ index f0a5710e..e25502b4 100644
  MkObj* obj_sever_limb(
      MkObj* obj, int limb, Vec* limb_velocities, int include_children) {
      MkObj* source;
-@@ -3452,6 +3513,9 @@ MkObj* obj_sever_limb(
+@@ -3452,6 +3517,9 @@ MkObj* obj_sever_limb(
      unsigned int i;
  
      source = obj;
@@ -15581,7 +15592,7 @@ index f0a5710e..e25502b4 100644
      player = 0;
      if (source->oid == 0x1001) {
          player = &g_game_info.plyr0;
-@@ -3597,9 +3661,9 @@ MkObj* obj_sever_limb(
+@@ -3597,9 +3665,9 @@ MkObj* obj_sever_limb(
                      "ARMCHAIN", player->plyr_num,
                      severed_type, 0);
                  if (chain != 0) {
@@ -15593,7 +15604,7 @@ index f0a5710e..e25502b4 100644
                      };
                      ClothInitEntry chain_cloth[6] = {
                          {0x0C, 0.25f, 0.5f, 0.7f, 0.0f, 0.0f, 0.0f, 0.0f,
-@@ -3724,7 +3788,7 @@ static void xfer_bone_tree_from_obj_to_limb_obj(int bone_index, MkBone *parent,
+@@ -3724,7 +3792,7 @@ static void xfer_bone_tree_from_obj_to_limb_obj(int bone_index, MkBone *parent,
  
  static inline void scan_tree_to_xfer_bone_tree_from_obj_to_limb_obj(
      MkObj* source_arg, MkObj* limb_arg, int limb_id) {
@@ -15602,7 +15613,7 @@ index f0a5710e..e25502b4 100644
      unsigned int count;
      MkBone* bone;
      unsigned int read_index;
-@@ -3785,6 +3849,28 @@ static void _move_bones_from_obj_to_limbobj(
+@@ -3785,6 +3853,28 @@ static void _move_bones_from_obj_to_limbobj(
      }
  }
  
@@ -15631,7 +15642,7 @@ index f0a5710e..e25502b4 100644
  static void xfer_bone_tree_from_obj_to_limb_obj(
      int bone_index, MkBone* parent, MkObj* source_arg, MkObj* limb_arg) {
      MkObj* source;
-@@ -3816,6 +3902,9 @@ static void xfer_bone_tree_from_obj_to_limb_obj(
+@@ -3816,6 +3906,9 @@ static void xfer_bone_tree_from_obj_to_limb_obj(
              }
              memcpy(new_bone, source_bone, sizeof(MkBone));
              new_bone->bone_index = destination_index;
@@ -15641,7 +15652,7 @@ index f0a5710e..e25502b4 100644
              new_bone->field_60 = 0.0f;
              new_bone->field_64 = 0.0f;
              new_bone->update_tick = exec_tick_ctr - 1;
-@@ -3950,12 +4039,21 @@ MkPtr* insert_particle_mkobj(MkObj* obj) {
+@@ -3950,12 +4043,21 @@ MkPtr* insert_particle_mkobj(MkObj* obj) {
      return mk_insert(&obj->hdr, &particle_mkobj_list);
  }
  

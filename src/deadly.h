@@ -62,6 +62,8 @@ struct ScriptSlot* lent_fatality(int fighter, const char** animations, unsigned 
 void lent_fatality_starts(void);
 void cyrax_leaves_bomb(void);
 struct AnimScript* clip_load(const void* files, const char* section, int which);        /* one of a section's, in FATALITY_SLOT */
+struct AnimScript* clip_from(int slot, const void* files, const char* section, int which);       /* the same in another slot */
+struct AnimScript* clip_of(int slot, int which);
 struct AnimScript* clip_beside(int which);        /* another of that section */
 float start_deadly_2nd(void), do_my_deadly_2nd(void);
 void run_camera_words(const unsigned int* words, int count);
