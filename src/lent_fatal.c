@@ -311,9 +311,24 @@ static float p_brim(void) {
 /* ---- Kitana's fans are Mileena's sais ----
    A folded fan lies in its model as a sai does, so Mileena's hold, throw and kick fit as they are. Thrown up, a fan opens; the kick folds it to a blade.
    Mileena's palms are open under the sais; Kitana's hands are fists around the handles until she throws. */
-enum { RIBS = 4, OPENS = 9, FOLDS = 3, LEFT = 4 };           /* ticks; and it opens when it has left her hand so long ago */
+enum { RIBS = 4, OPENS = 9, FOLDS = 3, LEFT = 10 };           /* ticks; and it opens when it has left her hand so long ago */
+#define FACES 1.1f          /* how far it is turned to the first camera */
 #define HANDLE 0.1f          /* how far along the fan her fist is */
-typedef struct Fans { MkHdr hdr; AnimScript* fist; MkObj* o; unsigned int life; PlyrPdata* me; float open[2], flown[2]; } Fans;
+typedef struct Fans { MkHdr hdr; AnimScript* fist; MkObj* o; unsigned int life; PlyrPdata* me; float open[2], flown[2]; Vec middle[2]; } Fans;
+/* In the air it whirls about its middle like a thrown disc, where a sai turns over. Its face is to the camera before her, then to the one at her side, and there the
+   foot meets it with its ribs towards the victim. */
+enum { TURNS = 5, CAUGHT = 8 };          /* ticks until it does so */
+static const float in_air[2] = {95, 89}, cut[2] = {66, 32};         /* ticks until it is kicked, and until the camera changes, which hides the turn */
+static void whirl(Fans* g, int n, MkObj* fan) {
+    const Vec middle = {0, 0, 0.2f}; Vec m; Quat* q = (Quat*)&fan->bones[0]->rotation;
+    if (g->middle[n].y == 0) { update_bone_hierarchy(&fan->hdr); get_bone_offset_world_pos(fan, 0, (Vec*)&middle, &m); g->middle[n] = (Vec){m.x - fan->pos.value.x, m.y - fan->pos.value.y + 1e-6f, m.z - fan->pos.value.z}; }
+    const float t = g->flown[n], a = 3.14159265f * TURNS * (t / in_air[n] - 1), b = t < cut[n] ? (g->o->flags.bit0A_6 ? -0.5f : 0.5f) * FACES : 0;
+    const Quat to = {cosf(b) * sinf(a), sinf(b) * cosf(a), -sinf(b) * sinf(a), cosf(b) * cosf(a)};
+    *q = halfway(*q, to, smooth(t / CAUGHT)); update_bone_hierarchy(&fan->hdr); get_bone_offset_world_pos(fan, 0, (Vec*)&middle, &m);
+    const Vec off = {m.x - fan->pos.value.x, m.y - fan->pos.value.y, m.z - fan->pos.value.z};
+    fan->pos.value.x += g->middle[n].x - off.x; fan->pos.value.y += g->middle[n].y - off.y; fan->pos.value.z += g->middle[n].z - off.z; g->middle[n] = off;
+    update_obj_pos(fan); update_bone_hierarchy(&fan->hdr);
+}
 static AnimScript* hand_pose(const char* name) { for (int i = SHARED_ANI_HAND_ANIMS; i < SHARED_ANI_HAND_ANIMS + 64 && i < SHARED_ANI_COUNT; i++) if (shared_ani[i] && !strcmp(shared_ani[i]->name, name)) return shared_ani[i]; return 0; }
 static AnimPdata* fingers(const PlyrPdata* p, int n) { const MkProcLatch* l = n ? &p->left_hand_anim : &p->right_hand_anim; MkProc* h = MK_LIVE(l->proc, l->instance); return h ? (AnimPdata*)pdata_of_proc(h) : 0; }
 static float p_fans(void) {
@@ -328,6 +343,7 @@ static float p_fans(void) {
         }
         const int up = hand->flags.inactive && fan->flags.moving; float was = g->flown[n];
         if (up) { g->flown[n] += game_speed; if (was <= LEFT && g->flown[n] > LEFT) random_hit(14); }
+        if (up) whirl(g, n, fan);
         g->open[n] += up && g->flown[n] > LEFT ? game_speed / OPENS : -game_speed / FOLDS; g->open[n] = g->open[n] < 0 ? 0 : g->open[n] > 1 ? 1 : g->open[n];
         const float half = 0.3926991f * (1 - smooth(g->open[n]));         /* each rib is 45 degrees from the next, half of that in a quaternion */
         for (int k = 1; k <= RIBS && k < (int)fan->bone_count; k++) if (fan->bones[k]) *(Quat*)&fan->bones[k]->rotation = (Quat){sinf(k <= 2 ? half : -half), 0, 0, cosf(half)};
@@ -335,7 +351,7 @@ static float p_fans(void) {
     return 1;
 }
 void lent_fatality_starts(void) {
-    if (plyr_pdata->character_id == KITANA) { Fans* g = 0; if (_create_mkproc_generic_tinystack(0xA049, 0xC, p_fans, sizeof *g, &g) && g) { g->o = plyr_obj; g->life = plyr_obj->hdr.instance; g->me = plyr_pdata; g->fist = hand_pose("fist.mka"); for (int n = 0; n < 2; n++) g->open[n] = g->flown[n] = 0; } }
+    if (plyr_pdata->character_id == KITANA) { Fans* g = 0; if (_create_mkproc_generic_tinystack(0xA049, 0xC, p_fans, sizeof *g, &g) && g) { g->o = plyr_obj; g->life = plyr_obj->hdr.instance; g->me = plyr_pdata; g->fist = hand_pose("fist.mka"); for (int n = 0; n < 2; n++) { g->open[n] = g->flown[n] = 0; g->middle[n] = (Vec){0}; } } }
     if (plyr_pdata->character_id == KUNG_LAO) {
         extern const char* hat_place(const PlyrPdata*); Brim* b = 0; MkProc* p = MK_LIVE(his_pdata->anim_proc, his_pdata->anim_proc_instance);
         if (p && _create_mkproc_generic_tinystack(0xA047, 0xC, p_brim, sizeof *b, &b) && b) {
