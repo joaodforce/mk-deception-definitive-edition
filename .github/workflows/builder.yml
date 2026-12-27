@@ -55,7 +55,7 @@ jobs:
       - name: The Windows builder       # also when the Mac's failed, so that one run tells about both
         if: ${{ !cancelled() }}
         run: |
-          P=$PWD/../parts; ls $P/mingw $P/mingw/bin $P/mingw/x86_64-w64-mingw32
+          P=$PWD/../parts
           for f in kit pack; do
             more=$([ $f = kit ] && echo --targets windows --python $P/windows/python --dtk $P/dtk-windows-x86_64.exe --mkdnet mkdnet.exe --sevenzip $P/7zr.exe || echo --windows --version "${GITHUB_REF_NAME#v}")
             python3 builder/$f.py --llvm $P/llvm --lld $P/llvm/bin/ld.lld --mingw $P/mingw --sdl $P/windows/sdl $more

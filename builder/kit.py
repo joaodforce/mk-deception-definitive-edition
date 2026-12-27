@@ -52,7 +52,10 @@ def own_objects(target, disc, to, sdl, cc=None, extra=()):
     for f in hosts: jobs.append([*cc, '-ffp-contract=off', '-Wall', *sdl, *extra, '-Isrc', '-Ithird_party', '-Ithird_party/miniupnpc/include', '-DMINIUPNP_STATICLIB', f'-DMKD_{disc.upper()}=1', f, '-o', f'{to}/src_{os.path.basename(f)[:-2]}.o'])
     if target == 'appletv': jobs.append([*cc, '-fobjc-arc', '-Isrc', 'src/topshelf.m', '-o', to + '/src_topshelf.o'])
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(os.cpu_count()) as pool: list(pool.map(lambda j: run(*j, stderr=subprocess.DEVNULL), jobs))
+    with ThreadPoolExecutor(os.cpu_count()) as pool: done = list(pool.map(lambda j: subprocess.run([str(x) for x in j], capture_output=True, text=True, errors='replace'), jobs))
+    lost = [r for r in done if r.returncode]
+    for r in lost: print(r.args[r.args.index('-o') - 1] + '\n' + r.stderr[:4000])
+    if lost: sys.exit(f'{len(lost)} of our files could not be compiled for {target}')
 
 def libraries(target, to, want):
     """Lists of the system's functions the game may use, by library: the linker needs no more of the system than their names."""
