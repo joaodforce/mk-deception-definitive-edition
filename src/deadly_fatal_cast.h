@@ -444,7 +444,23 @@ static void frost(void) {
 
 /* ---- Nitara: she jumps on him and drinks ---- */
 
-static void drinks(int much) { spray(much ? LARGE | RAIN : SPRAY | RAIN, plyr_obj, HEAD, his_pdata); }
+/* What runs from her as she drinks. Deception's kinds go on for many seconds, long after she is done; there a pour is over after 500 drops, seven a tick, and a small one is only a splash. */
+extern void pfx_emitter_reset(PfxVmEmitter* emitter); extern int emitter_id_from_handle(unsigned int handle);
+typedef struct Pour { MkHdr hdr; unsigned int of; } Pour;
+static float p_pour_ends(void) {
+    unsigned int of = ((Pour*)pdata_of_proc(aproc))->of; MkPfx* fx = pfx_from_emitter(of);
+    if (fx) pfx_emitter_reset(&fx->vm.emitters[emitter_id_from_handle(of)]);
+    return -1;
+}
+static void drinks(int much) {
+    if (!much) { spray(SPRAY, plyr_obj, HEAD, his_pdata); return; }
+    static const int kinds[] = {LARGE, RAIN};
+    for (int i = 0; i < 2; i++) {
+        unsigned int of = start_blood_particles(kinds[i], HEAD, his_pdata, plyr_obj); Pour* q = 0;
+        MkProc* p = of ? _create_mkproc_generic_tinystack(0xA049, 0x27, p_pour_ends, sizeof *q, &q) : 0;
+        if (p && q) { q->of = of; p->sleep_ticks = 71; }
+    }
+}
 static void bits(MkObj* obj, int bone, float size, int many, Vec from, Vec way) { spew(plyr_pdata, obj, bone, (Spew){"DA_10", 16, 2, 0, 2, size, 0, 255, 2, -0.002f, many, 60, 0.015f, from, way}); }
 static void nitara(void) {
     Vec at;
