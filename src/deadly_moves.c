@@ -55,7 +55,7 @@ static void flies(Tra* t) { v3_x_v_add_v3(&t->at, &t->speed, game_speed); }
 
 /* ---- Kung Lao's hat ---- */
 
-enum { HAT_AWAY = 100, BRIM = 20 };
+enum { HAT_AWAY = 100, BRIM = 20, HAT_BURST = 50 };
 #define HAT_TILT 2.18f        /* it flies on its edge rather than flat, with the crown to the camera: measured in the original */
 const char* hat_place(const PlyrPdata* me) { return outfit_look(me->plyr_info) == LOOK_DEADLY_2 ? "hat_head_desc" : "hat_chest_desc"; }     /* in his first outfit it hangs on his back */
 static MkObj* hat_of(Tra* t) { return MK_HDR_LIVE(t->thing, t->thing_life); }
@@ -77,13 +77,19 @@ static void hat_home(Tra* t) {
     extern void hat_appears(PlyrPdata*, MkObj*, MkObj*); hat_appears(t->me, mine, hat);        /* there it is suddenly back; the light is João's wish */
     t->thing = 0;
 }
-static void hat_brim(Tra* t, MkObj* hat, float size, float alpha, float fast) {
+/* On the PS2 a dot is solid at half of the most it can have, so it glows on for a while before it fades. */
+static void hat_brim(Tra* t, MkObj* hat, Cloud* c, int dots, float size, float fast) {
     const RwMatrix* m = hat->field_24;
-    for (int i = 0; i < BRIM; i++) {
+    for (int i = 0; i < dots; i++) {
         float a = frand(6.2831853f), x = 0.3f * gxMathCos(a), z = 0.3f * gxMathSin(a);
         Vec by = {m->right.x * x + m->at.x * z, m->right.y * x + m->at.y * z, m->right.z * x + m->at.z * z}, at = {t->at.x + by.x, t->at.y + by.y, t->at.z + by.z};
-        Flame* f = flame(&t->fire, at, size, 60); f->r = f->g = f->b = 150; f->alpha = alpha; f->speed = (Vec){by.x * fast, by.y * fast, by.z * fast};
+        Flame* f = flame(c, at, size, 60); f->r = f->g = f->b = 150; f->alpha = 2 * 255; f->speed = (Vec){by.x * fast, by.y * fast, by.z * fast};
     }
+}
+/* What bursts off it at the hit flies out in rings, and what comes down on the floor stays there and glows on. */
+static void hat_sparks_land(Cloud* c) {
+    float floor = g_game_info.ground_height + 0.05f;
+    for (int i = 0; i < c->count; i++) { Flame* f = &c->flame[i]; if (f->at.y <= floor && over_floor(&f->at)) { f->at.y = floor; f->speed = (Vec){0, 0, 0}; } }
 }
 static void hat_leaves(Tra* t) {
     MkObj* hat = hat_of(t);
@@ -104,10 +110,11 @@ static void hat_moves(Tra* t) {
     if (t->ticks >= HAT_AWAY) { hat_home(t); tra_done(t); t->state = SPENT; t->life = 0; return; }
     if (t->state == SPENT) {
         hat->ang.x += t->side.x * game_speed; hat->ang.z += t->side.z * game_speed; hat->flags.transform_dirty = 1;
-        if (t->left > 0) { t->left--; hat_brim(t, hat, 0.4f, 255, 0.2f); }
+        cloud_fades(&t->ball, 2 * 5, 2 * 15); hat_sparks_land(&t->ball); cloud_tick(&t->ball);
+        if (t->left > 0) { t->left--; hat_brim(t, hat, &t->ball, HAT_BURST, 0.4f, 0.8f); }
         if (t->fall > 0 && dist_v3_to_v3(&t->at, &camera_obj->pos.value) < 1) { t->fall = 0; noise(425); }
-        cloud_fades(&t->fire, 5, 15);
-    } else { cloud_fades(&t->fire, 20, 30); hat_brim(t, hat, 0.2f, 255, 0); }
+    }
+    cloud_fades(&t->fire, 2 * 20, 2 * 30); hat_brim(t, hat, &t->fire, BRIM, 0.2f, 0);
     hat->pos.value = t->at; update_mkobj(hat);
 }
 static void hat_hits(Tra* t) {
@@ -128,7 +135,8 @@ static void hat_throw(void) {
     random_hit(7);
     if (t == 0) return;
     t->duckable = 1; t->bursts = hat_hits; t->ends = hat_home; t->thing = hat; t->thing_life = hat->hdr.instance;
-    flames_start(&t->hdr, &t->fire, t->flames, HAT_SPARKS, art_slot(), "DA_SPARK", 64, 16, 16, 1, -2000);       /* room for the trail and for the burst when it hits */
+    flames_start(&t->hdr, &t->fire, t->flames, HAT_TRAIL, art_slot(), "DA_SPARK", 64, 16, 16, 1, -2000);
+    flames_start(&t->hdr, &t->ball, t->flames + HAT_TRAIL, HAT_SPARKS - HAT_TRAIL, art_slot(), "DA_SPARK", 64, 16, 16, 3, -2000);        /* the burst when it hits */
     hat_to(plyr_pdata, hat, "hat_hand_desc"); hair(plyr_obj, 0);
 }
 

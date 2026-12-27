@@ -72,7 +72,7 @@ void laser_burns(MkObj* mine, MkObj* his);
 enum { SCRIPTED = OWN_REACTIONS + 20, FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 331, PROJECTILE_HIT = 221, KISSED = 210, LIFTED = 218, FROZEN = 160, SLID_INTO = 176, SKULL_BITES = OWN_REACTIONS + 40, IN_THE_FACE, FLIES_BITE, CLAP_SOFT, SPUN, QUAKE, EYE_LASER, FLOWN_HIGH, KANO_BALL = 174, CUT_BY_SAW = 216, STAMPED = 187 };
 
 /* ---- something that flies at the opponent, as Deadly Alliance's tra_projectile ---- */
-enum { TRA = 0x501D, SPARKS = 200, HAT_SPARKS = 320, WAITS = 1, FLIES, PASSED, SPENT, HAND_R = 0x19, HAND_L = 0x18 };
+enum { TRA = 0x501D, SPARKS = 200, HAT_TRAIL = 240, HAT_SPARKS = HAT_TRAIL + 150, WAITS = 1, FLIES, PASSED, SPENT, HAND_R = 0x19, HAND_L = 0x18 };
 typedef struct Tra Tra;
 struct Tra {
     MkHdr hdr; MkProc* his_proc; unsigned int his_proc_life; PlyrPdata* him; MkObj* his_obj;       /* as reaction_xfer_him wants it */

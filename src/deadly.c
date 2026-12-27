@@ -407,7 +407,7 @@ static float p_cloud(void) {
     for (int i = 0; i < c->count; i++) {
         Flame* f = &c->flame[i];
         *(Vec*)(at + i * step) = f->at;
-        PfxColor* k = PFX_FIELD_AT(colour, i * step); k->r = f->r; k->g = f->g; k->b = f->b; k->a = (unsigned char)f->alpha;
+        PfxColor* k = PFX_FIELD_AT(colour, i * step); k->r = f->r; k->g = f->g; k->b = f->b; k->a = f->alpha > 255 ? 255 : (unsigned char)f->alpha;
         *(float*)PFX_FIELD_AT(size, i * step) = f->size; *(float*)PFX_FIELD_AT(angle, i * step) = f->angle; *(float*)PFX_FIELD_AT(age, i * age_step) = f->age;
     }
     vm->particles.cursor = c->count;
