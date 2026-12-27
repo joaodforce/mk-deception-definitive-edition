@@ -8,7 +8,7 @@ port reads are there. Only the main program has to be laid out as on the USA dis
 import os, re, struct, subprocess, sys
 
 TITLES = {'gamecube': 'Mortal Kombat: Deception for the GameCube', 'ps2': 'Mortal Kombat: Deception for the PS2',
-          'deadly-alliance': 'Mortal Kombat: Deadly Alliance for the PS2', 'armageddon': 'Mortal Kombat: Armageddon for the PS2'}
+          'deadly-alliance': 'Mortal Kombat: Deadly Alliance for the PS2', 'deadly-alliance-gamecube': 'Mortal Kombat: Deadly Alliance for the GameCube', 'armageddon': 'Mortal Kombat: Armageddon for the PS2'}
 IMAGES = ('.iso', '.gcm', '.ciso', '.rvz')
 # For a PS2 game: a file in its MKDA.PAK that only this one has, its main program, and how that is laid out, see layout()
 PS2_GAMES = {'ps2': ('mk_chess.ssf', 'SLUS_208.81', (0x100008, 0x100, 0x100000, 5071488)), 'deadly-alliance': ('tymight.ssf', 'SLUS_204.23', (0x100008, 0x100, 0x100000, 3186688)), 'armageddon': ('kart.ssf', 'SLUS_214.10', (0x100008, 0x100, 0x100000, 5561984))}
@@ -178,6 +178,7 @@ def open_game(file, dtk=None):
 
 def gamecube_game(disc):
     if disc.has('files/art/mk_chess.ssf'): return 'gamecube'
+    if disc.has('files/mk5gc_release.elf'): return 'deadly-alliance-gamecube'
     raise Problem(f'{disc.name} is a GameCube game, but not Mortal Kombat: Deception' if any(n.startswith('files/') for n in disc.files) else f'{disc.name} has no files of the GameCube game')
 
 def ps2_game(disc):
@@ -198,6 +199,7 @@ def missing(kind, disc, loose=(), packed=()):
 
 def program(kind, disc):
     """The main program, if its tables are where the port reads them."""
+    if kind == 'deadly-alliance-gamecube': return disc.whole('files/mk5gc_release.elf')     # this one has names in it, so its layout does not matter
     name, want = ('sys/main.dol', GAMECUBE_PROGRAM) if kind == 'gamecube' else PS2_GAMES[kind][1:]
     if not disc.has(name): raise Problem(f'{disc.name}: the main program, {name}, is missing' + ('' if kind == 'gamecube' else '. Is this the USA version?'))
     data = disc.whole(name)

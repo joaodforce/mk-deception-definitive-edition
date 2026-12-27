@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Gets everything the build needs that this repository does not contain.
 
-    ./setup.py --gamecube GAME [--ps2 GAME] [--deadly-alliance GAME] [--armageddon GAME]
+    ./setup.py --gamecube GAME [--ps2 GAME] [--deadly-alliance GAME] [--deadly-alliance-gamecube GAME]
+               [--armageddon GAME] [--mortal-kombat-4 GAME]
 
 The GameCube disc is enough to play. With the PS2 disc too, models, pictures, sounds and scripts come from that one,
 and only Goro and Shao Kahn, who are not on it, from the GameCube's. The PS2 disc of Mortal Kombat: Deadly Alliance adds
 its Test Your Might and Test Your Sight to the main menu, fifteen stages to the arena choice, and twelve outfits for six fighters.
-The PS2 disc of Mortal Kombat: Armageddon adds Motor Kombat, its kart racing.
-GAME is your own copy of the USA disc: a disc image (.iso, .gcm, .ciso, .rvz for the GameCube, .iso for the PS2), an
-archive (.7z, .zip) with one inside, or a folder with the disc's files already taken out. Nothing is changed in any of them.
+With the GameCube disc of Deadly Alliance beside that one, its fighters join the character select. The PS2 disc of Mortal Kombat:
+Armageddon adds Motor Kombat, its kart racing. The PlayStation disc of Mortal Kombat 4 gives two of Deadly Alliance's fighters,
+Johnny Cage and Reptile, the second fatality they had there.
+GAME is your own copy of the USA disc: a disc image (.iso, .gcm, .ciso, .rvz for the GameCube, .iso for the PS2, .bin or .cue for the
+PlayStation), an archive (.7z, .zip) with one inside, or a folder with the disc's files already taken out. Nothing is changed in any of them.
 
 It fetches the decompiled source at fixed versions, applies patches/, and reads the rest from your discs into
 game/, geninclude/ and data/. Git ignores those three folders: they hold parts of the game and must not be published."""
@@ -90,8 +93,11 @@ def needs(kind):
     banks = ['SNDSPS2/MSLASSET.MS2', 'SNDSPS2/MSLASSET.MS4']
     if kind == 'ps2': return banks + [f'MOVIEPS2/{n}.SFD' for n in MOVIES + [f'KRYPT/{n}' for n in KRYPT_MOVIES] + CARD_MOVIES], [f + '.ssf' for f in PS2_FILES]
     if kind == 'deadly-alliance':
-        import deadly_alliance
-        return banks[:1], ['tymight.ssf', 'tysight.ssf', 'gameart.ssf'] + [stage['from'] for stage in deadly_alliance.STAGES]
+        import deadly_alliance, deadly_fighters
+        return banks[:1], ['tymight.ssf', 'tysight.ssf', 'gameart.ssf', 'pselart.ssf', 'doublebroadsword_kata.ssf'] + [stage['from'] for stage in deadly_alliance.STAGES] + [who + '.ssf' for who, *_ in deadly_fighters.CAST]
+    if kind == 'deadly-alliance-gamecube':
+        import deadly_fighters
+        return ['files/mk5gc_release.elf'] + [f'files/artgc/{f}.ssf' for f in ['misc_anims_list', 'movelist_data'] + [who for who, *_ in deadly_fighters.CAST]], []
     return banks, ['kart.ssf', 'screen_engine.ssf'] + [f'kart_track_{t}.ssf' for t in ('volcano', 'desert', 'jungle', 'linkuei', 'motortown')]
 
 def check_tools():
@@ -102,9 +108,9 @@ def check_tools():
     if missing: stop('missing: ' + ', '.join(missing) + ' (see README.md)')
     if subprocess.run(['pkg-config', '--exists', 'sdl3']).returncode: stop('SDL 3 is missing (see README.md)')
 
-def disc_image(file, folder):
+def disc_image(file, folder, endings=discs.IMAGES):
     """The disc image or folder itself, taken out of an archive first when there is one."""
-    file = os.path.abspath(os.path.expanduser(file)); endings = discs.IMAGES
+    file = os.path.abspath(os.path.expanduser(file))
     if os.path.isdir(file) or file.lower().endswith(endings): return file
     if not os.path.isfile(file): stop('no such file: ' + file)
     listed = subprocess.run(['bsdtar', '-tf', file], capture_output=True, text=True)
@@ -222,8 +228,9 @@ def from_ps2(disc, folder, bosses):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--gamecube', required=True, metavar='GAME'); p.add_argument('--ps2', metavar='GAME'); p.add_argument('--deadly-alliance', metavar='GAME'); p.add_argument('--armageddon', metavar='GAME')
+    p.add_argument('--gamecube', required=True, metavar='GAME'); p.add_argument('--ps2', metavar='GAME'); p.add_argument('--deadly-alliance', metavar='GAME'); p.add_argument('--deadly-alliance-gamecube', metavar='GAME'); p.add_argument('--armageddon', metavar='GAME'); p.add_argument('--mortal-kombat-4', metavar='GAME')
     a = p.parse_args(); check_tools()
+    if a.deadly_alliance_gamecube and not a.deadly_alliance: stop('the fighters of Deadly Alliance need its PS2 disc too: add --deadly-alliance')
     with tempfile.TemporaryDirectory(prefix='.setup-', dir=ROOT, ignore_cleanup_errors=True) as folder:
         fetch()
         reader(); cube = game('gamecube', a.gamecube, folder)
@@ -237,12 +244,20 @@ def main():
             cube.close(); unpacked_away()
             from_ps2(game('ps2', a.ps2, folder), folder, bosses)
         else: files_from_gamecube(cube, folder); cube.close()
-        for file, kind, what in ((a.deadly_alliance, 'deadly-alliance', 'Test Your Might, Test Your Sight and fifteen stages from the Deadly Alliance disc'),
-                                 (a.armageddon, 'armageddon', 'Motor Kombat from the Armageddon disc')):
-            if not file: continue
-            unpacked_away(); image = disc_image(file, folder); game(kind, image, folder).close()
-            say('reading ' + what)
-            run(sys.executable, f'tools/{kind.replace("-", "_")}.py', image, stdout=subprocess.DEVNULL)
+        def add(tool, what, *images): say('reading ' + what); run(sys.executable, f'tools/{tool}.py', *images, stdout=subprocess.DEVNULL)
+        if a.deadly_alliance:
+            unpacked_away(); image = disc_image(a.deadly_alliance, folder); game('deadly-alliance', image, folder).close()
+            add('deadly_alliance', 'Test Your Might, Test Your Sight, fifteen stages and the outfits from the Deadly Alliance disc', image)
+            if a.deadly_alliance_gamecube:
+                second = os.path.join(folder, 'gamecube'); os.makedirs(second, exist_ok=True)
+                other = disc_image(a.deadly_alliance_gamecube, second); game('deadly-alliance-gamecube', other, second).close()
+                add('deadly_fighters', 'the fighters from both discs of Deadly Alliance', other, image, 'geninclude', 'data')
+                if os.path.dirname(other) == second: os.remove(other)
+        if a.armageddon:
+            unpacked_away(); image = disc_image(a.armageddon, folder); game('armageddon', image, folder).close()
+            add('armageddon', 'Motor Kombat from the Armageddon disc', image)
+        if a.mortal_kombat_4:
+            unpacked_away(); add('mk4', 'two finishing moves from the Mortal Kombat 4 disc', disc_image(a.mortal_kombat_4, folder, ('.cue', '.bin') if a.mortal_kombat_4.lower().endswith(('.cue', '.bin')) else ('.bin',)))
     say('making the icons from the title screen'); run(sys.executable, 'tools/icon.py')
     say('ready: now run ./build.sh')
 

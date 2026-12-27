@@ -64,6 +64,7 @@ def main():
         for f in 'dolphin', 'rebuilder': says(f, os.path.join(t, f), '[]', kind='gamecube', **needs)
         try: discs.check(*discs.open_game(os.path.join(t, 'dolphin'))); assert 0
         except discs.Problem as e: assert 'USA version' in str(e)
+        put('dagc/sys/main.dol', b'x'); put('dagc/files/mk5gc_release.elf', b'x'); says('Deadly Alliance for the GameCube', os.path.join(t, 'dagc'), '[]', kind='deadly-alliance-gamecube', loose=['files/mk5gc_release.elf'])
         says('not a disc', put('notes.txt', b'hello'), 'not a disc image'); says('nothing there', os.path.join(t, 'no'), 'there is no file')
         os.makedirs(os.path.join(t, 'empty')); says('an empty folder', os.path.join(t, 'empty'), 'none of the games')
     print(f'discs: {ran} checks passed')
