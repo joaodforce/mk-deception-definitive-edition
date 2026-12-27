@@ -221,7 +221,7 @@ unsigned int tour_buttons(void) {
     static int begun; if (!begun && getenv("MKD_AFTER") && mode_of_play != 7 && mode_of_play != 8) return ~0u; else begun = 1;     /* on the way through the menus */
     if (mode_of_play != 7) {
         if (last[0] != mode_of_play || strcmp(script, konquest_save_data.script_name)) {
-            strlcpy(script, konquest_save_data.script_name, sizeof script);
+            snprintf(script, sizeof script, "%s", konquest_save_data.script_name);       /* Windows has no strlcpy */
             printf("tour %d: mode %d, mission %s\n", exec_tick_ctr, last[0] = mode_of_play, script); stuck = 0;
         }
         if (fighting_now && mode_of_play == 8) return random_buttons();

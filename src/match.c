@@ -68,8 +68,8 @@ int match_again(void) {
     return 1;
 }
 
-/* For a fight without the menus: how good the computer is, 0 to 4. */
-void computer_skill(int difficulty) { init_gsettings(); game_settings.kombat_difficulty = difficulty < 0 ? 0 : difficulty > 4 ? 4 : difficulty; }
+/* For a fight without the menus: how good the computer is, 0 to 4; MKD_MUSIC=15 has the music at 15%. */
+void computer_skill(int difficulty) { init_gsettings(); if (getenv("MKD_MUSIC")) game_settings.volume[0] = atoi(getenv("MKD_MUSIC")) / 100.0f; game_settings.kombat_difficulty = difficulty < 0 ? 0 : difficulty > 4 ? 4 : difficulty; }
 
 /* The screen stays dark until the game turns its camera on. */
 int display_off;

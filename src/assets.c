@@ -256,6 +256,7 @@ int start_engine(void) {
 int engine_start(void) { return start_engine(); }
 
 /* The highlight, which the game's code can change at any time. */
+#include "outfits.h"
 extern int mode_of_play;        /* 7 is Konquest, whose people have clothes under the same numbers */
 int ice_is_added;
 static const float ice_added[3] = {0.5f, 0.58f, 0.45f};       /* measured beside the PS2's */
@@ -274,7 +275,8 @@ void refresh_material(SceneMaterial* s, RpMaterial* m) {
     s->iced = saved != 0;
     if (saved && ice_is_added) { s->iced = 2; for (int c = 0; c < 3; c++) s->shine[c] = tint[c] / 255.0f * ice_added[c]; s->shine_limit = 1; }      /* Motor Kombat's is laid over the colours, each part's in its own tint */
     /* set by the fighter's script. Measured: -0.05 raises the PS2's depth by 65.5 of 65535, and that depth is a quarter of 1 / distance */
-    s->nearer = plug->z_bias * -0.08f;
+    s->nearer = plug->z_bias * -0.08f; s->metres = 0;
+    if (plug->flags & IN_METRES) { s->nearer = 0; s->metres = -plug->z_bias; }
     if (getenv("MKD_BIAS") && plug->z_bias != 0) printf("bias %s %08x %g\n", m->texture ? m->texture->name : "-", plug->flags, plug->z_bias);
     s->mirror = mirror && mirror->raster ? mirror->raster->unk04 : 0;
     if (getenv("MKD_SHINE")) printf("shine %s %08x power %.1f: %.2f %.2f %.2f %.0f iced %d mirror %s tint %02x%02x%02x spec %.2f raster %p %dx%d\n", m->texture ? m->texture->name : "-", plug->flags, plug->field_04, s->shine[0], s->shine[1], s->shine[2], s->shine[3], s->iced, mirror ? mirror->name : "-", tint[0], tint[1], tint[2], m->surface.specular, m->texture ? (void*)m->texture->raster : 0, m->texture && m->texture->raster ? m->texture->raster->unk0C : 0, m->texture && m->texture->raster ? m->texture->raster->unk10 : 0);
@@ -286,6 +288,7 @@ void refresh_material(SceneMaterial* s, RpMaterial* m) {
 static float glare_of(const char* name) {
     static const struct { const char* name; float much; } some[] = {
         {"katana_trail", 6},        /* Scorpion's, made of flames */
+        {"light_saber", 0.6f}, {"ice_sword", 0.6f}, {"ice_dagger", 0.6f},      /* see weaponglow.c too */
         {"st_bolt", 2}, {"st_lightning01", 2}, {"pt_bolt", 2}, {"qfc_webbeam", 1}, {"qfc_weblaser", 1}, {"tv_sun", 1}, {"lw_glow", 1},
         {"hf_liquidmetl", 0.7f}, {"hf_liquidpour", 1}, {"hf_farslab", 0.7f}, {"bl_coals", 0.7f}, {"kt_bowlember", 0.7f}, {"rd_ember", 0.7f}, {"rd_ember_lod", 0.7f},
         {"cy_potember", 0.7f}, {"lw_lavam", 0.5f}, {"kp_lava", 0.5f}, {"kp_lavatop", 0.5f}, {"lm_lava", 0.5f}};
@@ -346,7 +349,7 @@ SceneMaterial* read_materials(RpGeometry* geometry, int* count_out) {
             s->width = m->texture->raster->unk0C;
             s->height = m->texture->raster->unk10;
             s->sampling = m->texture->filter_flags;
-            s->glare = glare_of(m->texture->name); give_eyes(s, geometry, m->texture->name);
+            s->glare = glare_of(m->texture->name); s->glow = weapon_glow(m->texture->name); give_eyes(s, geometry, m->texture->name);
         }
         if (RpMatFXMaterialGetEffects(m) == 4 || RpMatFXMaterialGetEffects(m) == 6) {
             int from = 0, to = 0;
@@ -370,6 +373,7 @@ SceneMaterial* read_materials(RpGeometry* geometry, int* count_out) {
         s->two_sided = (plug->flags & 0x08000000) != 0;
         s->blended = (plug->flags & 0x40000000) != 0;
         s->order = (plug->flags >> 16) & 0xFF;
+        s->no_inside = (plug->flags & 0x80000000) != 0;
         s->limb = (int)((plug->flags & 0xBFF) / 10) - 1;        /* as the console's skin drawing works it out */
         if (s->limb >= 15) s->limb = -1;
         for (int k = 0; mode_of_play != 7 && RpSkinGeometryGetSkin(geometry) && limb_meat_chunk_list[k] > -1; k++)      /* a fighter's; scenery uses the same numbers for other things */

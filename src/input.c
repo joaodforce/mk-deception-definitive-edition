@@ -193,14 +193,14 @@ void input_event(const SDL_Event* e, int on_tv) {
 /* In menus. On the Xbox's and Nintendo's gamepads the button that goes back is where their own menus have it. */
 static unsigned int menu_pad(int look, int control) {
     unsigned int back = pointer_usual_back();
-    static const unsigned int usual[CONTROLS] = {PAD_3, PAD_4, PAD_1, PAD_2, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_BLOCK, 0, 0, PAD_START, 0, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT};
+    static const unsigned int usual[CONTROLS] = {PAD_3, PAD_4, PAD_1, PAD_2, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_BLOCK, 0, 0, PAD_START, PAD_SELECT, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT};
     unsigned int b = usual[control];
     if (look == LOOK_XBOX) return control == CONTROL_EAST ? back : b == back ? PAD_4 : b;
     if (look == LOOK_NINTENDO) return control == CONTROL_EAST ? PAD_3 : control == CONTROL_SOUTH ? back : b == back ? PAD_4 : b;
     return b;
 }
 static const struct { SDL_Scancode key; unsigned int bit; } menu_keys[] = {       /* the first of each is the one shown */
-    {SDL_SCANCODE_T, PAD_1}, {SDL_SCANCODE_U, PAD_2}, {SDL_SCANCODE_J, PAD_4}, {SDL_SCANCODE_LSHIFT, PAD_STYLE}, {SDL_SCANCODE_LCTRL, PAD_THROW}, {SDL_SCANCODE_TAB, PAD_ITEM}, {SDL_SCANCODE_H, PAD_BLOCK},
+    {SDL_SCANCODE_T, PAD_1}, {SDL_SCANCODE_U, PAD_2}, {SDL_SCANCODE_J, PAD_4}, {SDL_SCANCODE_LSHIFT, PAD_STYLE}, {SDL_SCANCODE_LCTRL, PAD_THROW}, {SDL_SCANCODE_TAB, PAD_ITEM}, {SDL_SCANCODE_C, PAD_SELECT}, {SDL_SCANCODE_H, PAD_BLOCK},
     {SDL_SCANCODE_SPACE, PAD_START}, {SDL_SCANCODE_G, PAD_3},
     {SDL_SCANCODE_UP, PAD_UP}, {SDL_SCANCODE_DOWN, PAD_DOWN}, {SDL_SCANCODE_LEFT, PAD_LEFT}, {SDL_SCANCODE_RIGHT, PAD_RIGHT},
     {SDL_SCANCODE_W, PAD_UP}, {SDL_SCANCODE_S, PAD_DOWN}, {SDL_SCANCODE_A, PAD_LEFT}, {SDL_SCANCODE_D, PAD_RIGHT}};
@@ -392,7 +392,7 @@ const unsigned char* input_sign(int player, unsigned int bit, int playing) {
     }
     if (look == LOOK_REMOTE) {
         int c = playing ? bit == PAD_3 ? CONTROL_SOUTH : bit == PAD_START ? CONTROL_START : bit == PAD_1 && flow_is_puzzle() ? CONTROL_EAST : -1
-            : bit == PAD_3 ? CONTROL_SOUTH : bit == pointer_back() ? CONTROL_EAST : bit == PAD_START || bit == pointer_outfit_button() ? CONTROL_START : -1;
+            : bit == PAD_3 ? CONTROL_SOUTH : bit == pointer_back() ? CONTROL_EAST : bit == PAD_START || bit == pointer_outfit_button() || bit == PAD_SELECT ? CONTROL_START : -1;
         return c < 0 ? 0 : button_picture(look, c, 0);
     }
     if (look == LOOK_KEYS) {

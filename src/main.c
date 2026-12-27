@@ -150,8 +150,8 @@ static unsigned int scripted(const char* list, int tick) {
         }
         return tick < 20 ? 0 : held[which];
     }
-    static const char names[] = "udlr1234bstipxqewz";
-    static const unsigned int bits[] = {PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_1, PAD_2, PAD_3, PAD_4, PAD_BLOCK, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_START, 0, PAD_LOOK_LEFT, PAD_LOOK_RIGHT, PAD_LOOK_UP, PAD_LOOK_DOWN};
+    static const char names[] = "udlr1234bstipxqewzc";
+    static const unsigned int bits[] = {PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_1, PAD_2, PAD_3, PAD_4, PAD_BLOCK, PAD_STYLE, PAD_THROW, PAD_ITEM, PAD_START, 0, PAD_LOOK_LEFT, PAD_LOOK_RIGHT, PAD_LOOK_UP, PAD_LOOK_DOWN, PAD_SELECT};
     unsigned int now = 0;
     while (list && *list) {
         char* end;
@@ -418,6 +418,11 @@ static void game_view(float vp[4][4], SceneLights* lights, float shape) {
             f[0] *= cosf(below); f[1] = sinf(below); f[2] *= cosf(below); memcpy(eye[2], f, 12);
             for (int k = 0; k < 3; k++) eye[3][k] = top[k] - f[k] * away; eye[3][1] += lift - 0.12f;
             window[1] = half / away;
+            if (getenv("MKD_FACE_ON")) {       /* looks at the face along its own front, this high above the head's bone, however the head is held */
+                extern void stage_head_ways(int, float[3][3]); float w[3][3], high = atof(getenv("MKD_FACE_ON")); stage_head_ways(side, w); top[1] -= 0.2f;
+                for (int k = 0; k < 3; k++) { float front = w[2][k] * cosf(a) + w[0][k] * sinf(a); eye[2][k] = -front; eye[1][k] = w[1][k]; eye[3][k] = top[k] + w[1][k] * high + front * away; }
+                eye[0][0] = eye[1][1] * eye[2][2] - eye[1][2] * eye[2][1]; eye[0][1] = eye[1][2] * eye[2][0] - eye[1][0] * eye[2][2]; eye[0][2] = eye[1][0] * eye[2][1] - eye[1][1] * eye[2][0];
+            }
         }
     }
     window[0] = window[1] * shape;
@@ -469,7 +474,7 @@ static bool SDLCALL leaving(void* user, SDL_Event* e) {
     return true;
 }
 
-/* For tests, without a window. MKD_AGREE=1 prints after each tick what two players' games must agree on. MKD_BACK=7 does what online
+/* For tests, without a window. MKD_AGREE=1 prints after each tick what two players' games must agree on. MKD_BACK=7 (or 7,1000: from that tick on) does what online
    play does after a wrong guess: every fifteen ticks it goes back seven, plays them with other buttons, goes back again and plays them right. */
 static void test_agree(int tick) { unsigned int a[3]; agree(a); printf("A %d %08x %08x %08x\n", tick, a[0], a[1], a[2]); }
 static unsigned int pressed[2][256];     /* what the last ticks were played with */
@@ -479,7 +484,8 @@ static void test_step(int tick, unsigned int other) {
 }
 static void test_back(int now, int ticks) {
     static Uint64 spent; static int times;
-    if (now < 200 || now % 15) return;
+    static int from; if (from == 0) { const char* comma = strchr(getenv("MKD_BACK"), ','); from = comma ? atoi(comma + 1) : 200; }
+    if (now < from || now % 15) return;
     for (int again = 0; again < 2; again++) {
         Uint64 t = SDL_GetTicksNS();
         if (!rewind_back(ticks)) { printf("cannot go back from %d\n", now); return; }

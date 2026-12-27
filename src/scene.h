@@ -10,7 +10,8 @@ typedef struct SceneMaterial {
     float ambient[4];               /* light that reaches it from everywhere */
     float boost;                    /* makes the light that reaches it stronger, up to full */
     float shine[4]; float shine_limit;     /* what scenery takes of it */                 /* highlight colour; w is the sharpness */
-    int hidden, two_sided, blended, order;
+    int hidden, two_sided, blended, order, no_inside;          /* no_inside: a see-through piece whose sides that face away are left out */
+    float metres;               /* or closer by this length, wherever the fighter stands */
     float nearer;               /* wins over what lies this much closer: a step in 1 / distance */
     int limb;                       /* which of a fighter's 15 limbs it belongs to, or -1 */
     int sampling;                   /* the engine's filter and wrap flags */
@@ -22,6 +23,7 @@ typedef struct SceneMaterial {
     float glare;                    /* HDR: shines by itself, this many times as strong as added light does; flames, lava, weapon trails */
     float eyes[4], gaze[4], around[4];         /* HDR: the part of the picture that eyes are painted on (from u, v to u, v), their colour, how strong, and the part with the skin that they light up */
     int eye_kind;                   /* and how they are painted there, see give_eyes in assets.c */
+    int glow;                       /* HDR: a weapon with light around it: 1 more than its kind in weaponglow.c */
     int unlit, full_at_255;         /* scenery: only the colours painted on it (2: and cut at the screen's edge as usual); those have 255 as full strength and not 128 */
 } SceneMaterial;
 
@@ -62,6 +64,7 @@ typedef struct SceneModel {
     int flat_shadow;                /* not seen itself: one of Konquest's people pressed flat, to darken the ground */
     int casts_shadow;               /* on the floor, from around the model's own place */
     float opening[4], seen_from[4]; /* seen only through an opening in a wall: from x, to x, the wall's z, 1 if so; and the camera's place */
+    float burn[4];                  /* a fighter whom fire eats away: how far it has come, 0 to 1, and from where on the body */
     int glowed_on;                  /* the scene's point lights reach it */
     SceneLights *lights, *usual_lights;     /* boned models with their own lamp; 0 means the scene's */
 } SceneModel;
@@ -114,7 +117,7 @@ SceneLights* stage_lights(void);
 int engine_start(void);             /* assets.c; once, before anything is loaded */
 
 /* fight.c: the game's own fighting code; look is 0 to 3: costume times two, plus one for the other colours */
-enum { PAD_ITEM = 1, PAD_BLOCK = 2, PAD_STYLE = 4, PAD_THROW = 8, PAD_2 = 0x10, PAD_4 = 0x20, PAD_3 = 0x40, PAD_1 = 0x80,
+enum { PAD_ITEM = 1, PAD_BLOCK = 2, PAD_STYLE = 4, PAD_THROW = 8, PAD_2 = 0x10, PAD_4 = 0x20, PAD_3 = 0x40, PAD_1 = 0x80, PAD_SELECT = 0x100,        /* only on the fighters of a character select */
        PAD_START = 0x800, PAD_UP = 0x1000, PAD_RIGHT = 0x2000, PAD_DOWN = 0x4000, PAD_LEFT = 0x8000,
        PAD_LOOK_LEFT = 0x10000, PAD_LOOK_RIGHT = 0x20000, PAD_LOOK_UP = 0x40000, PAD_LOOK_DOWN = 0x80000 };      /* the last four for Konquest's camera, where there is no second stick */
 void fight_sticks(int pad, const float left[2], const float right[2]);     /* -1 to 1, right and down */
@@ -136,7 +139,7 @@ void filter_turn(void);             /* the texture filter on or off */
 void flow_start(int with);          /* 0 from the game's own beginning, 1 the main menu, 2 one player's select screen, 3 two players', 4 the credits */
 int flow_together(void); float flow_shape(void);         /* a menu's width for its height; 0: it fills the window */
 enum { PLACE_MENU, PLACE_TITLE, PLACE_KRYPT, PLACE_CHESS, PLACE_KONQUEST, PLACE_FIGHT };
-int flow_place(void);
+int flow_place(void), flow_only_fights(void);
 int flow_is_puzzle(void);           /* Puzzle Kombat is running */
 int flow_changed(void);             /* true once after a new screen, or a rematch, began */
 int match_again(void);
@@ -216,6 +219,8 @@ void renderer_say(const char* words);
 int renderer_knows_room(void);      /* whether the screen says how much brighter than white it gets; hdr_room() is what the player says */
 int renderer_bright(void);          /* HDR is on, and the screen has it */
 void renderer_hdr_square(float level);      /* the setup's square of this brightness in the brightest white; 0: none */
+int renderer_glows(void);           /* whether the picture has HDR now */
+int weapon_glow(const char* picture); void weapon_glows_draw(const float eye[3]);      /* weaponglow.c */
 float hdr_room(void), hdr_glow(void);       /* hdrsetup.c */
 void hdr_setup_open(void), hdr_setup_draw(void), native_menu_layer(int on);
 unsigned int hdr_setup(unsigned int held);

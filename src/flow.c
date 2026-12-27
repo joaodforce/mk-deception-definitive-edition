@@ -91,6 +91,7 @@ int flow_is_puzzle(void) { return puzzle; }
 static OUTLIVES int together;       /* two computers play this */
 static float shape_now(void) { return together ? 16 / 9.0f : wide; }
 float flow_shape(void) { return wide_screen && !together ? 0 : (float)screen_width / screen_height; }
+int flow_only_fights(void) { return only_fights; }        /* started from the command line, without the menus */
 int menu_running(void) { return !only_fights && !in_3d; }
 /* 1: where one picks a driver for Motor Kombat, 2: the race. */
 int motor_running(void) { return running == p_motor_select ? 1 : running == p_motor_mode ? 2 : 0; }

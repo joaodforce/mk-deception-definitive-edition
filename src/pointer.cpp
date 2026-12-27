@@ -338,6 +338,7 @@ unsigned int click(const Chain* c, int user) {
     float nearest = 1e12f;
     sign(c->part[0]->m_ext, &said, &nearest);
     if (said) return said;
+    if (outfits_turn_under(mouse_x, mouse_y)) return PAD_SELECT;
     if (pointer_on_fighters(user) && outfits_under(mouse_x, mouse_y)) return pointer_outfit_button();
     if (profile_line()) return PAD_STYLE;
     bool choice = false, on_it = false, takes = false, starts = false, sideways = false;
@@ -456,7 +457,7 @@ static unsigned int part_click(void) {
 
 int pointer_wanted(void) {
     int where = flow_place();
-    if (where == PLACE_FIGHT) return fight_paused() || screen_open() || part.left;
+    if (where == PLACE_FIGHT || flow_only_fights()) return fight_paused() || screen_open() || part.left;
     if (where == PLACE_KONQUEST) return screen_open() || part.left;
     return 1;
 }
@@ -553,7 +554,10 @@ unsigned int remote_step(const Remote* r) {
     if (!pointer_wanted()) { way[0] = way[1] = 0; pressed_last = false; still = 0; return 0; }      /* only where the finger is, so that a menu does not start with a jump */
     if (r->click) { b |= flow_place() == PLACE_TITLE ? PAD_START : PAD_3; still = STILL; }
     if (r->back) b |= pointer_back();
-    if (r->start) b |= pointer_on_fighters(pointer_pad() + 1) ? pointer_outfit_button() : PAD_START;
+    static unsigned int means;               /* what Play/Pause does is settled when it goes down */
+    if (r->start && means == 0) { means = outfits_one_button(pointer_pad() + 1); if (means == 0) means = PAD_START; }
+    if (!r->start) means = 0;
+    b |= means;
     if (up || (down_now && fabsf(by[0]) + fabsf(by[1]) > 0.5f)) by[0] = by[1] = 0;
     if (still) { still--; way[0] = way[1] = 0; pressed_last = false; return b; }
     if (up && fabsf(way[0]) < STEP && fabsf(way[1]) < STEP) way[0] = way[1] = 0;

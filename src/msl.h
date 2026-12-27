@@ -5,6 +5,7 @@ enum { SOUND_RATE = 48000 };                        /* the PS2's */
 void sound_mix(float* stereo, int frames);          /* the next frames; time passes only here */
 void sound_forget(void);                            /* a rematch: everything that plays stops */
 int sound_playing(void);
+void* sound_bank_made(const char* name, short** samples, const int* counts, const int* rates, int count);      /* a bank of sounds that were worked out and not read; the samples are copied */
 /* for online play: what the game learns about its sounds goes by ticks */
 void sound_by_ticks(int on);
 void sound_ticked(void);                            /* after each tick */

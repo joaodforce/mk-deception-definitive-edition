@@ -14,6 +14,8 @@
 #include "runtime/mk_particle.h"
 #include "runtime/mk_render.h"
 #include "assets.h"
+#include "iceball.h"
+#include "hat_rings.h"
 #include "scene.h"
 #include <math.h>
 #include <string.h>
@@ -113,6 +115,12 @@ void particles_gather(void) {
         sprites_share(i); sprites_clear(0);
         insert_PFXlist_in_transl_tree();
         render_transl_atomics();
+    }
+    if (Camera) {
+        const RwMatrix* m = RwFrameGetLTM(Camera->object.object.parent);
+        weapon_glows_draw(&m->pos.x);
+        hat_rings_draw(&m->pos.x);
+        ice_ball_draw(&m->right.x, &m->up.x, &m->pos.x);
     }
     might_draw(); stage_draw();
 }

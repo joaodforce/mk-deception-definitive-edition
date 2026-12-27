@@ -26,14 +26,15 @@ typedef struct VertexFrame {
 
 typedef struct SceneryFrame { float view_projection[4][4], world[4][4], color[4], ambient[4], slide[4], fog[4], fog_range[4], point_at[2][4], point_color[2][4], lamp_dir[4], lamp_color[4], half_right[4], half_up[4], shine[4], opening[4], seen_from[4]; float second[4], lamp2_dir[4], lamp2_color[4]; } SceneryFrame;
 
-typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4]; } Surface;
+typedef struct Surface { float color[4], ambient[4], shine[4], mirrors[4], eyes[4], gaze[4], glare[4], slide[4], around[4], burn[4]; } Surface;
 
-typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; size_t bytes; int materials; char stale, *full, *full_pictures; float chin; /* pieces painted at full strength, and materials whose picture has no hole; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
+typedef struct ModelBuffers { SDL_GPUBuffer *vertices, *indices; int *textures, *shadows; /* places in known */ const unsigned char **pictures, **shadow_pictures; const NativeMesh* of; const void* made_from; Uint64 print; size_t bytes; int materials; char stale, *full, *full_pictures; float chin; /* print: what it is made of; pieces painted at full strength, and materials whose picture has no hole; how high a fighter's head begins, before any bone moves it */ } ModelBuffers;
 
 static SDL_Window* window;
 static SDL_GPUDevice* gpu;
 static int hdr;             /* the picture has room for light brighter than white, see shaders.glsl; each kind of picture has its own pipelines */
-static SDL_GPUGraphicsPipeline* skin_pipelines[2];
+int renderer_glows(void) { return hdr; }
+static SDL_GPUGraphicsPipeline *skin_pipelines[2], *burn_pipelines[2];
 static SDL_GPUTexture *target, *resolved, *depth;
 #define FINE (hdr ? SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UNORM : SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM)     /* with 8 bits, a dark arena shows coloured bands; the screen gets it with the last step mixed */
 static SDL_GPUSampler *sampler, *mirror_sampler;
@@ -261,9 +262,12 @@ static int start_picture(void) {
     SDL_GPUShader* plain = shader(hdr ? "skin_over_fragment" : "skin_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2);
     SDL_GPUShader* glow = shader(hdr ? "skin_glow_fragment" : "skin_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2);
     SDL_GPUShader* clear[2] = {shader(hdr ? "clear_glow_fragment" : "clear_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2), shader("clear_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2)};
-    if (!skin || !plain || !glow || !clear[0] || !clear[1]) return fail("shaders");
+    SDL_GPUShader* burn = shader(hdr ? "skin_over_burn_fragment" : "skin_burn_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2);
+    if (!skin || !plain || !glow || !burn || !clear[0] || !clear[1]) return fail("shaders");
     p.vertex_shader = skin; p.fragment_shader = plain;
     if ((skin_pipelines[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p)) == 0) return fail("pipeline");
+    p.fragment_shader = burn;
+    if ((burn_pipelines[hdr] = SDL_CreateGPUGraphicsPipeline(gpu, &p)) == 0) return fail("burning pipeline");
     /* sword trails: added to what is behind them */
     p.depth_stencil_state.enable_depth_write = false; p.fragment_shader = glow;
     set_blend(&color.blend_state, 2, 2);
@@ -273,7 +277,7 @@ static int start_picture(void) {
         p.fragment_shader = clear[mixed]; p.depth_stencil_state.enable_depth_write = hides;
         if ((clear_pipelines[hdr][mixed][hides] = SDL_CreateGPUGraphicsPipeline(gpu, &p)) == 0) return fail("see-through pipeline");
     }
-    SDL_ReleaseGPUShader(gpu, skin); SDL_ReleaseGPUShader(gpu, plain); SDL_ReleaseGPUShader(gpu, glow); SDL_ReleaseGPUShader(gpu, clear[0]); SDL_ReleaseGPUShader(gpu, clear[1]);
+    SDL_ReleaseGPUShader(gpu, skin); SDL_ReleaseGPUShader(gpu, plain); SDL_ReleaseGPUShader(gpu, burn); SDL_ReleaseGPUShader(gpu, glow); SDL_ReleaseGPUShader(gpu, clear[0]); SDL_ReleaseGPUShader(gpu, clear[1]);
 
     /* shadows: a square with a picture of one on it, and those of Konquest's townspeople */
     p = like_fighter;
@@ -577,10 +581,24 @@ static float find_chin(const SceneModel* model) {
     return chin;
 }
 
+/* What a model is made of, in one number. */
+static Uint64 mix(Uint64 h, const void* what, size_t bytes) {
+    const unsigned char* p = what;
+    for (; bytes >= 8; p += 8, bytes -= 8) { Uint64 v; memcpy(&v, p, 8); h = (h ^ v) * 0x9E3779B97F4A7C15u; h ^= h >> 32; }
+    for (; bytes; p++, bytes--) h = (h ^ *p) * 0x100000001B3u;
+    return h;
+}
+static Uint64 made_of(const SceneModel* model) {
+    const NativeMesh* m = model->mesh;
+    Uint64 h = mix(model->material_count + 1, m->vertices, m->vertex_count * sizeof *m->vertices);
+    return mix(mix(h, m->indices, m->index_count * sizeof *m->indices), m->subs, m->sub_count * sizeof *m->subs);
+}
+
 static ModelBuffers* upload(SceneModel* model) {
-    for (int i = 0; i < sent_count; i++) if (sent[i]->of == model->mesh && sent[i]->made_from == model->mesh->vertices && !sent[i]->stale) { model->mesh->gpu = sent[i]; follow_pictures(model); return sent[i]; }       /* sent before the game went back */
+    Uint64 print = made_of(model);      /* what one fighter threw is freed, and the next thing thrown may get the same address */
+    for (int i = 0; i < sent_count; i++) if (sent[i]->of == model->mesh && sent[i]->made_from == model->mesh->vertices && sent[i]->print == print && !sent[i]->stale) { model->mesh->gpu = sent[i]; follow_pictures(model); return sent[i]; }       /* sent before the game went back */
     ModelBuffers* b = calloc(1, sizeof *b);
-    b->of = model->mesh; b->made_from = model->mesh->vertices; b->bytes = model->mesh->vertex_count * sizeof(NativeVertex); b->materials = model->material_count;
+    b->of = model->mesh; b->print = print; b->made_from = model->mesh->vertices; b->bytes = model->mesh->vertex_count * sizeof(NativeVertex); b->materials = model->material_count;
     sent = realloc(sent, (sent_count + 1) * sizeof *sent);
     sent[sent_count++] = b;
     b->vertices = make_buffer(SDL_GPU_BUFFERUSAGE_VERTEX, model->mesh->vertices, (model->mesh->vertex_count + !model->mesh->vertex_count) * sizeof(NativeVertex));
@@ -697,7 +715,7 @@ static void aim_highlight(const float eye_at[4], const float from[4], float righ
 }
 
 /* Clothes with an inside and an outside lie in one place, and what comes last is seen. As on the console: plain pieces first,
-   then the marked ones from the lowest number up; of two with the same number the later one goes first. */
+   then the marked ones from the lowest number up; of two with the same number the earlier one goes first. */
 static int piece_order(const SceneModel* model, unsigned char* order) {
     int n = 0, plain, count = model->mesh->sub_count < 256 ? model->mesh->sub_count : 256;
     for (int i = 0; i < count; i++) if (!model->materials[model->mesh->subs[i].material].blended) order[n++] = i;
@@ -706,7 +724,7 @@ static int piece_order(const SceneModel* model, unsigned char* order) {
         const SceneMaterial* m = &model->materials[model->mesh->subs[i].material];
         int at = plain;
         if (!m->blended) continue;
-        while (at < n && model->materials[model->mesh->subs[order[at]].material].order < m->order) at++;
+        while (at < n && model->materials[model->mesh->subs[order[at]].material].order <= m->order) at++;
         memmove(order + at + 1, order + at, n - at); order[at] = i; n++;
     }
     return n;
@@ -742,7 +760,7 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     aim_highlight(share_count ? scene->eye_at : lights->eye_at, lights->shine_dir, frame.half_right, frame.half_up);
     SDL_PushGPUVertexUniformData(c, 0, &frame, sizeof frame);
 
-    SDL_BindGPUGraphicsPipeline(pass, glows ? glow_pipelines[hdr] : model->order >= 0x12 ? clear_pipelines[hdr][model->blend_to != 2][!model->no_depth_write] : skin_pipelines[hdr]);
+    SDL_BindGPUGraphicsPipeline(pass, glows ? glow_pipelines[hdr] : model->order >= 0x12 ? clear_pipelines[hdr][model->blend_to != 2][!model->no_depth_write] : model->burn[0] != 0 ? burn_pipelines[hdr] : skin_pipelines[hdr]);
     bind_mesh(pass, b);
     unsigned char order[256];
     int pieces = piece_order(model, order), through = 0;
@@ -754,25 +772,27 @@ static void draw_fighter(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     enum { STEP_REACH = 4 };
     float away = vp[3][3];
     for (int k = 0; k < 3; k++) away += vp[k][3] * model->world[3][k];
+    float full = per_distance;
     if (away > STEP_REACH) per_distance *= STEP_REACH * STEP_REACH / (away * away);
-    /* as on the console, marked pieces go in two rounds: from the lowest number up what faces away, then from the highest down what faces the camera */
+    /* as on the console, marked pieces go in two rounds: from the highest number down what faces away, then from the lowest up what faces the camera */
     int rounds = marked_turn ? 2 : 1;
     for (int j = 0; j < pieces * rounds; j++) {
-        NativeSubMesh* sub = &model->mesh->subs[order[j < pieces ? j : 2 * pieces - 1 - j]];
+        NativeSubMesh* sub = &model->mesh->subs[order[rounds == 1 ? j : j < pieces ? pieces - 1 - j : j - pieces]];
         SceneMaterial* m = &model->materials[sub->material];
         Surface s;
         if (m->hidden || sub->index_count == 0) continue;
         if (model->order < 0x12 && !glows && m->blended != marked_turn) continue;
         if (glows && marked_turn) continue;
+        if (marked_turn && j < pieces && m->no_inside) continue;
         memcpy(s.color, m->color, 16); memcpy(s.ambient, m->ambient, 16); memcpy(s.shine, m->shine, 16);
         memset(s.mirrors, 0, 16); s.mirrors[0] = m->mirror != 0; s.mirrors[1] = m->iced; s.mirrors[2] = m->boost;
-        s.mirrors[3] = m->nearer * per_distance;
+        s.mirrors[3] = m->metres ? (1 / fmaxf(away - m->metres, 0.1f) - 1 / away) * full : m->nearer * per_distance;
         for (int k = 0; k < 3; k++) s.shine[k] = glows ? 0 : m->iced == 2 ? s.shine[k] : m->iced ? 0.4f : s.shine[k] * lights->shine_color[k];
         if (model->limbs_off) use_limb(c, &frame, model, m->limb);
         if (glows) for (int k = 0; k < 4; k++) s.ambient[k] = 1;
-        memcpy(s.eyes, m->eyes, 16); memcpy(s.gaze, m->gaze, 16); memcpy(s.around, m->around, 16); memcpy(s.slide, m->slide, 16);
+        memcpy(s.eyes, m->eyes, 16); memcpy(s.gaze, m->gaze, 16); memcpy(s.around, m->around, 16); memcpy(s.burn, model->burn, 16); memcpy(s.slide, m->slide, 16);
         s.glare[0] = m->glare > 0 ? m->glare : 1; s.glare[1] = glows; s.glare[2] = m->eye_kind; s.glare[3] = m->limb == 0 ? b->chin : 1000;
-        if (hdr) glare(pass, 0);
+        if (hdr) glare(pass, m->glow ? m->glare : 0);
         SDL_PushGPUVertexUniformData(c, 1, &s, sizeof s);
         s.mirrors[2] = !marked_turn ? 0 : j < pieces ? -1 : 1;      /* here: which side to draw */
         SDL_PushGPUFragmentUniformData(c, 0, &s, sizeof s);
@@ -1545,7 +1565,9 @@ int renderer_save(const char* path) {
     SDL_ReleaseGPUFence(gpu, f);
     void* pixels = SDL_MapGPUTransferBuffer(gpu, down, false);
     SDL_Surface* s = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGBA32, pixels, width * 4);
-    int good = SDL_SavePNG(s, path);
+    static FILE* film;          /* for tests: MKD_FILM=file has the pictures one after another, as they are; it can be a pipe to what makes a video */
+    if (film == 0 && getenv("MKD_FILM")) film = fopen(getenv("MKD_FILM"), "wb");
+    int good = film ? fwrite(pixels, (size_t)width * height * 4, 1, film) == 1 && fflush(film) == 0 : SDL_SavePNG(s, path);
     SDL_DestroySurface(s);
     SDL_UnmapGPUTransferBuffer(gpu, down);
     SDL_ReleaseGPUTransferBuffer(gpu, down);

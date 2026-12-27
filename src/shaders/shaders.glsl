@@ -5,6 +5,16 @@
 // With HDR on, the picture's alpha holds how much light of its own is at each dot, a sixteenth of it, so that strong lights and
 // several layers have room. The colours themselves stay as they are without HDR. What is added to the picture is light, and so is what goes
 // beyond white on a solid thing; anything else covers it.
+#if defined(skin_burn_fragment)          // a fighter whom fire eats away, see mask_off.h. Apart, since leaving dots out costs time
+#define skin_fragment
+#define BURNS
+#elif defined(skin_over_burn_fragment)
+#define skin_fragment
+#define skin_over_fragment
+#define BURNS
+#elif defined(clear_fragment) || defined(clear_glow_fragment)
+#define BURNS
+#endif
 #if defined(skin_glow_fragment)
 #define skin_fragment
 #elif defined(clear_glow_fragment)
@@ -72,7 +82,7 @@ layout(set = 1, binding = 1)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform Surface { vec4 color, ambient, shine, mirrors, eyes, gaze, glare, slide, around; } s;       // glare: added light's strength, its colour's, how the eyes are painted, see give_eyes in assets.c; how high the head begins
+uniform Surface { vec4 color, ambient, shine, mirrors, eyes, gaze, glare, slide, around, burn; } s;       // glare: added light's strength, its colour's, how the eyes are painted, see give_eyes in assets.c; how high the head begins
 #endif
 
 #ifdef skin_vertex
@@ -80,8 +90,11 @@ layout(location = 0) out vec2 uv;
 layout(location = 1) out vec3 lighting;
 layout(location = 2) out vec2 spot;
 layout(location = 3) out float facing;
+layout(location = 4) out vec3 there;       // where on the body, however it moves
 void main() {
     mat4 m = bone(v_bone.x) * v_weight.x + bone(v_bone.y) * v_weight.y + bone(v_bone.z) * v_weight.z;
+    float left = 1.0 - v_weight.x - v_weight.y - v_weight.z;
+    if (left > 0.001) m += bone(v_bone.w) * left;       // a few of Deadly Alliance's models hang on four bones: the skeleton that Sub-Zero pulls out
     vec4 p = f.world * (m * vec4(v_pos, 1));
     vec3 n = normalize((f.world * vec4((m * vec4(v_normal, 0)).xyz, 0)).xyz);
     vec3 lit = s.ambient.rgb * f.ambient.rgb;
@@ -91,6 +104,7 @@ void main() {
     gl_Position = f.vp * p; gl_Position.z += s.mirrors.w * mix(1.0, 0.15, smoothstep(s.glare.w - 0.06, s.glare.w + 0.02, v_pos.y)) * gl_Position.w;
     uv = v_uv + s.slide.xy; lighting = min(lit * s.mirrors.z, vec3(1)) * s.color.rgb;
     spot = vec2(dot(n, f.half_right.xyz), dot(n, f.half_up.xyz)); facing = dot(n, f.eye.xyz - p.xyz);
+    there = v_pos;
 }
 #endif
 
@@ -101,6 +115,9 @@ layout(location = 0) in vec2 uv;
 layout(location = 1) in vec3 lighting;
 layout(location = 2) in vec2 spot;
 layout(location = 3) in float facing;
+#ifdef BURNS
+layout(location = 4) in vec3 there;
+#endif
 layout(location = 0) out vec4 result;
 // a round spot, or a picture spread over all directions. The picture is always laid out as if 128 wide; the weapons' is
 // 32, so most directions get its dark edge.
@@ -108,6 +125,26 @@ vec3 highlight(vec2 at) {
     if (s.mirrors.x > 0) return texture(mirror, (64.0 + 63.0 * at) / vec2(textureSize(mirror, 0))).rgb;
     return vec3(pow(max(0.0, 1.0 - dot(at, at)), 0.5 * (2.0 + s.shine.w)));
 }
+#ifdef BURNS
+float chance3(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float noise3(vec3 p) {
+    vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); const vec2 e = vec2(0, 1);
+    return mix(mix(mix(chance3(i), chance3(i + e.yxx), f.x), mix(chance3(i + e.xyx), chance3(i + e.yyx), f.x), f.y),
+               mix(mix(chance3(i + e.xxy), chance3(i + e.yxy), f.x), mix(chance3(i + e.xyy), chance3(i + e.yyy), f.x), f.y), f.z);
+}
+// burn.x: how far it has come, 0 to 1, from burn.yzw on the body outwards. What it reaches turns black, then glows along a ragged edge, and then is gone.
+// Less than 0: the skeleton in him, which only comes to light where the fire has been
+float eaten(inout vec3 c) {
+    float n = noise3(there * 8.0 + 40.0) * 0.55 + noise3(there * 21.0 + 7.0) * 0.30 + noise3(there * 55.0) * 0.15;
+    float left = 0.30 + clamp(n * 1.5 - 0.25, 0.0, 1.0) * 0.30 + clamp(distance(there, s.burn.yzw) / 1.5, 0.0, 1.0) * 0.40 - abs(s.burn.x);
+    if (s.burn.x < 0.0) { if (left > 0.01) discard; c = mix(c, vec3(1.0, 0.45, 0.08), 0.8 * smoothstep(-0.14, 0.0, left)); return 0.0; }
+    if (left < 0.0) discard;
+    float black = 1.0 - smoothstep(0.05, 0.28, left), edge = 1.0 - smoothstep(0.0, 0.035, left), veins = black * smoothstep(0.80, 1.0, 1.0 - abs(2.0 * noise3(there * 26.0 + 3.0) - 1.0)) * smoothstep(0.35, 0.65, noise3(there * 9.0 + 11.0)) * 0.9;
+    c = mix(c, c * 0.10 + vec3(0.015, 0.01, 0.008), black);
+    c = mix(c, vec3(1.0, 0.33, 0.04), veins); c = mix(c, mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.86, 0.45), edge * edge), edge);
+    return max(edge, veins * 0.5);
+}
+#endif
 #endif
 #ifdef skin_fragment
 void main() {
@@ -141,6 +178,12 @@ void main() {
         result = mix(result, vec4(s.gaze.rgb * (0.6 + 0.4 * high), s.gaze.w * UNIT), much * 0.8);
     }
 #endif
+#ifdef BURNS
+    float hot = eaten(result.rgb);
+#ifdef skin_over_fragment
+    result.a = mix(result.a, 1.5 * UNIT, hot);
+#endif
+#endif
 }
 #endif
 #ifdef clear_fragment
@@ -150,6 +193,7 @@ void main() {
     vec3 bright = highlight(spot);
     if (t.a * s.color.a <= 0.0) discard;
     result = vec4(t.rgb * lighting + min(s.shine.rgb * bright, vec3(1)) * t.a, t.a * s.color.a);
+    if (s.burn.x > 0.0) eaten(result.rgb);
 #ifdef clear_glow_fragment
     result = light_added(result, result.a, 1.0);
 #endif
@@ -219,6 +263,8 @@ void main() {
 #ifdef outline_vertex       // the fighter's outline as the lamp sees it
 void main() {
     mat4 m = bone(v_bone.x) * v_weight.x + bone(v_bone.y) * v_weight.y + bone(v_bone.z) * v_weight.z;
+    float left = 1.0 - v_weight.x - v_weight.y - v_weight.z;
+    if (left > 0.001) m += bone(v_bone.w) * left;       // a few of Deadly Alliance's models hang on four bones: the skeleton that Sub-Zero pulls out
     gl_Position = f.vp * (f.world * (m * vec4(v_pos, 1)));
 }
 #endif

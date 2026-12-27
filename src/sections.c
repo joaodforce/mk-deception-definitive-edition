@@ -11,6 +11,8 @@
 #include "assets.h"
 #include "files.h"
 #include "outfits.h"
+#include "deadly.h"
+#include "game/game_info.h"
 #include "rw/rwstream.h"
 #include "rw/batextur.h"
 #include <stdio.h>
@@ -123,9 +125,9 @@ static void put_outfit_on(int handle) {
     Slot* slot = get_slot(handle);
     int n = outfit_section(handle);
     unsigned int head[4];
-    MkFileInfo* info = &over[n >= 24];
+    MkFileInfo* info = &over[n >= 2 * DEADLY_OUTFITS];
     File* f = n < 0 || slot->first == 0 ? 0 : disc_file(info->name);
-    if (f && disc_read(f, head, 28 + 16 * (n % 24), 16)) { Section* s = put(slot, info, f, head[1], head[2]); if (s) s->outfit = n; }
+    if (f && disc_read(f, head, 28 + 16 * (n % (2 * DEADLY_OUTFITS)), 16)) { Section* s = put(slot, info, f, head[1], head[2]); if (s) s->outfit = n; }
 }
 /* Deadly Alliance's lightning by itself, for a Raiden who wears clothes of this game: 0 or 1 says for which player. It comes with that game's first outfit, whose trousers his are like.
    The slot it is in, or -1 without the file. */
@@ -140,12 +142,56 @@ int outfit_lightning_slot(int player) {
     lightning_red(2 + player, s ? s->data : 0);
     return s ? handle : -1;
 }
+/* One outfit by itself, for something of it: Scorpion's burning skull. The slot, or -1 */
+int outfit_beside(int handle, int n) {
+    Slot* slot = get_slot(handle); unsigned int head[4]; File* f = disc_file(over[0].name);
+    if (slot->first) unload_section_slot(handle);
+    return f && disc_read(f, head, 28 + 16 * n, 16) && put(slot, &over[0], f, head[1], head[2]) ? handle : -1;
+}
 /* the pictures of the character select, which come after the outfits themselves */
 void outfit_load_pictures(int handle) {
     Slot* slot = get_slot(handle);
     unsigned int head[4];
     File* f = slot->first ? 0 : disc_file(over[0].name);
-    if (f && disc_read(f, head, 28 + 16 * 24, 16)) put(slot, &over[0], f, head[1], head[2]);
+    if (f && disc_read(f, head, 28 + 16 * 2 * DEADLY_OUTFITS, 16)) put(slot, &over[0], f, head[1], head[2]);
+}
+/* One fighter's part of data/fatalities.ssf, in a slot of its own: the animations into `clips` and the camera's words. How many of those there are, or 0. */
+int fatality_load(int which, AnimScript** clips, int most, const unsigned int** camera) {
+    static MkFileInfo info = {"fatalities.ssf", 0, MK_FILE_TYPE_SECTION};
+    Slot* slot = get_slot(FATALITY_SLOT);
+    unsigned int head[3][4];
+    File* f = disc_file(info.name);
+    Section* s;
+    unload_section_slot(FATALITY_SLOT);
+    if (f == 0 || !disc_read(f, head, 28 + 16 * 3 * which, sizeof head) || (s = put(slot, &info, f, head[0][1], head[0][2])) == 0) return 0;
+    for (int i = 0; i < s->count && i < most; i++) clips[i] = (AnimScript*)(s->data + s->members[i].offset);
+    if ((s = put(slot, &info, f, head[1][1], head[1][2])) == 0) return 0;
+    lightning_red(4, which == 0 && plyr_pdata && outfit_dark_raiden(plyr_pdata->plyr_num) ? s->data : 0);
+    void* words = game_alloc(head[2][2]);
+    if (!disc_read(f, words, head[2][1], head[2][2])) return 0;
+    *camera = words;
+    return head[2][2] / 16;
+}
+/* One animation of a section, beside what is loaded for a fatality */
+AnimScript* clip_from(int handle, const void* files, const char* section, int which) {
+    const MkFileEntry* was = get_current_ssf_file();
+    unload_section_slot(handle);
+    load_ssf(files);
+    MkFileInfo* info = find_section_by_name(section);
+    Section* s = info ? add(handle, info) : 0;
+    if (was) load_ssf(was);
+    return s && which < s->count ? (AnimScript*)(s->data + s->members[which].offset) : 0;
+}
+AnimScript* clip_load(const void* files, const char* section, int which) { return clip_from(FATALITY_SLOT, files, section, which); }
+/* another of the same section */
+AnimScript* clip_beside(int which) { return clip_of(FATALITY_SLOT, which); }
+AnimScript* clip_of(int handle, int which) {
+    Slot* slot = get_slot(handle); Section* s = slot ? slot->first : 0;
+    return s && which < s->count ? (AnimScript*)(s->data + s->members[which].offset) : 0;
+}
+int leg_beat_load(AnimScript** clip) {          /* one of Shao Kahn's with the hammer */
+    extern const MkFileEntry shaokahn_file_table[];
+    return (*clip = clip_load(shaokahn_file_table, "shk_ham_anims.sec", 32)) != 0;
 }
 static int outfit_right(int handle) {
     int n = outfit_section(handle);
@@ -263,6 +309,7 @@ unsigned int get_artid_of_named_item_in_slot(int handle, const char* name, int u
 static Section* by_id(int handle, unsigned int id) {
     int n = get_slot(handle)->count - outfit_on(get_slot(handle)), file = id >> 16;
     for (Section* k = get_slot(handle)->first; k; k = k->next) if (section_number(k) == file && (int)(id & 0xFFFF) < k->count) return k;
+    if (g_game_info.field_200 == DEADLY_2ND) for (Section* k = get_slot(LENT_ART)->first; k; k = k->next) if (section_number(k) == file && (int)(id & 0xFFFF) < k->count) return k;      /* a borrowed fatality asks for the lender's pictures by number */
     Section* s = nth(handle, file < 1 || file > n ? n : file);
     return s && (int)(id & 0xFFFF) < s->count ? s : 0;
 }
@@ -405,8 +452,8 @@ MkObj* load_named_model_for_player(const char* name, PLYR_NUM player, int type, 
     extern MkObj* plyr_obj;
     if (plyr_obj && plyr_obj->oid == 0xC022) return 0;      /* the fighters on the arcade tower carry nothing */
     int slot = player == 0 ? 0x3000A : 0x4000A;
-    for (int k = 0; k < 2; k++) {
-        Section* s; int i = look(slot + k, name, &s);
+    for (int k = 0; k < 3; k++) {
+        Section* s; int i = look(k < 2 ? slot + k : g_game_info.field_200 == DEADLY_2ND ? LENT_ART : -1, name, &s);         /* a fatality can be another fighter's */
         if (i < 0) continue;
         fighters_light = 1;
         MkObj* o = add_scene_object(load_model_from(s->data, s->members, s->count, i), type);

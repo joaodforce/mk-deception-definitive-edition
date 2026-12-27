@@ -76,6 +76,8 @@ static void publish(void) {
         RpGeometry* shape = body ? body->atomic->geometry : 0;
         for (int i = 0; shape && i < f->model.material_count; i++) {    /* the game shows the cut ends when it needs them */
             f->model.materials[i].hidden = mk_get_specular_material_plugin(shape->matList.materials[i])->flags.bits.hidden != 0;
+            const RpMaterial* its = shape->matList.materials[i];
+            for (int c = 0; c < 3; c++) f->model.materials[i].color[c] = (&its->color.red)[c] / 255.0f * fminf(its->surface.diffuse, 1);      /* one may turn black */
             refresh_material(&f->model.materials[i], shape->matList.materials[i]);
             RwTexture* now = shape->matList.materials[i]->texture;
             if (now && now->raster) { f->model.materials[i].pixels = now->raster->unk04; f->model.materials[i].width = now->raster->unk0C; f->model.materials[i].height = now->raster->unk10; }    /* a beaten face takes another picture */
@@ -91,6 +93,7 @@ static void publish(void) {
         f->model.lights = own_lights(f->object, 0);
         f->model.glowed_on = (f->object->light_flags & 0x1000) != 0;
         LimbSet* limbs = body ? (LimbSet*)body->matrices : 0;
+        { extern void arena_burn_of(const MkObj*, float*); arena_burn_of(f->object, f->model.burn); }
         f->model.limbs_off = limbs ? limbs->moved_bones & 0x7FFF : 0;
         for (int i = 0; i < 15; i++) if (f->model.limbs_off >> i & 1) to_columns(f->model.limb_worlds[i], &limbs->matrices[i]);
     }
@@ -361,5 +364,10 @@ SceneModel* stage_model(int which) { return which < fighter_count && fighters[wh
 void stage_head(int which, float at[3]) {       /* a little above a fighter's head, for the tests' close-ups */
     Vec head; get_bone_world_pos(fighters[which].object, 0x10, &head);
     at[0] = head.x; at[1] = head.y + 0.2f; at[2] = head.z;
+}
+void stage_head_ways(int which, float ways[3][3]) {     /* the head's own left, up and front */
+    MkObj* o = fighters[which].object; MkBone* b = o->bones[0x10];
+    const float* m = (const float*)b->parent_matrix;
+    for (int i = 0; i < 3; i++) { Vec v = {m[4 * i], m[4 * i + 1], m[4 * i + 2]}, w; v3_x_mat(&w, &v, o->field_24); float l = sqrtf(w.x * w.x + w.y * w.y + w.z * w.z); ways[i][0] = w.x / l; ways[i][1] = w.y / l; ways[i][2] = w.z / l; }
 }
 SceneLights* stage_lights(void) { return &lights; }
