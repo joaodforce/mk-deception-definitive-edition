@@ -2,7 +2,7 @@
 /* Cyrax's second (src/lent_fatal.c) is what Shujinko does in his second with two swords, done with two Pulse Blades. They go through whatever they meet: the first cut takes the head, the next
    both arms, the one after it both legs; he stands there a moment longer, and then what is left drops. Shujinko goes on cutting, and kicks the chest away; here there is nobody left for that, so from the
    third cut Cyrax goes on as a kata of Deadly Alliance ends, and what the script does meanwhile is left out. */
-enum { ANI_TO = 128, ANI_TO_END = 155, HIS_VOICE = 1431, HITS = 174, ONE_SOUND = 161, LIGHT_AT = 40, HEAD_GOES = 153, ARMS_GO = 190, LEGS_GO = 211, TURNS_OUT = 238, STANDS_AT = 372, GOES_ON = 396, KATA_FROM = 2846, WIDE_FROM = 342 };
+enum { ANI_TO = 128, ANI_TO_END = 155, HIS_VOICE = 1431, HITS = 174, ONE_SOUND = 161, SWORDS_STAY = 1443, LIGHT_AT = 40, HEAD_GOES = 153, ARMS_GO = 190, LEGS_GO = 211, TURNS_OUT = 238, STANDS_AT = 372, GOES_ON = 396, KATA_FROM = 2846, WIDE_FROM = 342 };
 #define STANDS_FOR 42.0f        /* ticks from the last cut until he falls apart */
 static struct { int on, cuts, mute, fell, swings, lit; int wide, swept; float clock, parts, since, shown; Vec eye; AnimPdata *anim, *his; AnimScript* kata; } saber_;
 extern const MkFileEntry mkda_cyrax_file_table[];
@@ -82,12 +82,15 @@ static void saber_slows(void) {
     }
 }
 /* the script goes on, without what is left out of it */
+int saber(float to);
 int saber_leaves_out(unsigned int function, const void* args) {
     if (!saber_.on) return 0;
     if (function == HITS && saber_.mute == 0) {         /* 18 is a sword in the air, 13 and 5 are what it does to him */
         const int which = *(const int*)args; if (which == 18) blade_noise(BLADE_SWING + saber_.swings++ % 3, 0.6f);
         if (which == 18 || which == 13 || which == 5) return 1;
     }
+    if (saber_.mute == 3 && saber_.kata && function == SWORDS_STAY) { weapon_bm_ignore(1, 1); }        /* Shujinko's script says it of one: once it ends, a sword would turn to how a hand holds it in a fight */
+    if (saber_.mute == 3 && saber_.kata && function == ANI_TO_END) { saber(604); return 1; }       /* as long as Shujinko goes on, but he keeps still */
     if (saber_.mute == 3 && (function == HITS || function == ONE_SOUND)) return 1;
     if (function == HIS_VOICE && saber_.clock >= HEAD_GOES - 1) return 1;         /* he has no head to cry with */
     return saber_.mute && saber_.mute < 3 && function != ANI_TO && function != ANI_TO_END && function > 30;
@@ -106,7 +109,9 @@ int saber(float to) {
         if (saber_.mute < 2) saber_slows(); else {
             static const short swings[] = {KATA_FROM + 14, KATA_FROM + 36, KATA_FROM + 84}; if (saber_.kata && saber_.swept < 3 && a->frame >= swings[saber_.swept]) { blade_noise(BLADE_SWING + saber_.swept, saber_.swept < 2 ? 0.6f : 0.4f); saber_.swept++; }
             if (saber_.shown == 0) camera_set_speed_scalar(1);
-            a->step = 1; saber_.shown += game_speed; if (!saber_.wide && saber_.shown > 8) { AnimPdata* c = MK_HDR_LIVE(camera_info.pdata->anim_pdata, camera_info.pdata->anim_instance); saber_.wide = 1; if (c) c->frame = saber_.clock; camera_comes_back(); camera_set_speed_scalar(0.42f); }
+            const float still = 1 - 0.998f * smooth((saber_.shown - 180) / 38);        /* he stops in the salute: the kata's last picture is its first again */
+            a->step = saber_.kata ? still : 1; saber_.shown += game_speed; if (saber_.wide) camera_set_speed_scalar(0.42f * still);
+            if (!saber_.wide && saber_.shown > 8) { AnimPdata* c = MK_HDR_LIVE(camera_info.pdata->anim_pdata, camera_info.pdata->anim_instance); saber_.wide = 1; if (c) c->frame = saber_.clock; camera_comes_back(); }
             if (saber_.wide) camera_goes_along(); else saber_.eye = joint(plyr_obj, HIPS);
         }
         ani_1_frame(); saber_.clock = saber_.mute < 2 ? a->frame : saber_.clock + game_speed; rest(1);
