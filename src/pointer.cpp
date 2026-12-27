@@ -473,7 +473,7 @@ int pointer_wanted(void) {
 
 int pointer_wraps(int direction) {
     ScreenMgr* m = native_screens();
-    if (!screen_open() || pause_options_up() || quests_up() || trader_up() || challenge_up()) return 0;
+    if (!screen_open() || pause_options_up() || quests_up() || trader_up() || challenge_up() || lessons_up()) return 0;
     int pad = pointer_pad(), user = g_game_info.pads[pad].player ? g_game_info.pads[pad].player->plyr_num + 1 : 0;
     int id = direction == PAD_UP ? SE_EVT_DPAD_UP : direction == PAD_DOWN ? SE_EVT_DPAD_DOWN : direction == PAD_LEFT ? SE_EVT_DPAD_LEFT : SE_EVT_DPAD_RIGHT;
     Chain c;
@@ -553,7 +553,7 @@ static bool leads_back(const SEObject_t* o, unsigned int bit, int depth = 0) {
     return buttons == 1 && texts == 1 && button == bit && drawn((const ScreenObject*)o->liveObject, &b) && o->liveObject->m_alpha >= 16;
 }
 static int wants_back_now(void) {
-    if (stage_pick_up() || controls_shown() || quests_up() || trader_up() || challenge_up() || motor_tracks_up()) return 0;     /* our own pages have a line for it */
+    if (stage_pick_up() || controls_shown() || quests_up() || trader_up() || challenge_up() || lessons_up() || motor_tracks_up()) return 0;     /* our own pages have a line for it */
     if (pause_options_up()) return 1;
     if (!screen_open()) return flow_place() == PLACE_CHESS ? chess_goes_back() : part.left && part.how == 0;
     Chain c;
@@ -698,7 +698,7 @@ static unsigned int online_click(const Pointer* p) {
     if (life == 0) return 0;
     life--;
     if (ticks_since == 0) return 0;
-    if (pause_options_up() || controls_shown() || quests_up() || trader_up() || challenge_up()) { life = 0; return PAD_3; }
+    if (pause_options_up() || controls_shown() || quests_up() || trader_up() || challenge_up() || lessons_up()) { life = 0; return PAD_3; }
     if (part.board_left) {
         unsigned int sign = 0;
         for (int i = 0; i < part.signs; i++) { float x = mouse.x * screen_width, y = (1 - mouse.y) * screen_height; if (x >= part.sign[i].l && x <= part.sign[i].r && y >= part.sign[i].b && y <= part.sign[i].t) sign = part.sign[i].bit; }
@@ -751,6 +751,7 @@ unsigned int pointer_step(const Pointer* p) {
     if (quests_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return quests_point(p); }
     if (trader_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return trader_point(p); }
     if (challenge_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return challenge_point(p); }
+    if (lessons_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return lessons_point(p); }
     mouse_x = p->x * screen_width - (screen_width - 640) / 2; mouse_y = p->y * 480;
     if (part.left) part.left--;
     if (part.board_left) part.board_left--;

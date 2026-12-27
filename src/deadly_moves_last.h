@@ -297,7 +297,7 @@ float cyrax_spin(void) {
     plyr_pdata->block_requirement = 0;
     set_my_secondary_state(0x100);
     trial_register_attack(plyr_pdata->plyr_num, 3, 0x33);
-    trial_increment_state_value(plyr_pdata->plyr_num, 27, 0);
+    trial_increment_state_value(plyr_pdata->plyr_num, 33, 0);
     blend_to_ani(plyr_pdata->animation_data[0], 3, 0.1f);
     plyr_anim_pdata->step = 1.1f;
     ani_to_frame_x(5);

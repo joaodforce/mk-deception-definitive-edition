@@ -66,6 +66,9 @@ void deadly_scan(int button) {
     if (list[0] != NONE) scan_switch_sequences(list);
 }
 
+/* Away and the special button is Cage's uppercut in all of his styles; nobody else has such a thing */
+int deadly_own_button(int way) { return plyr_pdata->character_id == CAGE && way == 4 ? get_script_function_by_name(plyr_pdata->cmo, "cage_splits_uppercut") : 0; }
+
 extern float r_enough_air_already(void);
 static float leave(int ticks, int attacks, int input, int block, int a, int b) {
     plyr_pdata->script_exit_value_int = ticks; plyr_pdata->script_exit_args[0] = attacks; plyr_pdata->input_unlock_tick = input;
@@ -376,7 +379,8 @@ static float r_head_on_seat(void) {                 /* a blow on the head that s
 
 /* In the order that tools/deadly_fighters.py numbers them, after the game's own; the last twenty are scripts that it puts at the end of those of all fighters. */
 #define SCRIPT(n) {4, (ReactionEntry)(147 + n)}
-static ReactionXferAddress reactions[OWN_REACTIONS + 51] = {
+enum { HEAD = 93, OPEN_HEAD = OWN_REACTIONS + 51 };
+static ReactionXferAddress reactions[OWN_REACTIONS + 53] = {
     [OWN_REACTIONS] = {{1, r_impaled_gut}, 0, 0, 1}, {{1, r_chin3a}, 5, 2, 0x12}, {{1, r_fireball}, 0, 0, 1}, {{1, r_soul_steal}, 0, 0, 0x12},
     {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12},
     {{1, r_holds_face}, 3, 2, 0x101}, {{1, r_holds_face}, 3, 1, 0x301}, {{1, r_falls_on_knee}, 3, 2, 2}, {{1, r_falls_on_knee}, 3, 1, 2}, {{1, r_bounces}, 4, 1, 0x212},
@@ -390,9 +394,20 @@ static ReactionXferAddress reactions[OWN_REACTIONS + 51] = {
     {SCRIPT(24), 0, 0, 1}, {SCRIPT(25), 0, 0, 0x12}, {SCRIPT(26), 0, 2, 1}
 };
 const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
-    if (reactions[0].dispatch.call_type == 0) memcpy(reactions, own, OWN_REACTIONS * sizeof *own);
+    if (reactions[0].dispatch.call_type == 0) {
+        memcpy(reactions, own, OWN_REACTIONS * sizeof *own);
+        for (int i = 0; i < 2; i++) { reactions[OPEN_HEAD + i] = own[HEAD + 2 * i]; reactions[OPEN_HEAD + i].dispatch = own[HEAD + 2 * i + 1].dispatch; }
+    }
     return reactions;
 }
+/* What keeps the other reeling while a combo goes on: the converted scripts still have Deadly Alliance's own numbers there. */
+int deadly_holds(int reaction) {
+    static const short to[][2] = {{10, OWN_REACTIONS + 11}, {35, OWN_REACTIONS + 21}, {71, OWN_REACTIONS + 23}, {88, 92}};
+    if (deadly_style(plyr_pdata)) for (int i = 0; i < 4; i++) if (to[i][0] == reaction) return to[i][1];
+    return reaction;
+}
+/* A blow to the head that sends him reeling ends a combo in Deception, and in Deadly Alliance, whose lessons want such combos, it goes on after it. */
+int deadly_hit(int reaction) { return lessons_fight() && (reaction == HEAD || reaction == HEAD + 2) ? OPEN_HEAD + (reaction - HEAD) / 2 : reaction; }
 
 /* ---- flames ---- */
 
@@ -615,9 +630,11 @@ static void soul_steal(void) {
     for (int i = 0; i < 40; i++) {
         if (i < 10 && plyr_pdata->collision_result == 0 && collide_cylinder_vs_plyr(him(), &plyr_obj->pos.value, &plyr_obj->ang, 0.25f, 3.3f)) {
             noise(0x13C); noise(0x13D); noise(0x13E);
+            trial_state_collision_check(1, him()->pdata->plyr_num);
             reaction_xfer_him(SOUL_STEAL, 0.1f * HIT, 4);
             if (plyr_pdata->collision_result != 2) { adjust_player_life(plyr_pdata->plyr_num, 0.09f); plyr_pdata->collision_result = 1; }
         }
+        if (i == 10 && plyr_pdata->collision_result == 0) trial_state_collision_check(0, him()->pdata->plyr_num);
         if (i == 12) { set_my_state(0x4206); set_my_secondary_state(0); }
         ani_1_frame(); rest(1);
     }
@@ -684,6 +701,7 @@ static void gun_fires(void) {
     flames_start(&f->hdr, &f->shell, f->c, SHELLS, get_shared_art_section_for_plyr_pdata(plyr_pdata), "BULLETSHELL", 0, 0, 1, 1, -2000);
 }
 static float x_gun(void) {
+    trial_register_attack(plyr_pdata->plyr_num, 3, 0x33);
     set_my_secondary_state(0x100);
     plyr_pdata->duck_reaction_active = 1; plyr_pdata->saved_position = his_obj->pos.value;
     init_ground_move();
