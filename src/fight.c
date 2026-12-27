@@ -318,6 +318,7 @@ void fight_step(void) {
     if (getenv("MKD_PUSH") && g_game_info.plyr1.mirror_a && mode_of_play != 9) push_for_tests();
     if (getenv("MKD_PICK")) pick_for_tests();
     if (getenv("MKD_AT")) hold_for_tests();
+    if (getenv("MKD_LIFE")) { int at; float a, b; if (sscanf(getenv("MKD_LIFE"), "%d,%f,%f", &at, &a, &b) == 3 && exec_tick_ctr == at) g_game_info.plyr0.life = a, g_game_info.plyr1.life = b; }     /* for tests: how much is left at a tick */
     if (getenv("MKD_ROUND")) round_for_tests();
     tell_scripts();
     service_game_timers();
