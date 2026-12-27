@@ -24,6 +24,7 @@ int deadly_step(int place, int way);                    /* the place beside it: 
 void deadly_says(int which);                            /* the announcer, by the number of a sound in Deadly Alliance */
 int deadly_wins(const struct PlyrPdata* who, int at_once);    /* the announcer says who won; 0: he is not one of them */
 float deadly_named_after(int fighter);                 /* ticks from the start of his own fatality until the winner is named */
+float deadly_shown_on(int fighter);                    /* and how much longer than others he is then shown, until it gets dark */
 int deadly_lender(int fighter, int* lender, int* which, float* later);      /* whose his second fatality is; 0: nobody's */
 float deadly_victory(void);                             /* the winner's pose */
 void deadly_caught(void);                               /* the running fighter has caught a hit */

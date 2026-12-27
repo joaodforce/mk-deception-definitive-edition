@@ -133,17 +133,18 @@ static void stream_stops(int which) {
     streams[which].it = 0;
 }
 static void pool(Vec at) { at.y = g_game_info.ground_height + 0.01f; spawn_bld_splat("blpuddle2", victim_info->pdata, &at); }
-typedef struct Pool { MkHdr hdr; Vec at; float wide; int many, done; } Pool;
+typedef struct Pool { MkHdr hdr; Vec at; float wide; int many, done, every; } Pool;
 static float p_pool(void) {
     Pool* p = (Pool*)pdata_of_proc(aproc); float a = p->done * 2.4f, far = p->wide * sqrtf((float)p->done / p->many);
     Vec at = {p->at.x + far * cosf(a), g_game_info.ground_height + 0.01f, p->at.z + far * sinf(a)};
     spawn_decal_emitter("blpuddle2", victim_info->pdata, &at, 0, frand(6.2f) + 0.01f);
-    return ++p->done > p->many ? -1 : 2;
+    return ++p->done > p->many ? -1 : p->every;
 }
-static void big_pool(Vec at, float wide, int many) {     /* several that run into each other */
+static void slow_pool(Vec at, float wide, int many, int every) {     /* several that run into each other */
     Pool* p = 0;
-    if (_create_mkproc_generic_tinystack(0xA041, 0x27, p_pool, sizeof *p, &p) && p) { p->at = at; p->wide = wide; p->many = many; p->done = 0; }
+    if (_create_mkproc_generic_tinystack(0xA041, 0x27, p_pool, sizeof *p, &p) && p) { p->at = at; p->wide = wide; p->many = many; p->done = 0; p->every = every; }
 }
+static void big_pool(Vec at, float wide, int many) { slow_pool(at, wide, many, 2); }
 static void drops(MkObj* obj, int bone) { Vec at; get_bone_world_pos(obj, bone, &at); at.y = g_game_info.ground_height + 0.01f; spawn_bld_splat("blsplat", victim_info->pdata, &at); }
 static void meat(MkObj* obj, int bone) { pfx_spawn_at_bid("meatchunk", obj, bone); }
 /* pieces that fly and stay on the floor; Deception has some of each */

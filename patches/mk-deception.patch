@@ -3138,7 +3138,7 @@ index 5bdcea38..9095acbc 100644
      int winner;
  
 diff --git a/src/game/game.c b/src/game/game.c
-index 92b1c369..7bff2e9b 100644
+index 92b1c369..43da4be3 100644
 --- a/src/game/game.c
 +++ b/src/game/game.c
 @@ -1,3 +1,5 @@
@@ -3247,7 +3247,7 @@ index 92b1c369..7bff2e9b 100644
  static int count_active_players(void) {
      int count = 0;
  
-@@ -966,16 +1000,24 @@ void do_win_effect(void) {
+@@ -966,16 +1000,25 @@ void do_win_effect(void) {
          sprintf(message, format);
      } else {
          if (mode_of_play == 8 && round_winner == 0) {
@@ -3267,6 +3267,7 @@ index 92b1c369..7bff2e9b 100644
 +        if (victor != 0 && victor->pdata != 0 && deadly_wins(victor->pdata, f_fatality_was_done != 0)) {
 +            sound_id = 0;
 +            if (f_fatality_was_done != 0) intro_ticks = 160.0f * inverse_game_speed;    /* their names take longer to say, and the next words are "Fatality" */
++            if (f_fatality_was_done != 0) hold_ticks += deadly_shown_on(victor->player_index) * inverse_game_speed;
 +        }
 +#endif
          if (sound_id != 0) {
@@ -3275,7 +3276,7 @@ index 92b1c369..7bff2e9b 100644
          }
      }
  
-@@ -1249,6 +1291,9 @@ void reset_fight(int death_trap) {
+@@ -1249,6 +1292,9 @@ void reset_fight(int death_trap) {
  
          g_game_info.plyr0.mirror_a->flags.bit0A_6 = 0;
          g_game_info.plyr1.mirror_a->flags.bit0A_6 = 1;
@@ -3285,7 +3286,7 @@ index 92b1c369..7bff2e9b 100644
          if (mode_of_play == 8) {
              xfer_proc(
                  g_game_info.plyr0.idle_proc,
-@@ -1361,6 +1406,12 @@ int round_over(void) {
+@@ -1361,6 +1407,12 @@ int round_over(void) {
          case 4:
          case 8:
              round_winner_info->field_44 = 0;
@@ -3298,7 +3299,7 @@ index 92b1c369..7bff2e9b 100644
              break;
          default:
              round_winner_info->field_40++;
-@@ -1411,6 +1462,22 @@ int round_over(void) {
+@@ -1411,6 +1463,22 @@ int round_over(void) {
      }
  
      turn_controllers_off();
@@ -3321,7 +3322,7 @@ index 92b1c369..7bff2e9b 100644
      switch (mode_of_play) {
      case 4:
      case 8:
-@@ -1766,7 +1833,7 @@ int update_game_timer(void) {
+@@ -1766,7 +1834,7 @@ int update_game_timer(void) {
          }
  
          timer = string_center_xy(
@@ -3330,7 +3331,7 @@ index 92b1c369..7bff2e9b 100644
          if (timer != 0) {
              game_timer_item.object = timer;
              game_timer_item.instance = timer->instance;
-@@ -1838,6 +1905,28 @@ static struct LoadingScreenEntry* get_loading_table(void) {
+@@ -1838,6 +1906,28 @@ static struct LoadingScreenEntry* get_loading_table(void) {
      }
  }
  
@@ -3359,7 +3360,7 @@ index 92b1c369..7bff2e9b 100644
  static float p_load_screen(void) {
      ScreenObj* last_image;
      struct LoadScreenPdata* pdata;
-@@ -1847,6 +1936,30 @@ static float p_load_screen(void) {
+@@ -1847,6 +1937,30 @@ static float p_load_screen(void) {
      pdata = (struct LoadScreenPdata*)apdata;
      meter = MK_LIVE(pdata->meter, pdata->meter_instance);
  
@@ -3390,7 +3391,7 @@ index 92b1c369..7bff2e9b 100644
      if (meter == 0) {
          ScreenObj* image;
          ScreenObj* line;
-@@ -1868,7 +1981,11 @@ static float p_load_screen(void) {
+@@ -1868,7 +1982,11 @@ static float p_load_screen(void) {
              image->x = -50;
              image->y = -50;
              image->flag_bits.scaled = 1;
@@ -3402,7 +3403,7 @@ index 92b1c369..7bff2e9b 100644
              image->scale_y = 40.0f;
          }
  
-@@ -1891,6 +2008,9 @@ static float p_load_screen(void) {
+@@ -1891,6 +2009,9 @@ static float p_load_screen(void) {
              pdata->section_slot, 0x2058,
              pdata->table[pdata->image_index].left_image, 0,
              x, 0x70, 0x34);
@@ -3412,7 +3413,7 @@ index 92b1c369..7bff2e9b 100644
          if (last_image != 0) {
              mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
              if ((int)pdata->table[pdata->image_index].right_image != -1) {
-@@ -1898,6 +2018,9 @@ static float p_load_screen(void) {
+@@ -1898,6 +2019,9 @@ static float p_load_screen(void) {
                      pdata->section_slot, 0x2058,
                      pdata->table[pdata->image_index].right_image, 0,
                      x + 0x200, 0x70, 0x34);
@@ -3422,7 +3423,7 @@ index 92b1c369..7bff2e9b 100644
                  if (last_image != 0) {
                      mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
                  }
-@@ -1908,7 +2031,7 @@ static float p_load_screen(void) {
+@@ -1908,7 +2032,7 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3431,7 +3432,7 @@ index 92b1c369..7bff2e9b 100644
                  line->scale_y = 1.0f;
                  line->x = 0;
                  line->y = last_image->y - 3;
-@@ -1919,10 +2042,10 @@ static float p_load_screen(void) {
+@@ -1919,10 +2043,10 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3444,7 +3445,7 @@ index 92b1c369..7bff2e9b 100644
              }
          }
  
-@@ -1943,7 +2066,11 @@ static float p_load_screen(void) {
+@@ -1943,7 +2067,11 @@ static float p_load_screen(void) {
      } else {
          if (g_game_info.flag_bits.load_complete) {
              meter->scale_x = 91.0f;
@@ -3456,7 +3457,7 @@ index 92b1c369..7bff2e9b 100644
              aproc->vtbl->sleep();
              delete_screen_obj_oid(0x2058);
              unload_section_slot(pdata->section_slot);
-@@ -1951,7 +2078,11 @@ static float p_load_screen(void) {
+@@ -1951,7 +2079,11 @@ static float p_load_screen(void) {
              return -1.0f;
          }
  
@@ -3468,7 +3469,7 @@ index 92b1c369..7bff2e9b 100644
  
          if (progress > 1.0f) {
              progress = 1.0f;
-@@ -1962,6 +2093,9 @@ static float p_load_screen(void) {
+@@ -1962,6 +2094,9 @@ static float p_load_screen(void) {
      return 1.0f;
  }
  
@@ -3478,7 +3479,7 @@ index 92b1c369..7bff2e9b 100644
  int is_load_meter_active(void) {
      return g_game_info.flag_bits.high_res_path;
  }
-@@ -1998,6 +2132,11 @@ static int get_loading_image_offset(void) {
+@@ -1998,6 +2133,11 @@ static int get_loading_image_offset(void) {
          break;
      }
  
@@ -3490,7 +3491,7 @@ index 92b1c369..7bff2e9b 100644
      if (table[*image_index].left_image == 0xFFFFFFFFu) {
          *image_index = 0;
      }
-@@ -2019,6 +2158,9 @@ void display_load_meter(int section_slot) {
+@@ -2019,6 +2159,9 @@ void display_load_meter(int section_slot) {
          return;
      }
  
@@ -3500,7 +3501,7 @@ index 92b1c369..7bff2e9b 100644
      pdata->meter = 0;
      pdata->meter_instance = 0;
      pdata->image_index = get_loading_image_offset();
-@@ -2101,9 +2243,17 @@ int ck_fatality_available(void) {
+@@ -2101,9 +2244,17 @@ int ck_fatality_available(void) {
          if (fatality->primary_script == 0) {
              return 0;
          }
@@ -3518,7 +3519,7 @@ index 92b1c369..7bff2e9b 100644
      if (mode_of_play == 8) {
          return 0;
      }
-@@ -2145,7 +2295,7 @@ static float p_say_finish_him(void) {
+@@ -2145,7 +2296,7 @@ static float p_say_finish_him(void) {
              first->x = -((float)combined_width * first->scale_x -
                           (float)(screen_width / 2));
              first->y = -((float)(first->pfx2d->tex_h / 2) *
@@ -3527,7 +3528,7 @@ index 92b1c369..7bff2e9b 100644
              second->scale_x = scale;
              second->scale_y = scale;
              second->x = (float)first->pfx2d->tex_w * first->scale_x +
-@@ -2236,6 +2386,9 @@ static void ck_do_fatality(void) {
+@@ -2236,6 +2387,9 @@ static void ck_do_fatality(void) {
                  break;
              }
              _mkproc_sleep_ticks = 1.0f;
@@ -3537,7 +3538,7 @@ index 92b1c369..7bff2e9b 100644
              timeout--;
              aproc->vtbl->sleep();
          }
-@@ -2285,6 +2438,19 @@ static void ck_do_fatality(void) {
+@@ -2285,6 +2439,19 @@ static void ck_do_fatality(void) {
          }
          ending_ticks = plyr_ending_timings[timeout].defeated;
          break;
@@ -3557,7 +3558,7 @@ index 92b1c369..7bff2e9b 100644
      default:
          ending_ticks = 0.0f;
          break;
-@@ -2484,6 +2650,9 @@ float p_game_loop(void) {
+@@ -2484,6 +2651,9 @@ float p_game_loop(void) {
  
      if (round_over() != 0) {
          game_loop_count++;
@@ -3567,7 +3568,7 @@ index 92b1c369..7bff2e9b 100644
          game_save_loop_count++;
          force_bgnd_num = -1;
  
-@@ -2517,12 +2686,18 @@ float p_game_loop(void) {
+@@ -2517,12 +2687,18 @@ float p_game_loop(void) {
              break;
          }
  
@@ -3587,7 +3588,7 @@ index 92b1c369..7bff2e9b 100644
                      fade_to_black(12, 1);
                      save_both_profiles(2);
                      game_save_loop_count = 0;
-@@ -2553,7 +2728,7 @@ float p_game_loop(void) {
+@@ -2553,7 +2729,7 @@ float p_game_loop(void) {
              }
              gamelogic_jump(0, p_attract_mode);
          }
@@ -3596,7 +3597,7 @@ index 92b1c369..7bff2e9b 100644
              fade_to_black(12, 1);
              save_both_profiles(2);
              game_save_loop_count = 0;
-@@ -2619,27 +2794,36 @@ float p_gamelogic(void) {
+@@ -2619,27 +2795,36 @@ float p_gamelogic(void) {
      }
  
      g_game_info.pselect.round_number = 1;
@@ -3636,7 +3637,7 @@ index 92b1c369..7bff2e9b 100644
      _mkproc_sleep_ticks = 6.0f;
      g_game_info.flag_bits.load_complete = 1;
      aproc->vtbl->sleep();
-@@ -2648,6 +2832,12 @@ float p_gamelogic(void) {
+@@ -2648,6 +2833,12 @@ float p_gamelogic(void) {
      aproc->vtbl->sleep();
      end_first_pass_render();
      turn_camera_off();

@@ -184,25 +184,40 @@ static void sonya(void) {
 
 /* ---- Kung Lao: the hat goes into the head, and its owner comes to get it ---- */
 
+/* The hat does not jump from one place to the next but is on its way for a while, as there: so it flies from the hand into the head, and from the air into the hand */
+static void hat_glides(MkObj* hat, float ticks) {
+    BoneMatcherState* m = hat ? (BoneMatcherState*)first_mkhdr(&hat->child_list) : 0; if (m && m->child_obj == hat) m->blend_ticks = ticks;
+}
 static float kl_first(void) {
-    Vec at;
-    blend_to_ani(OWN(38), 3, 0.1f); plyr_anim_pdata->step = 0.6f; spray(LARGE | RAIN | BURST | BURST_FAST, plyr_obj, HEAD, plyr_pdata);
-    ani_to_frame_x(83); old(427); get_bone_world_pos(plyr_obj, HEAD, &at); spray(LARGE | RAIN, plyr_obj, HEAD, plyr_pdata); big_pool(at, 1, 10);
+    Vec at, way; v3_sub_v3(&way, &plyr_obj->pos.value, &his_obj->pos.value); normalize_xz(&way); const float side = plyr_obj->flags.bit0A_6 ? -0.027f : 0.027f;
+    blend_to_ani(OWN(38), 3, 0.1f); plyr_anim_pdata->step = 0.6f;
+    /* the hit throws him back further than the way into this animation does here: measured beside the original */
+    for (int i = 0; i < 3; i++) { plyr_obj->pos.value.x += 0.049f * way.x + side * way.z; plyr_obj->pos.value.z += 0.049f * way.z - side * way.x; update_obj_pos(plyr_obj); if (i < 2) rest(1); }
+    spray(LARGE | RAIN | BURST | BURST_FAST, plyr_obj, HEAD, plyr_pdata);
+    ani_to_frame_x(83); old(427); get_bone_world_pos(plyr_obj, HEAD, &at); spray(LARGE | RAIN, plyr_obj, HEAD, plyr_pdata); slow_pool(at, 0.42f, 7, 20);
     ani_to_end();
     return ends_still();
 }
 static float kl_second(void) { xfer_proc(plyr_anim_proc, p_animate); blend_to_ani(OWN(39), 3, 0.1f); plyr_anim_pdata->step = 0.8f; ani_to_end(); return ends_still(); }
+typedef struct Drips { MkHdr hdr; MkObj* from; unsigned int life; int left; } Drips;
+static float p_drips(void) {
+    Drips* d = (Drips*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(d->from, d->life); if (o == 0 || d->left-- <= 0) return -1;
+    spray(SPRAY, o, 0, victim_info->pdata); return 2;
+}
+static void drips(MkObj* from, int times) {
+    Drips* d = 0; if (_create_mkproc_generic_tinystack(0xA041, 0x27, p_drips, sizeof *d, &d) && d) { d->from = from; d->life = from->hdr.instance; d->left = times; }
+}
 static void kunglao(void) {
     static WeaponDefinition in_him; MkObj* hat = MK_HDR_LIVE(plyr_pdata->aux_weapon_latch.obj, plyr_pdata->aux_weapon_latch.instance); MkObjRef keeps = his_pdata->aux_weapon_latch, stuck = {0, 0};
     int flipped = am_i_flipped() != 0, on_head = !strcmp(hat_place(plyr_pdata), "hat_head_desc");
-    ani_to_frame_x(30); if (hat && on_head) { hat_to(plyr_pdata, hat, "hat_hand_desc"); hair(plyr_obj, 0); }
+    ani_to_frame_x(30); if (hat && on_head) { hat_to(plyr_pdata, hat, "hat_hand_desc"); hat_glides(hat, 3); hair(plyr_obj, 0); }
     ani_to_frame_x(33); random_foot(1);
-    ani_to_frame_x(38); if (hat && !on_head) hat_to(plyr_pdata, hat, "hat_hand_desc");
+    ani_to_frame_x(38); if (hat && !on_head) { hat_to(plyr_pdata, hat, "hat_hand_desc"); hat_glides(hat, 10); }
     ani_to_frame_x(73); random_voice(11); old(245);
     if (hat) {
         plyr_aux_weapon_release(plyr_pdata); plyr_pdata->aux_weapon_latch.obj = 0;
         in_him = *hat->weapon_definition; in_him.attachment_bone = HEAD; in_him.attachment_position = (Vec){0, 0.2f, 0.25f}; in_him.attachment_child_offset = none; in_him.attachment_rotation = (Vec){0, 0, flipped ? 1.5708f : -1.5708f};
-        hat->weapon_definition = &in_him; his_pdata->aux_weapon_latch = stuck; plyr_aux_weapon_grab(his_pdata, hat); stuck = his_pdata->aux_weapon_latch; his_pdata->aux_weapon_latch = keeps;
+        hat->weapon_definition = &in_him; his_pdata->aux_weapon_latch = stuck; plyr_aux_weapon_grab(his_pdata, hat); hat_glides(hat, 10); stuck = his_pdata->aux_weapon_latch; his_pdata->aux_weapon_latch = keeps;
     }
     ani_to_frame_x(78); old(391); old(246); random_voice_him(16); he_does(kl_first);
     stream(0, his_pdata, his_obj, HEAD, (Vec){0, 0.1f, 0.1f}, (Vec){0, 0.75f, 0.2f});
@@ -214,14 +229,14 @@ static void kunglao(void) {
         hat->pos.value = *(Vec*)&hat->field_24->pos;
         hat->pos_vel = (Vec){0.02f * (plyr_obj->pos.value.x - his_obj->pos.value.x), 0.127f, 0.02f * (plyr_obj->pos.value.z - his_obj->pos.value.z)}; hat->gravity = -0.003f; hat->ang_vel = (Vec){0, 0.25f, 0.2f};
         hat->flags.gravity_enabled = hat->flags.moving = hat->flags.rotation_enabled = 1;
-        spray(LARGE | RAIN, his_obj, HEAD, his_pdata);
+        spray(LARGE | RAIN, his_obj, HEAD, his_pdata); drips(hat, 17);       /* it drips as it flies */
     }
     ani_x_more_frames(15); stream_stops(0);
     ani_to_frame_x(627);
     if (hat) { hat->flags.gravity_enabled = hat->flags.moving = hat->flags.rotation_enabled = 0; hat_to(plyr_pdata, hat, "hat_hand_desc");
-        in_him = *hat->weapon_definition; in_him.attachment_bone = 26; in_him.attachment_position.x *= -1; hat->weapon_definition = &in_him; plyr_aux_weapon_grab(plyr_pdata, hat);      /* he catches it with the other hand */
+        in_him = *hat->weapon_definition; in_him.attachment_bone = 26; in_him.attachment_position.x *= -1; hat->weapon_definition = &in_him; plyr_aux_weapon_grab(plyr_pdata, hat); hat_glides(hat, 20);     /* he catches it with the other hand */
     }
-    ani_to_frame_x(666); if (hat) { hat_to(plyr_pdata, hat, hat_place(plyr_pdata)); hair(plyr_obj, on_head); }
+    ani_to_frame_x(666); if (hat) { hat_to(plyr_pdata, hat, hat_place(plyr_pdata)); hat_glides(hat, 5); hair(plyr_obj, on_head); }
     ani_to_frame_x(719); random_foot(1); ani_to_frame_x(903); random_foot(1); ani_to_frame_x(924); random_foot(1);
     ani_to_end();
 }
