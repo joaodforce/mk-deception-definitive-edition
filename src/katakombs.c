@@ -190,6 +190,8 @@ static float p_stage(void) {
         else if (who->mirror_a) { get_bone_world_pos(who->mirror_a, 0, &at); if (at.y < g_game_info.ground_height + 0.3f) { k.landing = 0; crack(&at); } }
     }
     pieces(); worm_ticks(); air = (Air*)apdata; if (air) air_tick();
+    static const char* const outside[] = {"snow", "snow_splash"};        /* it does not snow in the cavern */
+    for (int i = 0; i < 2; i++) { MkPfx* snow = find_pfx_by_name_by_bankowner(outside[i], 4); if (snow) hide_pfx(snow, g_game_info.active_level == LOWER); }
     int thin = katakombs_warns(), falls_off = g_game_info.active_level == LOWER && !g_game_info.flag_bits.level_fatality_active && are_death_traps_on();        /* the light by the life bar: here the next strong blow does more than hurt */
     for (int i = 0; i < 2; i++) { PlyrInfo* p = i ? &g_game_info.plyr1 : &g_game_info.plyr0; if (p->mirror_a) p->fighting_lights.green_trigger = (thin && in_the_middle(&p->mirror_a->pos.value)) || (falls_off && fabsf(p->mirror_a->pos.value.x) > EDGE_AT); }
     return 1;

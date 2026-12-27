@@ -106,6 +106,7 @@ int stage_pick(void) {
     unsigned int dice = good[0] && good[1] ? online_secret_sum(heard[0].is + SECRET_PRINT, heard[1].is + SECRET_PRINT) : genlrand();
     pick.who = !pick.both ? kept.picker : good[0] != good[1] ? good[1] : (int)(dice & 1);
     int arena = arena_of(pick.box[pick.who], dice >> 1);
+    if (getenv("MKD_STAGE") && atoi(getenv("MKD_STAGE")) > 1) arena = atoi(getenv("MKD_STAGE"));       /* for tests, on both sides */
     pick.same = pick.both && pick.box[0] == pick.box[1];
     if (getenv("MKD_STAGE")) printf("stage: %s picks, %d and %d, honest %d %d, dice %08x: player %d, arena %d\n", pick.both ? "each" : kept.picker ? "two" : "one", pick.box[0], pick.box[1], good[0], good[1], dice, pick.who + 1, arena);
     game_settings.death_traps = !kept.no_traps[0] && !kept.no_traps[1];
