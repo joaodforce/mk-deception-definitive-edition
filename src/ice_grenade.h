@@ -1,42 +1,34 @@
 /* Frost's second fatality is João's idea, after Sub-Zero's ice grenade in Mortal Kombat 2: she freezes her victim as Sub-Zero does in his first one here, and what he does
    next is not for her. She draws the cold together into one ball of ice above her hand, throws it, and the frozen body bursts. The freeze is still the lent script; this takes over
    at the picture where he would walk up to his victim (src/lent_fatal.c), and moves her by what Deadly Alliance has of her own. */
-enum { DRAWS = 66, GATHERS = 72, OVERHEAD = 91, PRESSED = 122, WINDS_UP = 138, LEAVES = 152, STANDS_THERE = 450, DONE = 540, FLIES = 18, COLD = 160 };      /* frames of the throw */
+#include "iceball.h"
+enum { DRAWS = 66, GATHERS = 72, OVERHEAD = 91, PRESSED = 122, WINDS_UP = 138, LEAVES = 152, STANDS_THERE = 450, DONE = 540, FLIES = 18 };      /* frames of the throw */
 enum { ICE_CRACKS = 846, ICE_BURSTS = 850, ICE_GROWS = 853 };           /* Sub-Zero's own sounds */
 enum { NO_BALL, HELD_UP, IN_FLIGHT, GONE };
-typedef struct Mist { MkHdr hdr; float more; Cloud cloud; Flame flames[COLD]; } Mist;
 static AnimScript* throws;
-static struct { MkObj* o; unsigned int life; int state; MkSobj* tail; float size, ticks; Vec at, from, to; } ball;
+static struct { MkObj* o; unsigned int life; int state; float size, ticks, age, turn; Vec at, from, to; } ball;
 
-static float p_mist(void) {                 /* what hangs round the ball, and stays behind it as it flies */
-    Mist* m = (Mist*)pdata_of_proc(aproc); const int flies = ball.state == IN_FLIGHT;
-    if (MK_HDR_LIVE(ball.o, ball.life) == 0 && m->cloud.count == 0) return -1;
-    if (ball.state == HELD_UP || flies) for (m->more += (flies ? 5 : 0.7f) * game_speed; m->more >= 1; m->more -= 1) {
-        Vec at = flies ? mix(ball.at, ball.from, frand(0.12f)) : ball.at; const float wide = 0.07f * ball.size;
-        Flame* f = flame(&m->cloud, near_to(at, wide, wide, wide), (flies ? 0.34f : 0.2f) * ball.size, flies ? 26 : 34); f->alpha = flies ? 110 : 60; f->fade = 0.94f; f->grow = 0.004f;
-        f->speed = (Vec){sfrand(0.006f), flies ? sfrand(0.006f) : -0.004f - frand(0.006f), sfrand(0.006f)};
-    }
-    cloud_tick(&m->cloud);
-    return 1;
-}
+/* The ball is drawn by src/iceball.c. The object shows nothing: it is there so that the ball goes when the fight does */
 static void ball_appears(void) {
-    MkObj* o = load_named_model_from_slot(LENT_ART, "ICEBALL", 0x6005, 0); Mist* m = 0; memset(&ball, 0, sizeof ball);
+    MkObj* o = load_named_model_from_slot(LENT_ART, "ICEBALL", 0x6005, 0); memset(&ball, 0, sizeof ball);
     if (o == 0) return;
-    insert_fgnd_mkobj(o); mk_insert(&o->hdr, &his_obj->child_list);
-    o->light_flags = 4; o->flags.airborne = 1; o->flags.scale_active = 1; o->scale = (Vec){0.01f, 0.01f, 0.01f};
-    /* the ball, the tail and the glow, as the game itself sets them up */
-    extern MkSobj* obj_create_sobjs_by_id(MkObj*, int); MkSobj* s;
-    if ((s = obj_create_sobjs_by_id(o, 1))) { s->flags.ang_enabled = s->flags.angular_velocity_enabled = 1; s->ang_vel.x = 0.12f; s->z_offset = -50; }
-    if ((s = ball.tail = obj_create_sobjs_by_id(o, 2))) { s->flags.scale_enabled = 1; s->scale = (Vec){0.01f, 0.01f, 0.01f}; s->flags.ang_dirty = 1; s->flags.bit09_7 = 1; s->flags.bit08_0 = 0; }
-    if ((s = obj_create_sobjs_by_id(o, 3))) { s->flags.bit09_5 = 1; s->flags.bit09_7 = 1; s->z_offset = -50; }
+    insert_fgnd_mkobj(o); mk_insert(&o->hdr, &his_obj->child_list); o->flags.airborne = 1; extern void hide_obj(void*); hide_obj(o);
     ball.o = o; ball.life = o->hdr.instance; ball.state = HELD_UP;
-    if (_create_mkproc_generic_nostack(0x6015, 0x1F, p_mist, sizeof *m, &m) && m) { m->more = 0; flames_start(&m->hdr, &m->cloud, m->flames, COLD, art_of(plyr_pdata), "DA_18", 0, 0, 1, 1, -2000); }
+}
+int ice_ball_now(IceBall* b) {
+    if (MK_HDR_LIVE(ball.o, ball.life) == 0 || ball.state == NO_BALL) return 0;
+    Vec way = unit(plus(ball.to, ball.from, -1)), axis = ball.state == HELD_UP ? (Vec){0.35f, 1, 0.2f} : (Vec){way.z, 0.25f, -way.x}; const int gone = ball.state == GONE;
+    memset(b, 0, sizeof *b); memcpy(b->at, &ball.at, 12); memcpy(b->from, &ball.from, 12); memcpy(b->axis, &axis, 12);
+    b->size = 0.105f * fmaxf(0, ball.size); b->turn = ball.turn; b->age = ball.age; b->draws = ball.state == HELD_UP ? between(beat.frame, GATHERS, PRESSED + 4, 8) : 0;
+    b->cracked = smooth((beat.frame - PRESSED + 3) / 6); b->flown = ball.state == HELD_UP ? 0 : fminf(1, ball.ticks / FLIES); b->gone = gone ? ball.ticks - FLIES + 0.01f : 0; b->fade = gone ? 1 - smooth(b->gone / 26) : 1;
+    return 1;
 }
 static int her_hand(void) { return plyr_obj->flags.bit0A_6 ? HAND_L : HAND_R; }
 static void ball_goes_on(float time) {
     if (beat.frame >= DRAWS) plyr_anim_pdata->step = beat.rate = 0.5f + 0.5f * smooth((beat.frame - 72) / 10) - 0.25f * between(beat.frame, 92, PRESSED + 6, 10);      /* time for the ball to grow */
     MkObj* o = MK_HDR_LIVE(ball.o, ball.life); const float f = beat.frame;
     if (o == 0) return;
+    ball.age += time; ball.turn += (ball.state == IN_FLIGHT ? 0.3f : 0.025f) * time; if (ball.state == GONE) ball.ticks += time;
     if (ball.state == HELD_UP) {        /* it grows out of the cold, and then she presses it together */
         Vec hand = joint(plyr_obj, her_hand()), other = joint(plyr_obj, her_hand() == HAND_L ? HAND_R : HAND_L), arm = unit(plus(hand, joint(plyr_obj, her_hand() == HAND_L ? 0x14 : 0x15), -1));
         const float both = smooth((f - OVERHEAD + 14) / 14);
@@ -45,7 +37,7 @@ static void ball_goes_on(float time) {
     } else if (ball.state == IN_FLIGHT) {
         ball.ticks += time; float k = fminf(1, ball.ticks / FLIES); ball.at = mix(ball.from, ball.to, k); ball.at.y += 0.5f * k * (1 - k);
     }
-    o->pos.value = ball.at; float s = fmaxf(0.01f, ball.size); o->scale = (Vec){s, s, s}; extern void update_mkobj(void*); update_mkobj(o);
+    o->pos.value = ball.at; extern void update_mkobj(void*); update_mkobj(o);
 }
 /* One take from the freeze to the end: a cut while her body goes from one movement into the other broke it in two. The camera leaves from where Sub-Zero's has it and flows through these places */
 typedef struct Place { float at; Vec eye, look; } Place;
@@ -93,18 +85,14 @@ void ice_grenade(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, P
     extern void xfer_camera(MkProcEntryFn, int); extern float p_hold_camera_in_place(void); xfer_camera(p_hold_camera_in_place, 1);
     carry_starts(); until(2);
     goes_into(throws, DRAWS, 26, gxMathArcTanYX(way.x, way.z), 22, 16); xfer_proc(plyr_anim_proc, p_animate); watch_from_here(); beat.frame = DRAWS;
-    Gather* g = 0; old(216);
-    if (_create_mkproc_generic_nostack(0x6014, 0x1F, p_gather, sizeof *g, &g) && g) {
-        g->obj = plyr_obj; g->life = plyr_obj->hdr.instance; g->bone = her_hand(); g->ticks = 85; g->more = 0; g->rate = 3;
-        flames_start(&g->hdr, &g->cloud, g->flames, COLD_AIR, art_of(plyr_pdata), "DA_18", 0, 0, 1, 1, -2000);
-    }
+    old(216);
     until(GATHERS); ball_appears(); snd_req(ICE_GROWS);
     until(PRESSED); snd_req(ICE_CRACKS); shake_camera(1, 0.008f);
     until(WINDS_UP); random_voice(1);
-    until(LEAVES); if (ball.o) ball.o->ang.y = beat.heading - 1.5708f; if (ball.tail) ball.tail->scale = (Vec){1, 1, 1};
-    ball.from = ball.at; ball.to = joint(his_obj, CHEST); ball.state = IN_FLIGHT; ball.ticks = 0; random_hit(17);
+    until(LEAVES); ball.from = ball.at; ball.to = joint(his_obj, CHEST); ball.state = IN_FLIGHT; ball.ticks = 0; random_hit(17);
     while (ball.ticks < FLIES) until(beat.frame + 1);
-    ball.state = GONE; if (MK_HDR_LIVE(ball.o, ball.life)) ball.o->hdr.typed_vtbl->destroy(&ball.o->hdr);
+    ball.state = GONE; ball.at = ball.to;
     bursts(); beat.stop = 4; f_fatality_finished = 1;
+    until(LEAVES + 70); if (MK_HDR_LIVE(ball.o, ball.life)) ball.o->hdr.typed_vtbl->destroy(&ball.o->hdr);         /* the streak has gone by now */
     until(DONE);
 }
