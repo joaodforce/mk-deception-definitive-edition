@@ -564,12 +564,13 @@ static void eye_lands(Path* p) {
     noise(p->bounces ? EYE : EYE2); p->gravity = -0.007f;
 }
 static void eye(float side) {
+    extern int camera_get_mirror_flag(void);
     MkObj* o = load_named_model_from_slot(FATALITY_SLOT, "DA_EYE", 0x6005, 0);
     if (o == 0) return;
     Vec local = {side, 0.08f, 0.1f}, head, way = {plyr_obj->field_24->at.x * 0.02f, 0.005f, plyr_obj->field_24->at.z * 0.02f};
     get_bone_world_pos(plyr_obj, HEAD, &head); calc_bone_world_mat(plyr_obj, HEAD);
     o->light_flags = 4; o->flags.airborne = 1; insert_fgnd_mkobj(o); mk_insert(&o->hdr, &plyr_obj->child_list);
-    v3_x_mat_add_v3(&o->pos.value, &local, &plyr_obj->bones[HEAD]->matrix, &head); o->ang.y = plyr_obj->ang.y - 1.5708f;
+    v3_x_mat_add_v3(&o->pos.value, &local, &plyr_obj->bones[HEAD]->matrix, &head); o->ang.y = norm_angle(plyr_obj->ang.y + (camera_get_mirror_flag() ? -1.5708f : 1.5708f));      /* they lie facing the camera, which is on his other side when its path is mirrored */
     thrown(o, way, (Vec){sfrand(0.05f), sfrand(0.05f), 0}, -0.002f, 0.7f, 0.08f, eye_lands); noise(OUT);
 }
 static float ke_eyes(void) {
