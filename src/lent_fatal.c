@@ -229,9 +229,9 @@ static float p_ending(void) {
    Liu Kang loses one limb after the other as he turns into the spirit. Shang Tsung comes back, so his are drawn in instead and nothing is
    cut off. And where Liu Kang cries he says what he says in Konquest when he has seen Shujinko fight: of that realm's voices only his two
    lines are read. */
-enum { HE_SAYS = 508, HE_LAUGHS = 511, RISEN = 325, GONE = 101 };
+enum { HE_LAUGHS = 511, RISEN = 325, GONE = 101 };
 static int is_shang(void) { return plyr_pdata && plyr_pdata->character_id == SHANG_TSUNG; }
-static void* his_lines(void) { extern void* sound_some_of(const char*, const int*, int); static const int lines[] = {HE_SAYS, HE_LAUGHS}; return sound_some_of("konq_er2_map_vo", lines, 2); }
+static void* his_lines(void) { extern void* sound_some_of(const char*, const int*, int); static const int lines[] = {HE_LAUGHS}; return sound_some_of("konq_er2_map_vo", lines, 1); }
 static unsigned int says(int line, int from, int lasts, float volume) {
     extern void sound_part(int, int, int, int), sound_of_setting(int, float); extern unsigned int mslBankPlayVolPanPitch(void*, int, int, int, float, float, float, unsigned int);
     void* lines = his_lines(); if (lines == 0) return 0;
@@ -243,7 +243,7 @@ void shang_laughs(void) { says(HE_LAUGHS, 0, 480, 1); }
 int lent_cry(const char* bank, int sound, unsigned int* handle) {
     extern int f_fatality_was_done;
     if (!is_shang() || !f_fatality_was_done || strcmp(bank, "c_liukang") || sound < 38 || sound > 40) return 0;
-    *handle = says(HE_SAYS, 5930, 2680, 1); return 1;
+    *handle = 0; return 1;        /* silence: Liu Kang's cry is not his, and none of his own lines fitted here (João) */
 }
 typedef struct Spirit { MkHdr hdr; MkObj* o; unsigned int life; AnimPdata *anim, *his; MkProc* he; unsigned int he_life; } Spirit;
 static Spirit* spirit; static unsigned int spirit_life;
