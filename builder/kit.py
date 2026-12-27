@@ -109,7 +109,8 @@ def windows(a):
     """Windows' own names may be passed on, as MinGW has them, so that kit holds a whole compiler and links like build.sh."""
     out = OUT + '-windows'; M = a.mingw.rstrip('/'); T = 'x86_64-w64-mingw32'; here = out + '/targets/windows'; shutil.rmtree(out, ignore_errors=True); os.makedirs(out + '/bin'); os.makedirs(here + '/SDL3')
     print('== the compiler')
-    for n in 'clang.exe', 'ld.lld.exe', 'llvm-objdump.exe', 'llvm-windres.exe', 'x86_64-w64-windows-gnu.cfg': shutil.copy(f'{M}/bin/{n}', out + '/bin')
+    for n in 'clang.exe', 'ld.lld.exe', 'llvm-objdump.exe', 'llvm-windres.exe': shutil.copy(f'{M}/bin/{n}', out + '/bin')
+    with open(out + '/bin/x86_64-w64-windows-gnu.cfg', 'w') as f: f.write('-rtlib=compiler-rt\n-unwindlib=none\n-fuse-ld=lld\n')       # llvm-mingw's own names further files and settings for C++ that we don't need
     for f in glob.glob(M + '/bin/clang-[0-9]*.exe'): shutil.copy(f, out + '/bin')
     for f in glob.glob(M + '/bin/*.dll'):
         if re.match('lib(LLVM|clang-cpp|c\\+\\+|unwind|winpthread|xml2|z)', os.path.basename(f)): shutil.copy(f, out + '/bin')
