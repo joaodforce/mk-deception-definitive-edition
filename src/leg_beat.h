@@ -194,8 +194,13 @@ static void pose_both(float time) {
     for (int i = FINGERS; i < FINGERS + 22; i++) *bone_turn(he, i) = halfway(beat.he.was[i], beat.fist[i - FINGERS], smooth((f - 28) / 9));
     if (f >= SEVERED) swing(plus(middle, shaft, -0.09f * torn - 0.05f), shaft, time);
 }
-/* seen from the side that both turn to, and once he strikes from the other, where he turns then: to that side, up, and from him to the victim */
+typedef struct Place { float at; Vec eye, look; } Place;
+static void glide(const Place* p, int count, float follows);        /* src/carry.h */
+/* seen from the side that both turn to, and once he strikes from the other, where he turns then: to that side, up, and from him to the victim. Once the victim is down it goes round there: a cut would swap left and right */
 static void watch(void) {
+    static const Place round[] = {{SEVERED - 2, {3.05f, 1.2f, 0.2f}, {0, 0.95f, 0.6f}}, {SEVERED + 20, {3.0f, 1.1f, 0.6f}, {0, 0.95f, 0.65f}}, {176, {2.75f, 1.0f, 1.3f}, {0, 0.95f, 0.7f}},
+        {200, {2.1f, 1.1f, 2.9f}, {-0.05f, 0.9f, 0.85f}}, {228, {0.2f, 1.15f, 4.1f}, {-0.15f, 0.9f, 0.95f}}, {254, {-1.8f, 1.05f, 3.5f}, {-0.3f, 0.95f, 1.0f}}, {252 + 26, {-2.6f, 1.0f, 2.5f}, {-0.3f, 0.95f, 1.05f}}};
+    if (beat.frame >= SEVERED - 2 && beat.frame < 252 + 26) { glide(round, sizeof round / sizeof *round, 0); return; }
     static const struct { float from; Vec eye, look, eye_to, look_to; } shots[] = {
         {0,   {2.85f, 1.35f, 0.25f}, {0, 0.95f, 0.55f},    {2.55f, 1.15f, 0.35f}, {0, 0.95f, 0.55f}},
         {70,  {2.35f, 0.8f, -0.95f}, {0, 1.0f, 0.5f},      {2.05f, 0.9f, -0.95f}, {0, 1.05f, 0.45f}},
@@ -254,7 +259,8 @@ static void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
     take_over(his_proc, his_anim_proc, his_anim, him, him_frames[0], pose_both, watch);
     beat.rate = 0.7f;           /* that game takes a frame a tick here too, but with these bodies the leg comes off too fast to follow; the beating keeps its time */
     until(38); snd_req(SOUND_GRIP); random_voice_him(5); shake_camera(1, 0.01f);
-    until(77); random_hit(4); random_voice_him(5); shake_camera(2, 0.015f);
+    until(77); random_hit(1); random_voice_him(5);        /* his foot, against the body */
+    shake_camera(2, 0.015f);
     for (int i = 0; i < 3; i++) { until(86 + i * 10); snd_req(SOUND_GRIP); start_blood_particles(SPRAY, THIGH, his_pdata, his_obj); }
     until(SEVERED);
 

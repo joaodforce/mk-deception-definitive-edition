@@ -67,7 +67,6 @@ static void goes_into(AnimScript* clip, float frame, float ticks, float heading,
     if (c) c->ticks = ticks, c->at = -1, c->holds = holds, c->eases = eases;
 }
 /* ---- a camera that never cuts: it flows through these places ---- */
-typedef struct Place { float at; Vec eye, look; } Place;
 static Vec flow(Vec a, Vec b, Vec c, Vec d, float before, float now, float next, float k, int first, int last) {        /* from b to c, without a stop at either */
     Vec in = first ? (Vec){0} : plus((Vec){0}, plus(c, a, -1), now / (before + now)), out = last ? (Vec){0} : plus((Vec){0}, plus(d, b, -1), now / (now + next)); const float k2 = k * k, k3 = k2 * k;
     return plus(plus(plus(plus((Vec){0}, b, 2 * k3 - 3 * k2 + 1), in, k3 - 2 * k2 + k), c, 3 * k2 - 2 * k3), out, k3 - k2);
