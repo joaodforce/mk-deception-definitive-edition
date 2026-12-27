@@ -177,6 +177,11 @@ AnimScript* clip_load(const void* files, const char* section, int which) {
     if (was) load_ssf(was);
     return s && which < s->count ? (AnimScript*)(s->data + s->members[which].offset) : 0;
 }
+/* another of the same section */
+AnimScript* clip_beside(int which) {
+    Slot* slot = get_slot(FATALITY_SLOT); Section* s = slot ? slot->first : 0;
+    return s && which < s->count ? (AnimScript*)(s->data + s->members[which].offset) : 0;
+}
 int leg_beat_load(AnimScript** clip) {          /* one of Shao Kahn's with the hammer */
     extern const MkFileEntry shaokahn_file_table[];
     return (*clip = clip_load(shaokahn_file_table, "shk_ham_anims.sec", 32)) != 0;
