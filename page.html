@@ -51,6 +51,7 @@ nav a{color:#ff8a66;text-decoration:none;font:600 16px/1 var(--head);padding:14p
 .get{background:radial-gradient(120% 90% at 50% 0,#a51c06,#3d0a03);color:#fff;border:1px solid #d8401c;padding:26px;position:sticky;top:16px}
 .nums{display:flex;flex-wrap:wrap;gap:12px 32px;margin:14px 0}.nums strong{display:block;font:800 56px/1 var(--head)}
 .get ul{padding-left:20px}.get li{margin:5px 0}
+.text{display:grid;gap:14px;margin-top:18px;font-size:18px}
 .steps{list-style:none;padding:0;counter-reset:s;display:grid;gap:26px}
 .steps li{counter-increment:s;padding-left:58px;position:relative}
 .steps li::before{content:counter(s);position:absolute;left:0;top:-7px;font:800 40px/1 var(--head);color:#ff5a36}
@@ -100,18 +101,29 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <path d="M486 292L490 430M714 292L710 430M420 268C480 258 520 253 600 253S720 258 780 268" fill="none" stroke="#ff9a2e" stroke-width="2.5"/>
 <path d="M546 428H654L690 500H510Z" fill="#4a1406"/><path d="M541 440H659M534 454H666M526 470H674M516 488H684" stroke="#0c0302" stroke-width="3"/>
 </svg><i></i><i></i><i></i><i></i></div>
-<nav aria-label="Page"><a href="#new">What’s new</a><a href="#discs">Discs</a><a href="#setup">Setup</a><a href="#controls">Controls</a><a href="#questions">Questions</a><a href="https://github.com/joaodforce/mk-deception-definitive-edition">Source code</a></nav>
+<nav aria-label="Page"><a href="#new">What’s new</a><a href="#discs">Discs</a><a href="#setup">Setup</a><a href="#controls">Controls</a><a href="#questions">Questions</a><a href="#ai">AI use</a><a href="https://github.com/joaodforce/mk-deception-definitive-edition">Source code</a></nav>
 </header>
 <main>
 <section class="band title">
 <div><h1>Mortal Kombat: Deception Definitive Edition</h1>
 <p class="lead">An unofficial port of the 2004 game for Mac and Windows. The builder makes it from your own GameCube disc.</p></div>
 <div><div class="go"><a class="main" href="{{release}}">Get the builder</a><a href="#setup">How it works</a></div>
-<p class="small" style="margin-top:14px">Free. No game files included.</p></div>
+<p class="small" style="margin-top:14px">Free. No game files included. <a href="#ai">Made with heavy use of AI</a>.</p></div>
 </section>
 <ul class="facts"><li><b>26</b>fighters</li><li><b>22</b>arenas</li><li><b>4K</b>maximum resolution</li><li><b>1</b>disc needed</li></ul>
 
-<section class="band alt" id="new">
+<section class="band alt" id="why">
+<h2>Why “Definitive Edition”?</h2>
+<p class="lead">It’s the version of <i>Deception</i> we want to play: the same core game, with additions around it. Most of the visual changes can be turned off.</p>
+<dl class="qa">
+<div><dt>Extras</dt><dd>Stages, outfits and minigames from <i>Deadly Alliance</i>, and Motor Kombat from <i>Armageddon</i>, read from your own discs.</dd></div>
+<div><dt>Eye candy</dt><dd>Up to 4K, wide screen, HDR, and full fighter models on the arcade tower.</dd></div>
+<div><dt>Versatility</dt><dd>Mac, Windows, iPhone, iPad and Apple TV. Play with a controller, a keyboard or touch.</dd></div>
+<div><dt>Quality of life</dt><dd>Waypoints in Konquest, fatalities in the move list, and a setting that skips loading screens.</dd></div>
+</dl>
+</section>
+
+<section class="band" id="new">
 <h2>What the port changes</h2>
 <p class="lead">The game’s decompiled code is compiled for your computer, and a new renderer draws it to match the PS2 version. The port includes Arcade, Versus, Konquest, Chess Kombat, Puzzle Kombat and the Krypt.</p>
 <div class="cols">
@@ -145,20 +157,20 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <!--part:controller--><li>Light and haptics on a DualSense controller<!--tag--></li><!--/part-->
 </ul></div>
 <div><h3>Online</h3><ul>
-<li>Fights, Chess Kombat and Puzzle Kombat for two players. The devices connect directly, without a server</li>
+<li>Fights, Chess Kombat and Puzzle Kombat for two players. The devices connect directly, without a server. Both need the same version of the port, made from the same discs</li>
 <li>Fights use rollback, so your moves show at once despite network delay</li>
 <!--part:race-online--><li>Motor Kombat races for up to eight players<!--tag--></li><!--/part-->
 <li>Tested on a home network. Not tested over the internet yet</li>
 </ul></div>
 <div><h3>iPhone, iPad and Apple TV</h3><ul>
-<li>The builder on a Mac also makes apps for iPhone, iPad and Apple TV 4K. They need the PS2 disc</li>
+<li>The builder on a Mac also makes apps for iPhone, iPad and Apple TV 4K.</li>
 <li>Touch controls on iPhone and iPad. On Apple TV you need a controller to fight</li>
 <li>You sign and install these apps with your own Apple account</li>
 </ul></div>
 </div>
 </section>
 
-<section class="band" id="discs">
+<section class="band alt" id="discs">
 <h2>Which discs do you have?</h2>
 <p class="lead">The GameCube disc is required. Tick the others you own to see what they add. Use the USA versions.</p>
 <div class="pick">
@@ -176,7 +188,7 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 </div>
 </section>
 
-<section class="band alt" id="setup">
+<section class="band" id="setup">
 <h2>Setup</h2>
 <p class="lead">You need a Mac with Apple silicon and macOS 14 or later, or a PC with 64-bit Windows 10 or 11. The first build needs about 10 GB of free space and an internet connection.</p>
 <div class="how">
@@ -187,16 +199,16 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <p><b>Windows:</b> if a blue window appears, choose More info, then Run anyway.</p>
 </li>
 <li><h3>Add your games</h3><p>Drop them on the window in any order. Disc images, .7z or .zip archives, and folders with the disc’s files all work.</p></li>
-<li><h3>Choose what to make</h3><p>On a Mac: the Mac app, and with the PlayStation 2 disc of <i>Deception</i> also the iPhone, iPad and Apple TV apps. On Windows: the Windows game.</p></li>
+<li><h3>Choose what to make</h3><p>On a Mac: the Mac app, the iPhone and iPad app, and the Apple TV app. On Windows: the Windows game.</p></li>
 <li><h3>Press Build</h3><p>The builder reads your discs and makes the game on your computer. Your disc files are not uploaded. If a file is missing, it tells you which.</p></li>
 <li><h3>Play</h3><p>Press Show to find the game. The first time you start it, create a profile. Konquest needs one.</p></li>
 </ol>
-<figure><div class="frame"><img src="builder.png" width="1720" height="1140" alt="The builder’s window: a row for each disc with buttons to choose a file or a folder, and below them a choice of what to make"><i></i><i></i><i></i><i></i></div><figcaption>The builder on a Mac. Each row says what the disc adds.</figcaption></figure>
+<figure><div class="frame"><img src="builder.png" width="1720" height="970" alt="The builder’s window: a row for each disc with buttons to choose a file or a folder"><i></i><i></i><i></i><i></i></div><figcaption>The builder on a Mac. Each row says what the disc adds.</figcaption></figure>
 </div>
 <p style="margin-top:32px">To build from the source code, or to share saves through iCloud, follow the <a href="https://github.com/joaodforce/mk-deception-definitive-edition#setup">setup guide on GitHub</a>.</p>
 </section>
 
-<section class="band" id="controls">
+<section class="band alt" id="controls">
 <h2>Controls</h2>
 <p class="lead">Default buttons. You can change them in the options. To join as the second player, press Start on another controller.</p>
 <div class="scroll"><table>
@@ -213,7 +225,7 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 </tbody></table></div>
 </section>
 
-<section class="band alt" id="questions">
+<section class="band" id="questions">
 <h2>Questions</h2>
 <dl class="qa">
 <div><dt>Is this an emulator?</dt><dd>No. The game’s code is compiled for Mac and Windows.</dd></div>
@@ -225,6 +237,24 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <div><dt>What if the build fails?</dt><dd>Press Show the log in the builder, then <a href="https://github.com/joaodforce/mk-deception-definitive-edition/issues">report it on GitHub</a>. Don’t attach files from your discs.</dd></div>
 </dl>
 </section>
+
+<section class="band alt" id="accuracy">
+<h2>Accuracy</h2>
+<div class="text">
+<p>The port is not tournament accurate. We try to keep the feel and the rules of the original, but it is made to be nice to play, and some rules may work differently from what you expect.</p>
+<p>If you find a bug or a balance problem, <a href="https://github.com/joaodforce/mk-deception-definitive-edition/issues">open an issue</a> so we can look into it.</p>
+</div>
+</section>
+
+<section class="band" id="ai">
+<h2>How we use AI</h2>
+<div class="text">
+<p>This project relies heavily on AI for development and testing. Mistakes can happen.</p>
+<p>The game’s characters, arenas, textures, music and voices come from the original discs. We did not use AI to generate or replace them.</p>
+<p>Some small additions are drawn by the port’s own code, which was written with AI: the button pictures, the touch controls<!--part:konquest-look-->, and Konquest effects such as grass, birds and footprints<!--/part-->. The artwork on this website was also made with AI.</p>
+<p>If you are not comfortable with this, this project is not for you.</p>
+</div>
+</section>
 </main>
 <footer class="band">
 <p><b>Unofficial fan project.</b> Not connected to or endorsed by Warner Bros. Games, NetherRealm Studios or anyone else who owns Mortal Kombat. The name and the characters belong to their owners.</p>
@@ -235,9 +265,8 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 {
 const fightersIn={{fighters}},$=i=>document.getElementById(i),on=i=>!!$(i)?.checked;
 const show=()=>{
-  const both=fightersIn&&on('da')&&on('dagc'),a=['The whole game on Mac or Windows'];
+  const both=fightersIn&&on('da')&&on('dagc'),a=['The whole game on Mac or Windows','iPhone, iPad and Apple TV apps, made on a Mac'];
   a.push(on('ps2')?'The PS2’s textures, music and voices':'The GameCube’s textures, music and voices');
-  if(on('ps2'))a.push('iPhone, iPad and Apple TV apps, made on a Mac');
   if(on('da'))a.push('Test Your Might and Test Your Sight, alone or between fights','Two more outfits each for six fighters'+(fightersIn?', and a third fatality':''));
   if(both)a.push('Deadly Alliance’s own versions of those six');
   if(fightersIn&&on('dagc')&&!on('da'))a.push('The GameCube disc of Deadly Alliance adds nothing without its PlayStation 2 disc');
