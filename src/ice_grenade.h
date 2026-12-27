@@ -1,7 +1,7 @@
 /* Frost's second fatality is João's idea, after Sub-Zero's ice grenade in Mortal Kombat 2: she freezes her victim as Sub-Zero does in his first one here, and what he does
    next is not for her. She draws the cold together into one ball of ice above her hand, throws it, and the frozen body bursts. The freeze is still the lent script; this takes over
    at the picture where he would walk up to his victim (src/lent_fatal.c), and moves her by what Deadly Alliance has of her own. */
-enum { DRAWS = 66, GATHERS = 72, SEEN = 70, OVERHEAD = 91, PRESSED = 122, WINDS_UP = 138, LEAVES = 152, RISES = 216, TURNS = 330, STANDS_THERE = 450, DONE = 540, FLIES = 18, COLD = 160 };      /* frames of the throw */
+enum { DRAWS = 66, GATHERS = 72, OVERHEAD = 91, PRESSED = 122, WINDS_UP = 138, LEAVES = 152, STANDS_THERE = 450, DONE = 540, FLIES = 18, COLD = 160 };      /* frames of the throw */
 enum { ICE_CRACKS = 846, ICE_BURSTS = 850, ICE_GROWS = 853 };           /* Sub-Zero's own sounds */
 enum { NO_BALL, HELD_UP, IN_FLIGHT, GONE };
 typedef struct Mist { MkHdr hdr; float more; Cloud cloud; Flame flames[COLD]; } Mist;
@@ -47,13 +47,27 @@ static void ball_goes_on(float time) {
     }
     o->pos.value = ball.at; float s = fmaxf(0.01f, ball.size); o->scale = (Vec){s, s, s}; extern void update_mkobj(void*); update_mkobj(o);
 }
+/* One take from the freeze to the end: a cut while her body goes from one movement into the other broke it in two. The camera leaves from where Sub-Zero's has it and flows through these places */
+typedef struct Place { float at; Vec eye, look; } Place;
+static Place seen_from[] = {{DRAWS}, {75, {1.95f, 1.0f, 0.1f}, {0, 1.05f, 0.75f}}, {90, {2.1f, 0.95f, 0.8f}, {0, 1.2f, -0.05f}}, {120, {1.45f, 0.95f, 0.8f}, {0, 1.4f, -0.4f}}, {150, {3.0f, 1.1f, 1.45f}, {0, 1.1f, 1.0f}}, {200, {3.3f, 1.1f, 2.0f}, {0, 1.05f, 1.5f}},
+    {300, {2.6f, 0.9f, 0.2f}, {0, 1.1f, -0.1f}}, {STANDS_THERE, {2.1f, 1.0f, -2.0f}, {0, 1.25f, -0.3f}}, {DONE, {1.8f, 1.0f, -1.85f}, {0, 1.3f, -0.3f}}};
+static Vec other_way(Vec v) { if (plyr_obj->flags.bit0A_6) v.x = -v.x; v.z = -v.z; return v; }       /* on the other side she moves the other way round */
+static void watch_from_here(void) {
+    MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance); if (c == 0) { seen_from[0].eye = seen_from[1].eye; seen_from[0].look = seen_from[1].look; return; }
+    Vec eye = c->pos.value, ahead = {sinf(c->ang.y) * cosf(c->ang.x), -sinf(c->ang.x), cosf(c->ang.y) * cosf(c->ang.x)}, look = plus(eye, ahead, 2);
+    seen_from[0].eye = other_way(turned(undo(beat.face), plus(eye, beat.origin, -1))); seen_from[0].look = other_way(turned(undo(beat.face), plus(look, beat.origin, -1)));
+}
+static Vec flow(Vec a, Vec b, Vec c, Vec d, float before, float now, float next, float k, int first, int last) {        /* from b to c, without a stop at either */
+    Vec in = first ? (Vec){0} : plus((Vec){0}, plus(c, a, -1), now / (before + now)), out = last ? (Vec){0} : plus((Vec){0}, plus(d, b, -1), now / (now + next)); const float k2 = k * k, k3 = k2 * k;
+    return plus(plus(plus(plus((Vec){0}, b, 2 * k3 - 3 * k2 + 1), in, k3 - 2 * k2 + k), c, 3 * k2 - 2 * k3), out, k3 - k2);
+}
 static void grenade_watches(void) {
-    Shot shots[] = {{SEEN, {1.95f, 0.95f, 1.0f}, {0, 0.95f, 0}, {1.6f, 0.95f, 0.8f}, {0, 1.3f, -0.4f}}, {92, {1.6f, 0.95f, 0.8f}, {0, 1.3f, -0.4f}, {1.25f, 0.95f, 0.75f}, {0, 1.4f, -0.4f}},
-        {142, {3.5f, 1.1f, 1.6f}, {0, 1.1f, 1.15f}, {3.3f, 1.1f, 2.1f}, {0, 1.05f, 1.6f}},
-        {RISES, {2.0f, 0.6f, 2.4f}, {0, 1.0f, 0.1f}, {2.6f, 0.9f, -0.1f}, {0, 1.1f, -0.2f}}, {TURNS, {2.6f, 0.9f, -0.1f}, {0, 1.1f, -0.2f}, {2.1f, 1.0f, -2.0f}, {0, 1.25f, -0.3f}}, {STANDS_THERE, {2.1f, 1.0f, -2.0f}, {0, 1.25f, -0.3f}, {1.8f, 1.0f, -1.85f}, {0, 1.3f, -0.3f}}, {DONE}};
-    if (beat.frame < SEEN) return;           /* the camera stays where it was until she is well into it */
-    if (plyr_obj->flags.bit0A_6) for (int i = 0; i < (int)(sizeof shots / sizeof *shots); i++) { Shot* t = &shots[i]; t->eye.x = -t->eye.x; t->look.x = -t->look.x; t->eye_to.x = -t->eye_to.x; t->look_to.x = -t->look_to.x; }     /* she moves the other way round */
-    film(shots, sizeof shots / sizeof *shots);
+    enum { LAST = sizeof seen_from / sizeof *seen_from - 1 }; extern void set_camera_position(Vec*), look_at_target(Vec*); int n = 0;
+    if (beat.frame < DRAWS) return;
+    while (n < LAST - 1 && beat.frame >= seen_from[n + 1].at) n++;
+    const Place *b = &seen_from[n], *c = b + 1, *a = n ? b - 1 : b, *d = n + 1 < LAST ? c + 1 : c; const float now = c->at - b->at, k = fminf(1, (beat.frame - b->at) / now);
+    Vec eye = placed(other_way(flow(a->eye, b->eye, c->eye, d->eye, b->at - a->at, now, d->at - c->at, k, n == 0, n + 1 == LAST))), look = placed(other_way(flow(a->look, b->look, c->look, d->look, b->at - a->at, now, d->at - c->at, k, n == 0, n + 1 == LAST)));
+    set_camera_position(&eye); look_at_target(&look);
 }
 static void bursts(void) {
     static const char* const fog[] = {"dryice", "dryice_leg_lt", "dryice_leg_rt", "dryice_knee_lt", "dryice_knee_rt", "dryice_elbow_lt", "dryice_elbow_rt"};
@@ -78,7 +92,7 @@ void ice_grenade(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, P
     beat.heading = gxMathArcTanYX(-way.x, -way.z); beat.face = about((Vec){0, 1, 0}, beat.heading); beat.origin = she; beat.origin.y = g_game_info.ground_height; beat.rate = 1; beat.poses = ball_goes_on; beat.watches = grenade_watches;
     extern void xfer_camera(MkProcEntryFn, int); extern float p_hold_camera_in_place(void); xfer_camera(p_hold_camera_in_place, 1);
     carry_starts(); until(2);
-    goes_into(throws, DRAWS, 26, gxMathArcTanYX(way.x, way.z), 22, 16); xfer_proc(plyr_anim_proc, p_animate); beat.frame = DRAWS;
+    goes_into(throws, DRAWS, 26, gxMathArcTanYX(way.x, way.z), 22, 16); xfer_proc(plyr_anim_proc, p_animate); watch_from_here(); beat.frame = DRAWS;
     Gather* g = 0; old(216);
     if (_create_mkproc_generic_nostack(0x6014, 0x1F, p_gather, sizeof *g, &g) && g) {
         g->obj = plyr_obj; g->life = plyr_obj->hdr.instance; g->bone = her_hand(); g->ticks = 85; g->more = 0; g->rate = 3;
