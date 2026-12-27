@@ -428,7 +428,7 @@ The original has one page, Gameplay, for everything that is not sound, picture o
 
 | Page | Lines |
 |---|---|
-| Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower, Minigame Every |
+| Kombat | Kombat CPU, Rounds to Win, Round Time, Death Traps, Blood Level, Dark Fatalities, Detailed Tower, Random Tower, Minigame Every, Tower Katakombs |
 | Chess and Puzzle | Chess CPU, Puzzle CPU, Puzzle Rounds, Puzzle in Front |
 | Konquest | Waypoints, Treasure on Map, Village Gate, Playable Shujinko, Playable Fighters, Detailed People, Warm Lamps, Soft Picture, Lit Windows, Leaves and Embers, Soft Shadows, Grass, Waypoint Light, Glowing Chests, Wet Ground, Smoke, Lava Glow, Birds and Crickets, Footprints |
 | General | Skip Loading, and Top Shelf on the Apple TV |
