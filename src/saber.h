@@ -1,9 +1,13 @@
+#include "blade_sounds.h"
 /* Cyrax's second (src/lent_fatal.c) is what Shujinko does in his second with two swords, done with two Pulse Blades. They go through whatever they meet: the first cut takes the head, the next
    both arms, the one after it both legs; he stands there a moment longer, and then what is left drops. Shujinko goes on cutting, and kicks the chest away; here there is nobody left for that, so Cyrax goes from the
    third cut straight to how Shujinko stands after the kick, and what the script does in between is left out. */
-enum { ANI_TO = 128, ANI_TO_END = 155, HIS_VOICE = 1431, HEAD_GOES = 153, ARMS_GO = 190, LEGS_GO = 211, TURNS_OUT = 238, STANDS_AT = 372, GOES_ON = 396 };
+enum { ANI_TO = 128, ANI_TO_END = 155, HIS_VOICE = 1431, HITS = 174, ONE_SOUND = 161, LIGHT_AT = 40, HEAD_GOES = 153, ARMS_GO = 190, LEGS_GO = 211, TURNS_OUT = 238, STANDS_AT = 372, GOES_ON = 396, BLADE_SPIN = 43 };
 #define STANDS_FOR 42.0f        /* ticks from the last cut until he falls apart */
-static struct { int on, cuts, mute, fell; float clock, parts, since; AnimPdata *anim, *his; } saber_;
+static struct { int on, cuts, mute, fell, swings, lit; float clock, parts, since; AnimPdata *anim, *his; AnimScript* spin; } saber_;
+extern const MkFileEntry mkda_cyrax_file_table[];
+/* the blades' own voice (src/blade_sounds.c) instead of steel */
+static MslSoundHandle blade_noise(int id, float volume) { sound_of_setting(3, volume); return mslBankPlayVolPanPitch(blade_sounds(), id, -1, 1, volume * game_settings.volume[3], 0, 1, 1); }
 typedef struct Drop { MkHdr hdr; MkObj* o; unsigned int life; Vec at, axis; Quat turn; float ticks, fell, speed, hips; int down; } Drop;
 /* What is left of him: it falls, and tips over away from the cut */
 static float p_drop(void) {
@@ -35,26 +39,39 @@ static void saber_cuts(int which) {
     #define SPEED(a, up, s) plus(plus((Vec){0, up, 0}, way, a), side, s)
     if (which == 0) {
         memset(streams, 0, sizeof streams); comes_off(0, SPEED(0.010f, 0.072f, 0.020f), (Vec){-0.07f, 0.10f, 0.04f}, -0.0034f);
-        spray(LARGE | BURST_FAST, his_obj, NECK, his_pdata); stream(0, his_pdata, his_obj, NECK, none, (Vec){0, 0.6f, 0}); random_hit(5);
+        spray(LARGE | BURST_FAST, his_obj, NECK, his_pdata); stream(0, his_pdata, his_obj, NECK, none, (Vec){0, 0.6f, 0});
     } else if (which == 1) {
         for (int i = 0; i < 2; i++) { const int bone = i ? 15 : 17, limb = i ? 6 : 3; const float out = dot(plus(joint(his_obj, bone), joint(his_obj, CHEST), -1), side) > 0 ? 1 : -1;
             comes_off(limb, SPEED(0.004f, 0.02f, 0.014f * out), (Vec){0.02f, 0.01f, -0.05f * out}, -0.0032f); spray(SPRAY | BURST_FAST, his_obj, bone, his_pdata); }
-        random_hit(5); snd_req(SOUND_RIP);
     } else if (which == 2) {         /* it went through both legs, but he does not know that yet */
         for (int i = 1; i < 3; i++) spray(SPRAY | BURST_FAST, his_obj, i, his_pdata);
-        random_hit(5); stream(1, his_pdata, his_obj, NECK, none, (Vec){0.1f, 0.45f, 0});
+        stream(1, his_pdata, his_obj, NECK, none, (Vec){0.1f, 0.45f, 0});
     } else {
         for (int i = 0; i < 2; i++) { const int bone = i ? 1 : 2, limb = i ? 12 : 9; const float out = dot(plus(joint(his_obj, bone), joint(his_obj, HIPS), -1), side) > 0 ? 1 : -1;
             comes_off(limb, SPEED(i ? 0.004f : 0.001f, 0, 0.005f * out), (Vec){i ? 0.036f : 0.031f, 0, 0}, -0.0010f); spray(SPRAY | BURST_FAST, his_obj, bone, his_pdata); }
-        stream_stops(1); snd_req(SOUND_RIP); drops_dead(way); return;
+        stream_stops(1); blade_noise(BLADES_DIE, 0.6f); drops_dead(way); return;
     }
     #undef SPEED
+    blade_noise(BLADE_CUT + which, 0.8f);
     shake_camera(2, 0.02f);
 }
 /* Shujinko has walked on 1.24 m by then, and a little to the side. The camera would look for him there */
 static void camera_comes_back(void) {
     const float y = plyr_obj->ang.y, ahead = 1.24f * 0.82f, aside = plyr_obj->flags.bit0A_6 ? 0.23f : -0.23f; RwMatrix* m = &camera_info.pdata->mat_parent;
     m->pos.x -= sinf(y) * ahead + cosf(y) * aside; m->pos.z -= cosf(y) * ahead - sinf(y) * aside;
+}
+/* From the low cut he whirls round once, both blades out (one of his own attacks with them, but on the spot), and stands as Shujinko does. The camera steps back in the middle of the turn */
+static void saber_flourish(void) {
+    extern void camera_set_speed_scalar(float); AnimPdata* a = plyr_anim_pdata; AnimScript* shujinko = a->script; const float heading = plyr_obj->ang.y; int cut = 0;
+    const float CUT = 6, OUT = 24, INTO = 20;
+    camera_set_speed_scalar(1); blade_noise(BLADE_SWING, 0.6f); if (saber_.spin) goes_into(saber_.spin, 0, 9, heading, 0, 0);
+    while (saber_.spin && a->frame < OUT) {
+        const Vec was = plyr_obj->pos.value; a->step = 1; ani_1_frame();
+        Vec at = plyr_obj->pos.value, face = {0, plyr_obj->ang.y, 0}; at.x = was.x + 0.15f * (at.x - was.x); at.z = was.z + 0.15f * (at.z - was.z); move_player(plyr_obj, &at, &face);
+        if (!cut && a->frame >= CUT) { AnimPdata* c = MK_HDR_LIVE(camera_info.pdata->anim_pdata, camera_info.pdata->anim_instance); cut = 1; if (c) c->frame = STANDS_AT - (OUT - CUT); camera_comes_back(); }
+        rest(1);
+    }
+    blade_noise(BLADE_SWING + 2, 0.5f); goes_into(shujinko, STANDS_AT, INTO, heading, 0, 0); a->step = 1; saber_.since = 1000;
 }
 /* As a blade goes through him, time nearly stands still, for all that moves: the two of them, the camera and what has come off */
 static void saber_slows(void) {
@@ -69,7 +86,12 @@ static void saber_slows(void) {
 }
 /* the script goes on, without what is left out of it */
 int saber_leaves_out(unsigned int function, const void* args) {
-    (void)args; if (!saber_.on) return 0;
+    if (!saber_.on) return 0;
+    if (function == HITS && !saber_.mute) {         /* 18 is a sword in the air, 13 and 5 are what it does to him */
+        const int which = *(const int*)args; if (which == 18) blade_noise(BLADE_SWING + saber_.swings++ % 3, 0.6f);
+        if (which == 18 || which == 13 || which == 5) return 1;
+    }
+    if (function == ONE_SOUND && !saber_.mute && saber_.cuts == 3) { blade_noise(BLADE_SWING + 1, 0.45f); return 1; }
     if (function == HIS_VOICE && saber_.clock >= HEAD_GOES - 1) return 1;         /* he has no head to cry with */
     return saber_.mute && function != ANI_TO && function != ANI_TO_END && function > 30;
 }
@@ -81,14 +103,16 @@ int saber(float to) {
     if (saber_.mute && to >= GOES_ON) saber_.mute = 0, saber_.clock = a->frame;
     while (saber_.clock + 0.01f < to) {
         if (saber_.cuts < 3 && a->frame >= at[saber_.cuts]) { saber_cuts(saber_.cuts++); saber_.since = 0; if (saber_.cuts == 3) saber_.mute = 1, carry_starts(); }
-        if (saber_.mute == 1 && a->frame >= TURNS_OUT) { saber_.mute = 2; goes_into(a->script, STANDS_AT, 26, plyr_obj->ang.y, 0, 0); a->step = 1; { AnimPdata* c = MK_HDR_LIVE(camera_info.pdata->anim_pdata, camera_info.pdata->anim_instance); if (c) c->frame = STANDS_AT; camera_comes_back(); } }
+        if (saber_.mute == 1 && saber_.fell && saber_.since > STANDS_FOR + 14) { saber_.mute = 2; saber_flourish(); }
         if (!saber_.fell && saber_.cuts == 3 && saber_.since >= STANDS_FOR) saber_.fell = 1, saber_slows(), saber_cuts(3);
+        if (!saber_.lit && a->frame >= LIGHT_AT) { saber_.lit = 1; blade_noise(BLADES_LIGHT, 0.6f); blade_noise(BLADES_HUM, 0.22f); }
         saber_slows(); ani_1_frame(); saber_.clock = a->frame; rest(1);
     }
     return 1;
 }
 void saber_starts(void) {
     memset(&saber_, 0, sizeof saber_); saber_.anim = plyr_anim_pdata; saber_.his = pdata_of_proc(his_pdata->anim_proc); saber_.on = 1; saber_.parts = 1;
+    saber_.spin = clip_load(mkda_cyrax_file_table, "da_pulse_blade_anims.sec", BLADE_SPIN);
 }
 /* in the other hand one like his own */
 WeaponDefinition* second_saber(PlyrPdata* who, WeaponDefinition* lent) {

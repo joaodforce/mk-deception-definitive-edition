@@ -328,6 +328,37 @@ static Bank* load(const char* name) {
     return b;
 }
 
+/* Samples that were worked out, packed as the PS2 packs its own: 28 of them to 16 bytes, by whichever of its five ways fits best */
+void* sound_bank_made(const char* name, short** samples, const int* counts, int count, int rate) {
+    static const int f[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}};
+    Bank* b = calloc(1, sizeof *b); size_t size = 0; uint8_t* out;
+    for (int i = 0; i < count; i++) size += (size_t)(counts[i] + 27) / 28 * 16;
+    snprintf(b->name, sizeof b->name, "%s", name); b->wave_count = b->sound_count = b->id_count = count; b->command_count = 2 * count;
+    b->waves = calloc(count, sizeof *b->waves); b->sounds = calloc(count, sizeof *b->sounds); b->commands = calloc(2 * count, sizeof *b->commands); b->ids = calloc(count, sizeof *b->ids); b->data = out = calloc(1, size);
+    uint32_t at = 0;
+    for (int i = 0; i < count; i++) {
+        const int blocks = (counts[i] + 27) / 28; int last = 0, before = 0;
+        b->waves[i] = (Wave){rate, 1, at, blocks * 16}; b->sounds[i] = (Sound){2 * i, 2}; b->ids[i] = i + 1;
+        b->commands[2 * i] = (Command){.wave = i, .type = PLAY, .repeat = 1, .volume = 16383, .pitch = 4096}; b->commands[2 * i + 1] = (Command){.wave = -1, .type = END, .delay = (int)(counts[i] * 1000LL / rate)};
+        for (int k = 0; k < blocks; k++, at += 16) {
+            double best = 1e30; int end_last = 0, end_before = 0;
+            for (int way = 0; way < 5; way++) for (int shift = 0; shift < 13; shift++) {
+                int l = last, q = before; double wrong = 0; uint8_t nibble[28];
+                for (int j = 0; j < 28 && wrong < best; j++) {
+                    const int n = k * 28 + j, want = n < counts[i] ? samples[i][n] : 0, guess = (l * f[way][0] + q * f[way][1] + 32) >> 6, step = 4096 >> shift;
+                    int d = (int)lrintf((float)(want - guess) / step); d = d < -8 ? -8 : d > 7 ? 7 : d; nibble[j] = d & 15;
+                    int v = guess + d * step; v = v < -32768 ? -32768 : v > 32767 ? 32767 : v; q = l; l = v; wrong += (double)(v - want) * (v - want);
+                }
+                if (wrong >= best) continue;
+                best = wrong; end_last = l; end_before = q; out[at] = (uint8_t)(way << 4 | shift); for (int j = 0; j < 14; j++) out[at + 2 + j] = nibble[2 * j] | nibble[2 * j + 1] << 4;
+            }
+            last = end_last; before = end_before; if (k == blocks - 1) out[at + 1] = 1;
+        }
+    }
+    b->next = banks; banks = b;
+    return b;
+}
+
 /* A bank of which only some sounds are wanted, and not the tens of megabytes of all: the others stay silent. */
 void* sound_some_of(const char* name, const int* ids, int count) {
     char path[128], called[40];
