@@ -12,6 +12,12 @@ int deadly_style(const PlyrPdata* pdata) {
 
 /* As in the original: once it is in the opponent, the fighter goes without for the rest of the round. */
 int deadly_one_armed(const PlyrPdata* pdata) { return pdata && pdata->character_id == DRAHMIN; }
+/* The last blow of Cage's square, square, triangle, away and triangle is played as its mirror image in Deadly Alliance: he strikes with the empty hand and
+   never hits. Deception gave Liu Kang the same combo without that, and so has Cage here. The same blow by itself is right. */
+int deadly_same_hand(AnimScript* animation, int how) {
+    extern void* get_animation(int);
+    return how == 11 && plyr_pdata->character_id == CAGE && plyr_pdata->player_slot == 2 && deadly_style(plyr_pdata) && animation == get_animation(33) ? 3 : how;
+}
 int deadly_disarmed(const PlyrPdata* pdata) {
     const PlyrPdata* him = pdata->his_plyr_pdata;
     if (pdata->character_id == KITANA && MK_HDR_LIVE(pdata->thrown_fan[0].obj, pdata->thrown_fan[0].instance)) return deadly_style(pdata);      /* her fans are thrown */
@@ -439,6 +445,7 @@ void flames_start(MkHdr* owner, Cloud* c, Flame* flame, int most, int slot, cons
     fx->depth_bias = depth; fx->tracked_object = (MkObj*)owner; fx->tracked_object_instance = owner->instance; fx->effect_state = (int)((char*)c - (char*)owner);
     c->pfx = fx; c->life = fx->hdr.instance;
 }
+void cloud_again(Cloud* c) { if (c->pfx) c->pfx->vm.texture_anim.mode = 1; }      /* its pictures start over, instead of staying at the last */
 void cloud_flat(Cloud* c) {                         /* on the ground, not turned to the camera */
     if (c->pfx == 0) return;
     PfxVm* vm = &c->pfx->vm; vm->flag150_10 = 1; vm->geometry_axis0 = (PfxVec3){1, 0, 0}; vm->geometry_axis1 = (PfxVec3){0, 0, 1};

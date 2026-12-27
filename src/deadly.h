@@ -4,6 +4,7 @@
 struct PlyrPdata;
 int deadly_style(const struct PlyrPdata* pdata);
 int deadly_one_armed(const struct PlyrPdata* pdata);       /* Drahmin: his club is on one arm, so he never stands the other way round */
+struct AnimScript; int deadly_same_hand(struct AnimScript* animation, int how);       /* how an attack begins; 8: as its mirror image */
 int deadly_disarmed(const struct PlyrPdata* pdata);        /* the weapon is in the opponent */
 void deadly_scan(int button);
 int deadly_own_button(int way);      /* what the special button does in every style of his, or 0 */
