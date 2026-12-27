@@ -11,6 +11,7 @@ static float p_swarm(void) {
     get_bone_world_pos(s->obj, 9, &to);
     if (s->left == 0) { s->left = 1; s->at = to; }
     if (s->side && g_game_info.plyr0.pdata && g_game_info.plyr0.pdata->character_id == DRAHMIN);        /* two of them: one sound for both, or it is twice as loud */
+    else if (getenv("MKD_NO_FLIES"));        /* tests that go on for hours */
     else if (buzz[s->side] == 0 || !mslSoundIsValid(buzz[s->side])) buzz[s->side] = heard(OF_FIGHTS + 277, 3, 1);
     Vec way = {to.x - s->at.x, 0, to.z - s->at.z}; float far = sqrtf(way.x * way.x + way.z * way.z), fast = far > 0.03f ? 0.03f : far;      /* they follow him slowly, and spread while he moves */
     if (far > 0) { s->at.x += way.x / far * along(fast); s->at.z += way.z / far * along(fast); }

@@ -42,7 +42,7 @@ static const struct { int fighter, lender, which, more, button, directions[4]; }
     {SHANG_TSUNG, LIU_KANG, SECOND_ONE, 1, 3, {D, F, D}}, {KUNG_LAO, NIGHTWOLF, SECOND_ONE, 1, 2, {B, D, F}},
     {SONYA, LIMEI, SECOND_ONE, 1, 3, {D, D, F}}, {NITARA, KABAL, SECOND_ONE, 1, 2, {D, F, F}},
     {FROST, SUBZERO, FIRST_ONE, 1, 1, {D, B, B}}, {KITANA, MILEENA, SECOND_ONE, 1, 2, {F, F, B}},
-    {DRAHMIN, SHAO_KAHN, SECOND_ONE, 1, 0, {D, D, F}}, {CYRAX, LIMEI, FIRST_ONE, 0, 0, {D, F, D}},
+    {DRAHMIN, SHAO_KAHN, FIRST_ONE, 1, 0, {D, D, F}}, {CYRAX, LIMEI, FIRST_ONE, 0, 0, {D, F, D}},
     {MAVADO, KABAL, FIRST_ONE, 1, 3, {B, F, B}}, {HSU_HAO, KOBRA, SECOND_ONE, 1, 1, {F, D, F}},
     {DA_SCORPION, SCORPION, FIRST_ONE, 1, 2, {D, F, F}}, {DA_SUBZERO, SUBZERO, SECOND_ONE, 1, 3, {D, F, D}}, {DA_RAIDEN, RAIDEN, SECOND_ONE, 1, 3, {D, B, F}},
     {DA_KENSHI, KENSHI, SECOND_ONE, 1, 1, {D, D, F}}, {DA_LIMEI, LIMEI, FIRST_ONE, 1, 1, {B, D, F}}, {DA_BORAICHO, BORAICHO, FIRST_ONE, 1, 2, {D, F, D}}};
@@ -246,7 +246,8 @@ void shang_laughs(void) { says(HE_LAUGHS, 0, 480, 1); }
 int lent_cry(const char* bank, int sound, unsigned int* handle) {
     extern int f_fatality_was_done;
     if (f_fatality_was_done && plyr_pdata && plyr_pdata->character_id == KUNG_LAO && !strcmp(bank, "c_nightwolf") && sound == 20) { random_voice(11); *handle = 0; return 1; }      /* Nightwolf's cry as he holds up the head */
-    if (f_fatality_was_done && plyr_pdata && plyr_pdata->character_id == DRAHMIN && !strcmp(bank, "c_shao_kahn") && (sound == 51 || sound == 55)) { random_voice(11); *handle = 0; return 1; }      /* and Shao Kahn's, as he lifts the hammer and at the end */
+    if (f_fatality_was_done && plyr_pdata && plyr_pdata->character_id == DRAHMIN && !strcmp(bank, "c_shao_kahn") && (sound == 51 || sound == 52 || sound == 55)) { random_voice(11); *handle = 0; return 1; }      /* and Shao Kahn's, before he strikes and at the end */
+    if (f_fatality_was_done && plyr_pdata && plyr_pdata->character_id == DRAHMIN && !strcmp(bank, "fightfx1") && sound == 126) { *handle = 0; return 1; }      /* the hammer that comes to Shao Kahn */
     if (!is_shang() || !f_fatality_was_done || strcmp(bank, "c_liukang") || sound < 38 || sound > 40) return 0;
     *handle = 0; return 1;        /* silence: Liu Kang's cry is not his, and none of his own lines fitted here (João) */
 }
@@ -387,6 +388,16 @@ static float p_fans(void) {
     }
     return 1;
 }
+/* ---- Drahmin's club is shorter than the hammer: the victim comes down closer to him, moved while he is out of sight ---- */
+enum { OUT_OF_SIGHT = 215 };
+typedef struct Closer { MkHdr hdr; AnimPdata* anim; MkObj *o, *his; unsigned int life; } Closer;
+static float p_closer(void) {
+    Closer* c = (Closer*)pdata_of_proc(aproc); MkObj* he = MK_HDR_LIVE(c->his, c->life); Vec way;
+    if (he == 0) return -1;
+    if (c->anim->frame < OUT_OF_SIGHT) return 1;
+    const float by = 0.3f;
+    xz_unit_vector(&way, &c->o->pos.value, &he->pos.value); he->pos.value.x -= way.x * by; he->pos.value.z -= way.z * by; return -1;
+}
 void lent_fatality_starts(void) {
     beheaded = fans_fly = 0; scream = 0;
     if (plyr_pdata->character_id == KITANA) { Fans* g = 0; if (_create_mkproc_generic_tinystack(0xA049, 0xC, p_fans, sizeof *g, &g) && g) { g->o = plyr_obj; g->life = plyr_obj->hdr.instance; g->me = plyr_pdata; fans_fly = 1; g->fist = hand_pose("fist.mka"); g->his = his_obj; g->his_life = his_obj->hdr.instance; g->his_pdata = his_pdata; g->cuts = 0;  for (int n = 0; n < 2; n++) { g->open[n] = g->flown[n] = 0; g->middle[n] = (Vec){0}; } } }
@@ -406,6 +417,7 @@ void lent_fatality_starts(void) {
         Ending* e = 0; if (_create_mkproc_generic_tinystack(0xA044, 0xC, p_ending, sizeof *e, &e) && e) { e->anim = plyr_anim_pdata; e->he = aproc; e->life = aproc->instance; e->which = i; }
     }
     if (plyr_pdata->character_id == FROST) { ice_grenade_loads(); Turn* t = 0; if (_create_mkproc_generic_tinystack(0xA043, 0xC, p_frozen, sizeof *t, &t) && t) { t->anim = plyr_anim_pdata; t->she = aproc; t->life = aproc->instance; } }
+    if (plyr_pdata->character_id == DRAHMIN) { Closer* c = 0; if (_create_mkproc_generic_tinystack(0xA06F, 0xC, p_closer, sizeof *c, &c) && c) { c->anim = plyr_anim_pdata; c->o = plyr_obj; c->his = his_obj; c->life = his_obj->hdr.instance; } }
     if (plyr_pdata->character_id == CYRAX) cyrax_leaves_bomb();
     if (plyr_pdata->character_id != KANO) return;
     extern const MkFileEntry fatalityanims_file_table[];
