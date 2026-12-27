@@ -12,19 +12,25 @@ int deadly_style(const PlyrPdata* pdata) {
 
 /* As in the original: once it is in the opponent, the fighter goes without for the rest of the round. */
 int deadly_one_armed(const PlyrPdata* pdata) { return pdata && pdata->character_id == DRAHMIN; }
+/* The last blow of Cage's square, square, triangle, away and triangle is played as its mirror image in Deadly Alliance: he strikes with the empty hand and
+   never hits. Deception gave Liu Kang the same combo without that, and so has Cage here. The same blow by itself is right. */
+int deadly_same_hand(AnimScript* animation, int how) {
+    extern void* get_animation(int);
+    return how == 11 && plyr_pdata->character_id == CAGE && plyr_pdata->player_slot == 2 && deadly_style(plyr_pdata) && animation == get_animation(33) ? 3 : how;
+}
 int deadly_disarmed(const PlyrPdata* pdata) {
     const PlyrPdata* him = pdata->his_plyr_pdata;
     if (pdata->character_id == KITANA && MK_HDR_LIVE(pdata->thrown_fan[0].obj, pdata->thrown_fan[0].instance)) return deadly_style(pdata);      /* her fans are thrown */
     return deadly_style(pdata) && him && MK_HDR_LIVE(him->impaled_item_a.obj, him->impaled_item_a.instance) != 0;
 }
 
-static void scan_fatality(int button) {     /* the one they had in Deadly Alliance, and the second one of those who are only from there */
-    static unsigned int lists[2][10];
+static void scan_fatality(int button) {     /* the one they had in Deadly Alliance, and what they have besides that */
+    static unsigned int lists[1 + DEADLY_MORE][10]; float (*const does[])(void) = {do_my_3rd_fatality, do_my_deadly_2nd, do_my_deadly_3rd, do_my_deadly_4th};
     int way[12]; float to;
-    for (int n = 0; n < 2; n++) {
+    for (int n = 0; n <= DEADLY_MORE; n++) {
         unsigned int* list = lists[n];
-        if ((n ? deadly_2nd_inputs : deadly_fatality_inputs)(plyr_pdata->character_id, way, &to) != button - 1) continue;
-        list[0] = 0x3FFFFFFE; list[1] = 0x01000000 | 50; list[2] = (unsigned int)(uintptr_t)(n ? do_my_deadly_2nd : do_my_3rd_fatality);
+        if ((n ? deadly_more_inputs(plyr_pdata->character_id, n - 1, way, &to) : deadly_fatality_inputs(plyr_pdata->character_id, way, &to)) != button - 1) continue;
+        list[0] = 0x3FFFFFFE; list[1] = 0x01000000 | 50; list[2] = (unsigned int)(uintptr_t)does[n];
         for (int i = 0; i < 5; i++) list[3 + i] = i < 4 && way[i] ? 0x80000000 | way[i] : NONE;       /* three or four */
         scan_switch_sequences(list);
     }
@@ -65,6 +71,9 @@ void deadly_scan(int button) {
     SCAN(DA_BORAICHO, 1, OWN(0, 25, LATE + 7), DOWN, AWAY); if (hits < 1) { SCAN(DA_BORAICHO, 2, OWN(0x4205, 25, LATE + 2), AWAY, TOWARDS); } SCAN(DA_BORAICHO, 3, OWN(0, 25, LATE + 6), TOWARDS, AWAY); SCAN(DA_BORAICHO, 4, OWN(0, 25, LATE + 3), TOWARDS, TOWARDS);
     if (list[0] != NONE) scan_switch_sequences(list);
 }
+
+/* Away and the special button is Cage's uppercut in all of his styles; nobody else has such a thing */
+int deadly_own_button(int way) { return plyr_pdata->character_id == CAGE && way == 4 ? get_script_function_by_name(plyr_pdata->cmo, "cage_splits_uppercut") : 0; }
 
 extern float r_enough_air_already(void);
 static float leave(int ticks, int attacks, int input, int block, int a, int b) {
@@ -376,7 +385,8 @@ static float r_head_on_seat(void) {                 /* a blow on the head that s
 
 /* In the order that tools/deadly_fighters.py numbers them, after the game's own; the last twenty are scripts that it puts at the end of those of all fighters. */
 #define SCRIPT(n) {4, (ReactionEntry)(147 + n)}
-static ReactionXferAddress reactions[OWN_REACTIONS + 51] = {
+enum { HEAD = 93, OPEN_HEAD = OWN_REACTIONS + 51 };
+static ReactionXferAddress reactions[OWN_REACTIONS + 53] = {
     [OWN_REACTIONS] = {{1, r_impaled_gut}, 0, 0, 1}, {{1, r_chin3a}, 5, 2, 0x12}, {{1, r_fireball}, 0, 0, 1}, {{1, r_soul_steal}, 0, 0, 0x12},
     {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12},
     {{1, r_holds_face}, 3, 2, 0x101}, {{1, r_holds_face}, 3, 1, 0x301}, {{1, r_falls_on_knee}, 3, 2, 2}, {{1, r_falls_on_knee}, 3, 1, 2}, {{1, r_bounces}, 4, 1, 0x212},
@@ -390,9 +400,20 @@ static ReactionXferAddress reactions[OWN_REACTIONS + 51] = {
     {SCRIPT(24), 0, 0, 1}, {SCRIPT(25), 0, 0, 0x12}, {SCRIPT(26), 0, 2, 1}
 };
 const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
-    if (reactions[0].dispatch.call_type == 0) memcpy(reactions, own, OWN_REACTIONS * sizeof *own);
+    if (reactions[0].dispatch.call_type == 0) {
+        memcpy(reactions, own, OWN_REACTIONS * sizeof *own);
+        for (int i = 0; i < 2; i++) { reactions[OPEN_HEAD + i] = own[HEAD + 2 * i]; reactions[OPEN_HEAD + i].dispatch = own[HEAD + 2 * i + 1].dispatch; }
+    }
     return reactions;
 }
+/* What keeps the other reeling while a combo goes on: the converted scripts still have Deadly Alliance's own numbers there. */
+int deadly_holds(int reaction) {
+    static const short to[][2] = {{10, OWN_REACTIONS + 11}, {35, OWN_REACTIONS + 21}, {71, OWN_REACTIONS + 23}, {88, 92}};
+    if (deadly_style(plyr_pdata)) for (int i = 0; i < 4; i++) if (to[i][0] == reaction) return to[i][1];
+    return reaction;
+}
+/* A blow to the head that sends him reeling ends a combo in Deception, and in Deadly Alliance, whose lessons want such combos, it goes on after it. */
+int deadly_hit(int reaction) { return lessons_fight() && (reaction == HEAD || reaction == HEAD + 2) ? OPEN_HEAD + (reaction - HEAD) / 2 : reaction; }
 
 /* ---- flames ---- */
 
@@ -407,7 +428,7 @@ static float p_cloud(void) {
     for (int i = 0; i < c->count; i++) {
         Flame* f = &c->flame[i];
         *(Vec*)(at + i * step) = f->at;
-        PfxColor* k = PFX_FIELD_AT(colour, i * step); k->r = f->r; k->g = f->g; k->b = f->b; k->a = (unsigned char)f->alpha;
+        PfxColor* k = PFX_FIELD_AT(colour, i * step); k->r = f->r; k->g = f->g; k->b = f->b; k->a = f->alpha > 255 ? 255 : (unsigned char)f->alpha;
         *(float*)PFX_FIELD_AT(size, i * step) = f->size; *(float*)PFX_FIELD_AT(angle, i * step) = f->angle; *(float*)PFX_FIELD_AT(age, i * age_step) = f->age;
     }
     vm->particles.cursor = c->count;
@@ -424,6 +445,7 @@ void flames_start(MkHdr* owner, Cloud* c, Flame* flame, int most, int slot, cons
     fx->depth_bias = depth; fx->tracked_object = (MkObj*)owner; fx->tracked_object_instance = owner->instance; fx->effect_state = (int)((char*)c - (char*)owner);
     c->pfx = fx; c->life = fx->hdr.instance;
 }
+void cloud_again(Cloud* c) { if (c->pfx) c->pfx->vm.texture_anim.mode = 1; }      /* its pictures start over, instead of staying at the last */
 void cloud_flat(Cloud* c) {                         /* on the ground, not turned to the camera */
     if (c->pfx == 0) return;
     PfxVm* vm = &c->pfx->vm; vm->flag150_10 = 1; vm->geometry_axis0 = (PfxVec3){1, 0, 0}; vm->geometry_axis1 = (PfxVec3){0, 0, 1};
@@ -615,9 +637,11 @@ static void soul_steal(void) {
     for (int i = 0; i < 40; i++) {
         if (i < 10 && plyr_pdata->collision_result == 0 && collide_cylinder_vs_plyr(him(), &plyr_obj->pos.value, &plyr_obj->ang, 0.25f, 3.3f)) {
             noise(0x13C); noise(0x13D); noise(0x13E);
+            trial_state_collision_check(1, him()->pdata->plyr_num);
             reaction_xfer_him(SOUL_STEAL, 0.1f * HIT, 4);
             if (plyr_pdata->collision_result != 2) { adjust_player_life(plyr_pdata->plyr_num, 0.09f); plyr_pdata->collision_result = 1; }
         }
+        if (i == 10 && plyr_pdata->collision_result == 0) trial_state_collision_check(0, him()->pdata->plyr_num);
         if (i == 12) { set_my_state(0x4206); set_my_secondary_state(0); }
         ani_1_frame(); rest(1);
     }
@@ -684,6 +708,7 @@ static void gun_fires(void) {
     flames_start(&f->hdr, &f->shell, f->c, SHELLS, get_shared_art_section_for_plyr_pdata(plyr_pdata), "BULLETSHELL", 0, 0, 1, 1, -2000);
 }
 static float x_gun(void) {
+    trial_register_attack(plyr_pdata->plyr_num, 3, 0x33);
     set_my_secondary_state(0x100);
     plyr_pdata->duck_reaction_active = 1; plyr_pdata->saved_position = his_obj->pos.value;
     init_ground_move();
@@ -801,10 +826,11 @@ void deadly_says(int which) { heard(OF_FIGHTS + which, which == REVERSAL ? 3 : 4
 static float p_wins(void) { deadly_says(((Later*)pdata_of_proc(aproc))->sound); return -1; }
 /* Deception names the winner as soon as the victim is finished, whatever else its fatalities show: each has a time for it. So have those here that go on for long afterwards */
 float deadly_named_after(int fighter) {
-    static const short after[][2] = {{KUNG_LAO, 420}, {NITARA, 735}, {SHANG_TSUNG, 600}, {DRAHMIN, 570}, {KANO, 590}, {CYRAX, 575}, {REPTILE, 650}, {MAVADO, 655}, {DA_BORAICHO, 560}};
+    static const short after[][2] = {{KUNG_LAO, 595}, {NITARA, 735}, {SHANG_TSUNG, 600}, {DRAHMIN, 570}, {KANO, 590}, {CYRAX, 575}, {REPTILE, 650}, {MAVADO, 655}, {DA_BORAICHO, 560}};
     for (int i = 0; i < (int)(sizeof after / sizeof *after); i++) if (after[i][0] == fighter) return after[i][1];
     return 3600;        /* the others say themselves when it is time */
 }
+float deadly_shown_on(int fighter) { return g_game_info.field_200 == 4 && fighter == KUNG_LAO ? 170 : 0; }      /* he puts his hat away, takes his stance and looks up at the camera */
 int deadly_wins(const PlyrPdata* who, int at_once) {
     if (!deadly_style(who)) return 0;
     for (int i = 0; i < HEARD_AS; i++) if (heard_as[i].fighter == who->character_id) {
@@ -843,7 +869,7 @@ float deadly_victory(void) {
         ani_to_frame_x(who == JAX ? 230 : 236);
         if (says >= 0 && voice >= 0) heard(voice + says, 4, 0.9f);
     }
-    if (n == ESCRIMA_POSE) { ani_to_frame_x(210); if (who == DA_LIMEI) heard(voice_of(who) + 3, 4, 0.9f); random_voice(17); }
+    if (n == ESCRIMA_POSE) { ani_to_frame_x(210); if (who == DA_LIMEI) heard(voice_of(who) + 3, 4, 0.9f); random_voice(their_shout(17)); }
     ani_to_blend_frame(10);
     blend_to_ani(get_animation(POSE_LOOP), flip, 0.1f);
     set_ani_speed(poses[n].speed);

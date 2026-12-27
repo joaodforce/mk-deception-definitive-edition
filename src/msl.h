@@ -7,6 +7,7 @@ void sound_forget(void);                            /* a rematch: everything tha
 void sound_remember(int which);                     /* for going back to now: what plays */
 void sound_recall(int which);                       /* what began since then stops; music and other sounds without an end go on, or start again if they stopped */
 int sound_playing(void);
+void* sound_bank_made(const char* name, short** samples, const int* counts, const int* rates, int count);      /* a bank of sounds that were worked out and not read; the samples are copied */
 /* for online play: what the game learns about its sounds goes by ticks */
 void sound_by_ticks(int on);
 void sound_ticked(void);                            /* after each tick */

@@ -539,9 +539,9 @@ MkObj* arena_model_from(unsigned char* file, const char* name, int type, int fig
 }
 
 /* Bones that a mode of ours turns by itself, without the game's animation: the wheels of a kart. One matrix for each, in the model's own space. */
-static struct { MkObj* object; const RwMatrix* bones; } posed[64];
+static struct { MkObj* object; const RwMatrix* bones; unsigned int life; } posed[64];
 void arena_pose(MkObj* object, const RwMatrix* bones) {
-    for (int i = 0; i < 64; i++) if (posed[i].object == object || posed[i].object == 0) { posed[i].object = object; posed[i].bones = bones; return; }
+    for (int i = 0; i < 64; i++) if (posed[i].object == object || posed[i].object == 0) { posed[i].object = object; posed[i].bones = bones; posed[i].life = object->hdr.instance; return; }
 }
 /* A stiff model that goes with the first bone of another, as that one's clip moves it: what is left of a car that is blown through the air. */
 static struct { MkObj *rider, *on; } rides[8];
@@ -549,8 +549,17 @@ void arena_ride(MkObj* rider, MkObj* on) {
     for (int i = 0; i < 8; i++) if (rides[i].rider == rider || rides[i].rider == 0) { rides[i].rider = rider; rides[i].on = on; return; }
 }
 static MkObj* ridden_by(const MkObj* rider) { for (int i = 0; i < 8 && rides[i].rider; i++) if (rides[i].rider == rider) return rides[i].on; return 0; }
+/* Fire eats a fighter away, see `eaten` in the shaders: how much of him is gone by now, from 0 to 1, and from where on his body as he was modelled. Less than 0: only what is gone is seen, for the skeleton in him */
+static struct { const MkObj* object; unsigned int life; float is[4]; } burnt[4];
+void arena_burns(MkObj* o, float much, const Vec* from) {
+    int at = 0; for (int i = 0; i < 4; i++) if (burnt[i].object == o || burnt[i].object == 0) { at = i; break; }
+    burnt[at].object = much != 0 ? o : 0; burnt[at].life = o->hdr.instance; burnt[at].is[0] = much; if (from) burnt[at].is[1] = from->x, burnt[at].is[2] = from->y, burnt[at].is[3] = from->z;
+}
+void arena_burn_of(const MkObj* o, float is[4]) {
+    is[0] = 0; for (int i = 0; i < 4; i++) if (burnt[i].object == o && burnt[i].life == o->hdr.instance) memcpy(is, burnt[i].is, sizeof burnt[i].is);
+}
 static const RwMatrix* pose_of(const MkObj* object) {
-    for (int i = 0; i < 64 && posed[i].object; i++) if (posed[i].object == object) return posed[i].bones;
+    for (int i = 0; i < 64 && posed[i].object; i++) if (posed[i].object == object && posed[i].life == object->hdr.instance) return posed[i].bones;
     return 0;
 }
 RpHAnimHierarchy* arena_skeleton(MkObj* object, RpSkin** skin) {
@@ -1337,7 +1346,7 @@ void arena_update(const float eye[4][4]) {
         m->order = s ? s->priority : plug->flags & 0x80000000 ? 0x12 : 0x10;
         m->over_sprites = m->order >= 0x2D && painted_thing(owners[i]);       /* Motor Kombat's shields, lightning, blades and ice go over flames and smoke */
         m->faces = s && s->flags.bit09_5;
-        m->fades = 0;
+        m->fades = 0; arena_burn_of(owners[i], m->burn);
         if (owners[i]->oid == 0xA00A && owners[i]->bone_count > 20 || owners[i]->oid == WORN_ON_BOARD) {       /* a fighter as a chess piece is solid, except while he fades */
             for (int k = 0; k < atomic->geometry->matList.numMaterials; k++) m->fades |= atomic->geometry->matList.materials[k]->color.alpha < 255;
             m->order = m->fades ? 0x12 : 0x10;
@@ -1367,6 +1376,19 @@ void arena_update(const float eye[4][4]) {
                     RwMatrixMultiply(&bone, &RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices[b], &his->pMatrixArray[k]);
                     to_columns(m->bones[b], &bone);
                     break;
+                }
+                float open; if (his && outfit_skull_jaw(owners[i], &open)) {      /* a skull under a hood: the face's own joints are others than his, so they go with the head as they were modelled, and the jaw turns by itself */
+                    int with = -1, mine = -1; for (int k = 0; k < his->numNodes; k++) if ((his->pNodeInfo[k].nodeID & 0x7FFF) == 0x1010) with = k;
+                    for (int b = 0; b < m->bone_count; b++) if ((skeleton->pNodeInfo[b].nodeID & 0x7FFF) == 0x1010) mine = b;
+                    for (int b = 0; with >= 0 && mine >= 0 && b < m->bone_count; b++) if (skeleton->pNodeInfo[b].nodeID < 0x1000) {
+                        const RwMatrix* skin = RpSkinGeometryGetSkin(atomic->geometry)->skinToBoneMatrices; RwMatrix head, bone; RwMatrixMultiply(&head, &skin[mine], &his->pMatrixArray[with]); bone = head;
+                        if (skeleton->pNodeInfo[b].nodeID == 1) {
+                            RwMatrix at, turn = skin[mine]; RwMatrixInvert(&at, &skin[b]); const float c = cosf(open), n = sinf(open), y = at.pos.y, z = at.pos.z;
+                            turn.right = (RwV3d){1, 0, 0}; turn.up = (RwV3d){0, c, n}; turn.at = (RwV3d){0, -n, c}; turn.pos = (RwV3d){0, y - y * c + z * n, z - y * n - z * c};
+                            turn.flags = 0; RwMatrixMultiply(&bone, &turn, &head);
+                        }
+                        to_columns(m->bones[b], &bone);
+                    }
                 }
                 to_columns(m->world, RwFrameGetLTM(wearer->clumps[0]->object.parent));
             } else if (pose_of(owners[i])) {

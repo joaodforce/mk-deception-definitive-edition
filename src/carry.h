@@ -2,7 +2,7 @@
    within `ticks`: each joint by itself, the hips where they are in the arena. So no pose stops dead and none jumps, whatever the two animations are. */
 enum { CARRIED = 160 };
 typedef struct Rests { float far, fast, ticks; Vec way; } Rests;             /* how far off it is, along what, and how fast that changes */
-typedef struct Carry { MkHdr hdr; AnimPdata* anim; int seen, bones; float at, ticks; Vec hips[2], foot[2]; float holds, eases; Quat sole[2], turn[2][CARRIED]; Rests hip, turns[CARRIED]; } Carry;
+typedef struct Carry { MkHdr hdr; AnimPdata* anim; int seen, bones; float at, ticks; Vec hips[2], foot[2]; float holds, eases; Quat sole[2], turn[2][CARRIED]; Rests hip, turns[CARRIED];   void (*adds)(void); } Carry;
 static Carry* carry; static unsigned int carry_life;
 
 static Rests rests(Vec off, Vec before, float ticks) {
@@ -52,10 +52,11 @@ static float p_carry(void) {
         if (c->at >= c->ticks && c->at >= c->holds + c->eases) c->at = -1, c->ticks = 0;
     }
     c->hips[1] = c->hips[0]; c->hips[0] = hips; memcpy(c->turn[1], c->turn[0], sizeof c->turn[0]); memcpy(c->turn[0], turn, sizeof turn); c->seen++;
+    if (c->adds && c == carry) c->adds();         /* the clip writes its pose anew every tick, so what is posed on top of it goes on here */
     return 1;
 }
 /* first it has to see two ticks of what he does before */
-static void carry_starts(void) { carry = 0; MkProc* p = _create_mkproc_generic_nostack(0x6017, 0xC, p_carry, sizeof *carry, &carry); if (p && carry) { carry->anim = plyr_anim_pdata; carry->seen = 0; carry->at = -1; carry->ticks = 0; carry_life = carry->hdr.instance; } }
+static void carry_starts(void) { carry = 0; MkProc* p = _create_mkproc_generic_nostack(0x6017, 0xC, p_carry, sizeof *carry, &carry); if (p && carry) { carry->anim = plyr_anim_pdata; carry->seen = 0; carry->at = -1; carry->ticks = 0; carry->adds = 0; carry_life = carry->hdr.instance; } }
 /* into a frame of another animation, from where the hips are, or with `holds` from where the foot in front stands */
 static void goes_into(AnimScript* clip, float frame, float ticks, float heading, float holds, float eases) {
     extern void update_mkobj(void*); Carry* c = MK_HDR_LIVE(carry, carry_life); Vec face = {0, heading, 0}, at, way = {sinf(heading), 0, cosf(heading)}, feet[2] = {joint(plyr_obj, 7), joint(plyr_obj, 8)};
@@ -76,5 +77,5 @@ static void glide(const Place* p, int count, float follows) {          /* `follo
     int n = 0; while (n < count - 2 && beat.frame >= p[n + 1].at) n++;
     const Place *b = &p[n], *c = b + 1, *a = n ? b - 1 : b, *d = n + 2 < count ? c + 1 : c; const float now = c->at - b->at, k = fmaxf(0, fminf(1, (beat.frame - b->at) / now));
     Vec eye = flow(a->eye, b->eye, c->eye, d->eye, b->at - a->at, now, d->at - c->at, k, n == 0, n + 2 == count), look = flow(a->look, b->look, c->look, d->look, b->at - a->at, now, d->at - c->at, k, n == 0, n + 2 == count);
-    extern void set_camera_position(Vec*), look_at_target(Vec*); eye.z = -eye.z; look.z = -look.z; eye = placed(eye); look = placed(look); if (follows > 0) look = mix(look, joint(plyr_obj, 9), follows); set_camera_position(&eye); look_at_target(&look);
+    extern void set_camera_position(Vec*), look_at_target(Vec*); eye.z = -eye.z; look.z = -look.z; eye = there(placed(eye)); look = there(placed(look)); if (follows > 0) look = mix(look, joint(plyr_obj, 9), follows); set_camera_position(&eye); look_at_target(&look);
 }

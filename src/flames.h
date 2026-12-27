@@ -6,6 +6,6 @@ typedef struct Cloud { struct MkPfx* pfx; unsigned int life; int count, most; Fl
 void flames_start(MkHdr* owner, Cloud* c, Flame* flame, int most, int slot, const char* picture, int wide, int one, int frames, float ticks, float depth);
 Flame* flame(Cloud* c, Vec at, float size, float life);
 /* A picture's height is as its width, or in `one` above it, shifted by 8. */
-void cloud_tick(Cloud* c), cloud_flat(Cloud* c);
+void cloud_tick(Cloud* c), cloud_flat(Cloud* c), cloud_again(Cloud* c);
 Vec around(Vec at, float by);
 #endif

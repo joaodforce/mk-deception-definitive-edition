@@ -297,7 +297,7 @@ float cyrax_spin(void) {
     plyr_pdata->block_requirement = 0;
     set_my_secondary_state(0x100);
     trial_register_attack(plyr_pdata->plyr_num, 3, 0x33);
-    trial_increment_state_value(plyr_pdata->plyr_num, 27, 0);
+    trial_increment_state_value(plyr_pdata->plyr_num, 33, 0);
     blend_to_ani(plyr_pdata->animation_data[0], 3, 0.1f);
     plyr_anim_pdata->step = 1.1f;
     ani_to_frame_x(5);
@@ -530,19 +530,24 @@ float hao_stomp(void) {
     if (plyr_pdata->collision_result) { if (plyr_pdata->collision_result == 2) set_my_secondary_state(0); stop_me(); ani_to_frame_x(84); }
     else {
         set_my_secondary_state(0); init_ground_move();
-        shake_hit_voice(2, 0.02f, 9, 9);
+        shake_hit_voice(2, 0.02f, 9, their_shout(9));
         ani_to_frame_x(50);
     }
     return go(p_blend_to_stance_in_10);
 }
 static void computer_stomp(void) { go(hao_stomp); }
-/* his heart beats in the middle of his chest, where all can see it */
+/* a red light runs round and round in the middle of his chest */
 static void heart(void) {
     static const int bones[] = {0x1000, 0}; AnimPdata* beats = 0;
     MkObj* m = load_named_model_for_player("DA_5", plyr_pdata->plyr_num, 0x5007, 0);
     if (m == 0) return;
     if (build_bones_tbl(m, bones) == 0) { thing_gone(m); return; }
     m->light_flags = 16; insert_fgnd_mkobj(m); mk_insert(&m->hdr, &plyr_obj->child_list); obj_create_sobjs(m);
-    start_bone_matcher(plyr_obj, 9, m, 0, 0);
+    BoneMatcherState* on = start_bone_matcher(plyr_obj, 9, m, 0, 0); MkSobj* light = obj_find_sobj_by_id(m, 1);
+    if (on) on->flags.preserve_bone_matrix = 1;
+    if (on && light) { on->clone_obj = light; on->clone_instance = light->hdr.instance; on->flags.copy_clone_matrix = 1; light->render_flags = 0x20002; }     /* the light that runs round in it, added to the picture */
+    /* its picture is marked as nearly see-through (17 of 255), which the console does not look at when it adds this to the picture */
+    RpAtomic* a = obj_get_1st_atomic(m); RwTexture* picture = a ? a->geometry->matList.materials[0]->texture : 0;
+    if (picture && picture->raster && picture->raster->unk04) { unsigned char* dots = picture->raster->unk04; for (int i = 0; i < picture->raster->unk0C * picture->raster->unk10; i++) dots[4 * i + 3] = 255; }
     if (create_mkproc_anim(0x5002, p_animate, &beats) && beats) { beats->obj = m; beats->obj_instance = m->hdr.instance; set_anim_script(beats, plyr_pdata->animation_data[0], 0); beats->step = 1; }
 }

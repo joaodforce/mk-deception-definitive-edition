@@ -14,7 +14,7 @@ static MkObj* own_model(const char* name, int kind) {
 }
 static void idle(MkProc* anim) { xfer_proc(anim, p_anim_idle); }
 static float ends_still(void) { idle(plyr_anim_proc); return react_ends(); }
-static void he_shakes(int ticks, int hit, int voice, float hard) { swap_active_plyr_proc(); shake_hit_voice(ticks, hard, hit, voice); swap_active_plyr_proc(); }
+static void he_shakes(int ticks, int hit, int voice, float hard) { swap_active_plyr_proc(); shake_hit_voice(ticks, hard, hit, their_shout(voice)); swap_active_plyr_proc(); }
 
 /* something that is held to a bone, turned by its own angles if it has any */
 typedef struct Held { MkHdr hdr; MkObj *obj, *to; unsigned int life, to_life; int bone, turned; Vec from; float size; } Held;
@@ -73,14 +73,14 @@ static void cage(void) {
     if (neck) { hide_obj(neck); held(neck, his_obj, HEAD, (Vec){0, 0.06f, 0.11f}, 0); }
     if (head) { hide_obj(head); head->ang = (Vec){0, flipped ? 1.47f : -1.47f, flipped ? 1 : -1}; held(head, plyr_obj, hand, (Vec){flipped ? 0.3f : -0.3f, -0.02f, 0.02f}, 1); }
     plyr_anim_pdata->step = 2;
-    ani_to_frame_x(80); random_voice(0); transition_to_anim_script_frame(victim_anim, OWN(38), 3, 0.1f, 176);
+    ani_to_frame_x(80); shout(0); transition_to_anim_script_frame(victim_anim, OWN(38), 3, 0.1f, 176);
     ani_to_frame_x(90); he_shakes(2, 0, 7, 0.02f);
     Vec way; xz_unit_vector(&way, &plyr_obj->pos.value, &his_obj->pos.value);
     his_obj->flags.gravity_enabled = 1; his_obj->pos_vel = (Vec){0.02f * way.x, 0, 0.02f * way.z};
     ani_to_frame_x(130); plyr_anim_pdata->step = 1;
     ani_to_frame_x(150); his_obj->pos_vel = none;
-    spray(RAIN, his_obj, HEAD, his_pdata); plyr_bleed_mouth(his_pdata);
-    ani_to_frame_x(290); random_voice(1);
+    spray(SPRAY, his_obj, HEAD, his_pdata); plyr_bleed_mouth(his_pdata);
+    ani_to_frame_x(290); shout(1);
     ani_to_end();
     MkObjFlags mine = plyr_obj->flags, his = his_obj->flags;
     idle(victim_anim_proc); his_obj->flags.launched = 0;
@@ -90,13 +90,13 @@ static void cage(void) {
     set_anim_script(plyr_anim_pdata, OWN(34), 3);
     ani_to_frame_x(3);
     old(335); if (neck) unhide_obj(neck);
-    shards(his_obj, CHUNKS, (Shards){HEAD, 100, 0, {0, 0.01f, 0}, 0.04f, 3}); shake_camera(3, 0.03f); random_voice_him(16);
-    spray(LARGE | RAIN, his_obj, HEAD, his_pdata); plyr_bleed_large_ext(his_pdata, HEAD, his_pdata); meat(his_obj, HEAD);
+    shards(his_obj, CHUNKS, (Shards){HEAD, 100, 0, {0, 0.01f, 0}, 0.04f, 3}); shake_camera(3, 0.03f); he_shouts(16);
+    spray(LARGE, his_obj, HEAD, his_pdata); plyr_bleed_large_ext(his_pdata, HEAD, his_pdata); meat(his_obj, HEAD);
     stream(0, his_pdata, his_obj, HEAD, (Vec){0, 0.05f, -0.05f}, (Vec){0, 0.01f, -0.5f}); plyr_bleed_large_ext(plyr_pdata, fingers, his_pdata);
-    ani_to_frame_x(100); spray(RAIN, his_obj, HEAD, his_pdata); old(444);
+    ani_to_frame_x(100); spray(LARGE, his_obj, HEAD, his_pdata); old(444);
     ani_to_end();
     old(400); stream_stops(0); release_other_player();
-    spray(RAIN, plyr_obj, fingers, his_pdata); plyr_bleed_large_ext(his_pdata, HEAD, his_pdata); plyr_bleed_large_ext(plyr_pdata, fingers, his_pdata); meat(his_obj, HEAD);
+    spray(SPRAY, plyr_obj, fingers, his_pdata); plyr_bleed_large_ext(his_pdata, HEAD, his_pdata); plyr_bleed_large_ext(plyr_pdata, fingers, his_pdata); meat(his_obj, HEAD);
     if (head) unhide_obj(head);
     xfer_proc(victim_anim_proc, p_animate); his_obj->flags = his; plyr_obj->flags = mine;
     set_anim_script(plyr_anim_pdata, OWN(35), 3); transition_to_anim_script_frame(victim_anim, OWN(39), 3, 0.1f, 70);
@@ -112,7 +112,7 @@ static void cage(void) {
 
 static void so_voice(int which) { old((plyr_pdata->character_id == 46 ? 136 : am_i_female(plyr_pdata) ? 128 : 132) + which); }
 static void so_sick(int chunks) {
-    if (plyr_pdata->character_id == 46) { spray(RAIN, plyr_obj, HEAD, plyr_pdata); return; }        /* Cyrax has nothing to bring up but oil */
+    if (plyr_pdata->character_id == 46) { spray(SPRAY, plyr_obj, HEAD, plyr_pdata); return; }        /* Cyrax has nothing to bring up but oil */
     spew(his_pdata, plyr_obj, HEAD, (Spew){"DA_18", 16, 2, 0, 6, 0.2f, 0.005f, 255, 0, -0.005f, 100, 30, 0.006f, {0, 0.02f, 0.12f}, {0, 0, 0.03f}});
     if (chunks) spew(his_pdata, plyr_obj, HEAD, (Spew){"DA_20", 16, 1, 0, 2, 0.2f, 0, 255, 0, -0.003f, 60, 40, 0.01f, {0, 0.02f, 0.12f}, {0, 0, 0.03f}});
 }
@@ -126,9 +126,9 @@ static float so_chokes(void) {
         if (steps[i].sound) old(steps[i].sound);
         if (steps[i].foot) random_foot(1);
         if (i < 3) so_sick(i == 1);
-        if (i == 7 || i == 9) spray(RAIN, plyr_obj, HEAD, plyr_pdata);
+        if (i == 7 || i == 9) spray(SPRAY, plyr_obj, HEAD, plyr_pdata);
     }
-    ani_x_more_frames(20); spray(RAIN, plyr_obj, HEAD, plyr_pdata);
+    ani_x_more_frames(20); spray(SPRAY, plyr_obj, HEAD, plyr_pdata);
     ani_to_frame_x(559);
     return go(so_choked);
 }
@@ -138,7 +138,7 @@ static float so_stomped(void) {
     ani_to_frame_x(15); old(398);
     ani_to_frame_x(58); old(127);
     get_bone_world_pos(plyr_obj, 0, &way); get_bone_world_pos(plyr_obj, NECK, &at); v3_sub_v3(&way, &at, &way);
-    spray(LARGE | RAIN | BURST, plyr_obj, NECK, plyr_pdata);
+    spray(LARGE | BURST, plyr_obj, NECK, plyr_pdata);
     shards(plyr_obj, SKINS, (Shards){HEAD, 200, 1, {0.1f * way.x, 0.025f, 0.1f * way.z}, 0.03f, 1.75f});
     normalize_xz(&way); big_pool((Vec){at.x + way.x, 0, at.z + way.z}, 0.6f, 6);
     stream(0, plyr_pdata, plyr_obj, NECK, (Vec){0, 0.2f, 0}, (Vec){0, 0.65f, -0.5f});
@@ -170,7 +170,7 @@ static void sonya(void) {
     plyr_anim_pdata->frame = 0; plyr_anim_pdata->step = 0.5f; ani_to_blend_frame(10);
     plyr_obj->flags.head_tracking = 0; plyr_anim_pdata->step = 0.75f; plyr_obj->flags.launched = 0;
     blend_to_ani(OWN(37), 3, 0.1f); he_does(so_stomped);
-    ani_to_frame_x(21); random_voice(11);
+    ani_to_frame_x(21); shout(11);
     ani_to_frame_x(38);
     get_bone_world_pos(his_obj, CHEST, &a); get_bone_world_pos(plyr_obj, HEAD, &b);
     plyr_obj->pos_vel = (Vec){0.05f * (a.x - b.x), plyr_obj->pos_vel.y, 0.05f * (a.z - b.z)}; plyr_obj->flags.gravity_enabled = 1;
@@ -184,27 +184,42 @@ static void sonya(void) {
 
 /* ---- Kung Lao: the hat goes into the head, and its owner comes to get it ---- */
 
+/* The hat does not jump from one place to the next but is on its way for a while, as there: so it flies from the hand into the head, and from the air into the hand */
+void hat_glides(MkObj* hat, float ticks) {
+    BoneMatcherState* m = hat ? (BoneMatcherState*)first_mkhdr(&hat->child_list) : 0; if (m && m->child_obj == hat) m->blend_ticks = ticks;
+}
 static float kl_first(void) {
-    Vec at;
-    blend_to_ani(OWN(38), 3, 0.1f); plyr_anim_pdata->step = 0.6f; spray(LARGE | RAIN | BURST | BURST_FAST, plyr_obj, HEAD, plyr_pdata);
-    ani_to_frame_x(83); old(427); get_bone_world_pos(plyr_obj, HEAD, &at); spray(LARGE | RAIN, plyr_obj, HEAD, plyr_pdata); big_pool(at, 1, 10);
+    Vec at, way; v3_sub_v3(&way, &plyr_obj->pos.value, &his_obj->pos.value); normalize_xz(&way); const float side = plyr_obj->flags.bit0A_6 ? -0.027f : 0.027f;
+    blend_to_ani(OWN(38), 3, 0.1f); plyr_anim_pdata->step = 0.6f;
+    /* the hit throws him back further than the way into this animation does here: measured beside the original */
+    for (int i = 0; i < 3; i++) { plyr_obj->pos.value.x += 0.049f * way.x + side * way.z; plyr_obj->pos.value.z += 0.049f * way.z - side * way.x; update_obj_pos(plyr_obj); if (i < 2) rest(1); }
+    spray(LARGE | BURST | BURST_FAST | GLOP, plyr_obj, HEAD, plyr_pdata);
+    ani_to_frame_x(83); old(427); get_bone_world_pos(plyr_obj, HEAD, &at); spray(BURST | BURST_FAST, plyr_obj, HEAD, plyr_pdata); slow_pool(at, 0.42f, 7, 20);
     ani_to_end();
     return ends_still();
 }
 static float kl_second(void) { xfer_proc(plyr_anim_proc, p_animate); blend_to_ani(OWN(39), 3, 0.1f); plyr_anim_pdata->step = 0.8f; ani_to_end(); return ends_still(); }
+typedef struct Drips { MkHdr hdr; MkObj* from; unsigned int life; int left; } Drips;
+static float p_drips(void) {
+    Drips* d = (Drips*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(d->from, d->life); if (o == 0 || d->left-- <= 0) return -1;
+    spray(SPRAY, o, 0, victim_info->pdata); return 2;
+}
+static void drips(MkObj* from, int times) {
+    Drips* d = 0; if (_create_mkproc_generic_tinystack(0xA041, 0x27, p_drips, sizeof *d, &d) && d) { d->from = from; d->life = from->hdr.instance; d->left = times; }
+}
 static void kunglao(void) {
     static WeaponDefinition in_him; MkObj* hat = MK_HDR_LIVE(plyr_pdata->aux_weapon_latch.obj, plyr_pdata->aux_weapon_latch.instance); MkObjRef keeps = his_pdata->aux_weapon_latch, stuck = {0, 0};
     int flipped = am_i_flipped() != 0, on_head = !strcmp(hat_place(plyr_pdata), "hat_head_desc");
-    ani_to_frame_x(30); if (hat && on_head) { hat_to(plyr_pdata, hat, "hat_hand_desc"); hair(plyr_obj, 0); }
+    ani_to_frame_x(30); if (hat && on_head) { hat_to(plyr_pdata, hat, "hat_hand_desc"); hat_glides(hat, 3); hair(plyr_obj, 0); }
     ani_to_frame_x(33); random_foot(1);
-    ani_to_frame_x(38); if (hat && !on_head) hat_to(plyr_pdata, hat, "hat_hand_desc");
-    ani_to_frame_x(73); random_voice(11); old(245);
+    ani_to_frame_x(38); if (hat && !on_head) { hat_to(plyr_pdata, hat, "hat_hand_desc"); hat_glides(hat, 10); }
+    ani_to_frame_x(73); shout(11); old(245);
     if (hat) {
         plyr_aux_weapon_release(plyr_pdata); plyr_pdata->aux_weapon_latch.obj = 0;
         in_him = *hat->weapon_definition; in_him.attachment_bone = HEAD; in_him.attachment_position = (Vec){0, 0.2f, 0.25f}; in_him.attachment_child_offset = none; in_him.attachment_rotation = (Vec){0, 0, flipped ? 1.5708f : -1.5708f};
-        hat->weapon_definition = &in_him; his_pdata->aux_weapon_latch = stuck; plyr_aux_weapon_grab(his_pdata, hat); stuck = his_pdata->aux_weapon_latch; his_pdata->aux_weapon_latch = keeps;
+        hat->weapon_definition = &in_him; his_pdata->aux_weapon_latch = stuck; plyr_aux_weapon_grab(his_pdata, hat); hat_glides(hat, 10); stuck = his_pdata->aux_weapon_latch; his_pdata->aux_weapon_latch = keeps;
     }
-    ani_to_frame_x(78); old(391); old(246); random_voice_him(16); he_does(kl_first);
+    ani_to_frame_x(78); old(391); old(246); he_shouts(16); he_does(kl_first);
     stream(0, his_pdata, his_obj, HEAD, (Vec){0, 0.1f, 0.1f}, (Vec){0, 0.75f, 0.2f});
     ani_to_frame_x(330); plyr_anim_pdata->field_60 = 1.3f;
     ani_to_frame_x(543); plyr_anim_pdata->field_60 = 1;
@@ -214,14 +229,14 @@ static void kunglao(void) {
         hat->pos.value = *(Vec*)&hat->field_24->pos;
         hat->pos_vel = (Vec){0.02f * (plyr_obj->pos.value.x - his_obj->pos.value.x), 0.127f, 0.02f * (plyr_obj->pos.value.z - his_obj->pos.value.z)}; hat->gravity = -0.003f; hat->ang_vel = (Vec){0, 0.25f, 0.2f};
         hat->flags.gravity_enabled = hat->flags.moving = hat->flags.rotation_enabled = 1;
-        spray(LARGE | RAIN, his_obj, HEAD, his_pdata);
+        spray(LARGE, his_obj, HEAD, his_pdata); drips(hat, 17);       /* it drips as it flies */
     }
     ani_x_more_frames(15); stream_stops(0);
     ani_to_frame_x(627);
     if (hat) { hat->flags.gravity_enabled = hat->flags.moving = hat->flags.rotation_enabled = 0; hat_to(plyr_pdata, hat, "hat_hand_desc");
-        in_him = *hat->weapon_definition; in_him.attachment_bone = 26; in_him.attachment_position.x *= -1; hat->weapon_definition = &in_him; plyr_aux_weapon_grab(plyr_pdata, hat);      /* he catches it with the other hand */
+        in_him = *hat->weapon_definition; in_him.attachment_bone = 26; in_him.attachment_position.x *= -1; hat->weapon_definition = &in_him; plyr_aux_weapon_grab(plyr_pdata, hat); hat_glides(hat, 20);     /* he catches it with the other hand */
     }
-    ani_to_frame_x(666); if (hat) { hat_to(plyr_pdata, hat, hat_place(plyr_pdata)); hair(plyr_obj, on_head); }
+    ani_to_frame_x(666); if (hat) { hat_to(plyr_pdata, hat, hat_place(plyr_pdata)); hat_glides(hat, 5); hair(plyr_obj, on_head); }
     ani_to_frame_x(719); random_foot(1); ani_to_frame_x(903); random_foot(1); ani_to_frame_x(924); random_foot(1);
     ani_to_end();
 }
@@ -260,17 +275,17 @@ static void swells(float way) {
 }
 static float ki_swells(void) {
     int who = plyr_pdata->character_id;
-    ani_to_frame_x(500); random_voice(16); swells(1);
+    ani_to_frame_x(500); shout(16); swells(1);
     ani_to_frame_x(600); swells(-1);
     ani_to_frame_x(680); swells(1);
     ani_to_frame_x(770); swells(-1);
-    ani_to_frame_x(805); spray(SPRAY | RAIN, plyr_obj, HEAD, plyr_pdata);
+    ani_to_frame_x(805); spray(SPRAY, plyr_obj, HEAD, plyr_pdata);
     if (who != 46) old(who == 47 || who == 43 ? 276 : am_i_female(plyr_pdata) ? 274 : 275);
     ani_to_frame_x(890); swells(1);
     ani_to_frame_x(960);
     shake_camera(4, 0.02f); hide_player(plyr_pdata, 1);
     shards(plyr_obj, CHUNKS, (Shards){3, 100, 1, {0, 0.05f, 0}, 0.07f, 3}); shards(plyr_obj, CHUNKS, (Shards){CHEST, 100, 0, {0, 0.05f, 0}, 0.07f, 3}); shards(plyr_obj, SKINS, (Shards){6, 100, 1, {0, 0.05f, 0}, 0.07f, 3});
-    spray(LARGE | RAIN | BURST | BURST_FAST, plyr_obj, 6, plyr_pdata); old(270); big_pool(plyr_obj->pos.value, 0.5f, 6);
+    spray(LARGE | BURST | BURST_FAST, plyr_obj, 6, plyr_pdata); old(270); big_pool(plyr_obj->pos.value, 0.5f, 6);
     f_fatality_finished = 1; idle(plyr_anim_proc); rest(60);
     return react_ends();
 }
@@ -429,19 +444,19 @@ static void frost(void) {
 
 /* ---- Nitara: she jumps on him and drinks ---- */
 
-static void drinks(int much) { spray(much ? LARGE | RAIN : SPRAY | RAIN, plyr_obj, HEAD, his_pdata); }
+static void drinks(int much) { spray(much ? LARGE : SPRAY, plyr_obj, HEAD, his_pdata); }
 static void bits(MkObj* obj, int bone, float size, int many, Vec from, Vec way) { spew(plyr_pdata, obj, bone, (Spew){"DA_10", 16, 2, 0, 2, size, 0, 255, 2, -0.002f, many, 60, 0.015f, from, way}); }
 static void nitara(void) {
     Vec at;
     ani_to_frame_x(20); old(339);
     ani_to_frame_x(121); transition_to_anim_script(victim_anim, OWN(38), 11, 0.2f);
-    ani_to_blend_frame(5); plyr_obj->flags.launched = 0; random_voice(11);
+    ani_to_blend_frame(5); plyr_obj->flags.launched = 0; shout(11);
     MkObjFlags mine = plyr_obj->flags, his = his_obj->flags;
     his_obj->flags.bit0A_6 = 1; idle(victim_anim_proc);
     plyr_grab_other_flip_states(0, plyr_obj->flags.bit0A_6 ? 2 : 1);
     blend_to_ani(OWN(34), 3, 0.2f);
     ani_to_frame_x(140);
-    old(340); random_voice_him(16);
+    old(340); he_shouts(16);
     bits(his_obj, CHEST, 0.09f, 30, (Vec){0, 0.05f, -0.01f}, (Vec){0, 0.1f, -0.01f}); stream(0, his_pdata, his_obj, CHEST, none, (Vec){0, 0.75f, 0});
     drinks(1); plyr_bleed_large_ext(his_pdata, NECK, his_pdata); old(444);
     ani_to_frame_x(220); drinks(1); old(444);
@@ -457,7 +472,7 @@ static void nitara(void) {
     ani_to_end();
     plyr_obj->flags = mine; set_anim_script(plyr_anim_pdata, OWN(35), 3);
     ani_to_frame_x(5); shards(his_obj, CHUNKS, (Shards){HEAD, 60, 0, {0, 0.05f, 0}, 0.03f, 3}); get_bone_world_pos(his_obj, HEAD, &at); big_pool(at, 0.5f, 6);
-    ani_to_frame_x(33); plyr_obj->flags.launched = 1; random_voice(12); random_foot(2);
+    ani_to_frame_x(33); plyr_obj->flags.launched = 1; shout(12); random_foot(2);
     ani_to_end(); rest(60);
 }
 
@@ -474,16 +489,16 @@ static void quanchi(void) {
     float by = 0.1f;
     for (unsigned int i = 0; i < sizeof necks / sizeof *necks; i++) if (necks[i].who == deadly_usual(his_pdata->character_id)) by = necks[i].by;
     transition_to_anim_script(victim_anim, OWN(38), 11, 0.1f);
-    ani_to_frame_x(95); init_air_move(); random_voice(11);
+    ani_to_frame_x(95); init_air_move(); shout(11);
     ani_to_frame_x(135);
     BoneMatcherState* hold = start_bone_matcher(plyr_obj, 11, his_obj, 15, 5); unsigned int life = hold ? hold->hdr.instance : 0;
     if (hold) { hold->child_weight = 1; hold->parent_offset.x = hold->parent_offset.y = -0.05f; }
-    ani_to_frame_x(225); old(145); random_voice_him(16);
+    ani_to_frame_x(225); old(145); he_shouts(16);
     Stretch* neck = stretch(his_obj, 75); if (neck) { neck->bones[0] = NECK; neck->by[0] = (Vec){0, by, 0}; neck->bones[1] = -1; }
     ani_to_frame_x(300); stretching = 0;
     ani_to_frame_x(335); if (hold && hold->hdr.instance == life) hold->hdr.typed_vtbl->destroy(&hold->hdr);
-    random_voice(11);
-    ani_to_frame_x(380); init_ground_move(); random_voice(12); random_foot(2);
+    shout(11);
+    ani_to_frame_x(380); init_ground_move(); shout(12); random_foot(2);
     ani_to_frame_x(410); f_fatality_finished = 1; he_does(qu_falls);
     ani_to_end(); rest(60);
 }
@@ -493,17 +508,17 @@ static void quanchi(void) {
 static void drahmin(void) {
     Vec at;
     plyr_obj->flags.bit0A_6 = 0;                /* his club is on one arm only */
-    ani_to_frame_x(10); random_voice(13);
+    ani_to_frame_x(10); shout(13);
     ani_to_frame_x(170); transition_to_anim_script_frame(victim_anim, OWN(38), 3, 0.1f, 180);
     ani_to_frame_x(180);
-    shake_camera(3, 0.04f); spray(RAIN | BURST_FAST, plyr_obj, HAND_R, his_pdata); plyr_bleed_large_ext(plyr_pdata, HAND_R, his_pdata);
+    shake_camera(3, 0.04f); spray(BURST_FAST | GLOP, plyr_obj, HAND_R, his_pdata); plyr_bleed_large_ext(plyr_pdata, HAND_R, his_pdata);
     shards(his_obj, CHUNKS, (Shards){HEAD, 100, 0, {0, 0, 0}, 0.06f, 2.5f}); shards(his_obj, SKINS, (Shards){HEAD, 100, 1, {0, 0.05f, 0}, 0.04f, 2});
     spray(LARGE | BURST | BURST_FAST, his_obj, HEAD, his_pdata); plyr_bleed_large_ext(his_pdata, NECK, his_pdata);
     obj_set_bone_collapse_flag(his_obj, NECK); old(283);
-    stream(0, his_pdata, his_obj, CHEST, none, (Vec){0, 0.75f, 0}); spray(SPRAY | BURST_FAST, plyr_obj, HAND_R, his_pdata);
+    stream(0, his_pdata, his_obj, CHEST, none, (Vec){0, 0.75f, 0}); spray(SPRAY | GLOP, plyr_obj, HAND_R, his_pdata);
     ani_to_frame_x(508); shake_camera(3, 0.04f); old(284); transition_to_anim_script(victim_anim, OWN(39), 3, 0.1f);
     ani_to_frame_x(516); old(404); get_bone_world_pos(his_obj, NECK, &at); big_pool(at, 0.8f, 9);
-    ani_to_frame_x(570); random_voice(13);
+    ani_to_frame_x(570); shout(13);
     ani_to_frame_x(700); f_fatality_finished = 1; xfer_player_proc(victim, player_sleep_forever);
     ani_to_end(); rest(60);
 }
@@ -524,7 +539,7 @@ static void ka_drops(MkObj* o, Held* h, float way, float high) {
     Vec to; xz_unit_vector(&to, &plyr_obj->pos.value, &his_obj->pos.value);
     thrown(o, (Vec){way * to.x, -0.08f, way * to.z}, (Vec){0.03f, -0.02f, 0}, -0.004f, 0.47f, high, ka_lands);
 }
-static void ka_grips(int hand, int sound) { old(sound); spray(LARGE, plyr_obj, hand, his_pdata); spray(SPRAY | BURST, his_obj, CHEST, his_pdata); }
+static void ka_grips(int hand, int sound) { old(sound); spray(SPRAY | GLOP, plyr_obj, hand, his_pdata); spray(SPRAY | BURST, his_obj, CHEST, his_pdata); }
 static void ka_there(int hand) { Vec at; get_bone_world_pos(plyr_obj, hand, &at); his_obj->pos.value.x = at.x; his_obj->pos.value.z = at.z; }
 static void ka_drips(int hand) { drops(plyr_obj, hand); }
 static float ka_kicked(void) {
@@ -536,26 +551,27 @@ static float ka_kicked(void) {
     xfer_proc(plyr_anim_proc, p_animate); plyr_anim_pdata->step = 2; ani_to_end();
     return react_ends();
 }
+/* In the original the victim screams at the first grip and is silent after it; the later cries are ours, as João asked. */
 static void kano(void) {
     int flipped = am_i_flipped() != 0, one = flipped ? 36 : 37, other = flipped ? 37 : 36;
     MkObj *heart = handful(HEART, 0x6006), *first = handful(MEAT_LARGE, 0x6007), *second = handful(MEAT_MEDIUM, 0x6008), *third = handful(LIVER, 0x6009); Held *a, *b;
     ani_to_frame_x(35); transition_to_anim_script(victim_anim, OWN(38), 3, 0.1f);
-    ani_to_frame_x(49); random_voice_him(16); ka_grips(one, 429);
+    ani_to_frame_x(49); he_shouts(16); ka_grips(one, 429);
     ani_to_frame_x(54); ka_there(one);
-    ani_to_frame_x(87); old(403); spray(RAIN, plyr_obj, one, his_pdata); spray(LARGE, his_obj, 6, his_pdata); a = ka_takes(heart, one);
-    ani_to_frame_x(130); spray(RAIN, his_obj, 6, his_pdata);
+    ani_to_frame_x(87); old(403); spray(LARGE, plyr_obj, one, his_pdata); spray(SPRAY, his_obj, 6, his_pdata); a = ka_takes(heart, one);
+    ani_to_frame_x(130); spray(LARGE, his_obj, 6, his_pdata);
     ani_to_frame_x(200); set_anim_script(victim_anim, OWN(39), 3);
-    ani_to_frame_x(201); ka_grips(other, 429);
+    ani_to_frame_x(201); he_shouts(5); ka_grips(other, 429);
     ani_to_frame_x(206); ka_there(other);
-    ani_to_frame_x(248); old(402); spray(RAIN, plyr_obj, other, his_pdata); spray(RAIN, his_obj, 6, his_pdata); b = ka_takes(first, other);
+    ani_to_frame_x(248); he_shouts(3); old(402); spray(LARGE, plyr_obj, other, his_pdata); spray(LARGE, his_obj, 6, his_pdata); b = ka_takes(first, other);
     ani_to_frame_x(311); ka_drips(one); ka_drips(other);
     ani_to_frame_x(362); ka_drops(heart, a, -0.01f, 0.1f); ka_drops(first, b, -0.01f, 0.08f);
     ani_to_frame_x(431); set_anim_script(victim_anim, OWN(40), 3);
-    ani_to_frame_x(437); ka_grips(one, 428);
+    ani_to_frame_x(437); he_shouts(5); ka_grips(one, 428);
     ani_to_frame_x(440); ka_there(one);
-    ani_to_frame_x(482); old(401); spray(RAIN, plyr_obj, one, his_pdata); spray(RAIN, plyr_obj, other, his_pdata); spray(RAIN, his_obj, 6, his_pdata); plyr_bleed_small_cycle_ext(his_pdata, CHEST, his_pdata);
+    ani_to_frame_x(482); he_shouts(16); old(401); spray(LARGE, plyr_obj, one, his_pdata); spray(LARGE, plyr_obj, other, his_pdata); spray(LARGE, his_obj, 6, his_pdata); plyr_bleed_small_cycle_ext(his_pdata, CHEST, his_pdata);
     a = ka_takes(third, one); b = ka_takes(second, other);
-    ani_to_frame_x(509); spray(RAIN, his_obj, 6, his_pdata); plyr_bleed_medium_cycle(his_pdata, CHEST);
+    ani_to_frame_x(509); spray(LARGE, his_obj, 6, his_pdata); plyr_bleed_medium_cycle(his_pdata, CHEST);
     ani_to_frame_x(601); f_fatality_finished = 1; he_does(ka_kicked);
     ani_to_frame_x(705); ka_drips(one); ka_drips(other); ka_drops(third, a, 0.02f, 0.08f); ka_drops(second, b, 0.02f, 0.11f);
     ani_to_end(); while (reacting) rest(1);
@@ -632,19 +648,19 @@ static void reptile(void) {
     if (skull) { hide_obj(skull); h = held(skull, his_obj, NECK, none, 0); if (h) h->size = 1.25f; }
     plyr_anim_pdata->step = 0.75f; old(1078);
     ani_to_frame_x(66); plyr_anim_pdata->step = 1;
-    ani_to_frame_x(74); plyr_obj->flags.launched = 0; random_voice(11); transition_to_anim_script(victim_anim, OWN(38), 11, 0.25f);
+    ani_to_frame_x(74); plyr_obj->flags.launched = 0; shout(11); transition_to_anim_script(victim_anim, OWN(38), 11, 0.25f);
     ani_to_blend_frame(5);
     MkObjFlags mine = plyr_obj->flags, his = his_obj->flags;
     idle(victim_anim_proc); plyr_grab_other_flip_states(side, side);
     blend_to_ani(OWN(34), 3, 0.2f);
     ani_to_frame_x(124); Barf* b = barf(skull); old(369);
-    ani_to_frame_x(130); if (b) b->steams = 120; old(368); random_voice_him(16);
+    ani_to_frame_x(130); if (b) b->steams = 120; old(368); he_shouts(16);
     ani_to_frame_x(175); if (skull) unhide_obj(skull); obj_set_bone_collapse_flag(his_obj, HEAD);
     ani_to_end();
-    release_other_player(); random_voice(11);
+    release_other_player(); shout(11);
     xfer_proc(victim_anim_proc, p_animate); plyr_obj->flags = mine; his_obj->flags = his;
     set_anim_script(victim_anim, OWN(39), 3); set_anim_script(plyr_anim_pdata, OWN(35), 3);
-    ani_to_frame_x(24); plyr_obj->flags.launched = 1; random_voice(12); random_foot(2);
+    ani_to_frame_x(24); plyr_obj->flags.launched = 1; shout(12); random_foot(2);
     ani_to_frame_x(124); tongue(skull); old(365);
     ani_to_frame_x(138); old(366);
     ani_to_frame_x(175); old(367); shards(his_obj, CHUNKS, (Shards){NECK, 100, 0, {0, 0.05f, 0}, 0.05f, 3});
@@ -669,7 +685,7 @@ static void ma_rope(int bone) {
 }
 static void ma_steps(int bone) { Vec at; random_foot(1); get_bone_world_pos(plyr_obj, bone, &at); big_pool(at, 0.3f, 4); }
 static void ma_tears(int bone, int sound) {
-    old(sound); random_voice_him(3); spray(LARGE | BURST, plyr_obj, bone, his_pdata); spray(SPRAY | BURST_FAST, plyr_obj, bone, his_pdata);
+    old(sound); he_shouts(3); spray(LARGE | BURST, plyr_obj, bone, his_pdata); spray(SPRAY | BURST_FAST, plyr_obj, bone, his_pdata);
 }
 static void ma_drops(MkObj* o, Held* h) { if (h) h->to_life = 0; if (o) thrown(o, (Vec){0, -0.04f, 0}, (Vec){0.01f, -0.02f, 0}, -0.004f, 0.7f, 0.08f, ka_lands); }
 static void ma_gone(MkObj* o, Held* h) { if (h) h->to_life = 0; if (o) hide_obj(o); }
@@ -699,13 +715,13 @@ static void mavado(void) {
         blend_to_ani(OWN(36), 3, 0.1f); plyr_anim_pdata->step = 0.2f; plyr_obj->flags.launched = 0; ani_to_end();
         set_anim_script(plyr_anim_pdata, OWN(37), 0); myvel_my_angle_y(0, -0.05f, -0.05f);
     }
-    plyr_anim_pdata->frame = 0; old(260); old(422); random_voice(1);
+    plyr_anim_pdata->frame = 0; old(260); old(422); shout(1);
     myvel_my_angle_y(0, 0.2f, 0.2f);
     for (float far = xz_distance_between_players(), now;; far = now) { now = xz_distance_between_players(); if (now > far) break; rest(1); if (now <= 1.25f) break; }
     stop_me();
     idle(victim_anim_proc); plyr_grab_other_flip_states(2, 0);
-    set_anim_script(plyr_anim_pdata, OWN(39), 3); plyr_anim_pdata->step = 0.5f; old(256); random_voice_him(16);
-    spray(RAIN, plyr_obj, 10, his_pdata);
+    set_anim_script(plyr_anim_pdata, OWN(39), 3); plyr_anim_pdata->step = 0.5f; old(256); he_shouts(16);
+    spray(LARGE, plyr_obj, 10, his_pdata);
     stream(0, plyr_pdata, plyr_obj, 10, none, (Vec){0.5f, 0, 0.5f}); stream(1, plyr_pdata, plyr_obj, 11, none, (Vec){-0.5f, 0, 0.5f});
     do { spray(LARGE, his_obj, CHEST, his_pdata); rest(4); } while (plyr_anim_pdata->frame < 9);
     spray(BURST_FAST, his_obj, CHEST, his_pdata); old(427); stream_stops(0); stream_stops(1);
@@ -750,7 +766,7 @@ static void cy_arm_grows(Held* h, MkObj* arm, float to, float by) {
 }
 static void cy_gore(void) { spray(LARGE, plyr_obj, CHEST, his_pdata); spray(BURST, plyr_obj, CHEST, his_pdata); shards(plyr_obj, CHUNKS, (Shards){CHEST, 20, 0, {0, 0.02f, 0}, 0.03f, 2}); }
 static void cy_slammed(float wide) {
-    Vec at; his_obj->flags.launched = 1; old(231); random_voice_him(7); random_hit(1); plyr_bleed_small_cycle_ext(his_pdata, NECK, his_pdata);
+    Vec at; his_obj->flags.launched = 1; old(231); he_shouts(7); random_hit(1); plyr_bleed_small_cycle_ext(his_pdata, NECK, his_pdata);
     get_bone_world_pos(his_obj, NECK, &at); big_pool(at, wide, 8); shake_camera(2, 0.02f);
 }
 static void cy_lifted(void) { his_obj->flags.launched = 0; plyr_bleed_small_cycle_ext(his_pdata, NECK, his_pdata); old(229); }
@@ -772,7 +788,7 @@ static void cyrax(void) {
     if (hold) hold->parent_offset = (Vec){0, 0.2f, 0.2f};
     static const Vec ways[] = {{0, 0.1f, 0.25f}, {0, 0.1f, -0.25f}, {0.25f, 0.1f, 0}, {-0.25f, 0.1f, 0}};
     for (int i = 0; i < 4; i++) stream(i, his_pdata, his_obj, NECK, none, ways[i]);
-    old(228); random_voice_him(3);
+    old(228); he_shouts(3);
     ani_to_frame_x(100); old(229);
     ani_to_frame_x(110); his_obj->flags.launched = 0; for (int i = 0; i < 4; i++) stream_stops(i); old(230);
     ani_to_frame_x(187); cy_slammed(0.6f);
@@ -848,7 +864,7 @@ static void hh_laser(void) {
 }
 static MkObj* hh_torso;
 static float hh_burns(void) {
-    ani_to_frame_x(20); random_voice(16); hh_on |= 2;
+    ani_to_frame_x(20); shout(16); hh_on |= 2;
     ani_to_end(); reacting = 0;
     blend_to_ani(OWN(39), 0, 0.1f); ani_to_blend_frame(10);
     for (;;) ani_to_end();
@@ -859,8 +875,8 @@ static float hh_falls(void) {
     if (hh_torso) { unhide_obj(hh_torso); held(hh_torso, plyr_obj, 0, (Vec){0, -0.1f, 0}, 0); }
     blend_to_ani(OWN(40), 3, 0.1f); plyr_obj->flags.launched = 0; plyr_anim_pdata->step = 0.4f;
     for (int i = 1; i <= 11; i++) if (0xDB6 >> i & 1) obj_set_bone_collapse_flag(plyr_obj, i);      /* both legs, all the way down */
-    ani_to_frame_x(18); f_fatality_finished = 1; shake_hit_voice(2, 0.02f, 9, 10); hh_on = 0; plyr_anim_pdata->step = 0.7f; hh_pool(0.5f, 6);
-    ani_to_frame_x(37); shake_hit_voice(2, 0.02f, 9, 10);
+    ani_to_frame_x(18); f_fatality_finished = 1; shake_hit_voice(2, 0.02f, 9, their_shout(10)); hh_on = 0; plyr_anim_pdata->step = 0.7f; hh_pool(0.5f, 6);
+    ani_to_frame_x(37); shake_hit_voice(2, 0.02f, 9, their_shout(10));
     ani_to_frame_x(40); hh_pool(0.5f, 6); plyr_obj->flags.launched = 1;
     ani_to_end(); set_anim_script(plyr_anim_pdata, OWN(41), 3);
     for (float at = 30; at < plyr_anim_pdata->high_frame; at += 30) { hh_pool(0.1f, 2); ani_to_frame_x(at); }

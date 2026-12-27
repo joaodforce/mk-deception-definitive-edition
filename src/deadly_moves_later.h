@@ -11,6 +11,7 @@ static float p_swarm(void) {
     get_bone_world_pos(s->obj, 9, &to);
     if (s->left == 0) { s->left = 1; s->at = to; }
     if (s->side && g_game_info.plyr0.pdata && g_game_info.plyr0.pdata->character_id == DRAHMIN);        /* two of them: one sound for both, or it is twice as loud */
+    else if (getenv("MKD_NO_FLIES"));        /* tests that go on for hours */
     else if (buzz[s->side] == 0 || !mslSoundIsValid(buzz[s->side])) buzz[s->side] = heard(OF_FIGHTS + 277, 3, 1);
     Vec way = {to.x - s->at.x, 0, to.z - s->at.z}; float far = sqrtf(way.x * way.x + way.z * way.z), fast = far > 0.03f ? 0.03f : far;      /* they follow him slowly, and spread while he moves */
     if (far > 0) { s->at.x += way.x / far * along(fast); s->at.z += way.z / far * along(fast); }
@@ -21,7 +22,7 @@ static float p_swarm(void) {
         if (s->far[i] < 0.3f) s->far[i] = 0.3f;
         s->turn[i] += along(s->step[i]);
         f->at.x = s->at.x + s->far[i] * gxMathCos(s->turn[i]); f->at.z = s->at.z + s->far[i] * gxMathSin(s->turn[i]);
-        f->age = 0; f->alpha = s->obj->flags.hidden ? 0 : 255;
+        f->age += game_speed; f->alpha = s->obj->flags.hidden ? 0 : 255;
     }
     return 1;
 }
@@ -29,16 +30,17 @@ static void swarm(void) {
     Swarm* s = 0;
     if (_create_mkproc_generic_nostack(0xA04A, 0x1F, p_swarm, sizeof *s, &s) == 0 || s == 0) return;
     s->obj = plyr_obj; s->life = plyr_obj->hdr.instance; s->side = plyr_pdata->plyr_num != 0; s->left = 0;
-    flames_start(&s->hdr, &s->cloud, s->flames, SWARM, art_slot(), "DA_13", 16, 8, 4, 3, -1000);
+    flames_start(&s->hdr, &s->cloud, s->flames, SWARM, art_slot(), "DA_13", 16, 8, 4, 3, -1000); cloud_again(&s->cloud);
     for (int i = 0; i < SWARM; i++) {
         s->far[i] = 0.4f + frand(0.5f); s->turn[i] = frand(6.2831853f); s->step[i] = (5 + randu0(15)) * 6.2831853f / 1024 * (s->turn[i] > 3.14159f ? 1 : -1);
-        Vec at = {0, g_game_info.ground_height + 1.25f + sfrand(0.5f), 0}; flame(&s->cloud, at, 0.1f, 1000)->angle = 0;
+        Vec at = {0, g_game_info.ground_height + 1.25f + sfrand(0.5f), 0}; Flame* f = flame(&s->cloud, at, 0.1f, 1000); f->angle = 0; f->age = s->turn[i] / 6.2831853f * 1024;     /* each beats its wings in its own time */
     }
 }
 
 static void swarm_ball_moves(Tra* t) {
     if (t->state == WAITS) {
-        if (t->ticks < 2) return;
+        if (t->ticks < 2) { t->base = t->at; return; }
+        t->at = t->base;                    /* it leaves from where the club was a tick ago, at the height of a head: the arm comes down fast */
         flame(&t->ball, t->at, 0.75f, 1000)->angle = 0; t->state = FLIES; t->life = 120;
         t->speed = (Vec){t->his_obj->pos.value.x - t->at.x, 0, t->his_obj->pos.value.z - t->at.z}; normalize_xz(&t->speed); scale_v3(&t->speed, &t->speed, 0.16f);
         return;
@@ -51,7 +53,7 @@ static void swarm_ball_moves(Tra* t) {
     if (t->state != SPENT) return;
     if (t->left > 0) {
         t->left--;
-        for (int i = 0; i < 40; i++) { Flame* f = flame(&t->fire, t->at, 0.1f, 1000); f->speed = around((Vec){0, 0, 0}, 0.15f); f->r = 106; f->g = 81; f->b = 28; f->angle = 0; }
+        for (int i = 0; i < 100; i++) { Flame* f = flame(&t->fire, t->at, 0.1f, 1000); f->speed = around((Vec){0, 0, 0}, 0.15f); f->r = 106; f->g = 81; f->b = 28; f->angle = 0; }
     }
     scale_v3(&t->speed, &t->speed, 0.88f);
     if (t->life < 45) cloud_fades(&t->fire, 10, 20);
@@ -61,7 +63,7 @@ static void swarm_ball(void) {
     Tra* t = throws(25, FLIES_BITE, 0.15f, 0.12f, 120, 0, swarm_ball_moves);
     if (t == 0) return;
     t->offset = (Vec){-0.4f, 0, 0}; t->duckable = 1; t->bursts = swarm_ball_bursts;
-    flames_start(&t->hdr, &t->fire, t->flames, SPARKS, art_slot(), "DA_15", 16, 8, 4, 3, -1000);
+    flames_start(&t->hdr, &t->fire, t->flames, SWARM_BURST, art_slot(), "DA_15", 16, 8, 4, 3, -1000); cloud_again(&t->fire);
     flames_start(&t->hdr, &t->ball, t->glow, 1, art_slot(), "DA_14", 0, 0, 1, 1, -1000);
 }
 static void quake(void) {                           /* wherever he stands, unless he is in the air or gets up */
@@ -231,7 +233,9 @@ static float p_eye(void) {
     cloud_fades(&e->cloud, 30, 40);
     for (int i = 0; i < e->cloud.count; i++) if (e->cloud.flame[i].size > 0.015f) e->cloud.flame[i].size -= along(0.02f);
     if (e->obj->flags.hidden) return 1;
-    RwMatrix head = bone_frame(e->obj, 16); const RwMatrix* m = &head;
+    const PlyrPdata* he = e->obj == g_game_info.plyr0.mirror_a ? g_game_info.plyr0.pdata : e->obj == g_game_info.plyr1.mirror_a ? g_game_info.plyr1.pdata : 0;
+    MkObj *off = he ? MK_HDR_LIVE(he->severed_limbs[0].obj, he->severed_limbs[0].instance) : 0, *on = off && off->bones[16] ? off : e->obj;       /* it goes with the head when that is cut off */
+    RwMatrix head = bone_frame(on, 16); const RwMatrix* m = &head;
     Flame* f = flame(&e->cloud, plus(*(Vec*)&m->pos, turned(m, -0.035f, 0.058f, 0.1f)), 0.11f, 1000);
     f->alpha = 150; f->g = f->b = 0; f->angle = 0;
     return 1;

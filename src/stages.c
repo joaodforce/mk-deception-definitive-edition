@@ -30,6 +30,7 @@
 #include "native.h"
 #include "stages.h"
 #include "files.h"
+#include "lessons.h"
 #include "online.h"
 #include "runtime/outlive.h"
 #include <math.h>
@@ -587,6 +588,11 @@ unsigned int stage_sound(int id) {
     if (bank == 0) return 0;
     sound_of_setting(1, 0.23f);
     return mslBankPlayVolPanPitch(bank, 0, -1, 0x40, 0.23f * game_settings.volume[1], 0, 1, 0);      /* the Sky Temple's, as loud as there */
+}
+unsigned int stage_tune(int id) {
+    if (bank == 0) return 0;
+    sound_of_setting(0, 0.55f);
+    return mslBankPlayVolPanPitch(bank, id, 0, 0x40, 0.55f * game_settings.volume[0], 0, 1, 0);
 }
 static float p_thunder(void) {      /* some time after the flash */
     Thunder* t = (Thunder*)apdata;
@@ -1568,7 +1574,38 @@ static void katakombs(void) {
     katakombs_begin((void*[]){sound_bank("c_subzero.msb"), sound_bank("bg_beetle_lair.msb"), sound_bank("c_dragon_king.msb"), sound_bank("pf_fat_snake.msb")});
 }
 
-static const struct { const char *file, *art, *name; void (*start)(void); } stages[STAGES] = {
+/* The room of the training in Deadly Alliance's Konquest. One room for all its regions: each has a wall of its own around it, and other pictures on the floor's two parts. */
+static void training(void) {
+    static const struct { int inner, wall, outer; } looks[11] = {{0, 4, 0}, {10, 6, 21}, {11, 5, 22}, {12, 6, 0}, {13, 6, 21}, {14, 6, 22}, {15, 4, 0}, {16, 6, 20}, {17, 4, 0}, {18, 7, 22}, {19, 7, 22}};
+    int region = lessons_region(); char name[16];
+    for (int part = 1; part < 3; part++) {
+        MkSobj* s = piece(place(), part); int which = part == 1 ? looks[region].inner : looks[region].outer;
+        if (s == 0 || which == 0) continue;
+        snprintf(name, sizeof name, "GROUND_%d", which);
+        RwTexture* t = load_named_tga_from_slot(ART, name);
+        for (int m = 0; t && m < s->atomic->geometry->matList.numMaterials; m++) RpMaterialSetTexture(s->atomic->geometry->matList.materials[m], t);
+    }
+    snprintf(name, sizeof name, "WALLS_%d", looks[region].wall);
+    MkObj* walls = load_arena_model(name, 0x1004);
+    if (walls) {
+        walls->light_flags = 0;
+        insert_fgnd_mkobj(walls); obj_create_sobjs(walls);
+        for (MkPtr* p = walls->sobj_list; p; p = p->next) ((MkSobj*)p->hdr)->z_offset = 1500;
+        for (int id = 5; id < 9 && looks[region].wall == 6; id++) start_sobj_uv_scroll(walls, id, 0, 0.01f, 0, 0);       /* the torches */
+    }
+    BgndDataTable* here = g_game_info.section;
+    here->music_id_round_0_1 = here->music_id_round_2_plus = here->finish_music_id = here->end_music_id = -1;      /* each lesson has its own */
+    /* How Shujinko moves in lessons is in the file of every realm's own */
+    const MkFileEntry* was = get_current_ssf_file();
+    load_ssf(kq_er1_fight_file_table); load_background_anims("er1_trial_anims.sec", TRAINING_ROOM);
+    LoadBgndCtx with = {0};             /* and the smoke he turns in, with its picture */
+    with.art_id = ART; with.bgnd_obj = place();
+    add_art_section_by_name_async(ART, "kq_er1_fight.sec"); wait_for_slot_load(ART);
+    load_effect_bank_with_context("konquest_trial_fx.mko", &with);
+    load_ssf(was);
+}
+
+static const struct { const char *file, *art, *name; void (*start)(void); } stages[STAGES + 1] = {
     {"da_cruins.ssf", "DA_CRUINS", "HOUSE OF PEKARA", cruins},
     {"da_canvastraining.ssf", "DA_CANVASTRAINING", "WU SHI ACADEMY", canvastraining},
     {"da_shangentrance.ssf", "DA_SHANGENTRANCE", "PALACE GROUNDS", shangentrance},
@@ -1583,7 +1620,8 @@ static const struct { const char *file, *art, *name; void (*start)(void); } stag
     {"da_sb_center.ssf", "DA_SB_CENTER", "LUNG HAI TEMPLE", sb_center},
     {"da_temple.ssf", "DA_TEMPLE", "SARNA RUINS", temple},
     {"da_molochlair.ssf", "DA_MOLOCHLAIR", "MOLOCH'S LAIR", molochlair},
-    {"da_portal.ssf", "DA_PORTAL", "DEADLY ALLIANCE PORTAL", portal}};        /* Deception has a Portal of its own */
+    {"da_portal.ssf", "DA_PORTAL", "DEADLY ALLIANCE PORTAL", portal},         /* Deception has a Portal of its own */
+    {"da_training.ssf", "DA_TRAINING", "TRAINING", training}};
 
 int stages_to_choose(void) {
     static int there = -1;
@@ -1591,15 +1629,15 @@ int stages_to_choose(void) {
     return there && !online_busy() ? STAGES : 0;
 }
 int katakombs_here(void) { static int there = -1; if (there < 0) there = disc_file("katakombs.ssf") != 0; return there; }
-static int number(int place) { return place >= FIRST_STAGE && place < FIRST_STAGE + STAGES ? place - FIRST_STAGE : -1; }
+static int number(int place) { return place == TRAINING_ROOM ? STAGES : place >= FIRST_STAGE && place < FIRST_STAGE + STAGES ? place - FIRST_STAGE : -1; }
 const char* stage_file_name(int place) { return place == KATAKOMBS ? "katakombs.ssf" : number(place) < 0 ? 0 : stages[number(place)].file; }
 const char* stage_name(int place) { return place == KATAKOMBS ? get_string_by_id(0x10025) : /* the disc still has its name, in every language */ number(place) < 0 ? 0 : stages[number(place)].name; }
 
 /* The disc has none, so tools/stage_pictures.py took one of each. */
 RwTexture* stage_picture(int place) {
-    static OUTLIVES unsigned char* pixels[STAGES + 1];
-    static OUTLIVES int w[STAGES + 1], h[STAGES + 1];
-    int i = place == KATAKOMBS ? STAGES : number(place);
+    static OUTLIVES unsigned char* pixels[STAGES + 2];
+    static OUTLIVES int w[STAGES + 2], h[STAGES + 2];
+    int i = place == KATAKOMBS ? STAGES + 1 : number(place);
     char name[40];
     if (i < 0) return 0;
     if (pixels[i] == 0) {
@@ -1617,9 +1655,9 @@ RwTexture* stage_picture(int place) {
 
 /* What the game knows about its own disc's files, for one of these: its first part is the pictures and models. */
 const MkFileEntry* stage_file(const char* name, const unsigned int* head) {
-    static MkFileInfo files[STAGES], art[STAGES];
-    static MkFileEntry tables[STAGES][3];
-    for (int i = 0; i < STAGES; i++) if (!strcmp(stages[i].file, name)) {
+    static MkFileInfo files[STAGES + 1], art[STAGES + 1];
+    static MkFileEntry tables[STAGES + 1][3];
+    for (int i = 0; i <= STAGES; i++) if (!strcmp(stages[i].file, name)) {
         files[i].name = stages[i].file;
         art[i].name = stages[i].art; art[i].type = MK_FILE_TYPE_SECTION;
         tables[i][0].info = &files[i]; tables[i][1].info = &art[i]; tables[i][1].offset = head[8]; tables[i][1].size = head[9];
@@ -1680,13 +1718,13 @@ void stage_begin(const char* art) {
     memset(&air, 0, sizeof air); bank = tunes = 0; sky_in_haze = painted_ground = hides_walls = 0; katakombs_ends();
     if (!objects_update_themselves) return;     /* only looked at */
     if (art && !strcmp(art, KATAKOMBS_ART)) { katakombs(); return; }
-    for (int i = 0; art && i < STAGES; i++) if (!strcmp(stages[i].art, art)) {
+    for (int i = 0; art && i <= STAGES; i++) if (!strcmp(stages[i].art, art)) {
         char file[40];
         dice = mt[mti];         /* so that the weather is another each time. Only looked at: the fight's own chance stays as it was, and online both see the same */
         snprintf(file, sizeof file, "%.*s.msb", (int)strlen(stages[i].file) - 4, stages[i].file);
         bank = sound_bank(file);
         g_game_info.section->secondary_music_id = -1;
-        in_haze = i > 8;
+        in_haze = i > 8 && i < STAGES;
         stages[i].start();
         hides_walls = 1;
         obj_create_sobjs(place());

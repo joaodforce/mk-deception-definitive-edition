@@ -56,19 +56,33 @@ static Pose both(Pose a, Pose b, float k) {
 /* ---- one of the two ---- */
 typedef struct Body { MkObj* o; Quat was[BONES]; Vec from; float tall; Pose p; } Body;
 static struct { Body he, his; Vec origin; float heading, frame, rate, stop, jolt, going; Quat face, fist[22];
-                struct { MkObj* o; unsigned int life; int begun; Vec shaft, turn, end, going; float bent; } leg; void (*poses)(float time), (*watches)(void); } beat;
+                struct { MkObj* o; unsigned int life; int begun; Vec shaft, turn, end, going; float bent; } leg; void (*poses)(float time), (*watches)(void); int over; MkObj* third; } beat;        /* `over`: they stand the other way round, see `there` */
 
 static Quat* bone_turn(MkObj* o, int bone) { return (Quat*)&o->bones[bone]->rotation; }
 static int before(int bone) { for (int i = 0; i < MOVED; i++) if (moved[i] == bone) return moved_by[i]; return -1; }
 static Quat facing(MkObj* o, int bone) { Quat q = {0, 0, 0, 1}; for (; bone >= 0; bone = before(bone)) q = after(*bone_turn(o, bone), q); return after(beat.face, q); }
 static Vec joint(MkObj* o, int bone) { Vec v; get_bone_world_pos(o, bone, &v); return v; }
 static Vec placed(Vec v) { v = plus(beat.origin, turned(beat.face, v), 1); return v; }
+/* That game never turned these over, so whoever won from the right was suddenly seen on the left. Here everything is worked out as if he stood on the left, and what comes of it is turned over
+   at the end of each tick: left and right change places on both bodies, and the camera looks from the other side. What a script asks for by a bone or a place goes through these two */
+static Vec there(Vec v) { if (beat.over) { const Vec side = turned(beat.face, (Vec){1, 0, 0}); v = plus(v, side, -2 * dot(plus(v, beat.origin, -1), side)); } return v; }
+static int here(int bone) { extern MkFlippedBoneMap flipped_human_bones; return beat.over && bone < flipped_human_bones.count ? flipped_human_bones.bone_indices[bone] : bone; }
+static Quat other_side(Quat q) { return (Quat){q.x, -q.y, -q.z, q.w}; }
 static void settle(MkObj* o) { update_bone_hierarchy(&o->hdr); }
+static void turn_over(MkObj* o) {
+    extern void update_mkobj(void*); if (o == 0) return;
+    for (int n = 0; n < MOVED + 22; n++) {
+        const int a = n < MOVED ? moved[n] : FINGERS + n - MOVED, b = here(a); if (a > b || o->bones[a] == 0 || o->bones[b] == 0) continue;
+        const Quat one = *bone_turn(o, a), two = *bone_turn(o, b); *bone_turn(o, a) = other_side(two); *bone_turn(o, b) = other_side(one);
+    }
+    o->pos.value = there(o->pos.value); update_mkobj(o); settle(o);
+}
 static void begin(Body* b, MkObj* o) {
     b->o = o; b->from = o->pos.value;
     for (int i = 0; i < (int)o->bone_count && i < BONES; i++) if (o->bones[i]) b->was[i] = *bone_turn(o, i);
     Vec knee = o->bones[4]->translation.value, ankle = o->bones[7]->translation.value; b->tall = (size(knee) + size(ankle)) / 0.97f;
-    b->was[0] = after(undo(beat.face), after(about((Vec){0, 1, 0}, o->ang.y), b->was[0]));
+    b->was[0] = after(undo(beat.face), after(about((Vec){0, 1, 0}, o->ang.y), b->was[0])); b->from = there(b->from);
+    if (beat.over) for (int i = 0; i < FINGERS + 22; i++) { const int j = here(i); if (i > j || o->bones[i] == 0 || o->bones[j] == 0) continue; const Quat one = b->was[i]; b->was[i] = other_side(b->was[j]); b->was[j] = other_side(one); }
 }
 /* bends at `mid` and turns at `top` until `end` is at `to` */
 static void reach(MkObj* o, int top, int mid, int end, Vec to, Vec hinge) {
@@ -124,7 +138,8 @@ static void swing(Vec at, Vec shaft, float time) {
     if (!beat.leg.begun) beat.leg.turn = turn; else if (speed > 0.03f * time && dot(turn, left) > 0) beat.leg.turn = unit(plus(beat.leg.turn, unit(turn), 0.3f * time));
     Vec side = unit(plus(beat.leg.turn, shaft, -dot(beat.leg.turn, shaft))), behind = cross(shaft, side);
     beat.leg.shaft = shaft;
-    Vec k = inside(o, SHIN), h = inside(o, THIGH), a = inside(o, ANKLE); float shin = size(plus(k, a, -1)), thigh = size(plus(h, k, -1));
+    const int hip = here(THIGH), bend = here(SHIN), foot = here(ANKLE);
+    Vec k = inside(o, bend), h = inside(o, hip), a = inside(o, foot); float shin = size(plus(k, a, -1)), thigh = size(plus(h, k, -1));
     Vec knee = plus(at, shaft, shin), end = plus(knee, shaft, thigh);
     if (beat.leg.begun && time > 0) {
         end = plus(beat.leg.end, beat.leg.going, 0.97f * time); end.y -= 0.0032f * time;
@@ -140,9 +155,9 @@ static void swing(Vec at, Vec shaft, float time) {
     if (time > 0 || !beat.leg.begun) beat.leg.end = end;
     beat.leg.begun = 1;
     for (int i = 0; i < (int)o->bone_count; i++) if (o->bones[i]) *bone_turn(o, i) = (Quat){0, 0, 0, 1};
-    *bone_turn(o, SHIN) = about((Vec){1, 0, 0}, beat.leg.bent); *bone_turn(o, ANKLE) = about((Vec){1, 0, 0}, 0.6f);
-    settle(o); k = inside(o, SHIN); a = inside(o, ANKLE);
-    three(mine, plus(k, a, -1), (Vec){1, 0, 0}); three(way, shaft, side);
+    *bone_turn(o, bend) = about((Vec){1, 0, 0}, beat.leg.bent); *bone_turn(o, foot) = about((Vec){1, 0, 0}, 0.6f);
+    settle(o); k = inside(o, bend); a = inside(o, foot); const Vec from = there(at);
+    three(mine, plus(k, a, -1), (Vec){beat.over ? -1 : 1, 0, 0}); three(way, plus(there(plus(at, shaft, 1)), from, -1), plus(there(plus(at, side, 1)), from, -1));
     MKMATRIX* m = o->field_24;
 #define OF(part, k) m->part.k = mine[0].PART * way[0].k + mine[1].PART * way[1].k + mine[2].PART * way[2].k
 #define PART x
@@ -155,7 +170,7 @@ static void swing(Vec at, Vec shaft, float time) {
     OF(at, x); OF(at, y); OF(at, z);
 #undef PART
 #undef OF
-    a = plus((Vec){0}, a, -1); v3_x_mat_add_v3(&o->pos.value, &a, m, &at);
+    a = plus((Vec){0}, a, -1); v3_x_mat_add_v3(&o->pos.value, &a, m, &from);
     o->flags.airborne = 1; update_mkobj(o);
 }
 
@@ -212,8 +227,15 @@ static void watch(void) {
     extern void set_camera_position(Vec*), look_at_target(Vec*); int n = 0;
     while (n < 6 && beat.frame >= shots[n + 1].from) n++;
     float k = fminf(1, (beat.frame - shots[n].from) / (shots[n + 1].from - shots[n].from));
-    Vec eye = mix(shots[n].eye, shots[n].eye_to, k), look = mix(shots[n].look, shots[n].look_to, k); eye.z = -eye.z; look.z = -look.z; eye = placed(eye); look = placed(look);
+    Vec eye = mix(shots[n].eye, shots[n].eye_to, k), look = mix(shots[n].look, shots[n].look_to, k); eye.z = -eye.z; look.z = -look.z; eye = there(placed(eye)); look = there(placed(look));
     set_camera_position(&eye); look_at_target(&look);
+}
+static int posing;           /* he goes on by himself, in a pose of this game */
+static void poses(float time) {
+    MkObj* who[] = {posing ? 0 : beat.he.o, beat.his.o, beat.third};
+    if (beat.over) for (int i = 0; i < 3; i++) turn_over(who[i]);
+    beat.poses(time);
+    if (beat.over) for (int i = 0; i < 3; i++) turn_over(who[i]);
 }
 static void until(float frame) {
     while (beat.frame < frame) {
@@ -221,7 +243,7 @@ static void until(float frame) {
         if (beat.stop > 0) { beat.stop -= time; time *= 0.12f; }        /* a blow is felt for a moment */
         beat.frame = fminf(frame, beat.frame + beat.rate * time);
         beat.going += (-beat.jolt * 0.10f - beat.going * 0.22f) * time; beat.jolt += beat.going * time;
-        beat.poses(time); beat.watches();
+        poses(time); beat.watches();
     }
 }
 static void struck(int hard) {
@@ -239,6 +261,8 @@ static void take_over(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_an
     /* he faces his victim, and they stand as far apart as that game had them */
     Vec way; xz_unit_vector(&way, &plyr_obj->pos.value, &his_obj->pos.value);
     beat.heading = gxMathArcTanYX(-way.x, -way.z);          /* the victim is at the back of those axes */ beat.face = about((Vec){0, 1, 0}, beat.heading); beat.rate = 1;         /* a frame a tick, as there */
+    const MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance); beat.over = c && dot(plus(c->pos.value, plyr_obj->pos.value, -1), turned(beat.face, (Vec){1, 0, 0})) < 0; posing = 0;
+    beat.origin = plus(plyr_obj->pos.value, turned(beat.face, (Vec){(beat.over ? -first[0] : first[0]) / 4096.0f, 0, first[2] / 4096.0f}), -1); beat.origin.y = g_game_info.ground_height;
     begin(&beat.he, plyr_obj); begin(&beat.his, his_obj);
     /* fingers that go round an ankle or a neck: the even bones are the left hand's; knuckles, then the thumb, then the joints after them */
     for (int i = 0; i < 22; i++) {
@@ -247,7 +271,6 @@ static void take_over(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_an
     }
     plyr_anim_pdata->step = victim_anim->step = 0;
     xfer_proc(plyr_anim_proc, player_sleep_forever); xfer_proc(victim_anim_proc, player_sleep_forever);
-    beat.origin = plus(plyr_obj->pos.value, turned(beat.face, (Vec){first[0] / 4096.0f, 0, first[2] / 4096.0f}), -1); beat.origin.y = g_game_info.ground_height;
     plyr_obj->flags.launched = his_obj->flags.launched = 1;
 
     extern void xfer_camera(MkProcEntryFn entry, int reset_projection); extern float p_hold_camera_in_place(void);
@@ -256,30 +279,30 @@ static void take_over(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_an
 
 static void leg_beat(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, AnimScript* limp) {
     enum { HITS = 268, BLOW = 30, BLOWS = 60, ENOUGH = 0 };
-    take_over(his_proc, his_anim_proc, his_anim, him, him_frames[0], pose_both, watch);
+    take_over(his_proc, his_anim_proc, his_anim, him, him_frames[0], pose_both, watch); const int hip_bone = here(THIGH), limb = beat.over ? 12 : LEG;
     beat.rate = 0.7f;           /* that game takes a frame a tick here too, but with these bodies the leg comes off too fast to follow; the beating keeps its time */
     until(38); random_hit(15);        /* his clothes rustle */
     random_voice_him(5); shake_camera(1, 0.01f);
     until(77); random_hit(1); random_voice_him(5);        /* his foot, against the body */
     shake_camera(2, 0.015f);
     for (int i = 0; i < 3; i++) { until(86 + i * 10); if (i == 0) snd_req(SOUND_GRIP);        /* once: it lasts until the leg is off */
-        start_blood_particles(SPRAY, THIGH, his_pdata, his_obj); }
+        start_blood_particles(SPRAY, hip_bone, his_pdata, his_obj); }
     until(SEVERED);
 
     random_voice_him(14); snd_req(SOUND_RIP); shake_camera(4, 0.04f); beat.stop = 3;
-    meat(his_obj, THIGH); start_blood_particles(24, THIGH, his_pdata, his_obj);
-    const Vec hip = his_obj->bones[THIGH]->translation.value;
-    MkProc* moves = plyr_spawn_his_anim_limb(victim_info, LEG, 1, limp, 35, p_animate, 0);
-    MkObj* leg = MK_HDR_LIVE(his_pdata->severed_limbs[LEG].obj, his_pdata->severed_limbs[LEG].instance);
+    meat(his_obj, hip_bone); start_blood_particles(24, hip_bone, his_pdata, his_obj);
+    const Vec hip = his_obj->bones[hip_bone]->translation.value;
+    MkProc* moves = plyr_spawn_his_anim_limb(victim_info, limb, 1, limp, 35, p_animate, 0);
+    MkObj* leg = MK_HDR_LIVE(his_pdata->severed_limbs[limb].obj, his_pdata->severed_limbs[limb].instance);
     if (moves) moves->hdr.typed_vtbl->destroy(&moves->hdr);
-    limb_sever_show_z_meat_chunks(his_obj, LEG, 0);
-    stream(0, his_pdata, his_obj, THIGH, none, (Vec){0, -0.1f, 0});
+    limb_sever_show_z_meat_chunks(his_obj, limb, 0);
+    stream(0, his_pdata, his_obj, hip_bone, none, (Vec){0, -0.1f, 0});
     if (leg && leg->bones[HIPS] && leg->bones[HIPS] != his_obj->bones[HIPS]) leg->bones[HIPS]->translation.value = plus((Vec){0}, hip, -1);      /* the torn end is drawn towards them */
-    if (leg) { beat.leg.o = leg; beat.leg.life = leg->hdr.instance; beat.leg.bent = 0.06f; stream(1, his_pdata, leg, THIGH, none, (Vec){0, 0.5f, 0}); pose_both(0); }
+    if (leg) { beat.leg.o = leg; beat.leg.life = leg->hdr.instance; beat.leg.bent = 0.06f; stream(1, his_pdata, leg, hip_bone, none, (Vec){0, 0.5f, 0}); poses(0); }
 
     until(SEVERED + 12); beat.rate = 0.85f; until(150); beat.rate = 1;
     until(179.5f); struck(1); random_voice_him(5); for (int i = 0; i < 3; i++) piece(MEAT_SMALL, his_obj, HEAD, 0.04f); plyr_bleed_large_ext(his_pdata, HEAD, his_pdata);
-    until(188); random_hit(9); shake_camera(2, 0.02f); pool(joint(his_obj, THIGH));
+    until(188); random_hit(9); shake_camera(2, 0.02f); pool(joint(his_obj, hip_bone));
     until(241.4f); struck(1); pool(joint(his_obj, CHEST));
     for (int blow = 0; blow < BLOWS; blow++) {
         const int hard = blow % 3 == 2;                 /* he never strikes twice alike: he gathers himself longer for every third */

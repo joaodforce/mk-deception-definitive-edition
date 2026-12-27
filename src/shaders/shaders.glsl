@@ -25,6 +25,16 @@
 #elif defined(solid_over_plain_fragment) || defined(solid_over_lit_fragment) || defined(solid_over_wet_fragment) || defined(solid_over_hot_fragment)
 #define solid_over_fragment
 #endif
+#if defined(skin_burn_fragment)          // a fighter whom fire eats away, see mask_off.h. Apart, since leaving dots out costs time
+#define skin_fragment
+#define BURNS
+#elif defined(skin_over_burn_fragment)
+#define skin_fragment
+#define skin_over_fragment
+#define BURNS
+#elif defined(clear_fragment) || defined(clear_glow_fragment)
+#define BURNS
+#endif
 #if defined(skin_glow_fragment)
 #define skin_fragment
 #elif defined(clear_glow_fragment)
@@ -110,7 +120,7 @@ layout(set = 1, binding = 1)
 #else
 layout(set = 3, binding = 0)
 #endif
-uniform Surface { vec4 color, ambient, shine, mirrors, eyes, gaze, glare, slide, around, face, lamp_at[2], lamp_shade[2]; } s;       // glare: added light's strength, its colour's, how the eyes are painted, see give_eyes in assets.c; how high the head begins
+uniform Surface { vec4 color, ambient, shine, mirrors, eyes, gaze, glare, slide, around, face, lamp_at[2], lamp_shade[2], burn; } s;       // glare: added light's strength, its colour's, how the eyes are painted, see give_eyes in assets.c; how high the head begins
 #endif
 
 #ifdef skin_vertex
@@ -120,6 +130,7 @@ layout(location = 2) out vec2 spot;
 layout(location = 3) out float facing;
 layout(location = 4) out vec3 way;
 layout(location = 5) out vec3 place;
+layout(location = 6) out vec3 there;       // where on the body, however it moves
 void main() {
     mat4 m; vec4 p = f.world * vec4(posed(m), 1);
     vec3 n = normalize((f.world * vec4((m * vec4(v_normal, 0)).xyz, 0)).xyz);
@@ -130,7 +141,7 @@ void main() {
     gl_Position = f.vp * p; gl_Position.z += s.mirrors.w * mix(1.0, 0.15, smoothstep(s.glare.w - 0.06, s.glare.w + 0.02, v_pos.y)) * gl_Position.w;
     uv = v_uv + s.slide.xy; lighting = min(lit * s.mirrors.z, vec3(1)) * s.color.rgb;
     spot = vec2(dot(n, f.half_right.xyz), dot(n, f.half_up.xyz)); facing = dot(n, f.eye.xyz - p.xyz);
-    way = n; place = p.xyz;
+    way = n; place = p.xyz; there = v_pos;
 }
 #endif
 
@@ -143,12 +154,35 @@ layout(location = 2) in vec2 spot;
 layout(location = 3) in float facing;
 layout(location = 4) in vec3 way;
 layout(location = 5) in vec3 place;
+#ifdef BURNS
+layout(location = 6) in vec3 there;
+#endif
 layout(location = 0) out vec4 result;
 // Konquest's people have small pictures, half a face each, on round heads. What is painted there gets a relief for the lamps to fall on, and skin a fine
 // grain; both only from near enough. face: how deep, how rough, how speckled
 float grey(vec2 at, float level) { return dot(textureLod(base, at, level).rgb, vec3(0.3, 0.6, 0.1)); }
 float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(chance(i), chance(i + vec2(1, 0)), f.x), mix(chance(i + vec2(0, 1)), chance(i + vec2(1, 1)), f.x), f.y); }
+#ifdef BURNS
+float chance3(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float noise3(vec3 p) {
+    vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); const vec2 e = vec2(0, 1);
+    return mix(mix(mix(chance3(i), chance3(i + e.yxx), f.x), mix(chance3(i + e.xyx), chance3(i + e.yyx), f.x), f.y),
+               mix(mix(chance3(i + e.xxy), chance3(i + e.yxy), f.x), mix(chance3(i + e.xyy), chance3(i + e.yyy), f.x), f.y), f.z);
+}
+// burn.x: how far it has come, 0 to 1, from burn.yzw on the body outwards. What it reaches turns black, then glows along a ragged edge, and then is gone.
+// Less than 0: the skeleton in him, which only comes to light where the fire has been
+float eaten(inout vec3 c) {
+    float n = noise3(there * 8.0 + 40.0) * 0.55 + noise3(there * 21.0 + 7.0) * 0.30 + noise3(there * 55.0) * 0.15;
+    float left = 0.30 + clamp(n * 1.5 - 0.25, 0.0, 1.0) * 0.30 + clamp(distance(there, s.burn.yzw) / 1.5, 0.0, 1.0) * 0.40 - abs(s.burn.x);
+    if (s.burn.x < 0.0) { if (left > 0.01) discard; c = mix(c, vec3(1.0, 0.45, 0.08), 0.8 * smoothstep(-0.14, 0.0, left)); return 0.0; }
+    if (left < 0.0) discard;
+    float black = 1.0 - smoothstep(0.05, 0.28, left), edge = 1.0 - smoothstep(0.0, 0.035, left), veins = black * smoothstep(0.80, 1.0, 1.0 - abs(2.0 * noise3(there * 26.0 + 3.0) - 1.0)) * smoothstep(0.35, 0.65, noise3(there * 9.0 + 11.0)) * 0.9;
+    c = mix(c, c * 0.10 + vec3(0.015, 0.01, 0.008), black);
+    c = mix(c, vec3(1.0, 0.33, 0.04), veins); c = mix(c, mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.86, 0.45), edge * edge), edge);
+    return max(edge, veins * 0.5);
+}
+#endif
 vec3 worked(vec3 lit, inout vec3 paint) {
     vec2 size = vec2(textureSize(base, 0)), one = 1.0 / size, ux = dFdx(uv), uy = dFdy(uv);
     vec3 n = normalize(way), dx = dFdx(place), dy = dFdy(place), a = cross(dy, n), b = cross(n, dx);
@@ -208,6 +242,12 @@ void main() {
         result = mix(result, vec4(s.gaze.rgb * (0.6 + 0.4 * high), s.gaze.w * UNIT), much * 0.8);
     }
 #endif
+#ifdef BURNS
+    float hot = eaten(result.rgb);
+#ifdef skin_over_fragment
+    result.a = mix(result.a, 1.5 * UNIT, hot);
+#endif
+#endif
 }
 #endif
 #ifdef clear_fragment
@@ -220,6 +260,7 @@ void main() {
     float through = s.glare.y < 0.0 ? s.color.a : t.a * s.color.a;       // a solid fighter who fades: the picture's alpha only says where he shines
     if (through <= 0.0) discard;
     result = vec4(t.rgb * lighting + min(s.shine.rgb * bright, vec3(1)) * t.a, through);
+    if (s.burn.x > 0.0) eaten(result.rgb);
 #ifdef clear_glow_fragment
     result = light_added(result, result.a, 1.0);
 #endif

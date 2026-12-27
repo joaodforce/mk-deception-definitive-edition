@@ -3,7 +3,7 @@
 enum { BURSTS_AT = 132, INSIDE_DONE = 520, INNER = 400 };
 typedef struct Inside { MkHdr hdr; MkObj* o; unsigned int life; int bones; float clock, level; Vec lies[CARRIED]; Quat plain[CARRIED], made[CARRIED]; Cloud cloud; Flame flames[INNER]; } Inside;
 static Inside* within; static unsigned int within_life;
-static struct { Vec at, eye, look; float turn, far; } sees;
+static struct { Vec at, eye, look; float turn, far, side; } sees;
 
 /* how far it has come: three surges that partly go back, and then it does not stop */
 static float swollen(float f) {
@@ -75,7 +75,7 @@ static void inside_watches(void) {
     const Place *b = n ? &way[n] : &first, *c = &way[n + 1], *a = n > 1 ? &way[n - 1] : &first, *d = n + 1 < LAST ? c + 1 : c; const float now = c->at - b->at, k = fminf(1, (beat.frame - b->at) / now);
     Vec eye = flow(a->eye, b->eye, c->eye, d->eye, b->at - a->at, now, d->at - c->at, k, n == 0, n + 1 == LAST), look = flow(a->look, b->look, c->look, d->look, b->at - a->at, now, d->at - c->at, k, n == 0, n + 1 == LAST);
     if (beat.frame > BURSTS_AT + 2) { Vec he = joint(plyr_obj, HIPS); const float k2 = 1 - powf(0.93f, game_speed); sees.at.x += (he.x - sees.at.x) * k2; sees.at.z += (he.z - sees.at.z) * k2; }
-    Vec from = {sees.at.x + eye.y * sinf(sees.turn + eye.x), g_game_info.ground_height + eye.z, sees.at.z + eye.y * cosf(sees.turn + eye.x)}, to = {sees.at.x, g_game_info.ground_height + look.x, sees.at.z}, off = plus(sees.look, sees.at, -1);
+    Vec from = {sees.at.x + eye.y * sinf(sees.turn + sees.side * eye.x), g_game_info.ground_height + eye.z, sees.at.z + eye.y * cosf(sees.turn + sees.side * eye.x)}, to = {sees.at.x, g_game_info.ground_height + look.x, sees.at.z}, off = plus(sees.look, sees.at, -1);
     off.y = 0; to = plus(to, off, 1 - smooth(beat.frame / 60)); set_camera_position(&from); look_at_target(&to);
 }
 static void bursts_open(void) {
@@ -109,7 +109,7 @@ void from_inside(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, P
     xfer_player_proc(victim, player_sleep_forever); xfer_proc(victim_anim_proc, p_animate); victim_anim->step = 0.3f; his_obj->pos_vel = none;
     beat.face = (Quat){0, 0, 0, 1}; beat.rate = 1; beat.poses = ends_poses; beat.watches = inside_watches;
     Vec ahead = {sinf(c->ang.y) * cosf(c->ang.x), -sinf(c->ang.x), cosf(c->ang.y) * cosf(c->ang.x)}, off;
-    sees.at = joint(his_obj, HIPS); sees.eye = c->pos.value; off = plus(sees.eye, sees.at, -1); off.y = 0; sees.far = size(off); sees.look = plus(sees.eye, ahead, sees.far); sees.turn = atan2f(off.x, off.z);
+    sees.at = joint(his_obj, HIPS); sees.eye = c->pos.value; off = plus(sees.eye, sees.at, -1); off.y = 0; sees.far = size(off); sees.look = plus(sees.eye, ahead, sees.far); sees.turn = atan2f(off.x, off.z); sees.side = plyr_obj->flags.bit0A_6 ? -1 : 1;
     xfer_camera(p_hold_camera_in_place, 1); inside_starts();
     until(8); snd_req(SOUND_GRIP); random_voice_him(5); shake_camera(1, 0.01f);
     until(44); random_voice_him(5); random_hit(5); shake_camera(2, 0.016f);

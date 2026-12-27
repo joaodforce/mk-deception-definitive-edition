@@ -143,6 +143,12 @@ int outfit_lightning_slot(int player) {
     lightning_red(2 + player, s ? s->data : 0);
     return s ? handle : -1;
 }
+/* One outfit by itself, for something of it: Scorpion's burning skull. The slot, or -1 */
+int outfit_beside(int handle, int n) {
+    Slot* slot = get_slot(handle); unsigned int head[4]; File* f = disc_file(over[0].name);
+    if (slot->first) unload_section_slot(handle);
+    return f && disc_read(f, head, 28 + 16 * n, 16) && put(slot, &over[0], f, head[1], head[2]) ? handle : -1;
+}
 /* the pictures of the character select, which come after the outfits themselves */
 void outfit_load_pictures(int handle) {
     Slot* slot = get_slot(handle);
@@ -168,13 +174,20 @@ int fatality_load(int which, AnimScript** clips, int most, const unsigned int** 
     return head[2][2] / 16;
 }
 /* One animation of a section, beside what is loaded for a fatality */
-AnimScript* clip_load(const void* files, const char* section, int which) {
+AnimScript* clip_from(int handle, const void* files, const char* section, int which) {
     const MkFileEntry* was = get_current_ssf_file();
-    unload_section_slot(FATALITY_SLOT);
+    unload_section_slot(handle);
     load_ssf(files);
     MkFileInfo* info = find_section_by_name(section);
-    Section* s = info ? add(FATALITY_SLOT, info) : 0;
+    Section* s = info ? add(handle, info) : 0;
     if (was) load_ssf(was);
+    return s && which < s->count ? (AnimScript*)(s->data + s->members[which].offset) : 0;
+}
+AnimScript* clip_load(const void* files, const char* section, int which) { return clip_from(FATALITY_SLOT, files, section, which); }
+/* another of the same section */
+AnimScript* clip_beside(int which) { return clip_of(FATALITY_SLOT, which); }
+AnimScript* clip_of(int handle, int which) {
+    Slot* slot = get_slot(handle); Section* s = slot ? slot->first : 0;
     return s && which < s->count ? (AnimScript*)(s->data + s->members[which].offset) : 0;
 }
 int leg_beat_load(AnimScript** clip) {          /* one of Shao Kahn's with the hammer */
@@ -297,6 +310,7 @@ unsigned int get_artid_of_named_item_in_slot(int handle, const char* name, int u
 static Section* by_id(int handle, unsigned int id) {
     int n = get_slot(handle)->count - outfit_on(get_slot(handle)), file = id >> 16;
     for (Section* k = get_slot(handle)->first; k; k = k->next) if (section_number(k) == file && (int)(id & 0xFFFF) < k->count) return k;
+    if (g_game_info.field_200 == DEADLY_2ND) for (Section* k = get_slot(LENT_ART)->first; k; k = k->next) if (section_number(k) == file && (int)(id & 0xFFFF) < k->count) return k;      /* a borrowed fatality asks for the lender's pictures by number */
     Section* s = nth(handle, file < 1 || file > n ? n : file);
     return s && (int)(id & 0xFFFF) < s->count ? s : 0;
 }

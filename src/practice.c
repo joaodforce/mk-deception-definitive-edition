@@ -33,7 +33,7 @@ extern void sound_setting(int which, float volume), menu_sound(int sound);
 extern int finisher_inputs(PlyrPdata* pdata, int which, int* directions, int* button, float* from, float* to);
 extern const char *finisher_name(PlyrPdata* pdata, int which), *finisher_distance(int which, float from);
 extern char native_button_letter(unsigned int bit);
-extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void), start_3rd_fatality(void), start_deadly_2nd(void);
+extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void), start_3rd_fatality(void), start_deadly_2nd(void), start_deadly_3rd(void), start_deadly_4th(void);
 
 enum { FIGHT, FINISH };         /* the two beginnings: SNAPSHOT_PRACTICE and SNAPSHOT_FINISH */
 static int ready;       /* the beginning is remembered. Every other screen starts from a clean state, with 0 here */
@@ -62,7 +62,7 @@ static int go_back(int which) {
 
 /* ---- fatality training ---- */
 
-enum { FIRST, SECOND, HARA_KIRI, THIRD, FROM_MK4, KINDS };       /* as finisher_inputs has them */
+enum { FIRST, SECOND, HARA_KIRI, THIRD, MORE, KINDS = MORE + 3 };       /* as finisher_inputs has them */
 typedef struct Finisher { int kind, ways[12], button; float from, to; } Finisher;
 static OUTLIVES int marked, again, tries;        /* the line in the list; the finishing move is over; for how many ticks the loser has been waited for */
 
@@ -71,7 +71,7 @@ void training_again(void) { again = 1; }        /* from the game's own process, 
 static PlyrInfo* me(void) { int pad = g_game_info.plyr0.pad_index; return pad == 0 || pad == 1 ? &g_game_info.plyr0 : &g_game_info.plyr1; }
 static PlyrInfo* other(void) { return me() == &g_game_info.plyr0 ? &g_game_info.plyr1 : &g_game_info.plyr0; }
 static int finishers(Finisher all[KINDS]) {
-    static const int order[KINDS] = {FIRST, SECOND, THIRD, FROM_MK4, HARA_KIRI};
+    static const int order[KINDS] = {FIRST, SECOND, THIRD, MORE, MORE + 1, MORE + 2, HARA_KIRI};
     int n = 0;
     for (int i = 0; i < KINDS; i++) {
         Finisher* f = &all[n];
@@ -89,7 +89,7 @@ static float apart(float* x, float* z) {
 }
 /* The game does the marked move, as if its buttons had been pressed at a distance where it works. */
 static void show_marked(void) {
-    static const MkProcEntryFn begins[KINDS] = {start_fatality, start_2nd_fatality, start_suicide, start_3rd_fatality, start_deadly_2nd};
+    static const MkProcEntryFn begins[KINDS] = {start_fatality, start_2nd_fatality, start_suicide, start_3rd_fatality, start_deadly_2nd, start_deadly_3rd, start_deadly_4th};
     Finisher all[KINDS];
     float x, z, far = apart(&x, &z);
     if (marked >= finishers(all)) return;
