@@ -8,6 +8,7 @@ import bisect, collections, os, re, struct, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from deadly_alliance import Iso, members, animation, picture, chunks, stop, sounds
 
+import deadly_kata
 from mko import Files, Script, Section, FUNCTION, NAMES, TABLE, put, read, u32
 
 # ---- the GameCube disc ----
@@ -506,7 +507,7 @@ def main():
     count = collections.Counter(x for who, *_ in CAST for kind, x in members(two(who + '.ssf')[2][1])[1] if kind == 2)
     for who, row, here, *styles in CAST[2:]:
         f = Fighter(cube, two, program, files, who, row, here); f.gameart = two('gameart.ssf'); name = 'DA_' * f.both + here[5:].upper().replace('HSUHAO', 'HSU_HAO'); f.face = name in EYES and (*(members(two('pselart.ssf')[LARGE[name][0]][1])[1][LARGE[name][1] + i][1] for i in (0, 1)), EYES[name]); make(f, count, styles); lost |= f.reactions.lost
-    files.changed['sound/da_fighters.bank'] = sounds(iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')), cues(program)); files.save()
+    files.changed['sound/da_fighters.bank'] = sounds(iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')), cues(program)); deadly_kata.add(files, iso); files.save()
     print('reactions not found:', lost)
 # The PS2's numbers of the banks of sounds: what the fighters shout, and by the GameCube's number the announcer, the sounds of fights and the fighters' own
 SHOUTS = (72, 71, 67, 70, 73, 75, 68, 69, 77, 76)
