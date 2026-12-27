@@ -469,6 +469,7 @@ These lines are not in the original:
 | Lived-in Homes | On | [Furniture and people in the village's houses](#konquest). Off is the original's |
 | Koin Trader | On | [Somebody who changes koins of one colour into another](#konquest) |
 | Door Challenges | On | [A dojo and Test Your Might behind doors](#konquest) |
+| Fighter Training | On | [Deadly Alliance's lessons, from its fighters](#deadly-alliances-training). Only with that game's files |
 | Detailed Chess | On | Chess Kombat's pieces are the playable fighters. Off shows the small models of the original |
 | Puzzle in Front | On | Puzzle Kombat's boards and pieces cover the fighters. Off draws them behind the fighters, as the original does |
 | Top Shelf | On | Only on the Apple TV: the home screen shows [the shortcuts](#apple-tv). Off shows the game's title picture there |
@@ -857,6 +858,20 @@ It is the game's own code, with the scripts, people and realms of whichever disc
 - **Footprints** (`src/steps.c`). Shujinko leaves faint prints in earth, sand and mud, which fade within 24 seconds, or 12 in the rain. Walking raises a little dust there. On wet ground a step throws a few drops and a small ring instead, and the original's puff under a running foot stays away; under a roof the ground is dry. Grass and stone take no prints. The sounds of his steps are the original's.
 - **Soft Picture.** The PS2 sent 448 lines, and a television mixed each with its neighbours. The setting does the same in the last step, so the texts get softer as well. `MKD_SOFT=1` turns it on for tests.
 - **The two discs' files.** The GameCube counts the bits of a word from the other end, so people's flags in its scripts are turned round (`NPC_FLAGS`).
+
+### Deadly Alliance's training
+
+Deadly Alliance's own Konquest is a training with ten lessons for each fighter. Those fighters now stand in Deception's realms and give their lessons there, as Deception's own fighters do. Jax is the first, at Earthrealm's crossroads (`src/lessons.c`).
+
+- **The lessons are that game's own.** `tools/deadly_training.py` reads the texts, the moves asked for, the opponents, the time and the koins from your Deadly Alliance disc into `data/da_training.bin`. Deception's lessons are a later version of the same thing, so its code (`konquest_missions.c`) judges them, and `lessons_run` does what the scripts say.
+- **The room is that game's too** (`training` in `src/stages.c`). It is one room, with another wall around it and other pictures on its floor for each of its regions. It has nine tunes, which the lessons take in turn. It cannot be chosen for other fights.
+- **Shujinko turns into the fighter first**, as in Deception's lessons.
+- **Choosing.** That game went from one lesson to the next on its map. Here the fighter shows a list of all ten, with the next one chosen, and then what the map said about it. After a lesson that was passed the list opens again.
+- **Which move was made.** That game's scripts say it by numbers of its own. Ours go by the name of the script, which is the same in both. What a fighter does in code, like Jax's gun, says it there.
+- **Koins** come once at the end of a lesson, as in that game. Deception's own code would also pay after each round.
+- **Pints of blood** count every wound, as in that game. Deception only counts a weapon stuck in somebody.
+- **The story does not notice.** Lessons passed are kept in 42 places of the profile that the game leaves empty (`trained_characters` from 400 on), and Deception's counts and difficulty do not include them.
+- **For tests:** `MKD_LESSON=3` starts the third lesson as soon as Shujinko can walk, `MKD_LESSON_PLAY=1` plays the lessons by itself, one after the other, and `MKD_TRAINING=1` prints what is asked for and what was done.
 
 ### Saving
 

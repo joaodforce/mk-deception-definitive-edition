@@ -6,7 +6,7 @@ Writes data/tymight.ssf and data/tysight.ssf (the rooms, what stands in them, th
 data/sound/tymight.bank and tysight.bank; and for each stage data/da_*.ssf and data/sound/da_*.bank. Deadly Alliance keeps its files as Deception does, a version earlier; this brings them up to date.
 Nothing else in the game needs that disc."""
 import hashlib, math, os, struct, sys
-import deadly_fatalities, deadly_outfits
+import deadly_fatalities, deadly_outfits, deadly_training
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
 ELF = '4c8dbcf6523d4f8ab6f0c169c174143b91866e7d'
 OLD, NEW = 0x0800FFFF, 0x1803FFFF                   # RenderWare's version stamps
@@ -254,12 +254,14 @@ def main():
     # each has a bank of its own, taken whole; then what the announcer says of it, and the koins, from the banks of the announcer and of fights
     flames = members(file('gameart.ssf')[0][1])[1]
     for stage in STAGES: write(stage['file'], *arena(stage, file(stage['from']), Program(program), flames, art))
+    write(deadly_training.ROOM['file'], *arena(deadly_training.ROOM, file('journey.ssf'), Program(program), flames, art))
+    open(R + 'data/da_training.bin', 'wb').write(deadly_training.convert(file))
     write('outfits.ssf', *deadly_outfits.convert(sys.modules[__name__], file, Program(program)))
     write('fatalities.ssf', *deadly_fatalities.convert(sys.modules[__name__], file))
     os.makedirs(R + 'data/sound', exist_ok=True); assets = iso.read(*iso.find('SNDSPS2/MSLASSET.MS2'))
     for name, wanted in (('tymight', [(98, i) for i in range(52)] + [(1, 40), (1, 41), (66, 201)]), ('tysight', [(99, i) for i in range(14)] + [(1, 45), (1, 46), (1, 47), (1, 48), (66, 201)]),
-                         ('lightning', [(37, i) for i in range(1, 5)]), ('fatalities', deadly_fatalities.SOUNDS), *((stage['file'][:-4], stage['sounds']) for stage in STAGES)):
+                         ('lightning', [(37, i) for i in range(1, 5)]), ('fatalities', deadly_fatalities.SOUNDS), *((stage['file'][:-4], stage['sounds']) for stage in (*STAGES, deadly_training.ROOM))):
         open(R + f'data/sound/{name}.bank', 'wb').write(sounds(assets, wanted, name == 'fatalities'))
-    print('Deadly Alliance: Test Your Might, Test Your Sight, fifteen stages, the outfits and the fatalities are in')
+    print('Deadly Alliance: Test Your Might, Test Your Sight, fifteen stages, the outfits, the fatalities and the training are in')
 
 if __name__ == '__main__': main()

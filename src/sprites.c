@@ -398,7 +398,7 @@ void sprites_gather(void) {
     pause_options_draw();
     quests_draw();
     training_draw();
-    { extern void trader_draw(void); trader_draw(); extern void challenge_draw(void); challenge_draw(); extern void stage_pick_draw(void); stage_pick_draw(); }
+    { extern void trader_draw(void); trader_draw(); extern void challenge_draw(void); challenge_draw(); extern void lessons_draw(void); lessons_draw(); extern void stage_pick_draw(void); stage_pick_draw(); }
     hdr_setup_draw();
 }
 

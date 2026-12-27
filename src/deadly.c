@@ -684,6 +684,7 @@ static void gun_fires(void) {
     flames_start(&f->hdr, &f->shell, f->c, SHELLS, get_shared_art_section_for_plyr_pdata(plyr_pdata), "BULLETSHELL", 0, 0, 1, 1, -2000);
 }
 static float x_gun(void) {
+    trial_register_attack(plyr_pdata->plyr_num, 3, 0x33);
     set_my_secondary_state(0x100);
     plyr_pdata->duck_reaction_active = 1; plyr_pdata->saved_position = his_obj->pos.value;
     init_ground_move();

@@ -19,6 +19,7 @@
 #include "scene.h"
 #include "marks.h"
 #include "homes.h"
+#include "lessons.h"
 #include "waypoints.h"
 #include <math.h>
 #include <stdio.h>
@@ -136,6 +137,15 @@ void marks_map(int region, int left) {
         ScreenObj* o = konquest_map_mark(0, 0, 0, 18, 0x1E);
         if (o) { o->x = left + 12; o->y = line - 1; }
         string_left_xy(MARK_TEXT, 6, challenge_name(n), left + 34, line, 0x1E);
+        konquest_map_koin = 5; line += 24;
+    }
+    for (int n = 0; lessons_sign(region, n, &shop_x, &shop_z); n++) if (shop_x < 1e5f) {        /* who gives lessons here */
+        char text[48]; snprintf(text, sizeof text, "%s's training", lessons_name(n));
+        konquest_map_koin = 2;
+        konquest_map_mark(0, shop_x, shop_z, 24, 0x1F);
+        ScreenObj* o = konquest_map_mark(0, 0, 0, 18, 0x1E);
+        if (o) { o->x = left + 12; o->y = line - 1; }
+        string_left_xy(MARK_TEXT, 6, text, left + 34, line, 0x1E);
         konquest_map_koin = 5; line += 24;
     }
     const Giver* g = giver_of(quest_marked());

@@ -2,9 +2,10 @@
 #ifndef MKD_STAGES_H
 #define MKD_STAGES_H
 struct RwTexture;
-enum { FIRST_STAGE = 0x24, STAGES = 15 };
+enum { FIRST_STAGE = 0x24, STAGES = 15, TRAINING_ROOM = 0x40 /* only for src/lessons.c, never to choose */ };
 int stages_to_choose(void);                     /* 0 without that game's disc, and online: the other player may not have it */
 const char* stage_file_name(int place);
 const char* stage_name(int place);              /* 0: not one of them */
 struct RwTexture* stage_picture(int place);
+unsigned int stage_tune(int id);                /* one of the room's nine */
 #endif

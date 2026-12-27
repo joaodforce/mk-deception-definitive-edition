@@ -310,6 +310,8 @@ int quests_up(void);
 unsigned int quests_point(const Pointer* p);
 int challenge_up(void);     /* challenge.c */
 unsigned int challenge_point(const Pointer* p);
+int lessons_up(void);     /* lessons.c */
+unsigned int lessons_point(const Pointer* p);
 int trader_up(void);     /* trader.c */
 unsigned int trader_point(const Pointer* p);
 void renderer_hdr(float strength);     /* light brighter than white where the screen has room for it; 0: none */
