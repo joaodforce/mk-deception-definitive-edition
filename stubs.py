@@ -48,4 +48,10 @@ for name in missing:
     if quiet.match(name) and name in calls: print(f'long {name}(void) {{ FLOAT_IS_ZERO(); return 0; }}')
     elif name in calls or re.match(r'v?destroy_|p_|update_', name): print(f'long {name}(void) {{ static int told; return missing("{name}", &told, {int(name.startswith("p_"))}); }}')
     else: print(f'_Alignas(16) char {name}[65536];')
+# What our own code calls has to be there: a function that got lost from it is a mistake, not a part to be ported
+own = [o for o in objects if os.path.basename(o).startswith('src_')]
+wanted = set(re.findall(r'\bU _?(\w+)', subprocess.run(['nm', '-u', '-A', *own], capture_output=True, text=True, errors='replace').stdout)) | set(re.findall(r': _(\w+)$', subprocess.run(['nm', '-u', '-A', *own], capture_output=True, text=True, errors='replace').stdout, re.M))
+lost = sorted(wanted & calls & set(missing))        # data stays zeros, as always
+if lost: sys.stderr.write('MISSING FROM OUR OWN CODE: ' + ', '.join(lost) + '\n')
 sys.stderr.write(f'{len(missing)} placeholders\n')
+if lost: sys.exit(1)

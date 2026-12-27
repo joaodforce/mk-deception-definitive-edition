@@ -47,7 +47,8 @@ for f in $HOST; do $=CC -c -g -O2 -fstack-protector-strong -ffp-contract=off $=S
 [[ $TARGET != ios || -z ${MKD_SIMULATOR:-} ]] || $=CC -c -g -O2 -fobjc-arc -Wall ios/simulator.m -o $OBJ/src_simulator.o || { echo FAIL simulator; echo simulator >> $failed; }
 if [[ -s $failed ]]; then echo "not linked"; exit 1; fi
 grep -l "implicit-function\|int-conversion\|error:" $OBJ/*.log
-python3 stubs.py $OBJ > $OBJ/stubs.c && $=CC $=SAN -c -g -w -fno-builtin $OBJ/stubs.c -o $OBJ/stubs.o
+python3 stubs.py $OBJ > $OBJ/stubs.c || { echo 'not linked: a function is missing'; exit 1; }
+$=CC $=SAN -c -g -w -fno-builtin $OBJ/stubs.c -o $OBJ/stubs.o
 if [[ $TARGET = (appletv|ios) || -n $ICLOUD ]]; then print -l $PWD/$OBJ/*.o > $OBJ/objects.txt; exit; fi
 [[ -e icons/mkd.ico ]] || python3 tools/icon.py $DATA       # setup.py makes the icons; a copy set up before it did gets them here
 if [[ $TARGET = windows ]]; then print '1 ICON "icons/mkd.ico"' > $OBJ/icon.rc; $=WINDRES $OBJ/icon.rc $OBJ/icon.o || exit 1; fi      # Explorer shows the first icon in a program, and SDL gives it to the window

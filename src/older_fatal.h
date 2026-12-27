@@ -145,6 +145,8 @@ static void cage_watches(void) {         /* two cuts, both on movement; from the
     if (beat.frame < HUGS) film(shots, sizeof shots / sizeof *shots); else glide(take, sizeof take / sizeof *take, 0.75f * smooth((beat.frame - CAGE_DONE) / 70));
 }
 enum { CRUNCH = 5, CLOTH = 15 };        /* of the game's kinds of hits: breaking bones, and a hand in somebody's clothes. Nothing breaks yet when he only takes hold */
+static void cage_bleeds(int much) { start_blood_particles(much ? LARGE | RAIN : SPRAY | RAIN, SPINE_LOW, his_pdata, his_obj); }
+static void gushes(void) { sounds(GUSHES + randu0(GUSH_KINDS)); }
 static void cage_older(void) {
     MkObj* legs = second_body(0); memset(&tear, 0, sizeof tear); posing = 0;
     until(6); random_voice(0); until(29); random_hit(CLOTH); until(36); random_voice_him(5); shake_camera(2, 0.02f);        /* a sound starts as long before the movement as it takes to its loudest moment */
