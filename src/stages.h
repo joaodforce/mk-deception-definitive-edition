@@ -8,6 +8,6 @@ int stages_to_choose(void);                     /* 0 without that game's disc, a
 const char* stage_file_name(int place);
 const char* stage_name(int place);              /* 0: not one of them */
 int katakombs_here(void);
-void katakombs_begin(void), katakombs_ends(void), katakombs_level(int level);      /* src/katakombs.c */
+void katakombs_begin(void* ice, void* cave), katakombs_ends(void), katakombs_level(int level);      /* src/katakombs.c */
 struct RwTexture* stage_picture(int place);
 #endif

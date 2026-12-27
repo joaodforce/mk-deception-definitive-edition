@@ -3,6 +3,7 @@
    own script: the first strong blow upwards cracks the ice where the victim lands, the next one breaks it. */
 #include "deadly_own.h"
 #include "stages.h"
+#include "flames.h"
 #include "game/bgnd.h"
 #include "runtime/cam_shake.h"
 #include "runtime/mk_plugins.h"
@@ -29,13 +30,46 @@ enum { FIRST = 70, LAST = 172, PIECES = LAST - FIRST + 1, BELOW = 13, UPPER = 0,
 static const float MIDDLE = 7.5f, HOLE = 2.7f;
 typedef struct Piece { MkSobj* part; RwMatrix rest; Vec middle, at, speed, axis; float turn, turning; int waits, state; } Piece;       /* state: 1 it lies crooked, 2 it falls, 3 it is gone */
 static struct {
-    int on, cracks, landing, waits;         /* landing: player + 1 whose back is about to crack the ice */
+    int on, cracks, landing, waits, alone;         /* landing: player + 1 whose back is about to crack the ice */
     Piece piece[PIECES];
     MkSobj* below[BELOW]; RwMatrix rest[BELOW];      /* what the lower floor borrows */
     RpAtomic *bowl, *sky[4]; int skies;     /* the lights that the upper floor mirrors; the sky with its mountains */
 } k;
 
 int katakombs_on(void) { return k.on; }
+
+/* ---- what is heard and what flies about ---- */
+/* From the disc too: Sub-Zero's ice as it bursts, and the Beetle Lair's thunder of stone. */
+extern unsigned int mslBankPlayVolPanPitch(void* bank, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags);
+extern void sound_of_setting(int which, float share);
+static void *ice_sounds, *cave_sounds;
+enum { ICE_CRACKS = 12, ICE_BREAKS = 15, ICE_TINKLES = 16, CAVE_THUNDERS = 8 };
+static unsigned int sounds(void* bank, int id, float volume, float pitch) {
+    if (bank == 0) return 0;
+    sound_of_setting(3, volume);
+    return mslBankPlayVolPanPitch(bank, id, -1, 0x20, volume * game_settings.volume[3], 0, pitch, 0);
+}
+
+enum { ARENA_PICTURES = 0x2001E, PUFFS = 40, CHIPS = 90 };
+typedef struct Air { MkHdr hdr; Cloud puffs, chips; Flame puff[PUFFS], chip[CHIPS]; } Air;       /* of the stage's process */
+static Air* air;
+static void dust(Vec at, float wide, int many, float up) {        /* snow in a cloud, and bits of ice that jump out of it */
+    if (air == 0) return;
+    for (int i = 0; i < many; i++) {
+        Flame* f = flame(&air->puffs, (Vec){at.x + sfrand(wide), at.y + 0.1f + frand(0.2f), at.z + sfrand(wide)}, 0.5f + frand(0.5f), 70);
+        f->alpha = 110; f->fade = 0.96f; f->grow = 0.012f; f->speed = (Vec){sfrand(0.015f), 0.004f + frand(0.012f), sfrand(0.015f)}; f->r = 190; f->g = 215; f->b = 240;
+    }
+    for (int i = 0; i < many * 3; i++) {
+        Flame* f = flame(&air->chips, (Vec){at.x + sfrand(wide), at.y + 0.05f, at.z + sfrand(wide)}, 0.03f + frand(0.05f), 90);
+        f->speed = (Vec){sfrand(0.045f), up * (0.4f + frand(1)), sfrand(0.045f)}; f->falls = 1; f->r = 200; f->g = 230; f->b = 255;
+    }
+}
+static void air_tick(void) {
+    float floor = g_game_info.ground_height;
+    for (int i = 0; i < air->chips.count; i++) { Flame* f = &air->chips.flame[i]; f->speed.y -= 0.004f * game_speed;
+        if (f->at.y < floor + 0.02f && f->at.y > floor - 0.3f && f->speed.y < 0) { f->speed.y *= -0.3f; f->speed.x *= 0.6f; f->speed.z *= 0.6f; } }
+    cloud_tick(&air->puffs); cloud_tick(&air->chips);
+}
 
 /* ---- the ice ---- */
 static void place_part(MkSobj* s, const RwMatrix* rest, const Vec* middle, const Vec* at, const Vec* axis, float turn) {      /* turned about its own middle, and that moved by `at` */
@@ -64,7 +98,7 @@ static void crack(const Vec* at) {
         p->state = 1; p->axis = (Vec){at->z - p->middle.z + 0.01f, 0, p->middle.x - at->x}; normalize_v3(&p->axis);
         p->turn = (2.5f + frand(2)) * much; p->at.y = -(0.05f + frand(0.05f)) * much; show_piece(p);
     }
-    snd_req(0x11B); shake_camera(3, 0.03f);
+    sounds(ice_sounds, ICE_CRACKS, 0.8f, 0.85f); shake_camera(3, 0.03f); dust((Vec){at->x, g_game_info.ground_height, at->z}, 0.9f, 12, 0.07f);
 }
 /* They fall: first those under the victim. Never the one that the attacker stands on. */
 static void breaks(const Vec* at, const Vec* spare) {
@@ -86,12 +120,16 @@ static void pieces(void) {
    the upper floor's walls fit to the centimetre: so it was to have the same. Nobody sees both at once. */
 enum { SLAB = 190 };
 static const unsigned char below[BELOW] = {40, 41, 42, 60, SLAB, SLAB + 1, SLAB + 2, SLAB + 3, SLAB + 4, SLAB + 5, SLAB + 6, SLAB + 7, SLAB + 8};
+static int in_the_middle(const Vec* at) { return at->x * at->x + at->z * at->z < MIDDLE * MIDDLE; }
+static int katakombs_warns(void) { return k.on && k.cracks && g_game_info.active_level == UPPER; }
 static float p_stage(void) {
     if (k.landing) { PlyrInfo* who = k.landing == 1 ? &g_game_info.plyr0 : &g_game_info.plyr1; Vec at;
         if (k.waits > 0) k.waits--;
         else if (who->mirror_a) { get_bone_world_pos(who->mirror_a, 0, &at); if (at.y < g_game_info.ground_height + 0.3f) { k.landing = 0; crack(&at); } }
     }
-    pieces();
+    pieces(); air = (Air*)apdata; if (air) air_tick();
+    int thin = katakombs_warns();        /* the light by the life bar: here the next strong blow does more than hurt */
+    for (int i = 0; i < 2; i++) { PlyrInfo* p = i ? &g_game_info.plyr1 : &g_game_info.plyr0; if (p->mirror_a) p->fighting_lights.green_trigger = thin && in_the_middle(&p->mirror_a->pos.value); }
     return 1;
 }
 static RpAtomic* look(RpAtomic* a, void* unused) {
@@ -121,15 +159,20 @@ static void tell_walls(void) {
         for (MkPtr* c = o->shapes; c; c = c->next) { CollisionShape* s = &((CollisionObj*)c->hdr)->shape; printf("obstacle %x type %d shape %d:", o->obstacle_id, o->type, s->type);
             if ((s->type & 7) == 4) for (int i = 0; i < 4; i++) { Vec v = s->quad.vertices[i].value; printf("  %.1f %.1f %.1f", v.x, v.y, v.z); } printf("\n"); } }
 }
-void katakombs_begin(void) {
-    MkHdr* data = 0; MkObj* place = g_game_info.bgnd_obj;
+void katakombs_begin(void* ice, void* cave) {
+    Air* data = 0; MkObj* place = g_game_info.bgnd_obj;
     memset(&k, 0, sizeof k);
     obj_create_sobjs(place);
     RpClumpForAllAtomics(place->clumps[0], look, 0);
     for (int i = 0; i < PIECES; i++) k.piece[i].part = obj_find_sobj_by_id(place, FIRST + i);
     for (int i = 0; i < BELOW; i++) if ((k.below[i] = obj_find_sobj_by_id(place, below[i]))) k.rest[i] = *RwFrameGetLTM(k.below[i]->atomic->object.parent);
     MkProc* p = _create_mkproc_generic_nostack(STAGE_PROC, 0x1C, p_stage, sizeof *data, &data);
-    if (p) mk_insert(&p->hdr, &place->child_list);
+    if (p) {
+        mk_insert(&p->hdr, &place->child_list);
+        flames_start(&data->hdr, &data->puffs, data->puff, PUFFS, ARENA_PICTURES, "SNOWPUFF", 0, 0, 1, 1, -1000);
+        flames_start(&data->hdr, &data->chips, data->chip, CHIPS, ARENA_PICTURES, "SNOWPUFF", 0, 0, 1, 1, -1000);
+    }
+    ice_sounds = ice; cave_sounds = cave;
     edge(-9.4f); edge(9.4f);
     if (getenv("MKD_WALLS")) tell_walls();
     k.on = 1;
@@ -169,7 +212,7 @@ static void from_below(void) {          /* he comes down past it */
     camera_special_function(0); camera_set_movement_rate(0); camera_set_rotation_rate(1);
     camera_set_movement_offset_explicit(hole.x + x, -DEPTH + 3.2f, hole.z + z); camera_set_movement_mode(4);
     camera_set_lookat_offset_explicit(0, 0, 0); camera_set_lookat_focus(camera_get_victim()); camera_set_look_mode(9); camera_set_glitch_flag();
-    rest(1); for (int i = 0; i < 400 && camera_get_attacker()->pos.value.x > 90; i++) rest(1);       /* until the other one follows */
+    for (int i = 0; i < 400 && k.alone; i++) rest(1);       /* until the other one follows */
     camera_set_movement_mode(0); camera_set_look_mode(0);
 }
 static void run_camera(void (*what)(void)) { camera_set_attacker(his_obj); camera_set_victim(plyr_obj); camera_runs(what); }
@@ -182,7 +225,7 @@ static float jumps_after(void) {        /* the attacker */
     plyr_obj->pos.value = (Vec){x + far, -DEPTH + 5, z};
     face_opponent_now(); init_air_move_no_aniproc();
     launch_n_land_ani(get_animation(115), 0, 0, 34, 0, -0.05f, -0.0035f, 0.2f);
-    init_ground_move(); bgnd_reset_players_animation_height(); random_hit(1); random_voice(10);
+    cam_recalc_midpoint(); k.alone = 0; init_ground_move(); bgnd_reset_players_animation_height(); random_hit(1); random_voice(10);
     set_ani_speed(1); ani_to_frame_x(47);
     bgnd_restore_player(); stop_me(); ani_no_pos(); blend_to_stance(0.1f);
     bgnd_level_transition_end();
@@ -207,11 +250,12 @@ static float falls(void) {              /* the victim */
     hole = plyr_obj->pos.value; hole.y = 0;
     if (getenv("MKD_WALLS")) printf("breaks at %.2f %.2f %.2f, attacker %.2f %.2f, tick %d\n", plyr_obj->pos.value.x, plyr_obj->pos.value.y, plyr_obj->pos.value.z, his_obj->pos.value.x, his_obj->pos.value.z, exec_tick_ctr);
     breaks(&hole, &his_obj->pos.value); if (k.bowl) hide_atomic(k.bowl);
-    snd_req(0x11B); shake_camera(2, 0.03f); ck_rumble_controller(me, 4, 15); head_tracking_off();
+    sounds(ice_sounds, ICE_BREAKS, 0.9f, 0.8f); sounds(cave_sounds, CAVE_THUNDERS, 0.6f, 1); dust(hole, 1.6f, 20, 0.09f);
+    shake_camera(2, 0.03f); ck_rumble_controller(me, 4, 15); head_tracking_off();
     bgnd_launch_plyr_up_and_forward(-DEPTH, -0.004f, 0, 0, 0, 0, 0);
     rest(40);
 
-    init_air_move(); run_camera(from_below); rest(1);
+    k.alone = 1; init_air_move(); run_camera(from_below); rest(1);
     plyr_obj->pos.value = (Vec){hole.x, -2, hole.z}; stop_me();
     his_obj->pos.value.x = 102; his_obj->pos.value.y = -DEPTH; his_obj->ground_colls_y = -DEPTH;
     bgnd_swap_level(LOWER); rest(1);
@@ -223,25 +267,22 @@ static float falls(void) {              /* the victim */
         if (i == 55) { blend_to_ani_frame(get_animation(214), 67, 0.1f, 16); set_ani_speed(1); }
     }
     if (shout) snd_stop(shout);
-    random_voice(5); random_hit(9); random_hit(5); random_hit(1); snd_req(0x11B); shake_camera(3, 0.04f);
+    random_voice(5); random_hit(9); random_hit(5); random_hit(1); sounds(ice_sounds, ICE_TINKLES, 0.5f, 0.8f); shake_camera(3, 0.04f); dust((Vec){hole.x, -DEPTH, hole.z}, 0.8f, 16, 0.05f);
     ck_rumble_controller(me, 8, 25); damage_me(0.05f);
     plyr_obj->pos.value.y = -DEPTH; end_air_move(); stop_me();
-    lies(35);
-    cam_recalc_midpoint(); lies(35);
+    lies(40);
     xfer_player_proc(other, jumps_after);
     if (!do_i_have_life_left()) { head_tracking_off(); while (g_game_info.flag_bits.level_transition_active) lies(1); bgnd_restore_player(); return go(j_getup_back_6); }
     lies(25);
-    bgnd_restore_player(); cam_recalc_midpoint();
+    bgnd_restore_player();
     return go(j_getup_back_6);
 }
 
 /* A blow lands. The flags are those of the list of reactions: 0x80 throws him up high. */
 MkProcEntryFn katakombs_hit(PlyrPdata* victim, int flags) {
     if (!k.on || g_game_info.active_level != UPPER || g_game_info.flag_bits.level_transition_active || !(flags & 0x80)) return 0;
-    const Vec* at = &victim->plyr_info->mirror_a->pos.value;
-    if (at->x * at->x + at->z * at->z > MIDDLE * MIDDLE) return 0;
+    if (!in_the_middle(&victim->plyr_info->mirror_a->pos.value)) return 0;
     if (k.cracks) { k.cracks = 0; bgnd_current_rx_set_info(7, 0); return falls; }       /* that says who hit whom, for the script that the attacker waits in */
     k.landing = side_of(victim) + 1; k.waits = 20;
     return 0;
 }
-int katakombs_warns(void) { return k.on && k.cracks && g_game_info.active_level == UPPER; }
