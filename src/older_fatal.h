@@ -72,13 +72,9 @@ static void cage_strains(float f) {
     if (grips + hugs < 0.01f) return;
     Vec holds[2]; Quat neck = undo(facing(his, NECK)); for (int s = 0; s < 2; s++) holds[s] = turned(neck, plus(palm(he, s ? -1 : 1), joint(his, NECK), -1));
     bend(he, SPINE_LOW, x, -0.20f * pull + shakes); bend(he, 9, x, -0.11f * pull); bend(he, HEAD, x, -0.10f * pull); bend(he, HEAD, z, 0.05f * hugs * sinf(t * 0.23f));
-    /* the head snaps back as he is seized; later he twists, arches with each pull and kicks */
-    const float hit = smooth((f - 35) / 4) * (1 - smooth((f - 41) / 16)), writhes = grips * 0.5f + hugs;
+    /* the head snaps back as he is seized; later he arches with each pull */
+    const float hit = smooth((f - 35) / 4) * (1 - smooth((f - 41) / 16));
     bend(his, NECK, x, -0.35f * hit); bend(his, SPINE_LOW, x, -0.12f * hit - 0.22f * pull - shakes); bend(his, 9, x, -0.13f * pull);
-    bend(his, SPINE_LOW, y, 0.18f * writhes * sinf(t * 0.31f)); bend(his, 9, z, 0.12f * writhes * sinf(t * 0.43f + 1)); bend(his, NECK, z, 0.20f * writhes * sinf(t * 0.37f + 2));
-    for (int s = 0; s < 2; s++) {
-        float kick = hugs * (0.45f + 0.55f * fminf(1, pull)) * fmaxf(0, sinf(t * 0.33f + s * 3.14f)); bend(his, 1 + s, x, -0.95f * kick); bend(his, 4 + s, x, 1.25f * kick);
-    }
     his->pos.value.y += 0.10f * pull; extern void update_mkobj(void*); update_mkobj(his); settle(he); settle(his);        /* each pull takes him off the ground */
     neck = facing(his, NECK); for (int s = 0; s < 2; s++) hand_to(he, s ? -1 : 1, plus(joint(his, NECK), turned(neck, holds[s]), 1), smooth((grips + hugs) * 2));
     /* one hand tears at the wrist that holds him, the other too at first and then beats the air */
@@ -122,10 +118,10 @@ static void cage_watches(void) {         /* two cuts, both on movement; from the
         {300, {2.2f, 0.75f, -2.7f}, {0.1f, 1.65f, 0.15f}}, {328, {1.6f, 0.95f, -3.3f}, {0.1f, 1.45f, 0}}, {348, {2.0f, 1.15f, -3.0f}, {0.15f, 0.95f, -0.4f}}, {380, {2.5f, 1.25f, -2.6f}, {0.15f, 0.9f, -0.5f}}, {520, {1.9f, 1.2f, -2.6f}, {0.1f, 1.1f, -0.2f}}, {760, {1.7f, 1.2f, -2.5f}, {0.1f, 1.15f, -0.15f}}};
     if (beat.frame < HUGS) film(shots, sizeof shots / sizeof *shots); else glide(take, sizeof take / sizeof *take, 0.75f * smooth((beat.frame - CAGE_DONE) / 70));
 }
-enum { CRUNCH = 5 };        /* the game's own breaking bones, of its kinds of hits */
+enum { CRUNCH = 5, CLOTH = 15 };        /* of the game's kinds of hits: breaking bones, and a hand in somebody's clothes. Nothing breaks yet when he only takes hold */
 static void cage_older(void) {
     MkObj* legs = second_body(0); memset(&tear, 0, sizeof tear); posing = 0;
-    until(6); random_voice(0); until(33); random_hit(CRUNCH); until(36); random_voice_him(5); shake_camera(2, 0.02f);        /* a sound starts as long before the movement as it takes to its loudest moment */
+    until(6); random_voice(0); until(29); random_hit(CLOTH); until(36); random_voice_him(5); shake_camera(2, 0.02f);        /* a sound starts as long before the movement as it takes to its loudest moment */
     until(55); sounds(SEIZES); snd_req(SOUND_GRIP); until(59); random_hit(CRUNCH); until(62); random_voice_him(5); shake_camera(1, 0.012f);        /* he wrenches him round */
     until(HUGS + 11); sounds(CRACKS); random_voice(1); until(156); sounds(PULLS_AT); random_voice_him(5); shake_camera(2, 0.012f);
     until(174); sounds(CRACKS_MORE); start_blood_particles(SPRAY, SPINE_LOW, his_pdata, his_obj);
