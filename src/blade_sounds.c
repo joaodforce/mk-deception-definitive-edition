@@ -136,16 +136,35 @@ static float cable(float t) {
     for (int k = 0; k < 4; k++) { const float s = t - 0.052f * k, far = 1 + 1.7f * k; if (s > 0.0008f) v += sinf(TURN * 2 * 58 * sqrtf(s * far)* 1.9f) * expf(-s * 9) * up(s, 0.0008f, 0.004f) / far; }
     return v;
 }
+static const float LASTS[BLADE_SOUNDS] = {0.95f, 15, 0.62f, 0.72f, 0.56f, 0.95f, 1.15f, 1.6f, 1.7f, 0.75f, 0.85f, 1.3f, 0.22f}, FIRST[BLADE_SOUNDS] = {0.85f, 11.5f, 0.40f, 0.46f, 0.52f, 0.85f, 1.0f, 1.25f, 1.7f};
+/* what gives a cut its weight, played under it: a crack, a fist that dives from 330 to 58 (a small loudspeaker plays its overtones), and a rumble; the last one is the heaviest */
+static void blows(int which, float* out, int n) {
+    Filter f = {0}, g = {0}, deep = {0}; float turn = 0;
+    for (int i = 0; i < n; i++) {
+        const float t = (float)i / RATE; float v, above;
+        if (which == BLADES_DRAW) {                 /* the air drawn in before it: a hiss that swells and is cut off */
+            const float k = t / LASTS[BLADES_DRAW]; v = 0.8f * passes(&f, hiss(), (500 + 3600 * k * k) / RATE, 0.5f, 0) * k * k * k; out[i] = v * (1 - up(k, 0.94f, 1)); continue;
+        }
+        const int w = which - BLADE_BLOW; const float h = hiss(); turn += (58 - 5 * w + (270 + 30 * w) * expf(-t * 27)) / RATE;
+        const float fist = tanhf(3.2f * sinf(TURN * turn) * expf(-t * (7.5f - 1.9f * w))); passes(&f, h, 2400.0f / RATE, 0.5f, &above); passes(&g, h, 210.0f / RATE, 0.4f, 0);
+        v = 1.0f * fist + 0.85f * above * expf(-t * 150) + 0.9f * f.band * expf(-t * 42) + 0.9f * g.band * expf(-t * 13);
+        passes(&deep, tanhf(1.5f * v), (1500 + 9000 * expf(-t * 30)) / RATE, 1.1f, 0); out[i] = (0.75f * v + 0.6f * deep.low) * up(t, 0, 0.001f) * (1 - up(t, LASTS[which] * 0.6f, LASTS[which]));
+    }
+}
 static void evens(float* s, int n, float loud) {    /* by how loud it is at its loudest tenth of a second, not by its highest tip */
     float most = 1e-6f; const int part = RATE / 10; for (int i = 0; i + part <= n; i += part / 2) { float sum = 0; for (int k = 0; k < part; k++) sum += s[i + k] * s[i + k]; most = fmaxf(most, sqrtf(sum / part)); }
     for (int i = 0; i < n; i++) s[i] *= loud / most;
 }
-static const float LASTS[BLADE_SOUNDS] = {0.95f, 15, 0.62f, 0.72f, 0.56f, 0.95f, 1.15f, 1.6f, 1.7f}, FIRST[BLADE_SOUNDS] = {0.85f, 11.5f, 0.40f, 0.46f, 0.52f, 0.85f, 1.0f, 1.25f, 1.7f};
 void* blade_sounds(int kind) {
     static void* bank[BLADE_KINDS]; static const char* const names[] = {"first blades", "both blades", "vwoom blades"}; short* made[BLADE_SOUNDS]; int counts[BLADE_SOUNDS], rates[BLADE_SOUNDS];
     if (bank[kind]) return bank[kind];
     seed = 4711; motors(); const int count = 3 * RATE; float* still = hums(count, RATE, 0);
     for (int i = 0; i < BLADE_SOUNDS; i++) {
+        if (i >= BLADE_BLOW) {
+            const int n = counts[i] = (int)(LASTS[i] * RATE); float *raw = malloc(n * sizeof *raw), most = 0.001f; rates[i] = RATE; seed = 277 + i; blows(i, raw, n); made[i] = malloc(n * 2);
+            for (int k = 0; k < n; k++) most = fmaxf(most, fabsf(raw[k])); for (int k = 0; k < n; k++) made[i][k] = (short)(tanhf(1.6f * raw[k] / most) / tanhf(1.6f) * 29000);
+            free(raw); continue;
+        }
         const int hum = i == BLADES_HUM, r = rates[i] = kind == 0 ? FIRST_RATE : hum ? HUM_RATE : RATE; const float lasts = hum && kind ? LASTS[i] : FIRST[i]; const int early = (int)(lasts * FIRST_RATE), n = counts[i] = kind ? (int)(LASTS[i] * r) : early;
         float *old = malloc(early * sizeof *old), *raw = malloc(n * sizeof *raw), *film = 0, most = 0.001f, turn = 0; Blade a = {{0}}, b = {{0, 0.3f, 0.6f}}; Filter f = {0};
         seed = 77 + i; for (int k = 0; k < early; k++) old[k] = first(i, (float)k / FIRST_RATE, lasts, &a, &b, &f, &turn);
@@ -166,4 +185,4 @@ void* blade_sounds(int kind) {
     for (int i = 0; i < BLADE_SOUNDS; i++) free(made[i]);
     free(still); return bank[kind];
 }
-int blades_by_turns(void) { static int turn; return turn++ % BLADE_KINDS; }
+int blades_by_turns(void) { static int turn; return turn++ % 3; }
