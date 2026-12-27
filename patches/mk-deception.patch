@@ -13226,7 +13226,7 @@ index c388376f..d690919a 100644
          return 0;
      }
 diff --git a/src/game/sound.c b/src/game/sound.c
-index 2a642cdf..ab1bdecd 100644
+index 2a642cdf..e6d95f09 100644
 --- a/src/game/sound.c
 +++ b/src/game/sound.c
 @@ -65,12 +65,36 @@ typedef struct SoundBankLoadMode {
@@ -13266,7 +13266,18 @@ index 2a642cdf..ab1bdecd 100644
  
  enum {
      SOUND_BANK_COUNT = sizeof(sbank_data) / sizeof(sbank_data[0]),
-@@ -132,7 +156,13 @@ static inline MslSoundHandle play_sound_vol(int sound_id, float volume) {
+@@ -125,6 +149,10 @@ static inline MslSoundHandle play_sound_vol(int sound_id, float volume) {
+     if (snd_calculate_volume(&request)) {
+         SoundEntry* entry = &mk_sound_table[sound_id];
+ 
++#ifdef MKD_NATIVE
++        extern int lent_cry(const char* bank, int sound, MslSoundHandle* handle);
++        if (lent_cry(sbank_data[entry->bank_index].name, entry->bank_sound_id, &handle)) return handle;
++#endif
+         handle = mslBankPlayVol(
+             request.bank, entry->bank_sound_id, entry->track, entry->priority, request.volume,
+             entry->play_flags);
+@@ -132,7 +160,13 @@ static inline MslSoundHandle play_sound_vol(int sound_id, float volume) {
      return handle;
  }
  
@@ -13280,7 +13291,7 @@ index 2a642cdf..ab1bdecd 100644
      if (sound_id == -1) {
          return 0;
      }
-@@ -142,6 +172,39 @@ static inline MslSoundHandle play_sound(int sound_id) {
+@@ -142,6 +176,39 @@ static inline MslSoundHandle play_sound(int sound_id) {
      return play_sound_vol(sound_id, 1.0f);
  }
  
@@ -13320,7 +13331,7 @@ index 2a642cdf..ab1bdecd 100644
  void dk_voice_call(int voice_group, unsigned int cooldown_ticks) {
      int group0[3] = {0x1C4, 0x1C4, 0x1C5};
      int group1[3] = {0x1B4, 0x1B5, 0x1B4};
-@@ -155,13 +218,13 @@ void dk_voice_call(int voice_group, unsigned int cooldown_ticks) {
+@@ -155,13 +222,13 @@ void dk_voice_call(int voice_group, unsigned int cooldown_ticks) {
  
      switch (voice_group) {
      case 0:
@@ -13337,7 +13348,7 @@ index 2a642cdf..ab1bdecd 100644
          break;
      }
  }
-@@ -401,7 +464,7 @@ void finish_music(void) {
+@@ -401,7 +468,7 @@ void finish_music(void) {
      MslSoundHandle handle;
      int sound_id;
  
@@ -13346,7 +13357,7 @@ index 2a642cdf..ab1bdecd 100644
          return;
      }
      if (g_game_info.bgnd_id == 0x15) {
-@@ -426,7 +489,7 @@ void end_music(void) {
+@@ -426,7 +493,7 @@ void end_music(void) {
      MslSoundHandle handle;
      int sound_id;
  
@@ -13355,7 +13366,7 @@ index 2a642cdf..ab1bdecd 100644
          return;
      }
      if (g_game_info.bgnd_id == 0x15) {
-@@ -475,7 +538,7 @@ void start_tunes(void) {
+@@ -475,7 +542,7 @@ void start_tunes(void) {
      MslSoundHandle handle;
      int sound_id;
  
@@ -13364,7 +13375,7 @@ index 2a642cdf..ab1bdecd 100644
          return;
      }
      if (g_game_info.bgnd_id == 0x15) {
-@@ -817,6 +880,9 @@ void unload_pz_fighter_fatality_banks(void) {
+@@ -817,6 +884,9 @@ void unload_pz_fighter_fatality_banks(void) {
  }
  
  void load_pz_fighter_fatality_bank(int bank) {
@@ -13374,7 +13385,7 @@ index 2a642cdf..ab1bdecd 100644
      check_and_load_sound_bank_async(bank, 0x15);
      wait_for_a_sound_bank_to_load(bank);
  }
-@@ -1026,6 +1092,10 @@ MslSoundHandle pan_vol_pitch_snd_req(
+@@ -1026,6 +1096,10 @@ MslSoundHandle pan_vol_pitch_snd_req(
              pitch = 1.5f;
          }
          entry = &mk_sound_table[sound_id];
@@ -13385,7 +13396,7 @@ index 2a642cdf..ab1bdecd 100644
          handle = mslBankPlayVolPanPitch(
              request.bank, entry->bank_sound_id, entry->track, entry->priority, request.volume,
              pan, pitch, entry->play_flags);
-@@ -1116,12 +1186,19 @@ static int snd_calculate_volume(struct SoundRequest* request) {
+@@ -1116,12 +1190,19 @@ static int snd_calculate_volume(struct SoundRequest* request) {
      }
      sound_id = request->sound_id;
      if (sound_id >= 0 && (unsigned int)sound_id < SOUND_COUNT) {
@@ -13407,7 +13418,7 @@ index 2a642cdf..ab1bdecd 100644
          if (request->bank != 0) {
              subgroup_index = mk_sound_table[request->sound_id].subgroup;
              if (subgroup_index < SOUND_SUBGROUP_COUNT) {
-@@ -1134,9 +1211,16 @@ static int snd_calculate_volume(struct SoundRequest* request) {
+@@ -1134,9 +1215,16 @@ static int snd_calculate_volume(struct SoundRequest* request) {
                           subgroup_volume[subgroup_index].volume);
                      bank_index = mk_sound_table[request->sound_id].bank_index;
                      if (request->apply_group_volume != 0 && mode_of_play == 6 &&
@@ -13425,7 +13436,7 @@ index 2a642cdf..ab1bdecd 100644
                      if (request->volume < 0.0f) {
                          request->volume = 0.0f;
                      }
-@@ -1157,16 +1241,23 @@ MslSoundHandle plyr_snd_req_no_plyr_proc(
+@@ -1157,16 +1245,23 @@ MslSoundHandle plyr_snd_req_no_plyr_proc(
      int player_bank = -1;
      int voice_offset = 0;
  
@@ -13451,7 +13462,7 @@ index 2a642cdf..ab1bdecd 100644
                  voice_offset = p2_char_fvoice ? 0 : 0x5C;
              }
          }
-@@ -1375,8 +1466,10 @@ MslSoundHandle random_hit(int group) {
+@@ -1375,8 +1470,10 @@ MslSoundHandle random_hit(int group) {
  int init_sounds(void) {
      current_sound_shuffle_state = 0;
      current_konq_sound_shuffle_state = 0;

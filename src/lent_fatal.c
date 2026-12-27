@@ -243,6 +243,7 @@ void shang_laughs(void) { says(HE_LAUGHS, 0, 480, 1); }
 int lent_cry(const char* bank, int sound, unsigned int* handle) {
     extern int f_fatality_was_done;
     if (f_fatality_was_done && plyr_pdata && plyr_pdata->character_id == KUNG_LAO && !strcmp(bank, "c_nightwolf") && sound == 20) { random_voice(11); *handle = 0; return 1; }      /* Nightwolf's cry as he holds up the head */
+    if (f_fatality_was_done && plyr_pdata && plyr_pdata->character_id == DRAHMIN && !strcmp(bank, "c_shao_kahn") && (sound == 51 || sound == 55)) { random_voice(11); *handle = 0; return 1; }      /* and Shao Kahn's, as he lifts the hammer and at the end */
     if (!is_shang() || !f_fatality_was_done || strcmp(bank, "c_liukang") || sound < 38 || sound > 40) return 0;
     *handle = 0; return 1;        /* silence: Liu Kang's cry is not his, and none of his own lines fitted here (João) */
 }
