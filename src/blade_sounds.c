@@ -185,4 +185,4 @@ void* blade_sounds(int kind) {
     for (int i = 0; i < BLADE_SOUNDS; i++) free(made[i]);
     free(still); return bank[kind];
 }
-int blades_by_turns(void) { static int turn; return turn++ % 3; }
+int blades_by_turns(void) { static int turn; return (turn++ + 2) % 3; }
