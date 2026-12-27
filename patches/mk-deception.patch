@@ -13633,6 +13633,30 @@ index 3bace0f7..1faf7e11 100644
  };
  
  PfxFieldDefinition parametric_fields[4] = {
+diff --git a/src/libmkparticle/particle.c b/src/libmkparticle/particle.c
+index 46afd886..00a157c4 100644
+--- a/src/libmkparticle/particle.c
++++ b/src/libmkparticle/particle.c
+@@ -635,6 +635,19 @@ void pfx_run(PfxVm* pfx, float frame_time) {
+     for (index = 0; index < pfx->emitter_count; index++) {
+         pfx_emitter_run_frame(pfx, index, frame_time);
+     }
++#ifdef MKD_NATIVE
++    /* The later behaviors lie right behind the first one's particles of the last tick, but the ones just born take room there too. So one that
++       reached the ground in the same tick could be swapped with one in the air, and that one became a stain that hangs there */
++    for (index = 1; index < pfx->behavior_count; index++) {
++        int stream;
++
++        for (stream = 0; stream < 2; stream++) {
++            pfx->behavior_list[index]->current_streams[stream].data +=
++                pfx->behavior_list[0]->active_particle_count *
++                pfx->behavior_list[0]->current_streams[stream].stride;
++        }
++    }
++#endif
+ 
+     total_particles = 0;
+     pfxmetrics_event(pfx->metrics, 0x1003);
 diff --git a/src/libmkparticle/pfxfont.c b/src/libmkparticle/pfxfont.c
 index c17057fc..ef1d2cf6 100644
 --- a/src/libmkparticle/pfxfont.c

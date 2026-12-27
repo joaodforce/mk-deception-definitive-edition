@@ -41,15 +41,14 @@ static void film(const Shot* shots, int count) {
     extern void set_camera_position(Vec*), look_at_target(Vec*); int n = 0;
     while (n < count - 2 && beat.frame >= shots[n + 1].from) n++;
     float k = fminf(1, (beat.frame - shots[n].from) / (shots[n + 1].from - shots[n].from));
-    Vec eye = mix(shots[n].eye, shots[n].eye_to, k), look = mix(shots[n].look, shots[n].look_to, k); eye.z = -eye.z; look.z = -look.z; eye = placed(eye); look = placed(look);
+    Vec eye = mix(shots[n].eye, shots[n].eye_to, k), look = mix(shots[n].look, shots[n].look_to, k); eye.z = -eye.z; look.z = -look.z; eye = there(placed(eye)); look = there(placed(look));
     set_camera_position(&eye); look_at_target(&look);
 }
 /* The pose with which he wins in Deadly Alliance, out of whatever he does at `at`: towards a place, `off` it, as each pose turns him its own way. From then on the poses here leave him alone */
-static int posing;
 static void wins(float at, Vec towards, float off, float last) {
     extern void* get_animation(int); extern float p_animate(void); AnimScript *pose = get_animation(30), *loop = get_animation(31); Vec to;
     if (pose == 0 || loop == 0) return;
-    until(at - 3); carry_starts(); until(at); posing = 1; to = plus(placed(towards), joint(plyr_obj, HIPS), -1); goes_into(pose, 0, 24, gxMathArcTanYX(to.x, to.z) + off * (plyr_obj->flags.bit0A_6 ? -1 : 1), 0, 0); xfer_proc(plyr_anim_proc, p_animate);
+    until(at - 3); carry_starts(); until(at); posing = 1; to = plus(there(placed(towards)), joint(plyr_obj, HIPS), -1); goes_into(pose, 0, 24, gxMathArcTanYX(to.x, to.z) + off * (plyr_obj->flags.bit0A_6 ? -1 : 1), 0, 0); xfer_proc(plyr_anim_proc, p_animate);
     while (plyr_anim_pdata->frame < plyr_anim_pdata->high_frame - 2 && beat.frame < last) until(beat.frame + 1);
     goes_into(loop, 0, 20, plyr_obj->ang.y, 0, 0);
 }
@@ -159,13 +158,13 @@ static void cage_older(void) {
     random_voice_him(14); sounds(RIPS); snd_req(SOUND_RIP); shake_camera(5, 0.05f); beat.stop = 3; random_voice(2);
     #define EACH(o, i) for (unsigned int i = 1; i < (o)->bone_count; i++) if ((o)->bones[i] && (o)->bones[i]->tag != 0x9000 && (o)->bones[i]->transform_parent)
     if (legs) {
-        tear.legs = beat.his; tear.legs.o = legs; unhide_obj(legs); EACH(legs, i) if (!leg(legs->bones[i])) obj_set_bone_collapse_flag(legs, i);
-        limb_sever_show_z_meat_chunks(legs, 14, 0); stream(0, his_pdata, legs, 1, none, (Vec){0.1f, 0.5f, 0});
+        tear.legs = beat.his; tear.legs.o = beat.third = legs; unhide_obj(legs); EACH(legs, i) if (!leg(legs->bones[i])) obj_set_bone_collapse_flag(legs, i);
+        limb_sever_show_z_meat_chunks(legs, 14, 0); stream(0, his_pdata, legs, here(1), none, (Vec){beat.over ? -0.1f : 0.1f, 0.5f, 0});
     }
     EACH(his_obj, i) if (leg(his_obj->bones[i])) obj_set_bone_collapse_flag(his_obj, i);
     #undef EACH
     limb_sever_show_z_meat_chunks(his_obj, 13, 0); stream(1, his_pdata, his_obj, SPINE_LOW, none, (Vec){0, -0.3f, 0}); tear.torn = 1;
-    cage_poses(0);         /* both halves are where they belong in the very picture that shows them first */
+    poses(0);         /* both halves are where they belong in the very picture that shows them first */
     cage_bleeds(1); meat(his_obj, SPINE_LOW); piece(GUTS, his_obj, SPINE_LOW, 0.04f); piece(LIVER, his_obj, SPINE_LOW, 0.04f); piece(STOMACH, his_obj, SPINE_LOW, 0.03f); for (int i = 0; i < 3; i++) piece(MEAT_SMALL, his_obj, SPINE_LOW, 0.05f);
     until(TEARS + 6); plyr_bleed_large_ext(plyr_pdata, CHEST, his_pdata); big_pool(plus(legs ? joint(legs, HIPS) : joint(his_obj, HIPS), turned(beat.face, (Vec){0, 0, 0.1f}), 1), 0.35f, 6);
     for (float next = TEARS + 8; next < NAMED - 5; next += 6) { until(next); gushes(); }

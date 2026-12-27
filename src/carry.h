@@ -77,5 +77,5 @@ static void glide(const Place* p, int count, float follows) {          /* `follo
     int n = 0; while (n < count - 2 && beat.frame >= p[n + 1].at) n++;
     const Place *b = &p[n], *c = b + 1, *a = n ? b - 1 : b, *d = n + 2 < count ? c + 1 : c; const float now = c->at - b->at, k = fmaxf(0, fminf(1, (beat.frame - b->at) / now));
     Vec eye = flow(a->eye, b->eye, c->eye, d->eye, b->at - a->at, now, d->at - c->at, k, n == 0, n + 2 == count), look = flow(a->look, b->look, c->look, d->look, b->at - a->at, now, d->at - c->at, k, n == 0, n + 2 == count);
-    extern void set_camera_position(Vec*), look_at_target(Vec*); eye.z = -eye.z; look.z = -look.z; eye = placed(eye); look = placed(look); if (follows > 0) look = mix(look, joint(plyr_obj, 9), follows); set_camera_position(&eye); look_at_target(&look);
+    extern void set_camera_position(Vec*), look_at_target(Vec*); eye.z = -eye.z; look.z = -look.z; eye = there(placed(eye)); look = there(placed(look)); if (follows > 0) look = mix(look, joint(plyr_obj, 9), follows); set_camera_position(&eye); look_at_target(&look);
 }
