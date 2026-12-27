@@ -6,7 +6,9 @@ static int rings_at(const MkObj* hat) {
     static int which; int n = 0; for (int i = 1; i < MOST_RINGS; i++) if (!hat_rings[i].used || (hat_rings[n].used && hat_rings[i].age > hat_rings[n].age)) n = i;
     memset(&hat_rings[n], 0, sizeof hat_rings[n]); hat_rings[n].used = 1; hat_rings[n].which = which++ & 7; return n;
 }
-static void rings_follow(HatRings* h, const MkObj* hat) { const RwMatrix* m = hat->field_24; memcpy(h->at, &m->pos, 12); memcpy(h->right, &m->right, 12); memcpy(h->ahead, &m->at, 12); }
+static Vec hat_way(MkObj* hat, Vec from, Vec offset) { Vec v; get_bone_offset_world_pos(hat, 0, &offset, &v); return plus(v, from, -1); }
+/* the hat is turned by its bone, not by the object's own matrix: on his back that lies quite differently */
+static void rings_follow(HatRings* h, MkObj* hat) { const Vec at = hat_way(hat, none, none), right = hat_way(hat, at, (Vec){1, 0, 0}), ahead = hat_way(hat, at, (Vec){0, 0, 1}); memcpy(h->at, &at, 12); memcpy(h->right, &right, 12); memcpy(h->ahead, &ahead, 12); }
 static float p_hat_comes(void) {
     Comes* c = (Comes*)pdata_of_proc(aproc); MkObj* hat = MK_HDR_LIVE(c->hat, c->life); HatRings* h = &hat_rings[c->rings];
     if (hat == 0) { h->used = 0; return -1; }

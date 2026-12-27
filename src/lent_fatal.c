@@ -267,11 +267,6 @@ enum { TAKEN = 67, LEAPS = 154, HOME = 598 };     /* a frame of his own, and tho
 Vec lent_camera_off;
 typedef struct Brim { MkHdr hdr; AnimPdata *anim, *his; Walk w; MkObj* o; unsigned int life; int on_head, held; float clock; Vec from; } Brim;
 static PlyrPdata* plyr_pdata_of(MkObj* o) { return o == 0 ? 0 : o == g_game_info.plyr0.pdata->tracked_obj.obj ? g_game_info.plyr0.pdata : g_game_info.plyr1.pdata; }
-/* TRIAL, two endings for João to choose from: MKD_HAT=1 he keeps the hat in his hand, 2 it comes back in light, both: by turns */
-static int hat_kept(void) {
-    const char* way = getenv("MKD_HAT"); if (way == 0 || *way == '2') return 0; if (*way == '1') return 1;
-    const char* last = getenv("MKD_HAT_LAST"); const int kept = last && *last == '2'; printf("the hat %s\n", kept ? "stays in his hand" : "comes back in light"); fflush(stdout); setenv("MKD_HAT_LAST", kept ? "1" : "2", 1); return kept;
-}
 static float p_brim(void) {
     extern void hat_to(PlyrPdata*, MkObj*, const char*), hair(MkObj*, int), hat_glides(MkObj*, float); 
     Brim* b = (Brim*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(b->o, b->life); PlyrPdata* me = plyr_pdata_of(o); AnimPdata* a = b->anim;
@@ -304,7 +299,7 @@ static float p_brim(void) {
     }
     if (a->frame >= HOME && hat) {
         extern void hat_vanishes(MkObj*), hat_appears(PlyrPdata*, MkObj*, MkObj*);
-        if (b->held == 1) { if (hat_kept()) return -1; hat_vanishes(hat); b->held = 2; }
+        if (b->held == 1) { hat_vanishes(hat); b->held = 2; }
         if (a->frame >= HOME + 14) { hat_appears(me, o, hat); return -1; }
     }
     return 1;

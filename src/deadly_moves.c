@@ -73,7 +73,7 @@ void hat_to(PlyrPdata* me, MkObj* hat, const char* place) {
 static void hat_home(Tra* t) {
     MkObj *hat = hat_of(t), *mine = MK_HDR_LIVE(t->obj, t->obj_life);
     if (hat == 0 || mine == 0) return;
-    hat_to(t->me, hat, hat_place(t->me)); hair(mine, outfit_look(t->me->plyr_info) == LOOK_DEADLY_2);
+    extern void hat_appears(PlyrPdata*, MkObj*, MkObj*); hat_appears(t->me, mine, hat);        /* there it is suddenly back; the light is João's wish */
     t->thing = 0;
 }
 static void hat_brim(Tra* t, MkObj* hat, float size, float alpha, float fast) {
