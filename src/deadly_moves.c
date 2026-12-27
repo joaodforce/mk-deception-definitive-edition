@@ -56,6 +56,7 @@ static void flies(Tra* t) { v3_x_v_add_v3(&t->at, &t->speed, game_speed); }
 /* ---- Kung Lao's hat ---- */
 
 enum { HAT_AWAY = 100, BRIM = 20 };
+#define HAT_TILT 2.18f        /* it flies on its edge rather than flat, with the crown to the camera: measured in the original */
 const char* hat_place(const PlyrPdata* me) { return outfit_look(me->plyr_info) == LOOK_DEADLY_2 ? "hat_head_desc" : "hat_chest_desc"; }     /* in his first outfit it hangs on his back */
 static MkObj* hat_of(Tra* t) { return MK_HDR_LIVE(t->thing, t->thing_life); }
 /* The hair under it moves by itself when the hat is gone. */
@@ -91,7 +92,7 @@ static void hat_leaves(Tra* t) {
         t->at = *(Vec*)&hat->field_24->pos;
         plyr_aux_weapon_release(t->me);
         t->me->aux_weapon_latch.obj = 0;
-        hat->flags.airborne = 1; hat->ang = (Vec){0, t->obj->ang.y, 0}; hat->flags.transform_dirty = 1;
+        hat->flags.airborne = 1; hat->ang = (Vec){0, t->obj->ang.y, t->obj->flags.bit0A_6 ? -HAT_TILT : HAT_TILT}; hat->flags.transform_dirty = 1;
     }
     noise(245); random_hit(16);
 }
@@ -127,7 +128,7 @@ static void hat_throw(void) {
     random_hit(7);
     if (t == 0) return;
     t->duckable = 1; t->bursts = hat_hits; t->ends = hat_home; t->thing = hat; t->thing_life = hat->hdr.instance;
-    tra_flames(t, "DA_SPARK", 64, 16, 16, 1, 0);
+    flames_start(&t->hdr, &t->fire, t->flames, HAT_SPARKS, art_slot(), "DA_SPARK", 64, 16, 16, 1, -2000);       /* room for the trail and for the burst when it hits */
     hat_to(plyr_pdata, hat, "hat_hand_desc"); hair(plyr_obj, 0);
 }
 

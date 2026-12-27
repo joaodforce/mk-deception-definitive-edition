@@ -72,7 +72,7 @@ void laser_burns(MkObj* mine, MkObj* his);
 enum { SCRIPTED = OWN_REACTIONS + 20, FIREBALL = 317, SOUL_STEAL = 318, SHOT_CLOSE = 319, SHOT_FAR = 320, ZAP = 331, PROJECTILE_HIT = 221, KISSED = 210, LIFTED = 218, FROZEN = 160, SLID_INTO = 176, SKULL_BITES = OWN_REACTIONS + 40, IN_THE_FACE, FLIES_BITE, CLAP_SOFT, SPUN, QUAKE, EYE_LASER, FLOWN_HIGH, KANO_BALL = 174, CUT_BY_SAW = 216, STAMPED = 187 };
 
 /* ---- something that flies at the opponent, as Deadly Alliance's tra_projectile ---- */
-enum { TRA = 0x501D, SPARKS = 200, WAITS = 1, FLIES, PASSED, SPENT, HAND_R = 0x19, HAND_L = 0x18 };
+enum { TRA = 0x501D, SPARKS = 200, HAT_SPARKS = 320, WAITS = 1, FLIES, PASSED, SPENT, HAND_R = 0x19, HAND_L = 0x18 };
 typedef struct Tra Tra;
 struct Tra {
     MkHdr hdr; MkProc* his_proc; unsigned int his_proc_life; PlyrPdata* him; MkObj* his_obj;       /* as reaction_xfer_him wants it */
@@ -81,7 +81,7 @@ struct Tra {
     float size, radius, life, far, turn, turning, harm; Vec at, base, speed, side, there, offset;
     void (*starts)(Tra*), (*moves)(Tra*), (*bursts)(Tra*), (*ends)(Tra*); int (*meets)(Tra*);        /* those of the later fighters: when a script lets go of it, what it does each tick, when it touches him, and when it is over */
     MkObj *thing, *other; unsigned int thing_life, other_life; float fall; int left, blocked;
-    Cloud fire, ball; Flame flames[SPARKS + 20], glow[1];
+    Cloud fire, ball; Flame flames[HAT_SPARKS], glow[1];
 };
 Tra* tra_new(int bone, int reaction, float radius);        /* from this hand, in state WAITS; with its flames still to be started by flames_start */
 void tra_flames(Tra* t, const char* fire, int wide, int one, int frames, float ticks, const char* ball);
