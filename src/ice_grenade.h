@@ -1,10 +1,11 @@
 /* Frost's second fatality is João's idea, after Sub-Zero's ice grenade in Mortal Kombat 2: she freezes her victim as Sub-Zero does in his first one here, and what he does
    next is not for her. She draws the cold together into one ball of ice above her hand, throws it, and the frozen body bursts. The freeze is still the lent script; this takes over
    at the picture where he would walk up to his victim (src/lent_fatal.c), and moves her by what Deadly Alliance has of her own. */
-enum { FORMS = 26, PRESSED = 118, WINDS_UP = 132, LEAVES = 14, FLIES = 20, COLD = 160, AFTER = 262, PROUD = 600 };      /* LEAVES: the picture of her throw in which it leaves the hand */
+enum { SWEEPS = 14, GATHERS = 30, CLOSER = 42, OVERHEAD = 91, PRESSED = 122, WINDS_UP = 138, LEAVES = 152, RISES = 216, TURNS = 330, STANDS_THERE = 450, DONE = 540, FLIES = 18, COLD = 160 };      /* frames of the throw */
 enum { ICE_CRACKS = 846, ICE_BURSTS = 850, ICE_GROWS = 853 };           /* Sub-Zero's own sounds */
 enum { NO_BALL, HELD_UP, IN_FLIGHT, GONE };
 typedef struct Mist { MkHdr hdr; float more; Cloud cloud; Flame flames[COLD]; } Mist;
+static AnimScript* throws;
 static struct { MkObj* o; unsigned int life; int state; MkSobj* tail; float size, ticks; Vec at, from, to; } ball;
 
 static float p_mist(void) {                 /* what hangs round the ball, and stays behind it as it flies */
@@ -36,17 +37,20 @@ static void ball_goes_on(float time) {
     MkObj* o = MK_HDR_LIVE(ball.o, ball.life); const float f = beat.frame;
     if (o == 0) return;
     if (ball.state == HELD_UP) {        /* it grows out of the cold, and then she presses it together */
-        Vec hand = joint(plyr_obj, her_hand()), arm = unit(plus(hand, joint(plyr_obj, her_hand() == HAND_L ? 0x14 : 0x15), -1));
-        ball.size = 2.2f * smooth((f - FORMS) / 70) - 1.35f * smooth((f - 100) / 16) + 0.12f * sinf(f * 0.5f) * between(f, 40, 100, 10);
-        ball.at = plus(hand, arm, 0.12f + 0.07f * ball.size);
+        Vec hand = joint(plyr_obj, her_hand()), other = joint(plyr_obj, her_hand() == HAND_L ? HAND_R : HAND_L), arm = unit(plus(hand, joint(plyr_obj, her_hand() == HAND_L ? 0x14 : 0x15), -1));
+        const float both = smooth((f - OVERHEAD + 14) / 14);
+        ball.size = 1.9f * smooth((f - GATHERS) / 70) - 1.0f * smooth((f - PRESSED + 6) / 14) + 0.1f * sinf(f * 0.5f) * between(f, 50, PRESSED - 8, 10);
+        ball.at = mix(plus(hand, arm, 0.1f + 0.07f * ball.size), plus(mix(hand, other, 0.5f), (Vec){0, 1, 0}, 0.16f + 0.1f * ball.size), both);
     } else if (ball.state == IN_FLIGHT) {
         ball.ticks += time; float k = fminf(1, ball.ticks / FLIES); ball.at = mix(ball.from, ball.to, k); ball.at.y += 0.5f * k * (1 - k);
     }
     o->pos.value = ball.at; float s = fmaxf(0.01f, ball.size); o->scale = (Vec){s, s, s}; extern void update_mkobj(void*); update_mkobj(o);
 }
 static void grenade_watches(void) {
-    static const Shot shots[] = {{0, {1.5f, 1.25f, 1.9f}, {0, 1.45f, 0}, {1.1f, 1.3f, 1.5f}, {0, 1.65f, 0}}, {92, {0.95f, 1.25f, -2.4f}, {0.05f, 1.6f, 1.0f}, {0.85f, 1.25f, -2.1f}, {0.05f, 1.6f, 1.0f}},
-        {WINDS_UP, {3.7f, 1.2f, 1.2f}, {0, 1.15f, 1.5f}, {3.5f, 1.15f, 1.7f}, {0, 1.15f, 1.8f}}, {AFTER, {-1.9f, 1.05f, 2.0f}, {0, 1.15f, 0}, {-1.15f, 1.4f, 1.35f}, {0, 1.4f, 0}}, {AFTER + 170}};
+    Shot shots[] = {{CLOSER, {1.9f, 1.25f, 0.9f}, {0, 1.1f, -0.35f}, {1.75f, 1.05f, 0.75f}, {0, 1.25f, -0.6f}}, {102, {1.15f, 0.95f, 0.75f}, {0, 1.4f, -0.85f}, {1.0f, 0.95f, 0.5f}, {0, 1.45f, -0.85f}},
+        {142, {3.5f, 1.1f, 1.4f}, {0, 1.1f, 0.6f}, {3.3f, 1.1f, 1.9f}, {0, 1.05f, 1.2f}}, {RISES, {2.0f, 0.6f, 1.9f}, {0, 1.0f, -0.4f}, {2.6f, 0.9f, -0.6f}, {0, 1.1f, -0.7f}}, {TURNS, {2.6f, 0.9f, -0.6f}, {0, 1.1f, -0.7f}, {2.1f, 1.0f, -2.5f}, {0, 1.25f, -0.8f}}, {STANDS_THERE, {2.1f, 1.0f, -2.5f}, {0, 1.25f, -0.8f}, {1.8f, 1.0f, -2.35f}, {0, 1.3f, -0.8f}}, {DONE}};
+    if (beat.frame < CLOSER || beat.frame == SWEEPS) return;           /* the camera stays where it was until she is well into it */
+    if (plyr_obj->flags.bit0A_6) for (int i = 0; i < (int)(sizeof shots / sizeof *shots); i++) { Shot* t = &shots[i]; t->eye.x = -t->eye.x; t->look.x = -t->look.x; t->eye_to.x = -t->eye_to.x; t->look_to.x = -t->look_to.x; }     /* she moves the other way round */
     film(shots, sizeof shots / sizeof *shots);
 }
 static void bursts(void) {
@@ -62,38 +66,29 @@ static void bursts(void) {
     meat(his_obj, CHEST); piece(HEART, his_obj, CHEST, 0.05f); piece(RIBS, his_obj, CHEST, 0.05f); piece(GUTS, his_obj, 3, 0.05f); for (int i = 0; i < 4; i++) { piece(MEAT_MEDIUM, his_obj, CHEST, 0.06f); piece(MEAT_SMALL, his_obj, CHEST, 0.07f); }
     spray(BURST, his_obj, CHEST, his_pdata); big_pool(at, 0.7f, 8); old(215); snd_req(ICE_BURSTS); shake_camera(5, 0.05f);
 }
+void ice_grenade_loads(void) { extern const MkFileEntry nightwolf_file_table[]; throws = clip_load(nightwolf_file_table, "fat_anims_axethrow.sec", 0); }
 void ice_grenade(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him) {
-    enum { APART = 3 };
-    AnimScript* borrowed = plyr_anim_pdata->script;
     victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0; memset(streams, 0, sizeof streams); memset(&beat, 0, sizeof beat);
-    if (!deadly_fatality_load()) return;
-    /* he is ice, and stays as he is; she stands across from him, which the change of the camera hides */
+    if (throws == 0) return;
+    /* he is ice, and stays as he is. She gathers the cold with a sweep of the arm, lifts it over her head and throws, all in one movement of Nightwolf's */
     xfer_player_proc(victim, player_sleep_forever); victim_anim->step = 0; xfer_proc(victim_anim_proc, player_sleep_forever); his_obj->pos_vel = none;
-    Vec he = joint(his_obj, HIPS), she = joint(plyr_obj, HIPS), way, face = {0}; xz_unit_vector(&way, &she, &he); he.y = plyr_obj->pos.value.y;
-    she = plus(he, way, -APART); face.y = gxMathArcTanYX(way.x, way.z); move_player(plyr_obj, &she, &face);
+    Vec he = joint(his_obj, HIPS), she = joint(plyr_obj, HIPS), way; xz_unit_vector(&way, &she, &he);
     beat.heading = gxMathArcTanYX(-way.x, -way.z); beat.face = about((Vec){0, 1, 0}, beat.heading); beat.origin = she; beat.origin.y = g_game_info.ground_height; beat.rate = 1; beat.poses = ball_goes_on; beat.watches = grenade_watches;
     extern void xfer_camera(MkProcEntryFn, int); extern float p_hold_camera_in_place(void); xfer_camera(p_hold_camera_in_place, 1);
-
-    if (!plyr_obj->flags.bit0A_6) { plyr_anim_pdata->flags ^= 8; plyr_obj->flags.bit0A_6 = 1; }       /* her chest is to who looks on */
-    Gather* g = 0; set_anim_script(plyr_anim_pdata, OWN(33), 3); xfer_proc(plyr_anim_proc, p_animate); plyr_anim_pdata->step = 0.8f; old(216);
+    carry_starts(); until(2);
+    goes_into(throws, SWEEPS, 24, gxMathArcTanYX(way.x, way.z)); xfer_proc(plyr_anim_proc, p_animate); beat.frame = SWEEPS;
+    Gather* g = 0; old(216);
     if (_create_mkproc_generic_nostack(0x6014, 0x1F, p_gather, sizeof *g, &g) && g) {
-        g->obj = plyr_obj; g->life = plyr_obj->hdr.instance; g->bone = her_hand(); g->ticks = 30; g->more = 0;
+        g->obj = plyr_obj; g->life = plyr_obj->hdr.instance; g->bone = her_hand(); g->ticks = 40; g->more = 0;
         flames_start(&g->hdr, &g->cloud, g->flames, COLD_AIR, art_of(plyr_pdata), "DA_18", 0, 0, 1, 1, -2000);
     }
-    until(FORMS); ball_appears(); snd_req(ICE_GROWS);
-    for (;;) {
-        until(beat.frame + 1); if (beat.frame >= WINDS_UP) break;
-        if (beat.frame == PRESSED - 10) { snd_req(ICE_CRACKS); shake_camera(1, 0.008f); }
-        if (plyr_anim_pdata->frame >= plyr_anim_pdata->script->frame_count - 2) set_anim_script(plyr_anim_pdata, OWN(34), 0), plyr_anim_pdata->step = 1;
-    }
-    set_anim_script(plyr_anim_pdata, OWN(35), 3); random_voice(1);
-    while (plyr_anim_pdata->frame < LEAVES) until(beat.frame + 1);
-    ball.o->ang.y = beat.heading - 1.5708f; if (ball.tail) ball.tail->scale = (Vec){1, 1, 1};
+    until(GATHERS); ball_appears(); snd_req(ICE_GROWS);
+    until(PRESSED); snd_req(ICE_CRACKS); shake_camera(1, 0.008f);
+    until(WINDS_UP); random_voice(1);
+    until(LEAVES); if (ball.o) ball.o->ang.y = beat.heading - 1.5708f; if (ball.tail) ball.tail->scale = (Vec){1, 1, 1};
     ball.from = ball.at; ball.to = joint(his_obj, CHEST); ball.state = IN_FLIGHT; ball.ticks = 0; random_hit(17);
-    while (ball.ticks < FLIES) { until(beat.frame + 1); if (plyr_anim_pdata->frame > 26) plyr_anim_pdata->step = 0.1f; }
+    while (ball.ticks < FLIES) until(beat.frame + 1);
     ball.state = GONE; if (MK_HDR_LIVE(ball.o, ball.life)) ball.o->hdr.typed_vtbl->destroy(&ball.o->hdr);
     bursts(); beat.stop = 4; f_fatality_finished = 1;
-    plyr_anim_pdata->step = 0.1f; until(AFTER);
-    set_anim_script_frame(plyr_anim_pdata, borrowed, 3, PROUD); plyr_anim_pdata->step = 1; move_player(plyr_obj, &she, &face);
-    until(AFTER + 170);
+    until(DONE);
 }

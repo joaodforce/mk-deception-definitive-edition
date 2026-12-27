@@ -268,7 +268,7 @@ static void drop_gone_entries(void) {
 }
 
 /* One tick, a 60th of a second, in the order of the game's main loop. */
-static void trace_for_tests(void); static void finish_for_tests(void);
+static void trace_for_tests(void); static void motion_for_tests(void); static void finish_for_tests(void);
 static void push_for_tests(void), pick_for_tests(void), hold_for_tests(void), win_for_tests(void);
 int finishing_since;     /* the tick a finishing move began, for tests */
 
@@ -312,6 +312,7 @@ void fight_step(void) {
     }
     particles_tick();
     if (getenv("MKD_TRACE")) trace_for_tests();
+    if (getenv("MKD_MOTION")) motion_for_tests();
     if (getenv("MKD_FINISH")) finish_for_tests();
     if (getenv("MKD_WIN")) win_for_tests();
     if (getenv("MKD_PUSH") && g_game_info.plyr1.mirror_a && mode_of_play != 9) push_for_tests();
@@ -385,6 +386,20 @@ static void trace_for_tests(void) {
         printf("%d %5u %s %.2f/%g x%.2f %x at %.2f %.2f %.2f\n", i, game_tick_ctr, a->script ? (char*)a->script + 4 : "-", a->frame, a->high_frame, a->step, p->state, p->plyr_info->mirror_a->pos.value.x, p->plyr_info->mirror_a->pos.value.y, p->plyr_info->mirror_a->pos.value.z);
         was[i].script = a->script; was[i].step = a->step; was[i].state = p->state;
     }
+}
+
+/* For tests: MKD_MOTION=file has where the joints of both are in every tick of a finishing move, and the camera (tools/motion.py looks for jumps and for poses that stand still). */
+static void motion_for_tests(void) {
+    static FILE* to; static const short bones[] = {0, 3, 9, 13, 16, 1, 2, 4, 5, 7, 8, 15, 17, 20, 21, 24, 25}; extern int f_fatality_was_done; extern void get_bone_world_pos(MkObj*, int, Vec*);
+    if (!f_fatality_was_done || (to == 0 && (to = fopen(getenv("MKD_MOTION"), "w")) == 0)) return;
+    MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance);
+    fprintf(to, "%d %.4f %.4f %.4f %.4f %.4f", exec_tick_ctr, c ? c->pos.value.x : 0, c ? c->pos.value.y : 0, c ? c->pos.value.z : 0, c ? c->ang.x : 0, c ? c->ang.y : 0);
+    for (int i = 0; i < 2; i++) {
+        PlyrInfo* p = &g_game_info.players[i]; MkObj* o = p->mirror_a; AnimPdata* a = p->pdata && p->pdata->anim_proc ? (AnimPdata*)pdata_of_proc(p->pdata->anim_proc) : 0;
+        fprintf(to, " %.20s %.2f", a && a->script && a->script->name[0] ? a->script->name : "-", a ? a->frame : 0);
+        for (int b = 0; b < (int)(sizeof bones / sizeof *bones); b++) { Vec v = {0}; if (o && bones[b] < (int)o->bone_count && o->bones[bones[b]]) get_bone_world_pos(o, bones[b], &v); fprintf(to, " %.4f %.4f %.4f", v.x, v.y, v.z); }
+    }
+    fputc('\n', to); fflush(to);
 }
 
 /* For tests: MKD_FINISH=who,kind[,wait] has fighter who (0 or 1) win quickly and then do finish move kind (1, 2, 4 for Deadly Alliance's, or 3 on oneself; 0 leaves it to the buttons; 11 to 14 press the buttons in the moves list), after so

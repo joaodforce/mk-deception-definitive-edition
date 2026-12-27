@@ -206,7 +206,7 @@ static float p_walk(void) {
     return 1;
 }
 /* Frost goes her own way when he is frozen (src/ice_grenade.h). */
-enum { ALL_ICE = 250 };
+enum { ALL_ICE = 224 };
 typedef struct Turn { MkHdr hdr; AnimPdata* anim; MkProc* she; unsigned int life; } Turn;
 static float p_frozen(void) {
     extern float start_ice_grenade(void); Turn* t = (Turn*)pdata_of_proc(aproc); MkProc* she = MK_LIVE(t->she, t->life);
@@ -215,7 +215,7 @@ static float p_frozen(void) {
     xfer_player_proc(she, start_ice_grenade); return -1;
 }
 void lent_fatality_starts(void) {
-    if (plyr_pdata->character_id == FROST) { Turn* t = 0; if (_create_mkproc_generic_tinystack(0xA043, 0xC, p_frozen, sizeof *t, &t) && t) { t->anim = plyr_anim_pdata; t->she = aproc; t->life = aproc->instance; } }
+    if (plyr_pdata->character_id == FROST) { ice_grenade_loads(); Turn* t = 0; if (_create_mkproc_generic_tinystack(0xA043, 0xC, p_frozen, sizeof *t, &t) && t) { t->anim = plyr_anim_pdata; t->she = aproc; t->life = aproc->instance; } }
     if (plyr_pdata->character_id == CYRAX) cyrax_leaves_bomb();
     if (plyr_pdata->character_id != KANO) return;
     extern const MkFileEntry fatalityanims_file_table[];
