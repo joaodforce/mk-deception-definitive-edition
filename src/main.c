@@ -433,6 +433,13 @@ static void game_view(float vp[4][4], SceneLights* lights, float shape) {
     float eye[4][4] = {{0}}, window[2];
     fight_camera(eye, window);
     if (getenv("MKD_EYE")) for (int i = 0; i < 4; i++) printf("eye %g %g %g window %g %g\n", eye[i][0], eye[i][1], eye[i][2], window[0], window[1]);
+    if (getenv("MKD_FLY")) {        /* for tests: looks from one place at another, x,y,z,x,y,z,degrees */
+        float e[3] = {0}, t[3] = {0}, wide = 60, l; sscanf(getenv("MKD_FLY"), "%f,%f,%f,%f,%f,%f,%f", &e[0], &e[1], &e[2], &t[0], &t[1], &t[2], &wide);
+        float f[3] = {t[0] - e[0], t[1] - e[1], t[2] - e[2] + 0.0001f}; l = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]); for (int k = 0; k < 3; k++) f[k] /= l;
+        float r[3] = {f[2], 0, -f[0]}; l = sqrtf(r[0] * r[0] + r[2] * r[2]); r[0] /= l; r[2] /= l;
+        memcpy(eye[0], r, 12); eye[1][0] = f[1] * r[2]; eye[1][1] = f[2] * r[0] - f[0] * r[2]; eye[1][2] = -f[1] * r[0]; memcpy(eye[2], f, 12); memcpy(eye[3], e, 12);
+        window[1] = tanf(wide * 0.00872665f); window[0] = window[1] * shape;
+    }
     if (getenv("MKD_FACE")) {        /* for tests: side,distance,half height of the view,turn,lift,from below: close to a fighter's head */
         int side = 0; float away = 1, half = 0.2f, turned = 0, lift = 0, below = 0;
         sscanf(getenv("MKD_FACE"), "%d,%f,%f,%f,%f,%f", &side, &away, &half, &turned, &lift, &below);

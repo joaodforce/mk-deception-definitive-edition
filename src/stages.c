@@ -1590,6 +1590,13 @@ const MkFileEntry* stage_file(const char* name, const unsigned int* head) {
         tables[i][0].info = &files[i]; tables[i][1].info = &art[i]; tables[i][1].offset = head[8]; tables[i][1].size = head[9];
         return tables[i];
     }
+    if (!strcmp(name, "katakombs.ssf")) {      /* the stage Deception's makers left out: it is on the disc, but no longer in the program's list of files */
+        static MkFileInfo info[4] = {{"katakombs.ssf"}, {"katakombs.sec", 0, MK_FILE_TYPE_SECTION}, {"katakombs.mko", 0, MK_FILE_TYPE_OBJECT}, {"katakomb_fx.mko", 0, MK_FILE_TYPE_OBJECT}};
+        static MkFileEntry table[5];
+        table[0].info = &info[0]; info[0].type = MK_FILE_TYPE_SSF; info[0].table = table;
+        for (int i = 0; i < 3; i++) { info[i + 1].table = table; table[i + 1].info = &info[i + 1]; table[i + 1].offset = head[8 + 4 * i]; table[i + 1].size = head[9 + 4 * i]; }
+        return table;
+    }
     if (!strncmp(name, "motor_", 6)) {      /* one of Motor Kombat's tracks: MOTOR_VOLCANO */
         static char file[40], section[40];
         static MkFileInfo info, pictures;

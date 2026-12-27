@@ -368,6 +368,15 @@ static RpAtomic* add_atomic(RpAtomic* atomic, void* none) {
         for (int k = 0; k < 4; k++) m->bones[0][k][k] = 1;
         m->painted = painted(atomic, m->mesh);
     }
+    if (getenv("MKD_PARTS")) {
+        const RwMatrix* w = RwFrameGetLTM(atomic->object.parent); float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+        for (unsigned int i = 0; i < m->mesh->vertex_count; i++) { const float* v = m->mesh->vertices[i].pos; for (int k = 0; k < 3; k++) {
+            float at = v[0] * (&w->right.x)[k] + v[1] * (&w->up.x)[k] + v[2] * (&w->at.x)[k] + (&w->pos.x)[k]; if (at < lo[k]) lo[k] = at; if (at > hi[k]) hi[k] = at; } }
+        const char* own = MK_ATOMIC_PLUGIN(atomic)->sobj ? "sobj" : "-";
+        printf("PART %d id %d %s verts %u lo %.2f %.2f %.2f hi %.2f %.2f %.2f tex", count - 1, MK_ATOMIC_PLUGIN(atomic)->flags & 0xFFF, own, m->mesh->vertex_count, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        for (int i = 0; i < atomic->geometry->matList.numMaterials; i++) printf(" %s", atomic->geometry->matList.materials[i]->texture ? atomic->geometry->matList.materials[i]->texture->name : "-");
+        printf("\n");
+    }
     if (getenv("MKD_VERBOSE"))
         printf("part %3d flags %08x object %02x geometry %08x vertices %5u triangles %5u materials %d at %.2f %.2f %.2f\n", count - 1,
                MK_ATOMIC_PLUGIN(atomic)->flags, atomic->object.flags, atomic->geometry->flags, m->mesh->vertex_count,
@@ -1021,6 +1030,19 @@ int arena_load(const char* path, SceneLights* lights) {
     if (g_game_info.section->anims) load_background_anims(g_game_info.section->anims, arena_number);      /* after the art, which empties their slot first */
     run_script(table->load_script);
     run_script(level->script);
+    for (int hide = 0; hide < 2; hide++) for (const char* e = getenv(hide ? "MKD_HIDE" : "MKD_SHOW"); e && *e;) {        /* for tests: parts by number, 180,190-198 */
+        extern void bgnd_hide_sobj(unsigned int), bgnd_unhide_sobj(unsigned int);
+        char* end; int from = strtol(e, &end, 10), to = from; if (*end == '-') to = strtol(end + 1, &end, 10);
+        for (; from <= to; from++) hide ? bgnd_hide_sobj(from) : bgnd_unhide_sobj(from);
+        e = *end == ',' ? end + 1 : 0;
+    }
+    for (const char* e = getenv("MKD_MOVE"); e && *e;) {        /* for tests: 190-198:0:-20:0 puts these parts elsewhere */
+        extern void bgnd_unhide_sobj(unsigned int);
+        int from = 0, to = 0, used = 0; float by[3] = {0};
+        if (sscanf(e, "%d-%d:%f:%f:%f%n", &from, &to, &by[0], &by[1], &by[2], &used) < 5) break;
+        for (; from <= to; from++) { bgnd_unhide_sobj(from); MkSobj* o = obj_find_sobj_by_id(back, from); if (o) { RwV3d t = {by[0], by[1], by[2]}; RwFrameTranslate(o->atomic->object.parent, &t, 2); o->pos.x += by[0]; o->pos.y += by[1]; o->pos.z += by[2]; } }
+        e += used; if (*e == ',') e++;
+    }
     deadly = table->art_name && !strncmp(WIDE(table->art_name), "DA_", 3);
     stage_begin(WIDE(table->art_name));
     update_objects();   /* new objects settle on their first update */
