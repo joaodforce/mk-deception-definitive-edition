@@ -861,17 +861,30 @@ It is the game's own code, with the scripts, people and realms of whichever disc
 
 ### Deadly Alliance's training
 
-Deadly Alliance's own Konquest is a training with ten lessons for each fighter. Those fighters now stand in Deception's realms and give their lessons there, as Deception's own fighters do. Jax is the first, at Earthrealm's crossroads (`src/lessons.c`).
+Deadly Alliance's own Konquest is a training with ten lessons for each fighter. Those fighters now stand in Deception's realms and give their lessons there, as Deception's own fighters do. All 21 of them do (`teachers` in `src/lessons.c`).
 
+- **Where they are.** Eleven train you as the thanks for a quest: Nitara, Frost, Reptile, Scorpion, Kitana, Hsu Hao, Mavado, Drahmin, Quan Chi, Kung Lao and Bo' Rai Cho. The other ten simply stand somewhere, each in a realm that suits him.
+  - The game never marks Mavado's trade for red koins as done, because it can be repeated. So his training comes with Hsu Hao's quest, after which the two stand together.
+  - The woman with the orb is drawn as an ordinary woman of Outworld. Nitara herself trains you, elsewhere in that realm, once that quest is done.
+  - Nobody plays Quan Chi in the Netherrealm once the story has passed him, so he gets a place there after the amulet and that part of the story.
+- **Nothing that they say is lost.** Whoever is in the realm anyway asks first whether you want to train, as Bo' Rai Cho does in Earthrealm. After a no he says what he always said. Only if the story has taken him away does a copy stand in his place.
 - **The lessons are that game's own.** `tools/deadly_training.py` reads the texts, the moves asked for, the opponents, the time and the koins from your Deadly Alliance disc into `data/da_training.bin`. Deception's lessons are a later version of the same thing, so its code (`konquest_missions.c`) judges them, and `lessons_run` does what the scripts say.
 - **The room is that game's too** (`training` in `src/stages.c`). It is one room, with another wall around it and other pictures on its floor for each of its regions. It has nine tunes, which the lessons take in turn. It cannot be chosen for other fights.
 - **Shujinko turns into the fighter first**, as in Deception's lessons.
 - **Choosing.** That game went from one lesson to the next on its map. Here the fighter shows a list of all ten, with the next one chosen, and then what the map said about it. After a lesson that was passed the list opens again.
 - **Which move was made.** That game's scripts say it by numbers of its own. Ours go by the name of the script, which is the same in both. What a fighter does in code, like Jax's gun, says it there.
+- **What is a combo.** In Deception a blow that he could have blocked starts a new count. In that game it counted until he stood again, and its lessons ask for such combos. So during a lesson that game's rule holds (`deadly_hit`, `reaction_xfer_him`). Other fights keep Deception's.
+- **The walls hold.** Kenshi can throw somebody over himself, and at the wall that ended outside the room. `stay_inside` keeps both within it.
+- **What the lessons found in the fighters**, and is now right in all fights: Johnny Cage's uppercut on away and the special button did nothing (`deadly_own_button`), and where a script holds the opponent in the middle of a combo it named the reaction by that game's number (`deadly_holds`), which here was another one.
 - **Koins** come once at the end of a lesson, as in that game. Deception's own code would also pay after each round.
 - **Pints of blood** count every wound, as in that game. Deception only counts a weapon stuck in somebody.
 - **The story does not notice.** Lessons passed are kept in 42 places of the profile that the game leaves empty (`trained_characters` from 400 on), and Deception's counts and difficulty do not include them.
-- **For tests:** `MKD_LESSON=3` starts the third lesson as soon as Shujinko can walk, `MKD_LESSON_PLAY=1` plays the lessons by itself, one after the other, and `MKD_TRAINING=1` prints what is asked for and what was done.
+- **For tests:**
+  - `MKD_LESSON=304` starts the fourth lesson of the teacher with number 3 as soon as Shujinko can walk. `MKD_LESSON_AT=3` puts him before that teacher.
+  - `MKD_LESSON_QUESTS=1` counts the quests as done.
+  - `MKD_LESSON_PLAY=1` plays the lessons by itself, one after the other. With `MKD_LESSON_ONCE=1` it ends after the first that it passes, and `MKD_LESSON_TIME=10` gives it ten times as long.
+  - `MKD_TRAINING=1` prints what is asked for and what was done, `MKD_LESSON_STATES=1` what the two are doing.
+  - It has passed 204 of the 210. Kenshi's 4, Cyrax's 5, 8 and 9 and Drahmin's 6 and 7 hang on exact timing that it does not manage: all their blows register, and moves and reactions are that game's own data. Nobody has shown yet that they can be passed.
 
 ### Saving
 

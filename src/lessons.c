@@ -107,7 +107,7 @@ void lessons_music(void) {
     if (bgnd_music_ptr1) snd_stop(bgnd_music_ptr1);
     bgnd_music_ptr1 = stage_tune(now.lesson % 9);
 }
-void lessons_passed(void) { set_done(now.teacher, now.lesson); now.passed = 1; if (getenv("MKD_TRAINING")) printf("training: lesson %d passed\n", now.lesson + 1); }
+void lessons_passed(void) { set_done(now.teacher, now.lesson); now.passed = 1; if (getenv("MKD_TRAINING")) printf("training: lesson %d passed\n", now.lesson + 1); if (getenv("MKD_LESSON_ONCE")) exit(0); }
 
 /* How a move is shown: the discs of the PS2 and the GameCube have other letters for the four attacks, and these are the former's */
 static const char* shown(const char* move) {
@@ -133,7 +133,7 @@ void lessons_run(int function) {
         case WORDS: trial_show_text_window(a[0], real(a[1]), real(a[2]), real(a[3]), a[4], a[5]); break;
         case KOINS: give_koin_award(a[0], a[1] < 6 ? a[1] : 2 + randu0(4)); break;
         case ROUNDS: trial_set_num_rounds(a[0]); break;
-        case TIMER: trial_set_round_timer(a[0]); break;
+        case TIMER: trial_set_round_timer(a[0] * (getenv("MKD_LESSON_TIME") ? atoi(getenv("MKD_LESSON_TIME")) : 1)); break;
         case TICK: trial_set_tick_function(a[0]); break;
         case ENDINGS: trial_set_ending_functions(a[0], a[1]); break;
         case HEALTH: drone_set_health(a[0], real(a[1])); break;
@@ -163,6 +163,7 @@ void lessons_move(struct ScriptSlot* script, const char* name) {
     if (plyr_pdata->plyr_num != (g_game_info.plyr0.player_state == 2 ? 0 : 1)) return;
     int part = script == plyr_pdata->cmo ? 0 : 1 + plyr_pdata->player_slot;
     if (getenv("MKD_TRAINING")) printf("training: %s, part %d\n", name, part);
+    if (!strcmp(name, "belly_vomit")) trial_increment_state_value(plyr_pdata->plyr_num, 33, 0);        /* the puddle itself said so there */
     for (int i = 0; i < f->count; i++) if (m[i].part == part && !strcmp(file() + m[i].name, name)) {
         if (m[i].counts) trial_increment_state_value(plyr_pdata->plyr_num, m[i].counts, 0);
         if (m[i].type) { trial_register_attack(plyr_pdata->plyr_num, m[i].type == 3 ? 3 : plyr_pdata->player_slot, m[i].number); trial_set_tries(m[i].times); }
@@ -299,13 +300,13 @@ int lessons_offer(KonquestNpc* him) {
 
 /* ---- the page: first the ten lessons, then what is said before the chosen one ---- */
 static const int* said(int n) { for (const int* c = code(lesson(teacher, row), 0); *c; c += 1 + (*c & 0xFFFF)) if (*c >> 16 == WORDS && n-- == 0) return c + 1; return 0; }
-static const int* find(int l, int what) {
-    const int* s = lesson(teacher, l);
+static const int* find(int t, int l, int what) {
+    const int* s = lesson(t, l);
     for (int f = 0; f < s[1]; f++) for (const int* c = code(s, f); *c; c += 1 + (*c & 0xFFFF)) if (*c >> 16 == what) return c + 1;
     return 0;
 }
 static void go(void) {
-    const int* f = find(row, FIGHT);
+    const int* f = find(teacher, row, FIGHT);
     menu_sound(2);
     open = 0; closing = 1;
     now.on = 1; now.back = now.passed = 0; now.teacher = teacher; now.lesson = row;
@@ -317,7 +318,7 @@ static void go(void) {
 }
 /* MKD_LESSON_PLAY=1: plays the lessons by itself, one after the other, as a test that each can be passed; a larger number is how many ticks it reads for */
 static unsigned int play(void) {
-    static int tick, rest, pressing, attempt, pace; static unsigned int keys;
+    static int tick, rest, pressing, attempt, pace, patience; static unsigned int keys;
     int blow, blows, style, right; const char* want; float far = 0;
     tick++;
     if (!now.on || !g_game_info.flag_bits.lens_flare_enabled) { pressing = 0; if (pace == 0 && (pace = atoi(getenv("MKD_LESSON_PLAY"))) < 9) pace = 30; return tick % pace > pace - 5 ? PAD_3 : 0; }
@@ -326,30 +327,68 @@ static unsigned int play(void) {
     if (me->player_state != 2) { me = &g_game_info.plyr1; other = &g_game_info.plyr0; }
     if (me->pdata == 0 || me->mirror_a == 0 || other->mirror_a == 0) return 0;
     unsigned int to = right ? PAD_LEFT : PAD_RIGHT, away = right ? PAD_RIGHT : PAD_LEFT;
+    if (getenv("MKD_LESSON_STATES")) { static int a, b; if (a != me->pdata->state || b != other->pdata->state) printf("states: %d: %x %x, %.2f apart, at %.1f %.1f and %.1f %.1f, %.1f high\n", tick, a = me->pdata->state, b = other->pdata->state, hypotf(me->mirror_a->pos.value.x - other->mirror_a->pos.value.x, me->mirror_a->pos.value.z - other->mirror_a->pos.value.z), me->mirror_a->pos.value.x, me->mirror_a->pos.value.z, other->mirror_a->pos.value.x, other->mirror_a->pos.value.z, other->mirror_a->pos.value.y); }
     if (pressing > 0) { pressing--; return pressing > 5 ? keys & 0xF000 : pressing > 1 ? keys : 0; }
     if (rest > 0) { rest--; return 0; }
     far = hypotf(me->mirror_a->pos.value.x - other->mirror_a->pos.value.x, me->mirror_a->pos.value.z - other->mirror_a->pos.value.z);
-    static const char* last; static int row_of; 
-    char all[64], *part[16]; int parts = 0;
-    snprintf(all, sizeof all, "%s", want && *want ? want : tick / 90 % 2 ? "A,A,Y" : "X,X,B");
-    for (char* w = strtok(all, ","); w && parts < 16; w = strtok(0, ",")) part[parts++] = w;
+    static const char* last; static int row_of, pause[20], kept[20], best = -1, most, sure; static unsigned int dice = 1;
+    static struct { char want[48]; int pause[20], best; } known[64], *memory;       /* the rhythm that did it is what he remembers the next time */
+   
+    static struct { unsigned int keys; int late, any; } part[20]; int parts = 0;
+    if (want != last) { if (getenv("MKD_TRAINING")) printf("training: wants %s\n", want && *want ? want : "nothing"); last = want; row_of = 0; best = -1; most = 0; if (attempt) attempt--; rest = 20;
+        if (memory) { memory->best = 19; memcpy(memory->pause, pause, sizeof pause); }
+        memory = 0; for (int i = 0; want && *want && i < 64 && memory == 0; i++) if (!known[i].want[0] || !strcmp(known[i].want, want)) { memory = &known[i]; snprintf(memory->want, sizeof memory->want, "%s", want); }
+        if (memory && memory->best) { best = memory->best; memcpy(kept, memory->pause, sizeof kept); sure = 3; }
+        return 0; }
+    memset(part, 0, sizeof part);
+    for (const char* c = want && *want ? want : tick / 90 % 2 ? "A,A,Y" : "X,X,B"; *c && parts < 19; c++) {      /* a comma more: until he comes down again. A 2 is the sign for any button at all */
+        unsigned int key = *c == 'Y' ? PAD_1 : *c == 'A' ? PAD_2 : *c == 'X' ? PAD_3 : *c == 'B' ? PAD_4 : *c == '{' ? PAD_DOWN : *c == '(' ? PAD_UP : *c == '/' ? to : *c == ':' ? away : *c == 'l' ? PAD_STYLE : *c == 'r' ? PAD_THROW : *c == '<' ? PAD_BLOCK : 0;
+        if (*c == ',') { if (part[parts].keys) parts++; else if (parts) part[parts - 1].late = 1; }
+        part[parts].keys |= key;
+    }
+    if (part[parts].keys) parts++;
     if (parts == 0) return 0;
-    if (want != last) { if (getenv("MKD_TRAINING")) printf("training: wants %s\n", want ? want : "nothing"); last = want; row_of = 0; rest = 40; return 0; }
+    if (parts && part[parts - 1].late) part[parts++].keys = "YAXB"[attempt / 5 % 4] == 'Y' ? PAD_1 : attempt / 5 % 4 == 1 ? PAD_2 : attempt / 5 % 4 == 2 ? PAD_3 : PAD_4;
+    int special = !(part[0].keys & ~0xF000u);           /* he throws something, or runs in from afar */
+    int turns = parts == 1 && part[0].keys == PAD_THROW && blows == 0;        /* it may be what turns a blow back, and that needs one */
+    if ((want == 0 || !*want) && find(now.teacher, now.lesson, CONDITION) && find(now.teacher, now.lesson, CONDITION)[0] == 24) {      /* blood: what stays in him draws it all the time, and a blade more than a fist */
+        style = 2; if (attempt % 6 == 0) { part[0].keys = PAD_THROW; parts = 1; }
+        if (me->pdata->state == 0 && attempt > 400) attempt = 1;
+    }
     if (row_of == 0) {
         static int change;
-        if (far > 1.7f) return tick % 30 < 4 ? PAD_3 : to;        /* that button closes what is said, too */
+        if (blows == 1 && parts > 1 && attempt > 8) style = attempt / 9 % 3;       /* some special moves belong to one style, and the lesson leaves it to him to change */
+        static const float near[] = {1.7f, 1.7f, 1.3f, 0.95f};
+        static const float close[] = {1.7f, 1.7f, 1.3f, 3, 1.7f, 4.5f, 1.3f, 6};
+        if (far > 3 && other->pdata->state & 0x1000 && tick % 200 < 100) return tick % 50 < 6 ? PAD_UP : 0;       /* out of the way of what he throws */
+        if (special && far < close[attempt % 8] - 0.8f && patience < 90) { patience++; return away; }
+        if (far > (special ? close[attempt % 8] : near[attempt % 4])) return tick % 240 < 4 ? PAD_3 : to;        /* that button closes what is said, too */
         if (style >= 0 && me->pdata->player_slot != style) return ++change % 40 < 4 ? PAD_STYLE : 0;
-        attempt++;
+        if (turns && attempt % 4 && !(other->pdata->state & 0x1000)) { if (++patience < 900) return 0; }
+        patience = 0; attempt++;
+        if (sure > 0) { if (--sure == 0) best = -1; }
+        else if (most > best || best < 0) { best = most; memcpy(kept, pause, sizeof kept); }        /* what got furthest stays, and the rest is tried anew */
+        most = 0;
+        for (int i = 0; i < 20; i++) { dice = dice * 1103515245 + 12345; int n = dice >> 16 & 0x7FFF; pause[i] = sure || (i + 1 < best && attempt % 8) ? kept[i] : part[i].late ? 4 + n % (attempt % 2 ? 60 : 160) : attempt < 5 ? attempt * 4 : n % 40; }
     }
-    keys = 0;
-    for (char* c = part[row_of]; *c; c++) keys |= *c == 'Y' ? PAD_1 : *c == 'A' ? PAD_2 : *c == 'X' ? PAD_3 : *c == 'B' ? PAD_4 : *c == '{' ? PAD_DOWN : *c == '(' ? PAD_UP : *c == '/' ? to : *c == ':' ? away : *c == 'l' ? PAD_STYLE : *c == 'r' ? PAD_THROW : *c == '<' ? PAD_BLOCK : 0;
+    if (row_of && blow > most) most = blow;
+    keys = part[row_of].keys;
     pressing = keys & 0xF000 && keys & ~0xF000u ? 9 : 5;
-    if (blows != parts) pressing = 6;         /* one blow that takes them all: a special move */
-    else rest = attempt * 4 % 23;             /* some combos want them quicker than others */
-    if (++row_of >= parts) { row_of = 0; rest = 70; }
+    if (!(keys & ~0xF000u)) { pressing = 6; if (part[row_of + 1].keys == PAD_3 && keys == PAD_UP) { part[row_of + 1].keys |= keys; keys |= PAD_3; row_of++; pressing = 9; } }         /* a direction of a special move */
+    else rest = pause[row_of];                 /* some combos want them quicker than others */
+    if (++row_of >= parts) { row_of = 0; rest = blows == 0 && !turns ? 5 + attempt * 11 % 70 : blows > 1 ? 60 : 40; }
     return 0;
 }
+/* Who is thrown over somebody at the wall, as Kenshi can, must not come down behind it: the way back is closed */
+static void stay_inside(void) {
+    const float most = 10.3f;                  /* nobody who walks gets further */
+    if (now.on && g_game_info.flag_bits.lens_flare_enabled) for (int i = 0; i < 2; i++) {
+        MkObj* o = (&g_game_info.plyr0)[i].mirror_a; float r = o ? hypotf(o->pos.value.x, o->pos.value.z) : 0;
+        if (r > most + 0.3f) { o->pos.value.x *= most / r; o->pos.value.z *= most / r; }
+    }
+}
 void lessons_step(unsigned int held[2]) {
+    stay_inside();
     if (getenv("MKD_LESSON_PLAY") && (now.on || open)) held[0] = play();
     unsigned int is = held[0] | held[1], pressed = is & ~before;
     if (closing && !is) closing = 0;
@@ -411,7 +450,7 @@ void lessons_draw(void) {
         snprintf(text, sizeof text, "%s", lessons_name(teacher));
         window_words(window_font(FONT_TITLE), text, middle, TOP + WINDOW_TITLE, 1, gold);
         for (int i = 0; i < LESSONS; i++) {
-            float y = LINES + i * HIGH; const int* koins = find(i, KOINS);
+            float y = LINES + i * HIGH; const int* koins = find(teacher, i, KOINS);
             window_row(LEFT + 10, RIGHT - 10, y, y + HIGH - 3, i == row);
             snprintf(text, sizeof text, "%d", i + 1); window_words(small, text, LEFT + 34, y + 18, 1, i == row ? white : grey);
             window_words(small, first + lesson(teacher, i)[0], LEFT + 56, y + 18, 0, i == row ? white : grey);

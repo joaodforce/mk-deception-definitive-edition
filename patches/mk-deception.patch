@@ -2276,7 +2276,7 @@ index dcd8311d..a15166b0 100644
          if (p1_rumble_on == 0) {
              return;
 diff --git a/src/game/ejb.c b/src/game/ejb.c
-index b822ab90..2f7ee9e5 100644
+index b822ab90..738be08d 100644
 --- a/src/game/ejb.c
 +++ b/src/game/ejb.c
 @@ -39,6 +39,9 @@
@@ -2503,7 +2503,17 @@ index b822ab90..2f7ee9e5 100644
  }
  
  static void scorpion_voice_call(void) {
-@@ -3430,6 +3490,9 @@ static void zero_my_hit_count(void) {
+@@ -3279,6 +3339,9 @@ void impale_him(void) {
+     MkObj* source;
+     MkObj* target;
+ 
++#ifdef MKD_NATIVE
++    trial_increment_state_value(plyr_pdata->plyr_num, 31, 0);       /* the lessons of Deadly Alliance count it here */
++#endif
+     if (is_weapon_style(plyr_pdata->fighter_definition) == 0) {
+         return;
+     }
+@@ -3430,6 +3493,9 @@ static void zero_my_hit_count(void) {
  int disable_impale_check(void) {
      int previous_state;
  
@@ -2513,7 +2523,7 @@ index b822ab90..2f7ee9e5 100644
      if (plyr_pdata->blocking_disabled_2 == 1) {
          return 1;
      }
-@@ -4124,9 +4187,16 @@ int get_his_previous_state(void) {
+@@ -4124,9 +4190,16 @@ int get_his_previous_state(void) {
      return his_pdata->previous_state;
  }
  
@@ -6101,7 +6111,7 @@ index 6179fb63..ef632888 100644
      return result;
  }
 diff --git a/src/game/konquest_missions.c b/src/game/konquest_missions.c
-index e5af6c5e..894f7e8d 100644
+index e5af6c5e..268fbf01 100644
 --- a/src/game/konquest_missions.c
 +++ b/src/game/konquest_missions.c
 @@ -1,9 +1,15 @@
@@ -6402,7 +6412,15 @@ index e5af6c5e..894f7e8d 100644
      cmdscript_setup_execution(
          state->tick_script, state->tick_script_function);
      cmdscript_execute(mission_state->tick_script);
-@@ -1734,6 +1814,9 @@ int trial_check_state(void) {
+@@ -1583,6 +1663,7 @@ void trial_state_collision_check(int collision_result, int player) {
+     int boost_active;
+     int condition_mode;
+ 
++
+     mission_state = state;
+     if (state == 0 || mode_of_play != 8 ||
+         !g_game_info.flag_bits.lens_flare_enabled) {
+@@ -1734,6 +1815,9 @@ int trial_check_state(void) {
          complete = state->combo.complete;
          break;
      }
@@ -6412,7 +6430,17 @@ index e5af6c5e..894f7e8d 100644
      if (mission_state->field_2E8 != 2) {
          if (complete) {
              result = 2;
-@@ -2383,6 +2466,9 @@ void drone_set_difficulty_level(int difficulty) {
+@@ -2070,6 +2154,9 @@ static void increment_progress_count(unsigned char increment) {
+             mission_state->progress_required;
+     }
+     if (increment > 0) {
++#ifdef MKD_NATIVE
++        if (getenv("MKD_TRAINING")) printf("training: %d of %d\n", mission_state->progress_count, mission_state->progress_required);
++#endif
+         snd_req(SND_TRIAL_PROGRESS);
+     }
+     if (increment > 0 && (mission_state->display_flags & 2)) {
+@@ -2383,6 +2470,9 @@ void drone_set_difficulty_level(int difficulty) {
      PlyrInfo* drone = mission_state->drone;
      PlyrPdata* fighter = drone->pdata;
      int* state = &drone->player_state;
@@ -6422,7 +6450,7 @@ index e5af6c5e..894f7e8d 100644
  
      wait_for_player_to_stand(1);
      if (difficulty == 8) {
-@@ -2418,6 +2504,35 @@ static int is_active_player_on_the_right(void) {
+@@ -2418,6 +2508,35 @@ static int is_active_player_on_the_right(void) {
      return 0;
  }
  
@@ -6458,7 +6486,7 @@ index e5af6c5e..894f7e8d 100644
  static float p_flip_move_description(void) {
      int flipped;
  
-@@ -2475,7 +2590,14 @@ void trial_show_text_window(
+@@ -2475,7 +2594,14 @@ void trial_show_text_window(
          return;
      }
  
@@ -6473,7 +6501,7 @@ index e5af6c5e..894f7e8d 100644
      drone_is_right = is_active_player_on_the_right();
      if (drone_is_right != 0) {
          swap_buttons = 1;
-@@ -2526,7 +2648,7 @@ void trial_show_spoken_text_window(
+@@ -2526,7 +2652,7 @@ void trial_show_spoken_text_window(
      MslSoundHandle voice = 0;
  
      if (sound >= 0) {
@@ -6482,7 +6510,7 @@ index e5af6c5e..894f7e8d 100644
      }
      trial_show_text_window(string_id, x, y, scale, style, flags);
      if (voice != 0) {
-@@ -2653,7 +2775,11 @@ int trial_get_drone_difficulty(void) {
+@@ -2653,7 +2779,11 @@ int trial_get_drone_difficulty(void) {
      }
      if (state->drone_difficulty == 9) {
          completed = 0;
@@ -6494,7 +6522,7 @@ index e5af6c5e..894f7e8d 100644
              if (p1_profile_konquest->trained_characters[index] != 0) {
                  completed++;
              }
-@@ -2668,6 +2794,9 @@ void trial_set_next_mission(
+@@ -2668,6 +2798,9 @@ void trial_set_next_mission(
      int mission, int pair_a_low, int pair_a_high,
      int pair_b_low, int pair_b_high, int value_a, int value_b,
      int background_root) {
@@ -6504,7 +6532,7 @@ index e5af6c5e..894f7e8d 100644
      konquest_save_data.player_a =
          pair_a_low | (pair_a_high << 16);
      konquest_save_data.player_b =
-@@ -2708,6 +2837,9 @@ float p_show_text_window(void) {
+@@ -2708,6 +2841,9 @@ float p_show_text_window(void) {
          _mkproc_sleep_ticks = 1.0f;
          aproc->vtbl->sleep();
          if (mcard_msg_active == 0) {
@@ -6514,7 +6542,7 @@ index e5af6c5e..894f7e8d 100644
              if (((window->prompt_flags & 1) ||
                   (window->prompt_flags & 4)) &&
                  check_switch_edge(window->controller_port, 6)) {
-@@ -3059,7 +3191,18 @@ static void trial_do_success(void) {
+@@ -3059,7 +3195,18 @@ static void trial_do_success(void) {
  
      mission_state = state;
      if (state != 0) {
@@ -6533,7 +6561,7 @@ index e5af6c5e..894f7e8d 100644
          if (state->winner_end_function != 0) {
              cmdscript_setup_execution(
                  state->tick_script, state->winner_end_function);
-@@ -3069,9 +3212,19 @@ static void trial_do_success(void) {
+@@ -3069,9 +3216,19 @@ static void trial_do_success(void) {
  }
  
  static int trial_do_failure(void) {
@@ -6553,7 +6581,7 @@ index e5af6c5e..894f7e8d 100644
      if (mission_state->loser_end_function != 0) {
          cmdscript_setup_execution(
              mission_state->tick_script,
-@@ -3104,6 +3257,15 @@ void trial_register_script_function(unsigned int function) {
+@@ -3104,6 +3261,15 @@ void trial_register_script_function(unsigned int function) {
      if (aproc->pid != 0x1001 && aproc->pid != 0x1002) {
          return;
      }
@@ -6569,7 +6597,7 @@ index e5af6c5e..894f7e8d 100644
      if (plyr_pdata != 0) {
          trial_register_attack(
                  plyr_pdata->plyr_num,
-@@ -3111,7 +3273,21 @@ void trial_register_script_function(unsigned int function) {
+@@ -3111,7 +3277,21 @@ void trial_register_script_function(unsigned int function) {
      }
  }
  
@@ -6591,7 +6619,7 @@ index e5af6c5e..894f7e8d 100644
      struct KonquestMissionState* state = MK_HDR_LIVE(mission_state_item.state, mission_state_item.instance);
  
      mission_state = state;
-@@ -3238,7 +3414,7 @@ void trial_restart_round(void) {
+@@ -3238,7 +3418,7 @@ void trial_restart_round(void) {
      start_constrain_proc();
      skip_camera_intro();
      stop_tunes();
@@ -6600,7 +6628,7 @@ index e5af6c5e..894f7e8d 100644
          g_game_info.section->music_id_round_0_1);
      set_camera_destination(&camera_obj->pos.value);
      set_camera_target_angle(&camera_obj->ang);
-@@ -3301,7 +3477,7 @@ void play_background_music(int sound) {
+@@ -3301,7 +3481,7 @@ void play_background_music(int sound) {
          if (bgnd_music_ptr1 != 0) {
              snd_stop(bgnd_music_ptr1);
          }
@@ -6609,7 +6637,7 @@ index e5af6c5e..894f7e8d 100644
      }
  }
  
-@@ -3314,6 +3490,14 @@ void trial_start_tunes(void) {
+@@ -3314,6 +3494,14 @@ void trial_start_tunes(void) {
      if (state == 0) {
          return;
      }
@@ -6624,7 +6652,7 @@ index e5af6c5e..894f7e8d 100644
      function = check_script_function_exists(
          state->tick_script, "use_scene_music");
      if (function != 0) {
-@@ -3328,7 +3512,7 @@ void trial_start_tunes(void) {
+@@ -3328,7 +3516,7 @@ void trial_start_tunes(void) {
              if (bgnd_music_ptr1 != 0) {
                  snd_stop(bgnd_music_ptr1);
              }
@@ -6633,7 +6661,7 @@ index e5af6c5e..894f7e8d 100644
          }
      } else if (trial_show_standard_fight_messages()) {
          if (g_game_info.pselect.round_number == 1) {
-@@ -3339,7 +3523,7 @@ void trial_start_tunes(void) {
+@@ -3339,7 +3527,7 @@ void trial_start_tunes(void) {
                  if (bgnd_music_ptr1 != 0) {
                      snd_stop(bgnd_music_ptr1);
                  }
@@ -6642,7 +6670,7 @@ index e5af6c5e..894f7e8d 100644
              }
          } else {
              music = mission_state->tune_table
-@@ -3348,7 +3532,7 @@ void trial_start_tunes(void) {
+@@ -3348,7 +3536,7 @@ void trial_start_tunes(void) {
                  if (bgnd_music_ptr1 != 0) {
                      snd_stop(bgnd_music_ptr1);
                  }
@@ -6651,7 +6679,7 @@ index e5af6c5e..894f7e8d 100644
              }
          }
      } else if (g_game_info.pselect.round_number == 1) {
-@@ -3359,7 +3543,7 @@ void trial_start_tunes(void) {
+@@ -3359,7 +3547,7 @@ void trial_start_tunes(void) {
              if (bgnd_music_ptr1 != 0) {
                  snd_stop(bgnd_music_ptr1);
              }
@@ -6660,7 +6688,7 @@ index e5af6c5e..894f7e8d 100644
          }
      }
  }
-@@ -3375,12 +3559,17 @@ void trial_end_tunes(void) {
+@@ -3375,12 +3563,17 @@ void trial_end_tunes(void) {
      if (!trial_show_standard_fight_messages()) {
          return;
      }
@@ -6679,7 +6707,7 @@ index e5af6c5e..894f7e8d 100644
      }
  }
  
-@@ -3441,6 +3630,9 @@ void give_koin_award(int amount, int type) {
+@@ -3441,6 +3634,9 @@ void give_koin_award(int amount, int type) {
      StringObj* amount_string;
      int alpha;
  
@@ -10063,7 +10091,7 @@ index 6d5eb8d6..5a42f3be 100644
          Vec beam_position;
          gxVectCopy(&beam_position, &cell->position); beam_position.y = 0.0f;
 diff --git a/src/game/moves.c b/src/game/moves.c
-index 678b5d20..58c78e2e 100644
+index 678b5d20..ec9d261d 100644
 --- a/src/game/moves.c
 +++ b/src/game/moves.c
 @@ -151,6 +151,9 @@ static float do_my_2nd_fatality_remote(void);
@@ -10241,19 +10269,20 @@ index 678b5d20..58c78e2e 100644
      switch (plyr_pdata->character_id) {
      case 6:
          if (his_pdata->hit_count < 5 && moves_his_state_is_not(0x3203) == 1) {
-@@ -4366,6 +4454,11 @@ float x_attack_5(void) {
+@@ -4366,6 +4454,12 @@ float x_attack_5(void) {
      my_joypad_state_5();
      pre_attack_chores();
      throw_script = plyr_pdata->runtime_data->throw_script;
 +#ifdef MKD_NATIVE       /* in Deadly Alliance this button does what each style has for it */
 +    if (deadly_style(plyr_pdata)) {
-+        moves_dispatch_attack(plyr_pdata->fighter_definition->definition->attacks + 20 + my_joypad_state_5());
++        AiFightstyleAttack own = {2, {deadly_own_button(my_joypad_state_5())}};
++        moves_dispatch_attack(own.argument ? &own : plyr_pdata->fighter_definition->definition->attacks + 20 + my_joypad_state_5());
 +    } else
 +#endif
      if (throw_script == 0) {
          register_temp_throw(0x8F);
          moves_dispatch_attack(&temp_throw_switch);
-@@ -4897,8 +4990,15 @@ float p_swap_levels(void) {
+@@ -4897,8 +4991,15 @@ float p_swap_levels(void) {
          return -1.0f;
      }
  
@@ -10269,7 +10298,7 @@ index 678b5d20..58c78e2e 100644
      current_level++;
      if (current_level >= row_count - 1) {
          current_level = 0;
-@@ -4913,6 +5013,13 @@ float p_swap_levels(void) {
+@@ -4913,6 +5014,13 @@ float p_swap_levels(void) {
      return -1.0f;
  }
  
@@ -10283,7 +10312,7 @@ index 678b5d20..58c78e2e 100644
  void kill_spear(void) {
      MkProc* proc = MK_LIVE(plyr_pdata->spear_proc, plyr_pdata->spear_proc_instance);
  
-@@ -4936,7 +5043,7 @@ static float tug_in_spear(void) {
+@@ -4936,7 +5044,7 @@ static float tug_in_spear(void) {
      if (plyr_pdata->character_id == 0x19 ||
          plyr_pdata->character_id == 0x1A) {
          snd_req(0x30D);
@@ -10292,7 +10321,7 @@ index 678b5d20..58c78e2e 100644
          snd_req(0x2CF);
      }
      if (plyr_pdata->character_id != 0x19 &&
-@@ -4951,7 +5058,7 @@ static float tug_in_spear(void) {
+@@ -4951,7 +5059,7 @@ static float tug_in_spear(void) {
          play_sound_1(0x30E);
      } else if (plyr_pdata->character_id == 0x1A) {
          play_sound_1(0x310);
@@ -10301,7 +10330,7 @@ index 678b5d20..58c78e2e 100644
          play_sound_1(0x2D4);
      }
      reaction_xfer_him_nohit(0xA4);
-@@ -4985,7 +5092,7 @@ float throw_spear(void) {
+@@ -4985,7 +5093,7 @@ float throw_spear(void) {
      ani_to_frame_x(12.0f);
      if (plyr_pdata->character_id == 0x19 || plyr_pdata->character_id == 0x1A) {
          play_sound_1(0x30A);
@@ -10310,7 +10339,7 @@ index 678b5d20..58c78e2e 100644
          play_sound_1(0x2CC);
      }
      ani_to_end();
-@@ -5616,3 +5723,79 @@ void kobra_teleport_position(void) {
+@@ -5616,3 +5724,79 @@ void kobra_teleport_position(void) {
      clear_my_face_opponent_flag();
      bgnd_clear_danger_zone_callback(plyr_pdata);
  }
@@ -13002,21 +13031,22 @@ index 973c45d4..0c842a53 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
 diff --git a/src/game/reactions.c b/src/game/reactions.c
-index 8375705a..4c91212b 100644
+index 8375705a..ce164aff 100644
 --- a/src/game/reactions.c
 +++ b/src/game/reactions.c
-@@ -66,6 +66,10 @@ static float p_image_fader(void);
+@@ -66,6 +66,11 @@ static float p_image_fader(void);
  
  #include "src/game/reactions_table_prototypes.inc"
  #include "src/game/reactions_table.inc"
 +#ifdef MKD_NATIVE
 +#include "deadly.h"
++#include "lessons.h"
 +#define tbl_xfer_addresses deadly_reactions(tbl_xfer_addresses)
 +#endif
  #include "game/game.h"
  #include "runtime/cam_shake.h"
  #include "game/ai.h"
-@@ -177,6 +181,9 @@ ScreenObj* display_image_by_plyr(
+@@ -177,6 +182,9 @@ ScreenObj* display_image_by_plyr(
  
      image = load_named_2d_pfxobj(
          slot, 0xC021, image_name, 0, 0x2F);
@@ -13026,7 +13056,37 @@ index 8375705a..4c91212b 100644
      get_bone_offset_world_pos(
          source->mirror_a, 9, &bone_offset, &world_position);
      world_position.y = y_offset + g_game_info.ground_height;
-@@ -1344,6 +1351,9 @@ static float r_counter_catch_med(void) {
+@@ -475,6 +483,9 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
+     int both_special;
+     int input_state;
+ 
++#ifdef MKD_NATIVE
++    reaction = deadly_hit(reaction);
++#endif
+     reaction_state = tbl_xfer_addresses[reaction].state;
+     face_after = 1;
+     face_reaction = 0;
+@@ -781,6 +792,9 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
+                      ? &g_game_info.plyr0.fighting_lights
+                      : &g_game_info.plyr1.fighting_lights;
+         if (lights->airborne_active ||
++#ifdef MKD_NATIVE
++            lessons_fight() ||      /* a combo there is all that hits before he stands again */
++#endif
+             plyr_pdata->combo_hit_count == 0) {
+             plyr_pdata->combo_hit_count++;
+         } else {
+@@ -1298,6 +1312,9 @@ static float r_fan_lift(void) {
+ float j_counter_caught(void) {
+     int reaction;
+ 
++#ifdef MKD_NATIVE
++    trial_increment_state_value(plyr_pdata->plyr_num, 30, 1);       /* the lessons of Deadly Alliance count what is turned back */
++#endif
+     init_ground_move_no_aniproc();
+     stop_me();
+     random_voice(9);
+@@ -1344,6 +1361,9 @@ static float r_counter_catch_med(void) {
      blend_to_ani(shared_ani[SHARED_ANI_COUNTER_CAUGHT], 0, 0.1f);
      plyr_anim_pdata->step = 1.0f;
      xfer_proc(plyr_anim_proc, p_animate);
@@ -13036,7 +13096,7 @@ index 8375705a..4c91212b 100644
      set_my_state(0x4202);
      _mkproc_sleep_ticks = 20.0f;
      aproc->vtbl->sleep();
-@@ -1885,7 +1895,7 @@ float r_enough_air_already(void) {
+@@ -1885,7 +1905,7 @@ float r_enough_air_already(void) {
      random_hit(4);
      myvel_his_angle_y(0.0f, 0.07f, 0.07f);
      launch_n_land_ani(
@@ -13045,7 +13105,7 @@ index 8375705a..4c91212b 100644
          0.05f, -0.008f, 0.33f);
      shake_hit_voice(2, 0.02f, 9, 8);
      back_rollup_check();
-@@ -1909,7 +1919,7 @@ static float r_airborn_small_lift(void) {
+@@ -1909,7 +1929,7 @@ static float r_airborn_small_lift(void) {
      }
      myvel_his_angle_y(0.0f, 0.06f, 0.06f);
      launch_n_land_ani(
@@ -13054,7 +13114,7 @@ index 8375705a..4c91212b 100644
          0.0325f, -0.006f, 0.33f);
      shake_hit_voice(2, 0.02f, 9, 8);
      back_rollup_check();
-@@ -1937,7 +1947,7 @@ static float r_hit_airborn1(void) {
+@@ -1937,7 +1957,7 @@ static float r_hit_airborn1(void) {
          myvel_his_angle_y(0.0f, 0.04f, 0.04f);
      }
      launch_n_land_ani(
@@ -13063,7 +13123,7 @@ index 8375705a..4c91212b 100644
          0.08f, -0.006f, 0.33f);
      enable_all_my_blocking();
      shake_hit_voice(2, 0.02f, 9, 8);
-@@ -2006,7 +2016,7 @@ static float r_sidehead3_dive(void) {
+@@ -2006,7 +2026,7 @@ static float r_sidehead3_dive(void) {
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
@@ -13072,7 +13132,7 @@ index 8375705a..4c91212b 100644
      got_hit_fx(4, 9, 1, 0, 0, 0.0f, 0);
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_3, 0.0f);
-@@ -2048,7 +2058,7 @@ static float r_feet3_sweptout_rev(void) {
+@@ -2048,7 +2068,7 @@ static float r_feet3_sweptout_rev(void) {
          0.2f, 1.0f, 0.8f);
      myvel_his_angle_y_inout(-1.57f, 0.08f, 0.08f);
      ani_to_frame_x(fpick_a_float(20.0f, 20.0f));
@@ -13081,7 +13141,7 @@ index 8375705a..4c91212b 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
      return 0.0f;
-@@ -2065,7 +2075,7 @@ static float r_feet3_swept_in(void) {
+@@ -2065,7 +2085,7 @@ static float r_feet3_swept_in(void) {
          0.2f, 0.8f, 1.0f);
      myvel_his_angle_y_inout(1.57f, 0.08f, 0.08f);
      ani_to_frame_x(fpick_a_float(20.0f, 20.0f));
@@ -13090,7 +13150,7 @@ index 8375705a..4c91212b 100644
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
-@@ -2088,7 +2098,7 @@ static float r_feet3_swept_out(void) {
+@@ -2088,7 +2108,7 @@ static float r_feet3_swept_out(void) {
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
@@ -13099,7 +13159,7 @@ index 8375705a..4c91212b 100644
      back_rollup_check();
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
-@@ -2105,7 +2115,7 @@ static float r_feet3_sweptin_rev(void) {
+@@ -2105,7 +2125,7 @@ static float r_feet3_sweptin_rev(void) {
          0.2f, 1.0f, 0.8f);
      myvel_his_angle_y_inout(1.57f, 0.08f, 0.08f);
      ani_to_frame_x(fpick_a_float(20.0f, 20.0f));
@@ -13108,7 +13168,7 @@ index 8375705a..4c91212b 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
      return 0.0f;
-@@ -2177,7 +2187,7 @@ static float r_gut3_onbutt(void) {
+@@ -2177,7 +2197,7 @@ static float r_gut3_onbutt(void) {
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
@@ -13117,7 +13177,7 @@ index 8375705a..4c91212b 100644
      _mkproc_sleep_ticks = 10.0f;
      aproc->vtbl->sleep();
      aproc->vtbl->jump_sleep(j_getup_sit_12, 0.0f);
-@@ -2388,10 +2398,16 @@ static float r_subzero_iceball(void) {
+@@ -2388,10 +2408,16 @@ static float r_subzero_iceball(void) {
      stop_me();
      init_ground_move();
      his_character = his_pdata->character_id;
@@ -13134,7 +13194,7 @@ index 8375705a..4c91212b 100644
          if (my_character == 3) {
              blend_to_ani(
                  plyr_pdata->animation_data[PLYR_ANI_REACTION], 3, 0.2f);
-@@ -2443,7 +2459,7 @@ static float r_throw(void) {
+@@ -2443,7 +2469,7 @@ static float r_throw(void) {
      blend_to_ani(shared_ani[SHARED_ANI_THROW_FALL], 3, 0.2f);
      plyr_anim_pdata->step = 1.0f;
      ani_to_frame_x(39.0f);
@@ -13143,7 +13203,7 @@ index 8375705a..4c91212b 100644
      ani_to_end();
      plyr_obj->ang.y += 3.14f;
      set_anim_script(plyr_anim_pdata, shared_ani[SHARED_ANI_BACK_GETUP_12], 3);
-@@ -2519,9 +2535,17 @@ float r_hit_wall(void) {
+@@ -2519,9 +2545,17 @@ float r_hit_wall(void) {
      return 0.0f;
  }
  
@@ -13161,7 +13221,7 @@ index 8375705a..4c91212b 100644
  
      blend_to_ani(
          his_pdata->animation_data[PLYR_ANI_SCORPION_SPEAR_PULL], 3, 0.1f);
-@@ -2533,11 +2557,19 @@ static float r_scorpion_spear_2(void) {
+@@ -2533,11 +2567,19 @@ static float r_scorpion_spear_2(void) {
      plyr_anim_pdata->step = 0.75f;
      ticks = 0;
      while (xz_distance_between_players() > 1.0f && ticks < 0x50) {
@@ -16000,7 +16060,7 @@ index 7f00a1e8..a6c99368 100644
      g_game_info.feature_flags_word = 0;
      atm_reset_current_page(0);
 diff --git a/src/runtime/script_functions.c b/src/runtime/script_functions.c
-index f4c15883..5f2431ac 100644
+index f4c15883..975d1a39 100644
 --- a/src/runtime/script_functions.c
 +++ b/src/runtime/script_functions.c
 @@ -1,3 +1,6 @@
@@ -16143,7 +16203,17 @@ index f4c15883..5f2431ac 100644
      if (command == player->weapon_styles[style]->fighter_id) {
          if (player->drone_request != 0) {
              if (drone_ai_check_switching_to(command) != 0) {
-@@ -3299,8 +3325,13 @@ static void _obj_add_to_skinned_obj_light_list_with_ambient(void) {
+@@ -1209,6 +1235,9 @@ static void _true_xfer_him(void) {
+     int condition = active_cmdscript->registers[0].i;
+     int reaction = current_args->slots[0].i;
+ 
++#ifdef MKD_NATIVE
++    reaction = deadly_holds(reaction);
++#endif
+     if (condition != 0) {
+         reaction_xfer_him_nohit(reaction);
+     }
+@@ -3299,8 +3328,13 @@ static void _obj_add_to_skinned_obj_light_list_with_ambient(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -16157,7 +16227,7 @@ index f4c15883..5f2431ac 100644
  }
  
  static void _obj_change_to_bgnd_obj_light_list(void) {
-@@ -3315,8 +3346,13 @@ static void _obj_change_to_skinned_obj_light_list(void) {
+@@ -3315,8 +3349,13 @@ static void _obj_change_to_skinned_obj_light_list(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -16171,7 +16241,7 @@ index f4c15883..5f2431ac 100644
  }
  
  static void _yinyang_stop_lensflare(void) {
-@@ -8197,11 +8233,17 @@ static void _npc_switch_camera_focus(void) {
+@@ -8197,11 +8236,17 @@ static void _npc_switch_camera_focus(void) {
      npc_switch_camera_focus(current_args->slots[0].i);
  }
  
@@ -16190,7 +16260,7 @@ index f4c15883..5f2431ac 100644
  }
  
  static void _kill_dynamic_pui(void) {
-@@ -8447,7 +8489,7 @@ static void _npc_set_his_flags(void) {
+@@ -8447,7 +8492,7 @@ static void _npc_set_his_flags(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -16199,7 +16269,7 @@ index f4c15883..5f2431ac 100644
  }
  
  static void _npc_ignore_his_events(void) {
-@@ -8465,7 +8507,7 @@ static void _npc_set_flags(void) {
+@@ -8465,7 +8510,7 @@ static void _npc_set_flags(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;

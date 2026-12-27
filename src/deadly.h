@@ -6,10 +6,13 @@ int deadly_style(const struct PlyrPdata* pdata);
 int deadly_one_armed(const struct PlyrPdata* pdata);       /* Drahmin: his club is on one arm, so he never stands the other way round */
 int deadly_disarmed(const struct PlyrPdata* pdata);        /* the weapon is in the opponent */
 void deadly_scan(int button);
+int deadly_own_button(int way);      /* what the special button does in every style of his, or 0 */
 void deadly_call(int number);
 int deadly_instead(int number);                         /* those that Deception has too, for who is in both games */
 enum { OWN_REACTIONS = 315 };
 struct ReactionXferAddress;
+int deadly_holds(int reaction);
+int deadly_hit(int reaction);                            /* what this blow of his does to the other */
 const struct ReactionXferAddress* deadly_reactions(const struct ReactionXferAddress* own);
 int deadly_voice(const struct PlyrPdata* who, int asked, unsigned int* handle);       /* 0: he is not one of them */
 int deadly_here(void);                                  /* whether tools/deadly_fighters.py has made them */
