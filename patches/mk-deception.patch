@@ -2261,7 +2261,7 @@ index dcd8311d..a15166b0 100644
          if (p1_rumble_on == 0) {
              return;
 diff --git a/src/game/ejb.c b/src/game/ejb.c
-index b822ab90..382c5f99 100644
+index b822ab90..d0ea0976 100644
 --- a/src/game/ejb.c
 +++ b/src/game/ejb.c
 @@ -39,6 +39,9 @@
@@ -2370,7 +2370,18 @@ index b822ab90..382c5f99 100644
      ejb_anim_advance_to_frame(plyr_anim_pdata, target_frame);
  }
  
-@@ -1830,6 +1851,9 @@ float j_blend_to_stance_in_x(void) {
+@@ -1487,6 +1508,10 @@ void animpdata_ani_to_frame_x(AnimPdata* anim, float frame) {
+ }
+ 
+ void ani_to_frame_x(float frame) {
++#ifdef MKD_NATIVE
++    extern int home_run(float);
++    if (home_run(frame)) return;         /* Drahmin's second finishing move has a blow of his own in it: src/home_run.h */
++#endif
+     ejb_anim_advance_to_frame(plyr_anim_pdata, frame);
+ }
+ 
+@@ -1830,6 +1855,9 @@ float j_blend_to_stance_in_x(void) {
  static inline void glitch_to_stance_impl(float blend_rate) {
      MkHdr* object_hdr;
  
@@ -2380,7 +2391,7 @@ index b822ab90..382c5f99 100644
      if (plyr_anim_pdata->last_exec_tick == exec_tick_ctr) {
          ejb_sleep_ticks(1.0f);
      }
-@@ -2108,6 +2132,9 @@ static inline int reversal_check(void) {
+@@ -2108,6 +2136,9 @@ static inline int reversal_check(void) {
      if (ejb_function_pointers[42] != 0) {
          ejb_function_pointers[42]();
      }
@@ -2390,7 +2401,7 @@ index b822ab90..382c5f99 100644
      return 1;
  }
  
-@@ -2562,8 +2589,8 @@ void play_sound_1(int sound) {
+@@ -2562,8 +2593,8 @@ void play_sound_1(int sound) {
  }
  
  void play_sound_2(int first_sound, int second_sound) {
@@ -2401,7 +2412,7 @@ index b822ab90..382c5f99 100644
  }
  
  static inline void create_force_proc(
-@@ -2806,6 +2833,10 @@ void uv_my_angle_y(Vec* direction, float angle_offset) {
+@@ -2806,6 +2837,10 @@ void uv_my_angle_y(Vec* direction, float angle_offset) {
      uv_my_angle_y_impl(direction, angle_offset);
  }
  
@@ -2412,7 +2423,7 @@ index b822ab90..382c5f99 100644
  int super_charge_me(void) {
      ScalePdata* scale_pdata;
  
-@@ -2815,6 +2846,9 @@ int super_charge_me(void) {
+@@ -2815,6 +2850,9 @@ int super_charge_me(void) {
          plyr_pdata->damage_boost = 1.3f;
          plyr_pdata->damage_boost_until = game_tick_ctr +
              (int)(60.0f * inverse_game_speed + 0.5f);
@@ -2422,7 +2433,7 @@ index b822ab90..382c5f99 100644
          scale_pdata = MK_HDR_LIVE(plyr_pdata->scale_pdata, plyr_pdata->scale_pdata_instance);
  
          if (scale_pdata != 0) {
-@@ -2830,6 +2864,9 @@ int super_charge_me(void) {
+@@ -2830,6 +2868,9 @@ int super_charge_me(void) {
          }
          return 1;
      }
@@ -2432,7 +2443,7 @@ index b822ab90..382c5f99 100644
      snd_req(0xD88);
      return 0;
  }
-@@ -2950,6 +2987,13 @@ static int check_button_and_pad(
+@@ -2950,6 +2991,13 @@ static int check_button_and_pad(
      if (current_index == log_index) {
          return 0;
      }
@@ -2446,7 +2457,7 @@ index b822ab90..382c5f99 100644
      if (button == switch_log[next_index].switch_index &&
          (pad == 0 || direction == switch_log[next_index].joy_state)) {
          advance_my_current_switch();
-@@ -2960,6 +3004,9 @@ static int check_button_and_pad(
+@@ -2960,6 +3008,9 @@ static int check_button_and_pad(
  }
  
  void glitch_to_fstance(float blend_rate) {
@@ -2456,7 +2467,7 @@ index b822ab90..382c5f99 100644
      plyr_obj->flags.bit0A_6 ^= 1;
      plyr_anim_pdata->flags ^= 8;
      plyr_match_weapon_flip_to_obj_flip(plyr_pdata);
-@@ -2973,6 +3020,9 @@ void glitch_to_stance(float blend_rate) {
+@@ -2973,6 +3024,9 @@ void glitch_to_stance(float blend_rate) {
  int blend_to_fstance(float blend_rate) {
      MkObj* object = plyr_obj;
  
@@ -2466,7 +2477,7 @@ index b822ab90..382c5f99 100644
      object->flags.bit0A_6 ^= 1;
      plyr_anim_pdata->flags ^= 8;
      plyr_match_weapon_flip_to_obj_flip(plyr_pdata);
-@@ -3185,6 +3235,9 @@ void shake_hit_voice(
+@@ -3185,6 +3239,9 @@ void shake_hit_voice(
      if (fighter_voice != -1) {
          random_voice(fighter_voice);
      }
@@ -2476,7 +2487,7 @@ index b822ab90..382c5f99 100644
      rumble_strength = 400.0f * rumble_scale;
      if (rumble_strength > 10) {
          rumble_strength = 10;
-@@ -3209,11 +3262,21 @@ void slip_voice(void) {
+@@ -3209,11 +3266,21 @@ void slip_voice(void) {
  }
  
  void ejb_call(int index) {
@@ -2498,7 +2509,7 @@ index b822ab90..382c5f99 100644
  }
  
  static void scorpion_voice_call(void) {
-@@ -3430,6 +3493,9 @@ static void zero_my_hit_count(void) {
+@@ -3430,6 +3497,9 @@ static void zero_my_hit_count(void) {
  int disable_impale_check(void) {
      int previous_state;
  
