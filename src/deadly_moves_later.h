@@ -231,7 +231,9 @@ static float p_eye(void) {
     cloud_fades(&e->cloud, 30, 40);
     for (int i = 0; i < e->cloud.count; i++) if (e->cloud.flame[i].size > 0.015f) e->cloud.flame[i].size -= along(0.02f);
     if (e->obj->flags.hidden) return 1;
-    RwMatrix head = bone_frame(e->obj, 16); const RwMatrix* m = &head;
+    const PlyrPdata* he = e->obj == g_game_info.plyr0.mirror_a ? g_game_info.plyr0.pdata : e->obj == g_game_info.plyr1.mirror_a ? g_game_info.plyr1.pdata : 0;
+    MkObj *off = he ? MK_HDR_LIVE(he->severed_limbs[0].obj, he->severed_limbs[0].instance) : 0, *on = off && off->bones[16] ? off : e->obj;       /* it goes with the head when that is cut off */
+    RwMatrix head = bone_frame(on, 16); const RwMatrix* m = &head;
     Flame* f = flame(&e->cloud, plus(*(Vec*)&m->pos, turned(m, -0.035f, 0.058f, 0.1f)), 0.11f, 1000);
     f->alpha = 150; f->g = f->b = 0; f->angle = 0;
     return 1;
