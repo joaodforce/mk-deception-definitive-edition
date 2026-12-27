@@ -66,3 +66,16 @@ static void goes_into(AnimScript* clip, float frame, float ticks, float heading,
     at = plus(plyr_obj->pos.value, plus(was, joint(plyr_obj, on), -1), 1); at.y = plyr_obj->pos.value.y; move_player(plyr_obj, &at, &face);
     if (c) c->ticks = ticks, c->at = -1, c->holds = holds, c->eases = eases;
 }
+/* ---- a camera that never cuts: it flows through these places ---- */
+typedef struct Place { float at; Vec eye, look; } Place;
+static Vec flow(Vec a, Vec b, Vec c, Vec d, float before, float now, float next, float k, int first, int last) {        /* from b to c, without a stop at either */
+    Vec in = first ? (Vec){0} : plus((Vec){0}, plus(c, a, -1), now / (before + now)), out = last ? (Vec){0} : plus((Vec){0}, plus(d, b, -1), now / (now + next)); const float k2 = k * k, k3 = k2 * k;
+    return plus(plus(plus(plus((Vec){0}, b, 2 * k3 - 3 * k2 + 1), in, k3 - 2 * k2 + k), c, 3 * k2 - 2 * k3), out, k3 - k2);
+}
+/* as seen from him: to the side that both turn to, up, and from him to the victim */
+static void glide(const Place* p, int count, float follows) {          /* `follows`: how much of the look goes to the winner instead */
+    int n = 0; while (n < count - 2 && beat.frame >= p[n + 1].at) n++;
+    const Place *b = &p[n], *c = b + 1, *a = n ? b - 1 : b, *d = n + 2 < count ? c + 1 : c; const float now = c->at - b->at, k = fmaxf(0, fminf(1, (beat.frame - b->at) / now));
+    Vec eye = flow(a->eye, b->eye, c->eye, d->eye, b->at - a->at, now, d->at - c->at, k, n == 0, n + 2 == count), look = flow(a->look, b->look, c->look, d->look, b->at - a->at, now, d->at - c->at, k, n == 0, n + 2 == count);
+    extern void set_camera_position(Vec*), look_at_target(Vec*); eye.z = -eye.z; look.z = -look.z; eye = placed(eye); look = placed(look); if (follows > 0) look = mix(look, joint(plyr_obj, 9), follows); set_camera_position(&eye); look_at_target(&look);
+}

@@ -40,7 +40,6 @@ static void ball_goes_on(float time) {
     o->pos.value = ball.at; extern void update_mkobj(void*); update_mkobj(o);
 }
 /* One take from the freeze to the end: a cut while her body goes from one movement into the other broke it in two. The camera leaves from where Sub-Zero's has it and flows through these places */
-typedef struct Place { float at; Vec eye, look; } Place;
 static Place seen_from[] = {{DRAWS}, {75, {1.95f, 1.0f, 0.1f}, {0, 1.05f, 0.75f}}, {90, {2.1f, 0.95f, 0.8f}, {0, 1.2f, -0.05f}}, {120, {1.45f, 0.95f, 0.8f}, {0, 1.4f, -0.4f}}, {150, {3.0f, 1.1f, 1.45f}, {0, 1.1f, 1.0f}}, {200, {3.3f, 1.1f, 2.0f}, {0, 1.05f, 1.5f}},
     {300, {2.6f, 0.9f, 0.2f}, {0, 1.1f, -0.1f}}, {STANDS_THERE, {2.1f, 1.0f, -2.0f}, {0, 1.25f, -0.3f}}, {DONE, {1.8f, 1.0f, -1.85f}, {0, 1.3f, -0.3f}}};
 static Vec other_way(Vec v) { if (plyr_obj->flags.bit0A_6) v.x = -v.x; v.z = -v.z; return v; }       /* on the other side she moves the other way round */
@@ -48,10 +47,6 @@ static void watch_from_here(void) {
     MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance); if (c == 0) { seen_from[0].eye = seen_from[1].eye; seen_from[0].look = seen_from[1].look; return; }
     Vec eye = c->pos.value, ahead = {sinf(c->ang.y) * cosf(c->ang.x), -sinf(c->ang.x), cosf(c->ang.y) * cosf(c->ang.x)}, look = plus(eye, ahead, 2);
     seen_from[0].eye = other_way(turned(undo(beat.face), plus(eye, beat.origin, -1))); seen_from[0].look = other_way(turned(undo(beat.face), plus(look, beat.origin, -1)));
-}
-static Vec flow(Vec a, Vec b, Vec c, Vec d, float before, float now, float next, float k, int first, int last) {        /* from b to c, without a stop at either */
-    Vec in = first ? (Vec){0} : plus((Vec){0}, plus(c, a, -1), now / (before + now)), out = last ? (Vec){0} : plus((Vec){0}, plus(d, b, -1), now / (now + next)); const float k2 = k * k, k3 = k2 * k;
-    return plus(plus(plus(plus((Vec){0}, b, 2 * k3 - 3 * k2 + 1), in, k3 - 2 * k2 + k), c, 3 * k2 - 2 * k3), out, k3 - k2);
 }
 static void grenade_watches(void) {
     enum { LAST = sizeof seen_from / sizeof *seen_from - 1 }; extern void set_camera_position(Vec*), look_at_target(Vec*); int n = 0;

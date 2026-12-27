@@ -780,6 +780,6 @@ void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
 }
 
 #include "leg_beat.h"
-#include "older_fatal.h"
 #include "carry.h"
+#include "older_fatal.h"
 #include "ice_grenade.h"
