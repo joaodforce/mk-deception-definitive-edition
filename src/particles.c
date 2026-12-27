@@ -15,6 +15,7 @@
 #include "runtime/mk_render.h"
 #include "assets.h"
 #include "iceball.h"
+#include "hat_rings.h"
 #include "scene.h"
 #include <math.h>
 #include <string.h>
@@ -119,6 +120,7 @@ void particles_gather(void) {
     if (Camera) {
         const RwMatrix* m = RwFrameGetLTM(Camera->object.object.parent);
         weapon_glows_draw(&m->pos.x);
+        hat_rings_draw(&m->pos.x);
         ice_ball_draw(&m->right.x, &m->up.x, &m->pos.x);
         air_draw(&m->right.x, &m->up.x, &m->pos.x, &m->at.x);
         chests_draw(&m->right.x, &m->up.x, &m->pos.x, &m->at.x);
