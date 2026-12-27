@@ -2,6 +2,9 @@
 """Puts together what the builder brings to a player's computer, in builder/out/kit. Only we run this, on a Mac with Xcode or on GitHub.
 
     builder/kit.py --llvm FOLDER --lld FILE --sdl SDL3.xcframework [--python FOLDER] [--targets mac,ios,appletv]
+    builder/kit.py --targets windows --llvm FOLDER --mingw FOLDER --sdl FOLDER --sevenzip FILE [--python FOLDER]
+
+The second makes the kit for Windows, in builder/out/kit-windows, also on a Mac: --mingw is llvm-mingw for Windows and --sdl is x86_64-w64-mingw32 from SDL's files for MinGW.
 
 The kit holds our own files for the machine, already compiled, a compiler and a linker for the rest, and our source. It holds nothing
 from a disc and none of the decompiled game: the player's computer fetches that itself and compiles it (builder/build.py)."""
@@ -25,10 +28,10 @@ def nm(objects, tool):
         elif len(p) == 3: have.add(p[2])
     return have, want - have
 
+def from_build(what, target): return subprocess.run(['./build.sh'], env=dict(os.environ, LIST=what, TARGET=target, TVSDL='.', IOSSDL='.', WINSDL='SDL3-HERE', MKD_ICLOUD=''), capture_output=True, text=True, check=True).stdout
 def commands(target, disc):
     """What build.sh would run for the files that need the game."""
-    said = subprocess.run(['./build.sh'], env=dict(os.environ, LIST=disc, TARGET=target, TVSDL='.', IOSSDL='.', MKD_ICLOUD=''), capture_output=True, text=True, check=True).stdout
-    out = []
+    said = from_build(disc, target); out = []
     for l in said.splitlines():
         c = l.rstrip('\0').split('\0')
         while c and not c[0].endswith(('clang', 'clang++')): c.pop(0)
@@ -39,9 +42,10 @@ def commands(target, disc):
     if len(out) < 200: sys.exit(f'only {len(out)} files to compile for {target}')
     return out
 
-def own_objects(target, disc, to, sdl):
+def own_objects(target, disc, to, sdl, cc=None, extra=()):
     """Our files that see the machine and not the game, as build.sh compiles them."""
-    sdk, _, triple, _, extra, _, _, _ = APPLE[target]; os.makedirs(to); cc = ['xcrun', '-sdk', sdk, 'clang', '-target', triple, '-c', '-O2', '-fstack-protector-strong', '-ffile-prefix-map=' + ROOT + '=.']
+    if not cc: sdk, _, triple, _, extra, _, _, _ = APPLE[target]; cc = ['xcrun', '-sdk', sdk, 'clang', '-target', triple]
+    os.makedirs(to); cc = [*cc, '-c', '-O2', '-fstack-protector-strong', '-ffile-prefix-map=' + ROOT + '=.']
     hosts = re.search(r'(?m)^HOST=\((.*?)\)', open('build.sh').read())[1].split() + ['src/snapshot.c'] + (['src/touch.c', 'src/touchart.c'] if target == 'ios' else [])
     jobs = [[*cc, 'third_party/monocypher/monocypher.c', '-o', to + '/monocypher.o']]
     for f in glob.glob('third_party/miniupnpc/src/*.c'): jobs.append([*cc, '-w', '-DMINIUPNP_STATICLIB', '-DMINIUPNPC_GET_SRC_ADDR', '-Ithird_party/miniupnpc/include', '-Ithird_party/miniupnpc/src', f, '-o', f'{to}/upnp_{os.path.basename(f)[:-2]}.o'])
@@ -92,12 +96,44 @@ def apple_tv(here):
     run('xcrun', '-sdk', 'appletvos', 'clang', '-target', 'arm64-apple-tvos17.0', '-O2', '-fobjc-arc', '-fapplication-extension', 'apple-tv/shelf/ContentProvider.m', '-framework', 'Foundation', '-framework', 'TVServices', '-framework', 'Security', '-e', '_NSExtensionMain', '-o', here + '/TopShelf')
     run('xcrun', 'swiftc', '-O', '-target', 'arm64-apple-macos14.0', '-file-prefix-map', ROOT + '=.', 'apple-tv/shelf/pictures.swift', '-o', OUT + '/bin/shelf-pictures')
 
+def our_source(out):
+    print('== our source')
+    for f in text('git', 'ls-files', '-co', '--exclude-standard', 'src', 'tools', 'patches', 'compat', 'setup.py', 'stubs.py', 'LICENSE', 'NOTICE.md').splitlines():
+        if os.path.exists(f): os.makedirs(os.path.dirname(f'{out}/source/{f}') or '.', exist_ok=True); shutil.copy(f, f'{out}/source/{f}')
+    shutil.copy('builder/build.py', out)
+
+def windows(a):
+    """Windows' own names may be passed on, as MinGW has them, so that kit holds a whole compiler and links like build.sh."""
+    out = OUT + '-windows'; M = a.mingw.rstrip('/'); T = 'x86_64-w64-mingw32'; here = out + '/targets/windows'; shutil.rmtree(out, ignore_errors=True); os.makedirs(out + '/bin'); os.makedirs(here + '/SDL3')
+    print('== the compiler')
+    for n in 'clang.exe', 'ld.lld.exe', 'llvm-objdump.exe', 'llvm-windres.exe', 'x86_64-w64-windows-gnu.cfg': shutil.copy(f'{M}/bin/{n}', out + '/bin')
+    for f in glob.glob(M + '/bin/*.dll'):
+        if re.match('lib(LLVM|clang-cpp|c\\+\\+|unwind|winpthread|xml2|z)', os.path.basename(f)): shutil.copy(f, out + '/bin')
+    version, = glob.glob(M + '/lib/clang/*'); to = f'{out}/lib/clang/{os.path.basename(version)}'; os.makedirs(to + '/lib/windows'); shutil.copytree(version + '/include', to + '/include')
+    builtins = version + '/lib/windows/libclang_rt.builtins-x86_64.a'; shutil.copy(builtins, to + '/lib/windows')
+    shutil.copytree(f'{M}/{T}/include', f'{out}/{T}/include', symlinks=False, ignore=shutil.ignore_patterns('c++')); shutil.copytree(f'{M}/{T}/lib', f'{out}/{T}/lib', ignore=shutil.ignore_patterns('*c++*', '*asan*'))
+    # the Mac's LLVM makes ours, with the same system files
+    cc = [os.path.realpath(a.llvm) + '/bin/clang', '--no-default-config', '--target=x86_64-w64-windows-gnu', '--sysroot=' + os.path.abspath(f'{M}/{T}')]; flags = re.search(r'WINFLAGS=\((-mno-ms.*?)\)', open('build.sh').read())[1].split()
+    link = ['-fuse-ld=lld', '--ld-path=' + a.lld, '-nostartfiles', '-nodefaultlibs', f'{M}/{T}/lib/crt2.o', '-Wl,--start-group', *(['-l' + n for n in ('mingw32', 'moldname', 'mingwex', 'msvcrt', 'kernel32', 'user32', 'shell32', 'advapi32')]), os.path.abspath(builtins), '-Wl,--end-group', '-s']
+    print('== small tools')
+    run(*cc, '-O2', '-Wno-four-char-constants', 'tools/gamecube.c', '-o', out + '/bin/converter.exe', *link); run(*cc, '-O2', '-D_USE_MATH_DEFINES', 'tools/icon.c', 'src/movie_file.c', '-o', out + '/bin/icon.exe', *link)
+    for f, n in (a.dtk, 'dtk.exe'), (a.mkdnet, 'mkdnet.exe'), (a.sevenzip, '7zr.exe'):
+        if f: shutil.copy(f, f'{out}/bin/{n}')
+    if a.python: shutil.copytree(a.python, out + '/python')
+    our_source(out); print('== our files for windows')
+    for disc in 'ps2', 'gamecube':
+        own_objects('windows', disc, f'{here}/{disc}', ['-I' + os.path.abspath(a.sdl + '/include')], cc, flags)
+        with open(f'{here}/{disc}.json', 'w') as f: json.dump(commands('windows', disc), f)
+    with open(here + '/libs.json', 'w') as f: json.dump(['-LSDL3-HERE' if x.startswith('-LSDL3-HERE') else x for x in from_build('libs', 'windows').split()], f)
+    shutil.copy(a.sdl + '/bin/SDL3.dll', here + '/SDL3'); shutil.copy(a.sdl + '/lib/libSDL3.dll.a', here + '/SDL3'); print(text('du', '-sh', out).strip())
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for n in 'llvm', 'lld', 'sdl', 'python', 'dtk', 'mkdnet': p.add_argument('--' + n)
+    for n in 'llvm', 'lld', 'sdl', 'python', 'dtk', 'mkdnet', 'mingw', 'sevenzip': p.add_argument('--' + n)
     p.add_argument('--targets', default='mac'); a = p.parse_args(); targets = a.targets.split(',')
     if not os.path.exists('game/src'):       # on GitHub: only to know which of its files are compiled and how, none of it goes into the kit
         sys.path[:0] = [ROOT, ROOT + '/tools']; import setup, sources; sources.fetch(ROOT, setup.SOURCES, print)
+    if targets == ['windows']: windows(a); return
     shutil.rmtree(OUT, ignore_errors=True); bin = OUT + '/bin'; os.makedirs(bin)
     print('== the compiler'); L = os.path.realpath(a.llvm) + '/'
     for f in L + 'bin/clang', L + 'bin/llvm-nm', L + 'bin/llvm-objdump', a.lld:
@@ -113,10 +149,7 @@ def main():
     if a.dtk: shutil.copy(a.dtk, bin + '/dtk')
     if a.mkdnet: shutil.copy(a.mkdnet, bin + '/mkdnet')
     if a.python: shutil.copytree(a.python, OUT + '/python', symlinks=True)
-    print('== our source')
-    for f in text('git', 'ls-files', '-co', '--exclude-standard', 'src', 'tools', 'patches', 'compat', 'setup.py', 'stubs.py', 'LICENSE', 'NOTICE.md').splitlines():
-        if os.path.exists(f): os.makedirs(os.path.dirname(f'{OUT}/source/{f}') or '.', exist_ok=True); shutil.copy(f, f'{OUT}/source/{f}')
-    shutil.copy('builder/build.py', OUT)
+    our_source(OUT)
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(6) as pool: lists = {(t, d): pool.submit(commands, t, d) for t in targets for d in ('ps2', 'gamecube')}
     for t in targets:

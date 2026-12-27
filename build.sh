@@ -21,6 +21,7 @@ else SDLFLAGS=$(pkg-config --cflags sdl3); LIBS="$(pkg-config --libs sdl3) -Wl,-
 [[ $TARGET = appletv ]] && LIBS+=" -lcompression"
 if [[ -n ${MKD_ICLOUD:-} ]]; then OBJ+=-icloud; LIBS+=" -framework Foundation -framework CoreFoundation"; ICLOUD=(-DMKD_ICLOUD=1); else ICLOUD=(); fi     # saves are shared through iCloud; the app must be signed for it, see mac-app/
 [[ -n ${LIST:-} ]] && OBJ=tmp/list; mkdir -p $OBJ; SAN=${SAN:-}; SDL=$SDLFLAGS
+[[ ${LIST:-} != libs ]] || { print -r -- $LIBS; exit; }
 SAME=(-ffp-contract=off); for f in sin cos tan atan atan2 asin acos pow; do SAME+=(-D$f=same_$f -D${f}f=same_${f}f); done      # the same numbers on every computer, see src/maths.c
 failed=$OBJ/failed; : > $failed   # a file that fails must not be linked from its old object
 F=(-c -g -O1 $=SAN $SAME -fcommon $WINFLAGS -std=gnu99 -fno-strict-aliasing -fms-extensions -fwrapv -Wno-everything -Wpointer-to-int-cast -Wvoid-pointer-to-int-cast -Wint-to-pointer-cast -Wint-to-void-pointer-cast -Wint-conversion -Wincompatible-pointer-types -Wimplicit-function-declaration -Wshorten-64-to-32 -Wno-error -ferror-limit=0 -Icompat $INC -Igeninclude/host -Isrc -Igame/include -Igame/extern/gameware/include -Igame/extern/sdk/include -Igeninclude -D$DISC=1 -DGW_RW_VERSION=0x36003 -DGW_PLATFORM_GCN -DVERSION_GQNE5D -DBUILD_VERSION=0 -DNDEBUG=1 -DMKD_NATIVE=1)

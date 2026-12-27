@@ -8,12 +8,13 @@ import argparse, glob, json, os, plistlib, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 KIT = os.path.dirname(os.path.abspath(__file__)); GAMES = 'gamecube', 'ps2', 'deadly-alliance', 'armageddon'
 WINDOWS = sys.platform == 'win32'; EXE = '.exe' if WINDOWS else ''; NAME = 'MK Deception'
-TARGETS = {'mac': ('arm64-apple-macos14.0', 'macos', '14.0'), 'ios': ('arm64-apple-ios17.0', 'ios', '17.0'), 'appletv': ('arm64-apple-tvos17.0', 'tvos', '17.0')}
+TARGETS = {'windows': ('x86_64-w64-windows-gnu', '', ''), 'mac': ('arm64-apple-macos14.0', 'macos', '14.0'), 'ios': ('arm64-apple-ios17.0', 'ios', '17.0'), 'appletv': ('arm64-apple-tvos17.0', 'tvos', '17.0')}
 
 class Trouble(Exception):
     """What went wrong, in words for the player."""
 def tool(name): return os.path.join(KIT, 'bin', name + EXE)
-def quiet(*c, **k): return subprocess.run([str(x) for x in c], capture_output=True, text=True, errors='replace', **k)
+PYTHON = sys.executable.replace('pythonw.exe', 'python.exe'); HIDDEN = {'creationflags': subprocess.CREATE_NO_WINDOW} if WINDOWS else {}       # or each program would show a black window
+def quiet(*c, **k): return subprocess.run([str(x) for x in c], capture_output=True, text=True, encoding='utf-8', errors='replace', **HIDDEN, **k)
 
 class Build:
     def __init__(self, a): self.a = a; self.work = os.path.abspath(a.work); self.step = 0; self.drawer = None; self.steps = 2 + 2 * len(a.make)
@@ -44,7 +45,7 @@ class Build:
         need = 1.8 + 1.5 * ('ps2' in games) + max([0] + [1.4 if g == 'gamecube' else 4.4 for g in packed])      # what is made, and the largest image while it is unpacked
         if free < need * (1 << 30): raise Trouble(f'There is not enough free space: {need:.1f} GB are needed, and {free / (1 << 30):.1f} GB are free.')
         for d in 'apple-tv', 'ios': os.makedirs(self.path(d), exist_ok=True)
-        p = subprocess.Popen([sys.executable, self.path('setup.py'), *(x for g, f in games.items() for x in ('--' + g, f))], cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace'); last = ''
+        p = subprocess.Popen([PYTHON, self.path('setup.py'), *(x for g, f in games.items() for x in ('--' + g, f))], cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', **HIDDEN); last = ''
         for l in p.stdout:
             print(l, end='', flush=True)
             if l.startswith('== '): print('@. ' + l[3:].strip(), flush=True)
@@ -54,12 +55,12 @@ class Build:
             raise Trouble(last[7:] if last.startswith('setup: ') else 'The discs could not be read. The log says more.')
         with open(mark, 'w') as f: f.write(now)
 
-    def program(self, target):
-        """Compiles the game for one kind of machine and links it with our own files."""
-        triple, plat, low = TARGETS[target]; here = os.path.join(KIT, 'targets', target); disc = 'gamecube' if os.path.exists(self.path('data/gamecube')) else 'ps2'
-        if disc == 'gamecube' and target != 'mac': raise Trouble('The iPhone and Apple TV apps need the PS2 disc too, for now.')
+    def objects(self, target, base):
+        """Compiles the game for one kind of machine, puts our own files beside it, and says where."""
+        here = os.path.join(KIT, 'targets', target); disc = 'gamecube' if os.path.exists(self.path('data/gamecube')) else 'ps2'
+        if disc == 'gamecube' and target in ('ios', 'appletv'): raise Trouble('The iPhone and Apple TV apps need the PS2 disc too, for now.')
         out = self.path('obj', target); shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
-        base = ['-target', triple, '-nostdlibinc', '-isystem', KIT + '/include']; jobs = json.load(open(f'{here}/{disc}.json'))
+        jobs = json.load(open(f'{here}/{disc}.json'))
         def one(j):
             r = quiet(tool('clang'), *(['--driver-mode=g++'] if j['c++'] else []), *base, *j['flags'], '-w', j['file'], '-o', os.path.join(out, j['to']), cwd=self.work)
             if r.returncode: print(j['file'], r.stderr[:2000], flush=True)
@@ -67,8 +68,26 @@ class Build:
         with ThreadPoolExecutor(os.cpu_count() or 4) as pool: failed = sum(map(bool, pool.map(one, jobs)))
         if failed: raise Trouble(f'{failed} of the game\'s files could not be compiled. The log says more.')
         for o in glob.glob(f'{here}/{disc}/*.o'): shutil.copy(o, out)
+        return here, out
+
+    def windows_program(self):
+        """The kit has all that LLVM needs to link on Windows. Names are kept short, as a command there may not be long."""
+        here, out = self.objects('windows', []); sdl = os.path.join(here, 'SDL3'); libs = [sdl.join(x.split('SDL3-HERE')) for x in json.load(open(here + '/libs.json'))]; clang = tool('clang')
+        def do(*c, **k):
+            r = quiet(*c, cwd=out, **k)
+            if r.returncode: print(r.stderr[-4000:]); raise Trouble('The game could not be put together. The log says more.')
+            return r.stdout
+        env = dict(os.environ, CC=json.dumps([clang]), LIBS=json.dumps(libs), OBJDUMP=tool('llvm-objdump'), TARGET='windows')
+        with open(out + '/stubs.c', 'w') as f: f.write(do(PYTHON, self.path('stubs.py'), '.', env=env))
+        do(clang, '-c', '-w', '-fno-builtin', 'stubs.c', '-o', 'stubs.o'); shutil.copy(self.path('icons', 'mkd.ico'), out)
+        with open(out + '/icon.rc', 'w') as f: f.write('1 ICON "mkd.ico"\n')
+        do(tool('llvm-windres'), 'icon.rc', 'icon.o'); do(clang, *sorted(glob.glob('*.o', root_dir=out)), '-o', 'game.exe', *libs); shutil.copy(sdl + '/SDL3.dll', out); return out + '/game.exe'
+
+    def program(self, target):
+        """The game's program for one kind of Apple's machines."""
+        triple, plat, low = TARGETS[target]; base = ['-target', triple, '-nostdlibinc', '-isystem', KIT + '/include']; here, out = self.objects(target, base)
         env = dict(os.environ, MKD_KIT=KIT, MKD_KNOWN=here + '/system/known.txt', NM=tool('llvm-nm'), OBJDUMP=tool('llvm-objdump'), TARGET=target)
-        r = quiet(sys.executable, self.path('stubs.py'), out, env=env)
+        r = quiet(PYTHON, self.path('stubs.py'), out, env=env)
         if r.returncode: print(r.stderr); raise Trouble('The game could not be put together. The log says more.')
         with open(out + '/stubs.c', 'w') as f: f.write(r.stdout)
         r = quiet(tool('clang'), *base, '-c', '-w', '-fno-builtin', out + '/stubs.c', '-o', out + '/stubs.o')
@@ -111,6 +130,25 @@ class Build:
             r = quiet('/usr/bin/codesign', '-f', '-s', '-', f)
             if r.returncode: print(r.stderr); raise Trouble('The app could not be finished. The log says more.')
         shutil.rmtree(app, ignore_errors=True); os.rename(new, app); return app
+
+    def windows(self, folder):
+        """A folder that is ready to play."""
+        self.say('Compiling the game'); game = self.windows_program(); self.pictures(game); to = os.path.join(folder, NAME); mark = 'made by the builder.txt'
+        if os.path.exists(to) and not os.path.exists(os.path.join(to, mark)): to = os.path.join(folder, NAME + ' (built)')      # someone's own folder stays
+        self.say('Putting the game together'); new = to + '.new'; shutil.rmtree(new, ignore_errors=True); os.makedirs(new)
+        shutil.copy(game, os.path.join(new, NAME + '.exe')); shutil.copy(KIT + '/targets/windows/SDL3/SDL3.dll', new)
+        if os.path.exists(tool('mkdnet')): shutil.copy(tool('mkdnet'), new)
+        def put(a, b):       # on the same drive a second name for a file takes no room
+            try: os.link(a, b)
+            except OSError: shutil.copy2(a, b)
+        shutil.copytree(self.path('data'), os.path.join(new, 'data'), copy_function=put)
+        with open(os.path.join(new, mark), 'w') as f: f.write('MK Deception Builder made this folder and replaces it when you build again. Saved games are not in here.\n')
+        old = to + '.old'; shutil.rmtree(old, ignore_errors=True)
+        try:
+            if os.path.exists(to): os.rename(to, old)
+            os.rename(new, to)
+        except OSError: raise Trouble(f'{NAME} is running, or its folder is open. Close it and press Build again.')
+        shutil.rmtree(old, ignore_errors=True); return os.path.join(to, NAME + '.exe')
 
     def ios(self, folder): return self.phone(folder, 'ios', 'iPhone and iPad', 'iPhoneOS', [1, 2])
     def appletv(self, folder): return self.phone(folder, 'appletv', 'Apple TV', 'AppleTVOS', [3])
@@ -163,7 +201,7 @@ class Build:
     def pictures(self, game):
         """Those the game draws itself, for the arena choice; kept with what was read from the discs."""
         if not glob.glob(self.path('data/da_*.ssf')): return
-        r = quiet(sys.executable, self.path('tools/stage_pictures.py'), game, cwd=self.work); print(r.stdout, r.stderr[-500:])
+        r = quiet(PYTHON, self.path('tools/stage_pictures.py'), game, cwd=self.work); print(r.stdout, r.stderr[-500:])
 
     def all(self):
         self.say('Preparing'); self.source(); self.say('Reading your discs'); os.environ['MKD_KIT'] = KIT; self.discs()
@@ -172,10 +210,10 @@ class Build:
 
 def look(file):
     """Which game a file is. An archive is only told by the names in it: the build opens it."""
-    sys.path.insert(0, KIT + '/source/tools'); sys.path.insert(1, KIT + '/source'); os.environ['MKD_KIT'] = KIT; sys.dont_write_bytecode = True; import discs, setup
+    sys.path.insert(0, KIT + '/source/tools'); sys.path.insert(1, KIT + '/source'); os.environ['MKD_KIT'] = KIT; sys.dont_write_bytecode = True; import archives, discs, setup
     if os.path.isfile(file) and not file.lower().endswith(discs.IMAGES):
-        listed = quiet('bsdtar' if not WINDOWS else 'tar', '-tf', file); inside = [n for n in listed.stdout.splitlines() if n.lower().endswith(discs.IMAGES)]
-        if listed.returncode or not inside: raise Trouble(f'{os.path.basename(file)} is not a disc image or an archive with one inside.')
+        inside = [n for n in archives.names(file) if n.lower().endswith(discs.IMAGES)]
+        if not inside: raise Trouble(f'{os.path.basename(file)} is not a disc image or an archive with one inside.')
         name = (os.path.basename(file) + ' ' + inside[0]).lower(); cube = 'gamecube' in name or not inside[0].lower().endswith('.iso')
         return 'deadly-alliance' if 'deadly' in name and not cube else 'armageddon' if 'armageddon' in name and not cube else ('gamecube' if cube else 'ps2') if 'deception' in name else 'archive'
     try: kind, disc = discs.open_game(file, setup.DTK); discs.check(kind, disc, *setup.needs(kind)); return kind

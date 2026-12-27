@@ -18,7 +18,7 @@ WINDOWS = sys.platform == 'win32'
 EXE = '.exe' if WINDOWS else ''
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import discs
+import archives, discs
 KIT = os.environ.get('MKD_KIT')     # set by the builder (builder/), which brings its own tools
 DTK = os.path.join(KIT, 'bin/dtk' + EXE) if KIT else os.path.join(ROOT, 'game/build/tools/dtk' + EXE)
 SOURCES = [   # folder, address, version
@@ -109,12 +109,11 @@ def disc_image(file, folder):
     file = os.path.abspath(os.path.expanduser(file)); endings = discs.IMAGES
     if os.path.isdir(file) or file.lower().endswith(endings): return file
     if not os.path.isfile(file): stop('no such file: ' + file)
-    listed = subprocess.run(['bsdtar', '-tf', file], capture_output=True, text=True)
-    inside = [n for n in listed.stdout.splitlines() if n.lower().endswith(endings)]
-    if listed.returncode or len(inside) != 1: stop(f'expected one disc image ({", ".join(endings)}) in {file}')
+    inside = [n for n in archives.names(file) if n.lower().endswith(endings)]
+    if len(inside) != 1: stop(f'expected one disc image ({", ".join(endings)}) in {file}')
     say('unpacking ' + os.path.basename(file))
     image = os.path.join(folder, 'disc' + os.path.splitext(inside[0])[1].lower())
-    with open(image, 'wb') as out: run('bsdtar', '-xOf', file, inside[0], stdout=out)
+    archives.take(file, inside[0], image)
     return image
 
 def game(wanted, file, folder):
