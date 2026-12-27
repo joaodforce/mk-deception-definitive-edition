@@ -141,7 +141,7 @@ static const char* python(void) {
     static char f[1100]; const char* own = SDL_getenv("MKD_PYTHON");      /* for trying things out */
     if (own) return own;
 #ifdef SDL_PLATFORM_WINDOWS
-    snprintf(f, sizeof f, "%spython/python.exe", kit);
+    snprintf(f, sizeof f, "%spython/pythonw.exe", kit);
 #else
     snprintf(f, sizeof f, "%spython/bin/python3", kit);
 #endif
@@ -286,6 +286,10 @@ int main(int argc, char** argv) {
     if (!SDL_Init(SDL_INIT_VIDEO)) return 1;
     CHOSEN = SDL_RegisterEvents(1);
     if (own) snprintf(kit, sizeof kit, "%s/", own); else snprintf(kit, sizeof kit, "%skit/", SDL_GetBasePath());
+#ifdef SDL_PLATFORM_WINDOWS
+    SDL_setenv_unsafe("PYTHONUTF8", "1", 1);
+    if (!work[0] && SDL_getenv("LOCALAPPDATA")) snprintf(work, sizeof work, "%s/MK Deception Builder/", SDL_getenv("LOCALAPPDATA"));       /* the other place for apps may be copied over a network */
+#endif
     if (!work[0]) { char* p = SDL_GetPrefPath(0, "MK Deception Builder"); snprintf(work, sizeof work, "%s", p ? p : ""); SDL_free(p); }
     home = SDL_GetUserFolder(SDL_FOLDER_HOME);
 #ifdef SDL_PLATFORM_WINDOWS
