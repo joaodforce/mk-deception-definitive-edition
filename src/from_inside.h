@@ -1,6 +1,6 @@
 /* Shang Tsung's second fatality is João's idea, after the one he had in Mortal Kombat 2: he goes into his victim as a green spirit, as Liu Kang does in his second one here. But he does not
    use the body: he swells inside it until it bursts, and stands there himself. This takes over from the lent script when the victim, all aglow, has risen (src/lent_fatal.c). */
-enum { BURSTS_AT = 132, INSIDE_DONE = 520, INNER = 90 };
+enum { BURSTS_AT = 132, INSIDE_DONE = 520, INNER = 400 };
 typedef struct Inside { MkHdr hdr; MkObj* o; unsigned int life; int bones; float clock, level; Vec lies[CARRIED]; Quat plain[CARRIED], made[CARRIED]; Cloud cloud; Flame flames[INNER]; } Inside;
 static Inside* within; static unsigned int within_life;
 static struct { Vec at, eye, look; float turn, far; } sees;
@@ -17,6 +17,16 @@ static float swells_by(int bone) {
     case 3: return 0.85f; case CHEST: return 0.62f; case HIPS: return 0.42f; case NECK: return 0.45f; case HEAD: return 0.38f;
     case 1: case 2: return 0.40f; case 4: case 5: return 0.24f; case 15: case 17: return 0.52f; case 20: case 21: return 0.42f; case 24: case 25: return 0.25f;
     default: return 0;
+    }
+}
+/* The one goes and the other comes within a tick, and nobody may see that: the light fills all of the body before it bursts, is whitest then, and clears from the middle outwards.
+   A row of lights along each limb of whoever stands there */
+static void floods(Inside* s, MkObj* o, float wide, float lasts, float white, float out) {
+    static const unsigned char along[][2] = {{HEAD, CHEST}, {CHEST, 3}, {3, HIPS}, {1, 4}, {2, 5}, {4, 7}, {5, 8}, {15, 20}, {17, 21}, {20, 24}, {21, 25}}; const Vec mid = joint(o, 3);
+    const MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance); const Vec near = c ? unit(plus(c->pos.value, mid, -1)) : none;       /* in front of the body, which would hide it */
+    for (int i = 0; i < 11; i++) {
+        const float k = 0.15f + frand(0.7f); Vec at = mix(joint(o, along[i][0]), joint(o, along[i][1]), k), way = unit(plus(at, mid, -1));
+        Flame* l = flame(&s->cloud, around(plus(at, near, 0.42f), 0.05f), wide * (i < 7 ? 1 : 0.7f), lasts); l->speed = plus((Vec){0}, way, out); l->r = (unsigned char)(90 + 150 * white); l->b = (unsigned char)(80 + 150 * white); l->alpha = 235; l->fade = 1 - 2.2f / lasts; l->grow = out * 0.35f;
     }
 }
 static float p_inside(void) {
@@ -45,6 +55,7 @@ static float p_inside(void) {
             Flame* l = flame(&s->cloud, around(at, 0.10f), 0.34f + 0.34f * k, 26); l->speed = plus((Vec){0}, out, 0.6f + k); l->r = 110; l->b = 90; l->alpha = 150 + 100 * fminf(1, k); l->fade = 0.93f; l->grow = 0.004f;
         }
     }
+    if (whole && beat.frame > BURSTS_AT - 16) for (int i = beat.frame > BURSTS_AT - 7 ? 2 : 1; i > 0; i--) floods(s, o, 0.34f + 0.30f * smooth((beat.frame - BURSTS_AT + 16) / 14), 12, smooth((beat.frame - BURSTS_AT + 10) / 9), 0.004f);
     cloud_tick(&s->cloud);
     return whole || s->cloud.count || beat.frame < BURSTS_AT + 4 ? 1 : -1;
 }
@@ -109,7 +120,9 @@ void from_inside(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, P
     /* he is where the other one was, and looks at who looks on */
     Vec stands = {sees.at.x, plyr_obj->pos.value.y, sees.at.z}, face = {0, sees.turn, 0}; const float side = plyr_obj->flags.bit0A_6 ? -1.4f : 1.4f;       /* his pose looks past his shoulder */ stands.y = g_game_info.ground_height;
     lent_body_returns(plyr_obj); move_player(plyr_obj, &stands, &face); plyr_obj->pos_vel = none; plyr_obj->flags.launched = 1; carry = 0;
-    goes_into(pose, 0, 0, sees.turn + side, 0, 0); hangs_down(plyr_obj); xfer_proc(plyr_anim_proc, p_animate); show_player(plyr_pdata); f_fatality_finished = 0;
+    goes_into(pose, 0, 0, sees.turn + side, 0, 0); hangs_down(plyr_obj); xfer_proc(plyr_anim_proc, p_animate); show_player(plyr_pdata);
+    if (within && within_life == within->hdr.instance) for (int i = 0; i < 9; i++) floods(within, plyr_obj, 0.80f - 0.03f * i, 13 + 3 * i, 1 - 0.12f * i, 0.005f + 0.0035f * i);
+    f_fatality_finished = 0;
     until(BURSTS_AT + 14); random_voice(11);
     while (plyr_anim_pdata->frame < plyr_anim_pdata->high_frame - 5 && beat.frame < BURSTS_AT + 220) until(beat.frame + 1);
     carry_starts(); until(beat.frame + 3); goes_into(loop, 0, 20, plyr_obj->ang.y, 0, 0);
