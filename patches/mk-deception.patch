@@ -14656,7 +14656,7 @@ index 968307d6..e2f62e95 100644
                       !is_special_move_available(plyr_pdata, 0x4244)))
                      goto next_sequence;
 diff --git a/src/runtime/cam.c b/src/runtime/cam.c
-index 4c9cb066..2f74cf73 100644
+index 4c9cb066..fd7b8cc7 100644
 --- a/src/runtime/cam.c
 +++ b/src/runtime/cam.c
 @@ -526,6 +526,14 @@ static RwCamera* CameraCreate(int width, int height, int zbuffer) {
@@ -14804,7 +14804,30 @@ index 4c9cb066..2f74cf73 100644
  void toggle_danger_zone(int index) {
      if (index < 0 || index > number_of_danger_zones) {
          return;
-@@ -4330,7 +4412,7 @@ static float p_animate_camera_move(void) {
+@@ -4261,6 +4343,9 @@ static float p_animate_camera_move(void) {
+     pause_ticks = camera_info.pdata->pause_ticks;
+     camera_info.pdata->pause_ticks = 0.0f;
+ 
++#ifdef MKD_NATIVE
++    { extern Vec lent_camera_off; lent_camera_off = (Vec){0.0f, 0.0f, 0.0f}; }
++#endif
+     RwMatrixSetIdentityMacro(&camera_anim_fixup_matrix);
+     camera_anim_fixup_matrix.right.x = -1.0f;
+     camera_anim_fixup_matrix.at.z = -1.0f;
+@@ -4291,6 +4376,12 @@ static float p_animate_camera_move(void) {
+         world_offset.x += camera_info.pdata->mat_parent.pos.x;
+         world_offset.y += camera_info.pdata->mat_parent.pos.y;
+         world_offset.z += camera_info.pdata->mat_parent.pos.z;
++#ifdef MKD_NATIVE
++        {
++            extern Vec lent_camera_off;        /* a lent fatality may want it a little elsewhere */
++            world_offset.x += lent_camera_off.x; world_offset.y += lent_camera_off.y; world_offset.z += lent_camera_off.z;
++        }
++#endif
+         camera_mat->pos.x = world_offset.x;
+         camera_mat->pos.y = world_offset.y;
+         camera_mat->pos.z = world_offset.z;
+@@ -4330,7 +4421,7 @@ static float p_animate_camera_move(void) {
                          }
                          break;
                      case 1:
@@ -14813,7 +14836,7 @@ index 4c9cb066..2f74cf73 100644
                                          event->volume);
                          break;
                      case 2:
-@@ -5206,3 +5288,11 @@ static void mkproc_sleep(void) {
+@@ -5206,3 +5297,11 @@ static void mkproc_sleep(void) {
  static void mkproc_jump_sleep(MkProcEntryFn entry) {
      aproc->vtbl->jump_sleep(entry, 0.0f);
  }

@@ -90,7 +90,7 @@ ScriptSlot* lent_fatality(int fighter, const char** animations, unsigned int* hi
 enum { FIRST = 628, LOOP = 636, LAST = 704, ROUND = 66, MOVED = 64 };            /* frames of Sub-Zero's; ROUND after LOOP he stands as in LOOP */
 enum { HERS = 511, TAKES = 300, GOES = 318, THERE = 503 };                      /* how many Kira's animation has, and those between which he walks */
 enum { OUT = 377, ROARS = 192, RISES = 690, STANDS = 814, EVERY = 2 };           /* hers after it, and from where on he does what ends his own fatality, frames RISES to STANDS */
-typedef struct Step { Quat turn[MOVED]; Vec feet[2]; float high; } Step;         /* the feet are seen from the hips, and first comes the one that stands in LOOP */
+typedef struct Step { Quat turn[MOVED]; Vec feet[2], off; float high; } Step;         /* the feet are seen from the hips, and first comes the one that stands in LOOP */
 static Step steps[LAST - FIRST + 1];
 typedef struct Walk { MkHdr hdr; AnimPdata *anim, *his; AnimScript* clip; int ready, bones; float heading; Vec hips, feet[2]; } Walk;
 
@@ -119,7 +119,7 @@ static Vec learn(Walk* w, MkObj* o, AnimScript* clip, int first, int last, int e
         update_mkobj(o); update_bone_hierarchy(&o->hdr);
         Step* s = &steps[(f - first) / every];
         for (int i = 0; i < w->bones; i++) if (o->bones[i]) s->turn[i] = *(Quat*)&o->bones[i]->rotation;
-        s->feet[0] = from_hips(o, stands); s->feet[1] = from_hips(o, other); s->high = a->anim_offset.y;
+        s->feet[0] = from_hips(o, stands); s->feet[1] = from_hips(o, other); s->high = a->anim_offset.y; s->off = (Vec){a->anim_offset.x, 0, a->anim_offset.z};
         if (f == from) way = (Vec){way.x - a->anim_offset.x, 0, way.z - a->anim_offset.z};
         if (f == to) way = (Vec){way.x + a->anim_offset.x, 0, way.z + a->anim_offset.z};
     }
@@ -148,7 +148,7 @@ static void step_at(const Walk* w, float at, int last, Step* to) {         /* th
     const Step *a = &steps[i], *b = a + 1;
     for (int n = 0; n < w->bones; n++) to->turn[n] = halfway(a->turn[n], b->turn[n], k);
     for (int n = 0; n < 2; n++) to->feet[n] = mix(a->feet[n], b->feet[n], k);
-    to->high = a->high + (b->high - a->high) * k;
+    to->high = a->high + (b->high - a->high) * k; to->off = mix(a->off, b->off, k);
 }
 /* Kira strokes her hair at the end; he stands as after his own. */
 static float roar(Walk* w, MkObj* o) {
@@ -242,6 +242,7 @@ static unsigned int says(int line, int from, int lasts, float volume) {
 void shang_laughs(void) { says(HE_LAUGHS, 0, 480, 1); }
 int lent_cry(const char* bank, int sound, unsigned int* handle) {
     extern int f_fatality_was_done;
+    if (f_fatality_was_done && plyr_pdata && plyr_pdata->character_id == KUNG_LAO && !strcmp(bank, "c_nightwolf") && sound == 20) { random_voice(11); *handle = 0; return 1; }      /* Nightwolf's cry as he holds up the head */
     if (!is_shang() || !f_fatality_was_done || strcmp(bank, "c_liukang") || sound < 38 || sound > 40) return 0;
     *handle = 0; return 1;        /* silence: Liu Kang's cry is not his, and none of his own lines fitted here (João) */
 }
@@ -260,7 +261,63 @@ static float p_spirit(void) {
     if (s->his->script == 0 || s->his->frame < RISEN || !o->flags.hidden) return 1;
     xfer_player_proc(he, start_from_inside); return -1;
 }
+/* ---- Kung Lao does with his hat what Nightwolf does with an axe ----
+   He takes it from where he wears it as in his own fatality, and with that arm drawn back he goes into Nightwolf's leap. The brim is what cuts. */
+enum { TAKEN = 67, LEAPS = 154, HOME = 604 };     /* a frame of his own, and those of Nightwolf's from where on the script looks from behind the victim, and where the arm with the axe comes down */
+Vec lent_camera_off;
+typedef struct Brim { MkHdr hdr; AnimPdata *anim, *his; Walk w; MkObj* o; unsigned int life; int on_head, held; float clock; Vec from; } Brim;
+static int above(const MkObj* o, int bone) { const MkBone* up = o->bones[bone]->transform_parent; for (int i = 0; up && i < (int)o->bone_count; i++) if (o->bones[i] == up) return i; return -1; }
+static PlyrPdata* plyr_pdata_of(MkObj* o) { return o == 0 ? 0 : o == g_game_info.plyr0.pdata->tracked_obj.obj ? g_game_info.plyr0.pdata : g_game_info.plyr1.pdata; }
+static float p_brim(void) {
+    extern void hat_to(PlyrPdata*, MkObj*, const char*), hair(MkObj*, int), hat_glides(MkObj*, float); extern const char* hat_place(const PlyrPdata*);
+    Brim* b = (Brim*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(b->o, b->life); PlyrPdata* me = plyr_pdata_of(o); AnimPdata* a = b->anim;
+    if (o == 0 || me == 0 || a->script == 0 || strncmp(a->script->name, "FT_NightWolf_1.", 15) || a->frame <= 0) return b->clock > 0 ? -1 : 1;
+    MkObj *blade = me->mirror_slots ? MK_HDR_LIVE(me->mirror_slots->weapon[0].primary.obj, me->mirror_slots->weapon[0].primary.instance) : 0, *hat = MK_HDR_LIVE(me->aux_weapon_latch.obj, me->aux_weapon_latch.instance);
+    if (blade) blade->flags.hidden = 1;
+    if (b->clock == 0) {
+        AnimScript* own = deadly_fatality_clip(KUNG_LAO); if (own == 0) return -1;
+        learn(&b->w, o, own, 0, TAKEN, 1, 0, 0); get_bone_world_pos(o, 0, &b->from);
+    }
+    b->clock += game_speed;
+    /* Nightwolf stands there with his axe up for two seconds */
+    const float haste = a->frame >= 44 && a->frame < LEAPS - 4 ? 2 : 1;      /* whole frames, or the camera is seen halfway through its cut */ a->step = b->his->step = haste; camera_set_speed_scalar(haste);
+    const float f = fminf(TAKEN - 0.01f, b->clock < 57 ? b->clock : 57 + 10 * (1 - expf(-(b->clock - 57) / 10)));
+    if (!b->held && hat && f >= (b->on_head ? 30 : 38)) { hat_to(me, hat, "hat_hand_desc"); hat_glides(hat, b->on_head ? 3 : 10); hair(o, 0); b->held = 1; }
+    const float in = smooth(b->clock / 8) * (a->frame < LEAPS ? 1 : 1 - smooth((a->frame - LEAPS) / 24));
+    if (in > 0) {
+        Step s; Vec hips; get_bone_world_pos(o, 0, &hips); step_at(&b->w, f, TAKEN, &s);
+        Vec off = about_y((Vec){s.off.x - steps[0].off.x, 0, s.off.z - steps[0].off.z}, o->ang.y);
+        b->w.heading = 0; pose_as(&b->w, o, &s, in, (Vec){b->from.x + off.x - hips.x, 0, b->from.z + off.z - hips.z});
+    }
+    /* the script's camera goes up to an axe over his head; it stays further off and more to that side, so that all of the hat is in the picture */
+    MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance); const float off = a->frame < LEAPS ? smooth((b->clock - 10) / 34) : 0;
+    lent_camera_off = (Vec){0};
+    if (c && off > 0) {
+        Vec chest, hand; get_bone_world_pos(o, 9, &chest); get_bone_world_pos(o, get_bid_with_flip(o, 0x19), &hand);
+        Vec to = {chest.x - c->pos.value.x, 0, chest.z - c->pos.value.z}; const float far = sqrtf(to.x * to.x + to.z * to.z); to.x /= far; to.z /= far;
+        Vec side = {to.z, 0, -to.x}; if (side.x * (hand.x - chest.x) + side.z * (hand.z - chest.z) < 0) side = (Vec){-side.x, 0, -side.z};
+        const float back = -0.6f * off, over = 0.38f * off; lent_camera_off = (Vec){to.x * back + side.x * over, -0.08f * off, to.z * back + side.z * over};
+    }
+    /* and in the end it goes back to where he wears it: the arm does the same the other way round */
+    if (a->frame >= HOME && hat) {
+        const float t = a->frame - HOME, gone = b->on_head ? 30 : 38, back = t < 16 ? 48 : fmaxf(4, t < 40 ? 48 - (48 - gone) * smooth((t - 16) / 22) : gone - 1.2f * (t - 40)), much = smooth(t / 16) * (1 - smooth((t - 52) / 22));
+        if (b->held && t >= 38) { hat_to(me, hat, hat_place(me)); hat_glides(hat, 8); hair(o, b->on_head); b->held = 0; }
+        if (much > 0) {
+            Step s; step_at(&b->w, back, TAKEN, &s);
+            for (int i = get_bid_with_flip(o, 0x19); i > 0 && i != 9; i = above(o, i)) { Quat* q = (Quat*)&o->bones[i]->rotation; *q = halfway(*q, s.turn[i], much); }
+            update_bone_hierarchy(&o->hdr);
+        }
+        if (t > 90) return -1;
+    }
+    return 1;
+}
 void lent_fatality_starts(void) {
+    if (plyr_pdata->character_id == KUNG_LAO) {
+        extern const char* hat_place(const PlyrPdata*); Brim* b = 0; MkProc* p = MK_LIVE(his_pdata->anim_proc, his_pdata->anim_proc_instance);
+        if (p && _create_mkproc_generic_tinystack(0xA047, 0xC, p_brim, sizeof *b, &b) && b) {
+            b->anim = b->w.anim = plyr_anim_pdata; b->his = (AnimPdata*)pdata_of_proc(p); b->o = plyr_obj; b->life = plyr_obj->hdr.instance; b->clock = 0; b->held = 0; b->on_head = !strcmp(hat_place(plyr_pdata), "hat_head_desc");
+        }
+    }
     if (is_shang()) {
         MkProc* p = MK_LIVE(his_pdata->anim_proc, his_pdata->anim_proc_instance); his_lines(); spirit = 0;
         if (p && _create_mkproc_generic_tinystack(0xA046, 0xC, p_spirit, sizeof *spirit, &spirit) && spirit) {

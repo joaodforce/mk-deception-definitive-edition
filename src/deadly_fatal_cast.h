@@ -185,7 +185,7 @@ static void sonya(void) {
 /* ---- Kung Lao: the hat goes into the head, and its owner comes to get it ---- */
 
 /* The hat does not jump from one place to the next but is on its way for a while, as there: so it flies from the hand into the head, and from the air into the hand */
-static void hat_glides(MkObj* hat, float ticks) {
+void hat_glides(MkObj* hat, float ticks) {
     BoneMatcherState* m = hat ? (BoneMatcherState*)first_mkhdr(&hat->child_list) : 0; if (m && m->child_obj == hat) m->blend_ticks = ticks;
 }
 static float kl_first(void) {
