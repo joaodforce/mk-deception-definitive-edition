@@ -310,6 +310,7 @@ unsigned int get_artid_of_named_item_in_slot(int handle, const char* name, int u
 static Section* by_id(int handle, unsigned int id) {
     int n = get_slot(handle)->count - outfit_on(get_slot(handle)), file = id >> 16;
     for (Section* k = get_slot(handle)->first; k; k = k->next) if (section_number(k) == file && (int)(id & 0xFFFF) < k->count) return k;
+    if (g_game_info.field_200 == DEADLY_2ND) for (Section* k = get_slot(LENT_ART)->first; k; k = k->next) if (section_number(k) == file && (int)(id & 0xFFFF) < k->count) return k;      /* a borrowed fatality asks for the lender's pictures by number */
     Section* s = nth(handle, file < 1 || file > n ? n : file);
     return s && (int)(id & 0xFFFF) < s->count ? s : 0;
 }

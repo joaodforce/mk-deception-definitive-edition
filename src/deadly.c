@@ -18,13 +18,13 @@ int deadly_disarmed(const PlyrPdata* pdata) {
     return deadly_style(pdata) && him && MK_HDR_LIVE(him->impaled_item_a.obj, him->impaled_item_a.instance) != 0;
 }
 
-static void scan_fatality(int button) {     /* the one they had in Deadly Alliance, and the second one of those who are only from there */
-    static unsigned int lists[2][10];
+static void scan_fatality(int button) {     /* the one they had in Deadly Alliance, and what they have besides that */
+    static unsigned int lists[1 + DEADLY_MORE][10]; float (*const does[])(void) = {do_my_3rd_fatality, do_my_deadly_2nd, do_my_deadly_3rd, do_my_deadly_4th};
     int way[12]; float to;
-    for (int n = 0; n < 2; n++) {
+    for (int n = 0; n <= DEADLY_MORE; n++) {
         unsigned int* list = lists[n];
-        if ((n ? deadly_2nd_inputs : deadly_fatality_inputs)(plyr_pdata->character_id, way, &to) != button - 1) continue;
-        list[0] = 0x3FFFFFFE; list[1] = 0x01000000 | 50; list[2] = (unsigned int)(uintptr_t)(n ? do_my_deadly_2nd : do_my_3rd_fatality);
+        if ((n ? deadly_more_inputs(plyr_pdata->character_id, n - 1, way, &to) : deadly_fatality_inputs(plyr_pdata->character_id, way, &to)) != button - 1) continue;
+        list[0] = 0x3FFFFFFE; list[1] = 0x01000000 | 50; list[2] = (unsigned int)(uintptr_t)does[n];
         for (int i = 0; i < 5; i++) list[3 + i] = i < 4 && way[i] ? 0x80000000 | way[i] : NONE;       /* three or four */
         scan_switch_sequences(list);
     }

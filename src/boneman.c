@@ -81,20 +81,41 @@ static void part_them(NativeMesh* m, const RpHAnimHierarchy* h) {
 /* ---- the hood that he takes off: his own model once more, of which only the head is seen, as stiff as it was when he took hold of it ---- */
 
 enum { NODES = 256 };
-static struct { MkObj *o, *body; unsigned int life, body_life; int nodes, hand, state; Vec at, going; Quat turn; float floor; RwMatrix was[NODES], undo, bones[NODES]; } hood;
+static struct { MkObj *o, *body, *neck; unsigned int life, body_life, neck_life; int nodes, hand, state; Vec at, going; Quat turn; float floor; RwMatrix was[NODES], undo, bones[NODES]; } hood;
 enum { IN_HAND, IN_AIR, ON_FLOOR };
 static void placed_in(MkObj* body, int i, RwMatrix* to) { RwMatrix all = *(const RwMatrix*)body->field_24; all.pos = (RwV3d){body->pos.value.x, body->pos.value.y, body->pos.value.z}; RwMatrixMultiply(to, &bones_of(body)->pMatrixArray[i], &all); }
+/* The part of the model that is the head goes on down into the neck. What moves more with the neck than with the head stays on him, or the skull would float: so there are two copies, one of either part.
+   In the classic outfit the whole neck is moved like a head, but has its picture from the body. */
+static int of_neck(const RpGeometry* g, unsigned int index) {
+    const NativeMesh* m = native_mesh((RpGeometry*)g);
+    for (int i = 0; i < m->sub_count; i++) if (index >= m->subs[i].first_index && index < m->subs[i].first_index + m->subs[i].index_count) { const RpMaterial* is = g->matList.materials[m->subs[i].material]; return of_head(is) && is->texture && !strcmp(is->texture->name, "torso"); }
+    return 0;
+}
+static void cut_neck(MkObj* o, int keeps_head) {
+    NativeMesh* m = native_mesh(shape_of(o)); const RpHAnimHierarchy* h = bones_of(o); if (m == 0 || h == 0 || m->gpu) return;
+    for (unsigned int i = 0; i + 2 < m->index_count; i += 3) {
+        float head = 0;
+        for (int k = 0; k < 3; k++) { const NativeVertex* v = &m->vertices[m->indices[i + k]]; for (int b = 0; b < 3; b++) { const int id = v->weight[b] > 0 ? h->pNodeInfo[v->bone[b]].nodeID & 0x7FFF : 0x1000; if (id == 0x1010 || id < 0x1000) head += v->weight[b]; } }
+        if ((head > 1.5f && !of_neck(shape_of(o), i)) != keeps_head) m->indices[i + 1] = m->indices[i + 2] = m->indices[i];
+    }
+}
 MkObj* hood_loads(MkObj* body, int slot) {
+    extern void outfit_worn_by(MkObj*, MkObj*); MkObj* n;
     MkObj* o = load_named_model_from_slot(slot, "COSTUME", 0x500D, 0); memset(&hood, 0, sizeof hood);
     if (o == 0 || shape_of(o) == 0) return 0;
     head_only(o, ONLY_HEAD); for (int i = 0; i < shape_of(o)->matList.numMaterials; i++) { RpMaterial* m = shape_of(o)->matList.materials[i]; if (m->texture && strstr(m->texture->name, "_face")) hide_material(m); }        /* empty: he is not in it */
-    o->flags.hidden = 1; o->light_flags = body->light_flags; insert_fgnd_mkobj(o); mk_insert(&o->hdr, &body->child_list); hood.o = o; hood.life = o->hdr.instance; hood.body = body; hood.body_life = body->hdr.instance; return o;
+    o->flags.hidden = 1; o->light_flags = body->light_flags; insert_fgnd_mkobj(o); mk_insert(&o->hdr, &body->child_list); hood.o = o; hood.life = o->hdr.instance; hood.body = body; hood.body_life = body->hdr.instance;
+    cut_neck(o, 1);
+    if ((n = load_named_model_from_slot(slot, "COSTUME", 0x500D, 0)) != 0 && shape_of(n)) {
+        cut_neck(n, 0); head_only(n, ONLY_HEAD); n->flags.hidden = 1; n->light_flags = body->light_flags; insert_fgnd_mkobj(n); mk_insert(&n->hdr, &body->child_list); outfit_worn_by(n, body); hood.neck = n; hood.neck_life = n->hdr.instance;
+    }
+    return o;
 }
 void hood_off(int hand) {
     MkObj *o = MK_HDR_LIVE(hood.o, hood.life), *body = MK_HDR_LIVE(hood.body, hood.body_life); const RpHAnimHierarchy* h = body ? bones_of(body) : 0; const int at = node(h, hand); RwMatrix is; if (o == 0 || at < 0) return;
     hood.nodes = h->numNodes < NODES ? h->numNodes : NODES; hood.hand = at; for (int i = 0; i < hood.nodes; i++) placed_in(body, i, &hood.was[i]);
     placed_in(body, at, &is); RwMatrixInvert(&hood.undo, &is); memcpy(hood.bones, hood.was, sizeof hood.was); hood.state = IN_HAND;
-    head_only(body, ALL_BUT_HEAD); o->pos.value = (Vec){0, 0, 0}; o->ang = (Vec){0, 0, 0}; o->flags.airborne = 1; o->flags.hidden = 0; o->flags.transform_dirty = 1; update_mkobj(o); arena_pose(o, hood.bones);
+    head_only(body, ALL_BUT_HEAD); if (MK_HDR_LIVE(hood.neck, hood.neck_life)) hood.neck->flags.hidden = 0; o->pos.value = (Vec){0, 0, 0}; o->ang = (Vec){0, 0, 0}; o->flags.airborne = 1; o->flags.hidden = 0; o->flags.transform_dirty = 1; update_mkobj(o); arena_pose(o, hood.bones);
 }
 void hood_thrown(Vec way) {
     const RpHAnimHierarchy* h = MK_HDR_LIVE(hood.body, hood.body_life) ? bones_of(hood.body) : 0; if (h == 0 || hood.state != IN_HAND) return;

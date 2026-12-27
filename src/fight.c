@@ -369,7 +369,7 @@ static void finish_by_buttons(int by, int which) {
         if (pressed && at < pressed + 3) g_game_info.pads[pad].buttons = attack[button];
     }
     g_game_info.pads[pad].edge = g_game_info.pads[pad].buttons & ~g_game_info.pads[pad].prev_buttons;
-    if (at > 90) { told = 1; printf("%s finisher %d %s (%d)\n", global_player_data[p[by]->player_index].name, which + 1, g_game_info.field_200 == which + 1 ? "works" : "FAILED", g_game_info.field_200); }
+    if (at > 90) { told = 1; printf("%s finisher %d %s (%d)\n", global_player_data[p[by]->player_index].name, which + 1, g_game_info.field_200 == (which < 5 ? which + 1 : 5) ? "works" : "FAILED", g_game_info.field_200); }
 }
 
 /* For tests: MKD_TRACE=1 prints each change of what the two fighters do: tick, animation, picture of how many, speed, state. */
@@ -408,7 +408,7 @@ static void finish_for_tests(void) {
     static int who = -1, kind, wait, since;
     extern int f_fatality_available, f_fatality_was_done;
     extern float xz_distance_between_players(void);
-    extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void), start_3rd_fatality(void), start_deadly_2nd(void);
+    extern float start_fatality(void), start_2nd_fatality(void), start_suicide(void), start_3rd_fatality(void), start_deadly_2nd(void), start_deadly_3rd(void), start_deadly_4th(void);
     PlyrInfo* p[2] = {&g_game_info.plyr0, &g_game_info.plyr1};
     if (who == -1) { who = -2; if (getenv("MKD_FINISH")) sscanf(getenv("MKD_FINISH"), "%d,%d,%d", &who, &kind, &wait); }
     if (who < 0) return;
@@ -433,10 +433,10 @@ static void finish_for_tests(void) {
     if (exec_tick_ctr - since < wait) return;
     extern int has_suicide(const PlyrPdata* who); if (kind == 3 && !has_suicide(p[by]->pdata)) return;
     if ((kind == 1 || kind == 2) && p[by]->pdata->runtime_data->fatality_definition == 0) return;      /* those from Deadly Alliance have only kind 4 */
-    { int way[12]; float to; extern int deadly_2nd_inputs(int fighter, int* directions, float* to); if (kind == 5 && deadly_2nd_inputs(p[by]->pdata->character_id, way, &to) < 0) return; }
+    { int way[12]; float to; extern int deadly_more_inputs(int fighter, int which, int* directions, float* to); if (kind >= 5 && deadly_more_inputs(p[by]->pdata->character_id, kind - 5, way, &to) < 0) return; }
     printf("finish move %d by %d\n", kind, by); finishing_since = exec_tick_ctr;
     f_fatality_was_done = 1;
-    xfer_proc(p[by]->idle_proc, kind == 1 ? start_fatality : kind == 2 ? start_2nd_fatality : kind == 4 ? start_3rd_fatality : kind == 5 ? start_deadly_2nd : start_suicide);
+    xfer_proc(p[by]->idle_proc, kind == 1 ? start_fatality : kind == 2 ? start_2nd_fatality : kind == 4 ? start_3rd_fatality : kind == 5 ? start_deadly_2nd : kind == 6 ? start_deadly_3rd : kind == 7 ? start_deadly_4th : start_suicide);
 }
 
 /* For tests: MKD_WIN=who wins every round, a second into it. */

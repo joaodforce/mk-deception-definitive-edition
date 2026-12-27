@@ -45,25 +45,34 @@ static const struct { int fighter, lender, which, more, button, directions[4]; }
     {DRAHMIN, SHAO_KAHN, FIRST_ONE, 1, 0, {D, D, F}}, {CYRAX, SHUJINKO, SECOND_ONE, 1, 0, {D, F, D}},
     {MAVADO, KABAL, FIRST_ONE, 1, 3, {B, F, B}}, {HSU_HAO, KOBRA, SECOND_ONE, 1, 1, {F, D, F}},
     {DA_SCORPION, OLD, 0, 0, 2, {D, F, F}}, {DA_SUBZERO, SCORPION, FIRST_ONE, 1, 3, {D, F, D}}, {DA_RAIDEN, RAIDEN, SECOND_ONE, 1, 3, {D, B, F}},
-    {DA_KENSHI, KENSHI, SECOND_ONE, 1, 1, {D, D, F}}, {DA_LIMEI, LIMEI, FIRST_ONE, 1, 1, {B, D, F}}, {DA_BORAICHO, BORAICHO, FIRST_ONE, 1, 2, {D, F, D}}};
-static int second_of(int fighter) { for (int i = 0; i < (int)(sizeof seconds / sizeof *seconds); i++) if (seconds[i].fighter == fighter) return i; return -1; }
+    {DA_KENSHI, KENSHI, SECOND_ONE, 1, 1, {D, D, F}}, {DA_LIMEI, LIMEI, FIRST_ONE, 1, 1, {B, D, F}}, {DA_BORAICHO, BORAICHO, FIRST_ONE, 1, 2, {D, F, D}},
+    /* Who is in both games has the same ones in both versions, those of Deception with the buttons they have there */
+    {SCORPION, OLD, 0, 0, 2, {D, F, F}}, {SUBZERO, SCORPION, FIRST_ONE, 1, 3, {D, F, D}},
+    {DA_SCORPION, SCORPION, FIRST_ONE, 1, 0, {F, D, F, F}}, {DA_SCORPION, SCORPION, SECOND_ONE, 1, 0, {F, B, F, B}},
+    {DA_SUBZERO, SUBZERO, FIRST_ONE, 1, 1, {F, B, D, F}}, {DA_SUBZERO, SUBZERO, SECOND_ONE, 1, 0, {B, D, F, D}},
+    {DA_RAIDEN, RAIDEN, FIRST_ONE, 1, 0, {B, D, F, D}}, {DA_KENSHI, KENSHI, FIRST_ONE, 1, 1, {U, F, B, F}},
+    {DA_LIMEI, LIMEI, SECOND_ONE, 1, 3, {U, B, F, F}}, {DA_BORAICHO, BORAICHO, SECOND_ONE, 1, 2, {U, B, F}}};
+/* a fighter's rows, from 0 to DEADLY_MORE - 1 */
+static int row_of(int fighter, int n) { for (int i = 0; i < (int)(sizeof seconds / sizeof *seconds); i++) if (seconds[i].fighter == fighter && n-- == 0) return i; return -1; }
+int deadly_which;         /* the one that is on */
 
-int deadly_2nd_inputs(int fighter, int* directions, float* to) {
-    int n = second_of(fighter);
+int deadly_more_inputs(int fighter, int which, int* directions, float* to) {
+    int n = row_of(fighter, which), own[12]; float unused;
+    if (n >= 0 && fighter == SCORPION && deadly_fatality_inputs(fighter, own, &unused) < 0) return -1;        /* the skull and the skeleton are Deadly Alliance's */
     if (n < 0 || (seconds[n].lender == OLD && seconds[n].more && !older_there())) return -1;
-    memcpy(directions, seconds[n].directions, sizeof seconds[n].directions); *to = 4;
+    memcpy(directions, seconds[n].directions, sizeof seconds[n].directions); directions[4] = 0; *to = 4;
     return seconds[n].button;
 }
 
 int deadly_lender(int fighter, int* lender, int* which, float* later) {
-    int n = second_of(fighter);
+    int n = row_of(fighter, deadly_which);
     if (n < 0 || seconds[n].lender < 0 || fighter == FROST) return 0;       /* hers ends another way, and says when */
     *lender = seconds[n].lender; *which = seconds[n].which; *later = fighter == KANO ? -40 : 0;      /* he walks faster than Kira */
     return 1;
 }
 
 ScriptSlot* lent_fatality(int fighter, const char** animations, unsigned int* his, unsigned int* victims) {
-    int n = second_of(fighter);
+    int n = row_of(fighter, deadly_which);
     if (n < 0 || seconds[n].lender < 0) return 0;
     int lender = seconds[n].lender, which = seconds[n].which, more = seconds[n].more;
     const char* other = getenv("MKD_LEND");      /* a test tries another one: a fighter's number, and 0 or 1 */
@@ -421,7 +430,7 @@ void lent_fatality_starts(void) {
 void* deadly_borrows_sounds(const char* bank) {
     extern int f_fatality_was_done; extern void mslBankLoadAsync(void*, unsigned, const char*, void*);
     static struct { char name[32]; void* bank; } borrowed[16];
-    if (bank == 0 || strncmp(bank, "c_", 2) || !f_fatality_was_done || !g_game_info.plyr0.pdata || !g_game_info.plyr1.pdata || !(deadly_style(g_game_info.plyr0.pdata) || deadly_style(g_game_info.plyr1.pdata))) return 0;      /* any part of the scene may ask */
+    if (bank == 0 || strncmp(bank, "c_", 2) || !f_fatality_was_done || !g_game_info.plyr0.pdata || !g_game_info.plyr1.pdata || !(g_game_info.field_200 == DEADLY_2ND || deadly_style(g_game_info.plyr0.pdata) || deadly_style(g_game_info.plyr1.pdata))) return 0;      /* any part of the scene may ask */
     for (int i = 0; i < 16; i++) {
         if (borrowed[i].name[0] == 0) {
             struct { void (*callback)(void*); int status; void* result; } r = {0};

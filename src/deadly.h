@@ -55,7 +55,8 @@ void ice_grenade(struct MkProc* his_proc, struct MkProc* his_anim_proc, struct A
 void from_inside(struct MkProc* his_proc, struct MkProc* his_anim_proc, struct AnimPdata* his_anim, struct PlyrInfo* him);      /* and of Shang Tsung's */
 int older_there(void);          /* the player's disc of that game was read; Quan Chi's does not need it */
 /* the other fighters of Deadly Alliance have one that a fighter of Deception lends them: src/lent_fatal.c */
-int deadly_2nd_inputs(int fighter, int* directions, float* to);             /* as deadly_fatality_inputs; Quan Chi's too */
+enum { DEADLY_MORE = 3 };       /* how many a fighter can have besides those of the games */
+int deadly_more_inputs(int fighter, int which, int* directions, float* to);             /* as deadly_fatality_inputs; Quan Chi's too */
 enum { LENT_SCRIPT = 46, LENT_EFFECTS };          /* scripts' slots, after those of the full models in src/fullmodel.h */
 struct ScriptSlot* fatality_scripts_of(struct PlyrPdata* player);
 struct ScriptSlot* lent_fatality(int fighter, const char** animations, unsigned int* his, unsigned int* victims);      /* 0: nobody lends him any */
@@ -65,6 +66,7 @@ struct AnimScript* clip_load(const void* files, const char* section, int which);
 struct AnimScript* clip_from(int slot, const void* files, const char* section, int which);       /* the same in another slot */
 struct AnimScript* clip_of(int slot, int which);
 struct AnimScript* clip_beside(int which);        /* another of that section */
-float start_deadly_2nd(void), do_my_deadly_2nd(void);
+extern int deadly_which;
+float start_deadly_2nd(void), start_deadly_3rd(void), start_deadly_4th(void), do_my_deadly_2nd(void), do_my_deadly_3rd(void), do_my_deadly_4th(void);
 void run_camera_words(const unsigned int* words, int count);
 #endif
