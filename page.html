@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MK Deception Definitive Edition</title>
+<meta name="claude:search" content="Website for an unofficial fan port of a 2004 fighting game to Mac and Windows. It explains what the port changes, lets you tick the discs you own to see what each adds, and gives setup steps, controls and common questions. Dark red page with a drawn temple under a sun shaped like a game disc.">
+<meta name="description" content="An unofficial fan port of Mortal Kombat: Deception for Mac and Windows. Bring your own discs.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1c070b;--panel:#2f0d14;--line:#5a2029;--ink:#f8ebe4;--soft:#d9b9b1;--red:#c9331f;--jade:#74dcbc;--head:Grenze,Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(40px,6vw,84px) max(16px,calc((100vw - 1180px)/2),5vw)}
+.alt{background:var(--panel)}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0}
+h1,h2,h3{font-family:var(--head);line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(36px,5.6vw,52px)}h2{font-size:clamp(32px,4vw,42px)}h3{font-size:24px}
+p{max-width:66ch}a{color:var(--jade);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--jade);outline-offset:3px}
+.lead{color:var(--soft);font-size:19px;margin-top:12px}
+.draft{background:var(--jade);color:#10231d;padding:10px max(16px,5vw)}.draft p{max-width:none}
+.tag{display:inline-block;background:var(--jade);color:#10231d;font:500 14px/1.4 "Alegreya Sans",Arial,sans-serif;padding:0 7px;border-radius:3px;white-space:nowrap}
+.hero{position:relative;background:#8e1c1b;overflow:hidden}
+.hero svg{display:block;width:100%;height:clamp(250px,40vw,500px)}
+nav{background:#7a1419;display:flex;flex-wrap:wrap;gap:0 24px;padding:8px max(16px,5vw)}
+nav a{color:#fff;text-decoration:none;font-weight:700;padding:10px 0;min-height:44px}nav a:hover{text-decoration:underline}
+.title{background:var(--bg);display:grid;grid-template-columns:3fr 2fr;gap:20px 56px;align-items:end;padding-top:clamp(24px,3vw,40px);padding-bottom:clamp(32px,4vw,56px)}
+.go{display:flex;flex-wrap:wrap;gap:12px}
+.go a{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;font-weight:700;font-size:18px;text-decoration:none;border:2px solid var(--jade);border-radius:4px}
+.go .main{background:var(--jade);color:#10231d}
+.small{font-size:16px;color:var(--soft)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 56px;margin-top:36px}
+.cols h3{padding-bottom:10px;border-bottom:2px solid var(--red)}
+.cols ul{list-style:none;padding:0}.cols li{padding:11px 0;border-bottom:1px solid var(--line)}
+.pick{display:grid;grid-template-columns:3fr 2fr;gap:32px 48px;margin-top:32px;align-items:start}
+.pick label{display:grid;grid-template-columns:52px 1fr;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.pick input{appearance:none;width:52px;height:52px;margin:0;border-radius:50%;cursor:pointer;border:2px solid var(--soft);background:radial-gradient(circle,var(--panel) 0 13%,var(--soft) 14% 18%,transparent 19%)}
+.pick input:checked{border-color:#fff;background:radial-gradient(circle,var(--panel) 0 13%,#fff 14% 18%,transparent 19%),conic-gradient(from 20deg,#fff,#f0a58f,#ffe9d6,#74dcbc,#fff,#f0a58f,#ffe9d6,#74dcbc,#fff)}
+.pick input:disabled{cursor:default}
+.pick b{font-size:19px}.pick label>span>span{display:block;color:var(--soft)}
+.get{background:var(--red);color:#fff;padding:26px;border-radius:6px;position:sticky;top:16px}
+.nums{display:flex;gap:32px;margin:14px 0}.nums strong{display:block;font:700 60px/1 var(--head)}
+.get ul{padding-left:20px}.get li{margin:5px 0}
+.steps{list-style:none;padding:0;counter-reset:s;display:grid;gap:26px}
+.steps li{counter-increment:s;padding-left:58px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-7px;font:700 46px/1 var(--head);color:#ff7a5e}
+.steps p{margin-top:6px}
+.how{display:grid;grid-template-columns:5fr 6fr;gap:32px 56px;margin-top:32px;align-items:start}
+figure{margin:0;position:sticky;top:24px}figure img{display:block;width:100%;height:auto;border-radius:6px}figcaption{margin-top:8px;color:var(--soft);font-size:16px}
+.scroll{overflow-x:auto;margin-top:28px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:11px 14px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}thead th{border-bottom:2px solid var(--red)}
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:32px 56px;margin-top:32px}.qa dt{font:700 22px/1.15 var(--head);margin-bottom:6px}
+footer{background:#8e1c1b;color:#fff}footer p+p{margin-top:12px}footer a{color:#fff}
+@media(max-width:820px){.title,.pick,.how{grid-template-columns:1fr}.get,figure{position:static}}
+@media(max-width:600px){.cols,.qa{grid-template-columns:1fr}nav{gap:0 16px}table{font-size:15px}th,td{padding-right:8px}}
+</style>
+</head>
+<body>
+<!--draft--><div class="draft"><p><b>Draft for review.</b> Not online. Green tags mark what may or may not be in the first release.</p></div><!--/draft-->
+<header class="hero">
+<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A temple gate on a mountain ridge, in front of a huge sun shaped like a game disc">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a1419"/><stop offset=".75" stop-color="#e4573a"/><stop offset="1" stop-color="#f29a6b"/></linearGradient>
+<linearGradient id="disc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3e2"/><stop offset="1" stop-color="#ffc49a"/></linearGradient>
+<linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8261f"/><stop offset="1" stop-color="#d9573c"/></linearGradient>
+<clipPath id="round"><circle cx="600" cy="235" r="190"/></clipPath>
+</defs>
+<rect width="1200" height="500" fill="url(#sky)"/>
+<circle cx="600" cy="235" r="190" fill="url(#disc)"/>
+<g clip-path="url(#round)">
+<path d="M600 235 L380 20 L520 -10Z" fill="#fff" opacity=".75"/><path d="M600 235 L820 450 L680 480Z" fill="#fff" opacity=".6"/>
+<path d="M600 235 L860 90 L880 190Z" fill="#8fe3c8" opacity=".5"/><path d="M600 235 L340 380 L320 280Z" fill="#8fe3c8" opacity=".5"/>
+<g fill="none" stroke="#e98f68" stroke-width="1.5" opacity=".55"><circle cx="600" cy="235" r="168"/><circle cx="600" cy="235" r="140"/><circle cx="600" cy="235" r="112"/><circle cx="600" cy="235" r="84"/></g>
+</g>
+<circle cx="600" cy="235" r="58" fill="#f7b48c"/><circle cx="600" cy="235" r="27" fill="#c5402d"/>
+<path d="M0 330C120 260 190 300 280 240S430 330 520 340S760 330 850 270S1040 250 1200 320V500H0Z" fill="url(#mist)"/>
+<path d="M0 400C110 330 190 370 300 330S470 400 600 398S820 380 930 330S1110 350 1200 385V500H0Z" fill="#6d1318"/>
+<g fill="#2c080d">
+<path d="M400 268C450 268 480 252 600 252S750 268 800 268L784 292H416Z"/>
+<path d="M380 256C400 270 430 268 452 262L440 282C410 284 390 274 380 256ZM820 256C800 270 770 268 748 262L760 282C790 284 810 274 820 256Z"/>
+<rect x="432" y="308" width="336" height="13"/><rect x="580" y="290" width="40" height="20"/>
+<path d="M462 290H486L490 440H454ZM714 290H738L746 440H710Z"/>
+</g>
+<path d="M462 290H468L462 440H454ZM714 290H720L718 440H710Z" fill="#a52a22"/>
+<path d="M0 450C160 400 300 432 420 428H780C900 432 1040 400 1200 450V500H0Z" fill="#1c070b"/>
+<path d="M546 428H654L690 500H510Z" fill="#4a1016"/><path d="M541 440H659M534 454H666M526 470H674M516 488H684" stroke="#1c070b" stroke-width="3"/>
+<g fill="#2c080d"><path d="M322 436V392H314L334 372L354 392H346V436ZM854 436V392H846L866 372L886 392H878V436Z"/></g>
+<path d="M328 396H340V412H328ZM860 396H872V412H860Z" fill="#ffd9a8"/>
+<path d="M0 0H70C130 60 100 110 170 150C110 150 90 130 60 180C60 260 20 300 0 300Z" fill="#2c080d"/>
+<path d="M1200 60C1150 90 1130 80 1080 130C1130 125 1140 150 1160 200C1170 250 1185 280 1200 290Z" fill="#2c080d"/>
+</svg>
+<nav aria-label="Page"><a href="#new">What’s new</a><a href="#discs">Discs</a><a href="#setup">Setup</a><a href="#controls">Controls</a><a href="#questions">Questions</a><a href="https://github.com/joaodforce/mk-deception-definitive-edition">Source code</a></nav>
+</header>
+<main>
+<section class="band title">
+<div><h1>Mortal Kombat: Deception Definitive Edition</h1>
+<p class="lead">The 2004 game, running directly on your Mac or PC. You bring your own disc, and a small app builds the game from it.</p></div>
+<div><div class="go"><a class="main" href="{{release}}">Get the builder</a><a href="#setup">How it works</a></div>
+<p class="small" style="margin-top:14px">Free, unofficial fan project. No game files included.</p></div>
+</section>
+
+<section class="band alt" id="new">
+<h2>The same game, more comfortable to play</h2>
+<p class="lead">This is not an emulator. The game’s own decompiled code runs on your computer, with a new renderer that aims for the look and feel of the PS2 version. Arcade, Versus, Konquest, Chess Kombat, Puzzle Kombat and the Krypt are all here.</p>
+<div class="cols">
+<div><h3>Picture</h3><ul>
+<li>Sharp at your screen’s own resolution, up to 4K, and in wide screen</li>
+<li>Smoother textures, with one key to compare</li>
+<li>An optional CRT look with an old television’s colours</li>
+<li>Optional HDR for fire, sparks, magic and glowing eyes</li>
+</ul></div>
+<div><h3>Fights</h3><ul>
+<li>All 26 fighters and 22 arenas open from the start, Goro and Shao Kahn included</li>
+<!--part:fighters--><li>Fifteen fighters from <i>Deadly Alliance</i>, and its own versions of six more<!--tag--></li><!--/part-->
+<!--part:katakombs--><li>Frozen Katakombs, a stage left unfinished on the disc, completed for this port<!--tag--></li><!--/part-->
+<li>Full fighter models on the arcade tower</li>
+<li>Finishing moves in the move list</li>
+<!--part:fatality-training--><li>Fatality Training, with an opponent who stays dizzy<!--tag--></li><!--/part-->
+</ul></div>
+<div><h3>Konquest</h3><ul>
+<li>Waypoints and fast travel, also between realms</li>
+<li>A list of the side quests you were given</li>
+<li>Busier streets, in wide screen</li>
+<!--part:konquest-help--><li>Quest givers and a chest count on the map, and a way back to the first village<!--tag--></li><!--/part-->
+<!--part:konquest-look--><li>Rounder people, lamps that give light, grass, wet ground and birds, each with a switch<!--tag--></li><!--/part-->
+<!--part:training--><li>Lessons from 21 <i>Deadly Alliance</i> fighters<!--tag--></li><!--/part-->
+</ul></div>
+<div><h3>Comfort</h3><ul>
+<li>Loading screens can be skipped</li>
+<li>Profiles from a list, without the secret button kode</li>
+<li>Your own controller’s buttons on screen, and all of them can be changed</li>
+<li>Mouse support in the menus, the Krypt and on the chess board</li>
+<!--part:controller--><li>DualSense light and haptics<!--tag--></li><!--/part-->
+</ul></div>
+<div><h3>Online</h3><ul>
+<li>Fights, Chess Kombat and Puzzle Kombat, straight from one device to another, with no server</li>
+<li>Rollback in fights, so your buttons don’t wait for the other player</li>
+<!--part:race-online--><li>Motor Kombat for up to eight players<!--tag--></li><!--/part-->
+<li>Proven on a home network. Playing over the internet has not been tried yet</li>
+</ul></div>
+<div><h3>Beyond the desk</h3><ul>
+<li>On a Mac, the builder can also make apps for iPhone, iPad and Apple TV 4K</li>
+<li>Touch buttons on the iPhone and iPad</li>
+<li>You sign and install these apps yourself, with your own Apple account</li>
+</ul></div>
+</div>
+</section>
+
+<section class="band" id="discs">
+<h2>Which discs do you have?</h2>
+<p class="lead">One disc is enough. Tick the others you own to see what they add. The port is made for the USA versions.</p>
+<div class="pick">
+<div id="list">
+<label><input type="checkbox" id="gc" checked disabled><span><b><i>Deception</i>, GameCube</b><span>Required, and enough to play</span></span></label>
+<label><input type="checkbox" id="ps2" checked><span><b><i>Deception</i>, PlayStation 2</b><span>Recommended: sharper textures, clearer music and voices</span></span></label>
+<label><input type="checkbox" id="da"><span><b><i>Deadly Alliance</i>, PlayStation 2</b><span>Fifteen arenas, two minigames and more outfits</span></span></label>
+<!--part:fighters--><label><input type="checkbox" id="dagc"><span><b><i>Deadly Alliance</i>, GameCube<!--tag--></b><span>Its fighters. Needs the PlayStation 2 disc of that game too</span></span></label><!--/part-->
+<label><input type="checkbox" id="mka"><span><b><i>Armageddon</i>, PlayStation 2</b><span>Motor Kombat, the kart race</span></span></label>
+<!--part:fighters--><label><input type="checkbox" id="mk4"><span><b><i>Mortal Kombat 4</i>, PlayStation<!--tag--></b><span>A small extra for two of the <i>Deadly Alliance</i> fighters</span></span></label><!--/part-->
+</div>
+<div class="get" aria-live="polite"><h3>With these discs you get</h3>
+<div class="nums"><span><strong id="nf">26</strong>fighters</span><span><strong id="na">22</strong>arenas</span></div>
+<ul id="adds"><li>The whole game on Mac or Windows</li></ul></div>
+</div>
+</section>
+
+<section class="band alt" id="setup">
+<h2>From disc to game in six steps</h2>
+<p class="lead">You need a Mac with Apple silicon and macOS 14 or later, or a PC with 64-bit Windows 10 or 11. Have about 10 GB free and an internet connection for the first build.</p>
+<div class="how">
+<ol class="steps">
+<li><h3>Download the builder</h3><p>Take the Mac or the Windows version from the <a href="{{release}}">releases page</a>.</p></li>
+<li><h3>Open it past the warning</h3><p>The builder isn’t signed by a registered developer, so your computer stops it the first time.</p>
+<p><b>Mac:</b> try to open it, then go to System Settings, Privacy &amp; Security, and choose <a href="https://support.apple.com/en-us/102445">Open Anyway</a>.</p>
+<p><b>Windows:</b> if a blue window appears, choose More info, then Run anyway.</p>
+<p>Do this only for a copy from our releases page.</p></li>
+<li><h3>Add your games</h3><p>Drop them on the window in any order. Disc images, .7z or .zip archives, and folders with the disc’s files all work.</p></li>
+<li><h3>Choose what to make</h3><p>On a Mac: the Mac app, and with the PlayStation 2 disc of <i>Deception</i> also the iPhone, iPad and Apple TV apps. On Windows: the Windows game.</p></li>
+<li><h3>Press Build</h3><p>It reads your discs and builds the game on your own computer. Nothing from them is uploaded. If something is missing, it says what.</p></li>
+<li><h3>Play</h3><p>Press Show to find the finished game. The first start offers to create a profile, which Konquest needs.</p></li>
+</ol>
+<figure><img src="builder.png" width="1720" height="1140" alt="The builder’s window: a row for each disc with buttons to choose a file or a folder, and below them a choice of what to make"><figcaption>The builder on a Mac. It says what each disc adds.</figcaption></figure>
+</div>
+<p style="margin-top:32px">Rather do it by hand, or change the code? The <a href="https://github.com/joaodforce/mk-deception-definitive-edition#setup">setup guide on GitHub</a> has the commands, also for sharing saves through iCloud.</p>
+</section>
+
+<section class="band" id="controls">
+<h2>Controls</h2>
+<p class="lead">These are the starting buttons. You can change them in the options. A second player joins by pressing Start on another controller.</p>
+<div class="scroll"><table>
+<thead><tr><th>Action</th><th>Keyboard</th><th>PlayStation</th><th>Xbox</th></tr></thead>
+<tbody>
+<tr><td>Move</td><td>W A S D or arrows</td><td>D-pad, left stick</td><td>D-pad, left stick</td></tr>
+<tr><td>Attacks 1 to 4</td><td>T, U, G, J</td><td>Square, triangle, cross, circle</td><td>X, Y, A, B</td></tr>
+<tr><td>Block</td><td>Space</td><td>R2</td><td>RT</td></tr>
+<tr><td>Change style</td><td>Left Shift</td><td>L1</td><td>LB</td></tr>
+<tr><td>Throw</td><td>Left Ctrl</td><td>R1</td><td>RB</td></tr>
+<tr><td>Pick up a weapon</td><td>Tab</td><td>L2</td><td>LT</td></tr>
+<tr><td>Pause</td><td>Return or Esc</td><td>Options</td><td>Menu</td></tr>
+<tr><td>Texture filter</td><td>P</td><td>Press right stick</td><td>Press right stick</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="band alt" id="questions">
+<h2>Questions</h2>
+<dl class="qa">
+<div><dt>Where do I get the game?</dt><dd>From a disc you own. We don’t share game files, link to them or help find them.</dd></div>
+<div><dt>Can I give the finished game to a friend?</dt><dd>No. It contains files from your discs. Your friend can build one from their own.</dd></div>
+<div><dt>Does it cost anything?</dt><dd>No. It’s free, and we don’t take donations.</dd></div>
+<div><dt>Do I need exactly the right disc image?</dt><dd>It isn’t compared with a list of known copies. The builder looks for the files it needs. Use the USA version, because other regions keep their data in other places.</dd></div>
+<div><dt>Is it finished?</dt><dd>Everything can be played to the end. Konquest is the newest part and the likeliest to have rough edges.</dd></div>
+<div><dt>Something went wrong. What now?</dt><dd>Press Show the log in the builder, then <a href="https://github.com/joaodforce/mk-deception-definitive-edition/issues">report it on GitHub</a>. Please never attach files from your discs.</dd></div>
+</dl>
+</section>
+</main>
+<footer class="band">
+<p><b>This is an unofficial fan project.</b> It is not connected to or endorsed by Warner Bros. Games, NetherRealm Studios or anyone else who owns Mortal Kombat. The name and the characters belong to their owners.</p>
+<p>If you own rights to the game and want something changed or taken down, <a href="https://github.com/joaodforce/mk-deception-definitive-edition/issues">open an issue</a> and we will do it.</p>
+<p>Our own code is under the MIT licence. <a href="https://github.com/joaodforce/mk-deception-definitive-edition/blob/main/NOTICE.md">Where the rest comes from</a>.</p>
+</footer>
+<script>
+{
+const fightersIn={{fighters}},$=i=>document.getElementById(i),on=i=>!!$(i)?.checked;
+const show=()=>{
+  const both=fightersIn&&on('da')&&on('dagc'),a=['The whole game on Mac or Windows'];
+  a.push(on('ps2')?'The PS2’s textures, music and voices':'The GameCube’s textures, music and voices');
+  if(on('ps2'))a.push('iPhone, iPad and Apple TV apps, made on a Mac');
+  if(on('da'))a.push('Test Your Might and Test Your Sight, alone or between fights','Two more outfits each for six fighters'+(fightersIn?', and a third fatality':''));
+  if(both)a.push('Deadly Alliance’s own versions of those six');
+  if(fightersIn&&on('dagc')&&!on('da'))a.push('Nothing yet from the GameCube disc of Deadly Alliance: add its PlayStation 2 disc');
+  if(on('mka'))a.push('Motor Kombat: five tracks and ten drivers, for up to four players on one screen');
+  if(on('mk4'))a.push(both?'Second fatalities for Johnny Cage and Reptile from Mortal Kombat 4':'Nothing yet from Mortal Kombat 4: it needs both Deadly Alliance discs');
+  $('nf').textContent=both?41:26;$('na').textContent=on('da')?37:22;
+  $('adds').replaceChildren(...a.map(t=>Object.assign(document.createElement('li'),{textContent:t})));
+};
+$('list').addEventListener('change',show);show();
+}
+</script>
+</body>
+</html>

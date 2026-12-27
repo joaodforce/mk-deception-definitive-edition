@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Makes index.html from page.html.
+
+python3 build.py          the page as it goes online: only parts set to True
+python3 build.py --draft  every part, with a tag on those not decided yet (None)
+"""
+import json, re, sys
+
+RELEASE = 'https://github.com/joaodforce/mk-deception-definitive-edition/releases'
+
+PARTS = {                       # True: in, False: out, None: not decided yet
+    'fighters': None,           # Deadly Alliance's fighters, and with them the discs of its GameCube version and Mortal Kombat 4
+    'konquest-look': None,      # lamps, windows, grass, weather, detailed people
+    'konquest-help': None,      # quest marker, treasure count, way back to the village
+    'training': None,           # Deadly Alliance's lessons in Konquest
+    'katakombs': None,          # Frozen Katakombs
+    'race-online': None,        # Motor Kombat for up to eight online
+    'fatality-training': None,
+    'controller': None,         # controller light and haptics
+}
+
+draft = '--draft' in sys.argv
+page = open('page.html', encoding='utf-8').read()
+
+def part(m):
+    on = PARTS[m[1]]
+    if on or (draft and on is None):
+        return m[2].replace('<!--tag-->', '' if on else ' <span class="tag">not decided</span>')
+    return ''
+
+page = re.sub(r'<!--part:([\w-]+)-->(.*?)<!--/part-->', part, page, flags=re.S)
+page = re.sub(r'<!--draft-->(.*?)<!--/draft-->', lambda m: m[1] if draft else '', page, flags=re.S)
+page = page.replace('{{release}}', RELEASE).replace('{{fighters}}', json.dumps(bool(PARTS['fighters'] or (draft and PARTS['fighters'] is None))))
+open('index.html', 'w', encoding='utf-8').write(page)
+print('index.html:', 'draft' if draft else 'for release', '- undecided:', ', '.join(k for k, v in PARTS.items() if v is None) or 'nothing')
