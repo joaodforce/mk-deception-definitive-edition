@@ -637,8 +637,36 @@ static float p_leap(void) {
     update_mkobj(o);
     return 1;
 }
-static void limb_gone(int bone, int wound, Vec at, Vec way) { obj_set_bone_collapse_flag(his_obj, bone); meat(his_obj, wound); start_gusher(heart_beat, his_pdata, his_obj, wound, &at, &way); }
-static void slams(void) { noise(BELLY); random_hit(9); pfx_spawn_at_bid("meatchunk", his_obj, CHEST); for (int i = 0; i < 6; i++) piece(i < 3 ? MEAT_MEDIUM : MEAT_SMALL, his_obj, CHEST, 0.04f); }
+/* A forearm or a lower leg flies off, out from the middle; who is of one piece just loses it. */
+static void limb_gone(int bone, int wound, Vec at, Vec way) {
+    extern struct NcsLimbUpdatePdata* limb_sever_find_existing_update_proc(PlyrInfo*, int, int); extern void obj_set_ang_vel(MkObj*, Vec*);
+    extern MkObj* limb_sever_set_motion(MkObj*, int, Vec*, float, struct NcsLimbUpdatePdata*, int, float, int, float, int, int);
+    int limb = his_obj->bones[bone]->limb_id, arm = bone > 13; Vec from, out; struct NcsLimbUpdatePdata* all; MkObj* o = 0;
+    get_bone_world_pos(his_obj, bone, &from); get_bone_world_pos(his_obj, arm ? CHEST : 3, &out); out.y = from.y; xz_unit_vector(&out, &out, &from);
+    Vec speed = {out.x * (arm ? 0.045f : 0.02f), arm ? 0.07f : 0.03f, out.z * (arm ? 0.045f : 0.02f)}, turn = {0, bone & 1 ? 0.06f : -0.06f, 0};
+    if (limb > 0 && (all = limb_sever_find_existing_update_proc(victim_info, limb, 0x6020)) != 0) o = limb_sever_set_motion(his_obj, limb, &speed, -0.004f, all, 1, arm ? 0.05f : 0.09f, 2, 0.3f, 0xD2, 1);
+    if (o) { obj_set_ang_vel(o, &turn); limb_sever_show_z_meat_chunks(his_obj, limb, 0); } else { obj_set_bone_collapse_flag(his_obj, bone); piece(arm ? MEAT_LARGE : DRUMSTICK, his_obj, bone, 0.05f); }
+    start_gusher(heart_beat, his_pdata, his_obj, wound, &at, &way);
+}
+enum { DUSTS = 200 };
+typedef struct Dusty { MkHdr hdr; MkObj* obj; unsigned int life; Vec at; float ticks; Cloud cloud; Flame flames[DUSTS]; } Dusty;
+static float p_dusty(void) {                /* a ring of dust runs out along the floor */
+    Dusty* r = (Dusty*)pdata_of_proc(aproc); const float slower = powf(0.95f, game_speed);
+    if (MK_HDR_LIVE(r->obj, r->life) == 0) return -1;
+    for (int i = 0; i < r->cloud.count; i++) { Flame* f = &r->cloud.flame[i]; scale_v3(&f->speed, &f->speed, slower); f->alpha = 110 * (1 - f->age / 41); f->size = 0.25f + 1.25f * f->age / 41; }
+    cloud_tick(&r->cloud);
+    if (r->ticks < 10) for (int i = 0; i < 20; i++) {
+        const float a = frand(6.2831853f); const Vec v = {0.3f * cosf(a), 0, 0.3f * sinf(a)}; Flame* f = flame(&r->cloud, (Vec){r->at.x + v.x, r->at.y + 0.125f, r->at.z + v.z}, 0.25f, 40); f->speed = v; f->alpha = 110;
+    }
+    return (r->ticks += game_speed) < 10 || r->cloud.count ? 1 : -1;
+}
+static void slams(int kind) {
+    static const Vec up = {0, 0.05f, 0}; Dusty* r = 0;
+    noise(BELLY); random_hit(9); shards(his_obj, kind, (Shards){CHEST, 200, 0, up, 0.04f, 3});
+    if (_create_mkproc_generic_nostack(0xA040, 0x1F, p_dusty, sizeof *r, &r) == 0 || r == 0) return;
+    r->obj = plyr_obj; r->life = plyr_obj->hdr.instance; r->at = (Vec){plyr_obj->pos.value.x, g_game_info.ground_height, plyr_obj->pos.value.z}; r->ticks = 0;
+    flames_start(&r->hdr, &r->cloud, r->flames, DUSTS, FATALITY_SLOT, "DA_SMOKE", 64, 16, 16, 4, -1000);
+}
 static void boraicho(void) {
     static const int stomps[] = {122, 237, 345};
     static const Vec down = {0, -0.3f, 0}, out = {0, -0.75f, 0.01f}, side = {0.7f, 0, 0}, other = {-0.7f, 0, 0};
@@ -648,18 +676,19 @@ static void boraicho(void) {
     Leap* l = 0;
     if (_create_mkproc_generic_tinystack(0xA03F, 0x1B, p_leap, sizeof *l, &l) && l) {
         l->obj = plyr_obj; l->life = plyr_obj->hdr.instance; l->from = plyr_obj->pos.value; l->ticks = 0; l->takes = 0x39; l->after = 0x3C;
-        l->way = (Vec){1.1f * (his_obj->pos.value.x - l->from.x), 0.22f, 1.1f * (his_obj->pos.value.z - l->from.z)};
+        Vec hips; get_bone_world_pos(plyr_obj, 0, &hips);       /* Deadly Alliance counts from the hips: they come down 0.2 above the ground */
+        l->way = (Vec){1.1f * (his_obj->pos.value.x - l->from.x), 1.1f * (g_game_info.ground_height + 0.2f - hips.y), 1.1f * (his_obj->pos.value.z - l->from.z)};
     }
     random_voice(9);
     ani_to_frame_x(513); set_anim_script(victim_anim, clip[3], 3); victim_anim->step = 2.5f;
     ani_to_frame_x(517); shake_camera(4, 0.05f); xfer_proc(victim_anim_proc, p_anim_idle); victim_anim->step = 1;
-    slams(); limb_gone(0x14, 0xF, down, side); limb_gone(5, 2, down, out); piece(DRUMSTICK, his_obj, 5, 0.05f); piece(RIBS, his_obj, CHEST, 0.04f);
-    plyr_bleed_large_ext(his_pdata, CHEST, his_pdata); pool(his_obj->pos.value);
+    slams(SKINS); limb_gone(0x14, 0xF, down, side); limb_gone(5, 2, down, out); piece(RIBS, his_obj, CHEST, 0.04f);
+    plyr_bleed_large_ext(his_pdata, CHEST, his_pdata); slow_pool(his_obj->pos.value, 0.9f, 14, 5);
     ani_to_end();
     set_anim_script(plyr_anim_pdata, clip[1], 0);
-    ani_to_frame_x(27); shake_camera(1, 0.01f); slams();
+    ani_to_frame_x(27); shake_camera(1, 0.01f); slams(CHUNKS);
     transition_to_anim_script_frame(plyr_anim_pdata, clip[2], 3, 0.1f, 40);
-    limb_gone(0x15, 0x11, down, other); limb_gone(4, 1, down, out); piece(DRUMSTICK, his_obj, 4, 0.05f);
+    limb_gone(0x15, 0x11, down, other); limb_gone(4, 1, down, out);
     ani_to_frame_x(70);
     f_fatality_finished = 1; plyr_obj->flags.launched = 1;
     ani_to_end();

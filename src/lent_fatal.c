@@ -264,6 +264,28 @@ typedef struct Spirit { MkHdr hdr; MkObj* o; unsigned int life; AnimPdata *anim,
 static Spirit* spirit; static unsigned int spirit_life;
 int lent_body(const MkObj* o) { Spirit* s = MK_HDR_LIVE(spirit, spirit_life); return s && s->o == o; }
 void lent_body_returns(MkObj* o) { for (unsigned int i = 0; i < o->bone_count; i++) if (o->bones[i] && o->bones[i]->flags.scale_controlled && o->bones[i]->scale.x < 0.99f) { o->bones[i]->flags.scale_controlled = 0; o->bones[i]->scale = (Vec){1, 1, 1}; } }
+/* "Phew", says Bo' Rai Cho after his second one, and Deception's face for it is one long gape. His Deadly Alliance head has a far wider one, which looked as if he shouted.
+   So there his mouth goes with how loud the line is: from its loudness, one figure for every three ticks. */
+enum { LIP_JAW = 48, LIPS = 5, LINE_FROM = 202 };
+static const char loud[] = "3567788987777768876635742453222101356533656665443200";
+typedef struct Lips { MkHdr hdr; AnimPdata* anim; MkObj* o; unsigned int life; int shut; float open; Quat turn[LIPS]; Vec at[LIPS]; } Lips;
+static float p_lips(void) {
+    Lips* l = (Lips*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(l->o, l->life); extern int f_fatality_was_done; float want = 1; if (o == 0 || !f_fatality_was_done || (int)o->bone_count < LIP_JAW + LIPS) return -1;
+    if (!l->shut) { l->shut = 1; for (int i = 0; i < LIPS; i++) { const MkBone* b = o->bones[LIP_JAW + i]; if (b) { l->turn[i] = *(const Quat*)&b->rotation; l->at[i] = b->translation.value; } } }
+    if (l->anim->script == 0 || strncmp(l->anim->script->name, "FT_Boraicho_2_out", 17)) return 1;
+    const float at = (l->anim->frame - LINE_FROM) / (0.8f * 3); const int n = (int)at, last = (int)sizeof loud - 2;
+    if (at < 0) want = 0; else if (n < last) want = 0.085f * (loud[n] - '0' + (loud[n + 1] - loud[n]) * (at - n)); else want = fminf(1, (at - last) / 10);
+    l->open += (want - l->open) * 0.6f;
+    for (int i = 0; i < LIPS; i++) { MkBone* b = o->bones[LIP_JAW + i]; if (b) { Quat* q = (Quat*)&b->rotation; *q = halfway(l->turn[i], *q, l->open); b->translation.value = mix(l->at[i], b->translation.value, l->open); } }
+    update_bone_hierarchy(&o->hdr); return 1;
+}
+/* Bo' Rai Cho takes the barrel of his Deadly Alliance clothes for the gourd */
+typedef struct Keg { MkHdr hdr; int ticks; } Keg;
+static float p_keg(void) { Keg* k = (Keg*)pdata_of_proc(aproc); extern int barrel_goes_on(void); return k->ticks++ > 60 * 30 || !barrel_goes_on() ? -1 : 1; }
+void lent_barrel(MkObj* jug) {
+    extern void barrel_taken(MkObj*, int, MkObj*); Keg* k = 0; barrel_taken(plyr_obj, plyr_pdata->plyr_num == 0 ? 0x3000A : 0x4000A, jug);
+    if (_create_mkproc_generic_tinystack(0xA07E, 0x27, p_keg, sizeof *k, &k) && k) k->ticks = 0;
+}
 static float p_spirit(void) {
     static const struct { float at; unsigned char bones[5]; } goes[] = {{77, {7, 8}}, {85, {4, 5}}, {93, {24, 25, 20, 21}}};
     extern void hide_obj(void*); extern float start_from_inside(void); Spirit* s = (Spirit*)pdata_of_proc(aproc); MkObj* o = MK_HDR_LIVE(s->o, s->life); MkProc* he = MK_LIVE(s->he, s->he_life);
@@ -398,6 +420,7 @@ static float p_fans(void) {
     return 1;
 }
 void lent_fatality_starts(void) {
+    if (plyr_pdata->character_id == DA_BORAICHO) { Lips* l = 0; if (_create_mkproc_generic_tinystack(0xA07F, 0xE, p_lips, sizeof *l, &l) && l) { l->anim = plyr_anim_pdata; l->o = plyr_obj; l->life = plyr_obj->hdr.instance; l->shut = 0; l->open = 0; } }
     beheaded = fans_fly = 0; scream = 0;
     if (plyr_pdata->character_id == KITANA) { Fans* g = 0; if (_create_mkproc_generic_tinystack(0xA049, 0xC, p_fans, sizeof *g, &g) && g) { g->o = plyr_obj; g->life = plyr_obj->hdr.instance; g->me = plyr_pdata; fans_fly = 1; g->fist = hand_pose("fist.mka"); g->his = his_obj; g->his_life = his_obj->hdr.instance; g->his_pdata = his_pdata; g->cuts = 0;  for (int n = 0; n < 2; n++) { g->open[n] = g->flown[n] = 0; g->middle[n] = (Vec){0}; } } }
     if (plyr_pdata->character_id == KUNG_LAO) {

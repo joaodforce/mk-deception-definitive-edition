@@ -25,7 +25,7 @@
 #include <string.h>
 
 extern float game_speed, sfrand(float);
-extern void insert_fgnd_mkobj(MkObj*); extern void hide_material(RpMaterial* material), show_material(RpMaterial* material), arena_pose(MkObj* object, const RwMatrix* bones);
+extern void insert_fgnd_mkobj(MkObj*); extern void outfit_worn_by(MkObj*, MkObj*); extern void hide_material(RpMaterial* material), show_material(RpMaterial* material), arena_pose(MkObj* object, const RwMatrix* bones);
 static RpAtomic* first_atomic(RpAtomic* a, void* to) { RpAtomic** t = to; if (*t == 0) *t = a; return a; }
 static RwFrame* find_skeleton(RwFrame* frame, void* found) {
     RpHAnimHierarchy** out = found; if (*out == 0) *out = RpHAnimFrameGetHierarchy(frame);
@@ -208,3 +208,72 @@ float boneman_goes_on(Vec* skull) {
     if (skull) *skull = man.part[SKULL_].at;
     return knock;
 }
+
+/* ---- Bo' Rai Cho's barrel (Deadly Alliance's costumes): the fire he spits begins with a drink, for which Deception's takes a gourd from his back. This one takes the barrel that he has there.
+   It is of one piece with him: so what has its picture is hidden on him, and there are two copies of that, the strap on his back and the barrel in his hand, where the gourd would be. ---- */
+
+static struct { MkObj *o, *strap, *body, *jug; unsigned int life, body_life, jug_life; int nodes, material; RwMatrix was[NODES], undo, bones[NODES]; Vec middle, mouth; int stopper; } barrel;
+static const float PALM_AWAY = 0.125f;
+extern void get_bone_world_pos(MkObj*, int, Vec*);
+static int on_back(const NativeVertex* v) { return v->pos[2] < -0.12f && v->pos[1] > 0 && v->pos[1] < 0.44f; }
+static int barrel_at(const NativeMesh* m, unsigned int i) { return on_back(&m->vertices[m->indices[i]]) && on_back(&m->vertices[m->indices[i + 1]]) && on_back(&m->vertices[m->indices[i + 2]]); }
+static int barrel_material(MkObj* o) {
+    const NativeMesh* m = native_mesh(shape_of(o)); int best = -1, most = 200;
+    for (int k = 0; m && k < m->sub_count; k++) { int n = 0; for (unsigned int i = m->subs[k].first_index; i + 2 < m->subs[k].first_index + m->subs[k].index_count; i += 3) n += barrel_at(m, i); if (n > most) { most = n; best = m->subs[k].material; } }
+    return best;
+}
+/* its stopper has a picture of its own: that one just goes, or he would drink through it */
+static int stopper_material(MkObj* o) {
+    const NativeMesh* m = native_mesh(shape_of(o));
+    for (int k = 0; m && k < m->sub_count; k++) { int all = m->subs[k].index_count > 0; for (unsigned int i = m->subs[k].first_index; all && i < m->subs[k].first_index + m->subs[k].index_count; i++) { const NativeVertex* v = &m->vertices[m->indices[i]]; all = on_back(v) && v->pos[0] < -0.22f; } if (all) return m->subs[k].material; }
+    return -1;
+}
+static MkObj* only_this(MkObj* body, int slot, int material, int is_barrel) {
+    MkObj* o = load_named_model_from_slot(slot, "COSTUME", 0x500D, 0); NativeMesh* m = o && shape_of(o) ? native_mesh(shape_of(o)) : 0; if (m == 0 || m->gpu) return 0;
+    for (int i = 0; i < shape_of(o)->matList.numMaterials; i++) if (i != material) hide_material(shape_of(o)->matList.materials[i]);
+    for (int k = 0; k < m->sub_count; k++) if (m->subs[k].material == material) for (unsigned int i = m->subs[k].first_index; i + 2 < m->subs[k].first_index + m->subs[k].index_count; i += 3) if (barrel_at(m, i) != is_barrel) m->indices[i + 1] = m->indices[i + 2] = m->indices[i];
+    { RpMaterial *is = shape_of(o)->matList.materials[material], *was = shape_of(body)->matList.materials[material]; material_set_zbias(is, MK_MATERIAL_PLUGIN(was)->z_bias); MK_MATERIAL_PLUGIN(is)->flags = MK_MATERIAL_PLUGIN(was)->flags; }       /* the strap lies on the shirt */
+    o->light_flags = body->light_flags; insert_fgnd_mkobj(o); mk_insert(&o->hdr, &body->child_list); return o;
+}
+static RpAtomic* unseen(RpAtomic* a, void* no) { NativeMesh* m = native_mesh(a->geometry); (void)no; for (unsigned int i = 0; m && !m->gpu && i < m->index_count; i++) m->indices[i] = m->indices[0]; return a; }
+static Vec through(const RwMatrix* m, Vec v) { return add(add(add(column(m->pos), column(m->right), v.x), column(m->up), v.y), column(m->at), v.z); }
+/* the middle of a vessel and the way its neck points, which is the end where it is thin, as it stands now */
+static void vessel(MkObj* o, int only, Vec* middle, Vec* mouth) {
+    const NativeMesh* m = native_mesh(shape_of(o)); const RpHAnimHierarchy* h = bones_of(o); const RpSkin* skin = RpSkinGeometryGetSkin(shape_of(o)); static Vec p[4000]; int n = 0; RwMatrix all[NODES];
+    for (int i = 0; h && i < h->numNodes && i < NODES; i++) { RwMatrix at; placed_in(o, i, &at); if (skin) RwMatrixMultiply(&all[i], &skin->skinToBoneMatrices[i], &at); else all[i] = at; }
+    for (int k = 0; k < m->sub_count; k++) if (only < 0 || m->subs[k].material == only) for (unsigned int i = m->subs[k].first_index; i + 2 < m->subs[k].first_index + m->subs[k].index_count; i += 3) if (only < 0 || barrel_at(m, i))
+        for (int q = 0; q < 3 && n < 4000; q++) { const NativeVertex* v = &m->vertices[m->indices[i + q]]; const Vec at = {v->pos[0], v->pos[1], v->pos[2]}; Vec sum = {0, 0, 0}; for (int b = 0; b < 3; b++) if (v->weight[b] > 0) sum = add(sum, through(&all[v->bone[b]], at), v->weight[b]); p[n++] = sum; }
+    Vec c = {0, 0, 0}, a = {0.3f, 0.5f, 0.2f}; for (int i = 0; i < n; i++) c = add(c, p[i], 1.0f / n);
+    for (int turn = 0; turn < 30; turn++) { Vec next = {0, 0, 0}; for (int i = 0; i < n; i++) { const Vec d = add(p[i], c, -1); next = add(next, d, d.x * a.x + d.y * a.y + d.z * a.z); } const float l = sqrtf(next.x * next.x + next.y * next.y + next.z * next.z) + 1e-9f; a = (Vec){next.x / l, next.y / l, next.z / l}; }
+    float low = 0, high = 0; for (int i = 0; i < n; i++) { const Vec d = add(p[i], c, -1); const float t = d.x * a.x + d.y * a.y + d.z * a.z; if (t < low) low = t; if (t > high) high = t; }
+    float wide[2] = {0, 0}; for (int i = 0; i < n; i++) { const Vec d = add(p[i], c, -1); const float t = d.x * a.x + d.y * a.y + d.z * a.z, r = sqrtf(fmaxf(0, d.x * d.x + d.y * d.y + d.z * d.z - t * t)); if (t < low * 0.6f && r > wide[0]) wide[0] = r; if (t > high * 0.6f && r > wide[1]) wide[1] = r; }
+    if (getenv("MKD_VERBOSE")) printf("vessel: %d corners, from %.2f to %.2f, %.2f and %.2f wide\n", n, low, high, wide[0], wide[1]);
+    const float way = wide[0] < wide[1] ? -1 : 1; *mouth = (Vec){a.x * way, a.y * way, a.z * way}; *middle = add(c, a, (low + high) / 2);
+}
+static void frame(Vec middle, Vec up, Vec side, RwMatrix* m) {
+    Vec r = crossed(up, side); const float l = 1 / sqrtf(r.x * r.x + r.y * r.y + r.z * r.z + 1e-12f); r = (Vec){r.x * l, r.y * l, r.z * l}; memset(m, 0, sizeof *m); { static const RwMatrix one = {.right = {1, 0, 0}, .up = {0, 1, 0}, .at = {0, 0, 1}}; *m = one; } m->right = back(r); m->up = back(up); m->at = back(crossed(r, up)); m->pos = back(middle);
+}
+void barrel_taken(MkObj* body, int slot, MkObj* jug) {
+    const RpHAnimHierarchy *h = bones_of(body), *j = jug ? bones_of(jug) : 0; const int which = barrel_material(body); Vec middle, mouth; RwMatrix now, undo;
+    memset(&barrel, 0, sizeof barrel); if (which < 0 || h == 0 || j == 0) return;
+    if ((barrel.o = only_this(body, slot, which, 1)) == 0) return;
+    if ((barrel.strap = only_this(body, slot, which, 0)) != 0) outfit_worn_by(barrel.strap, body);
+    barrel.life = barrel.o->hdr.instance; barrel.body = body; barrel.body_life = body->hdr.instance; barrel.jug = jug; barrel.jug_life = jug->hdr.instance; barrel.material = which + 1; barrel.nodes = h->numNodes < NODES ? h->numNodes : NODES;
+    hide_material(shape_of(body)->matList.materials[which]); if ((barrel.stopper = stopper_material(body) + 1) != 0) hide_material(shape_of(body)->matList.materials[barrel.stopper - 1]);
+   
+    for (int i = 0; i < barrel.nodes; i++) placed_in(body, i, &barrel.was[i]);
+    vessel(body, which, &middle, &mouth); frame(middle, mouth, (Vec){0.12f, 0.1f, 1}, &now); RwMatrixInvert(&barrel.undo, &now);
+    vessel(jug, -1, &middle, &mouth); placed_in(jug, 0, &now); RwMatrixInvert(&undo, &now); barrel.middle = through(&undo, middle); undo.pos = (RwV3d){0, 0, 0}; barrel.mouth = through(&undo, mouth); for (int i = 0; i < jug->clump_count; i++) RpClumpForAllAtomics(jug->clumps[i], unseen, 0);
+    barrel.o->pos.value = (Vec){0, 0, 0}; barrel.o->ang = (Vec){0, 0, 0}; barrel.o->flags.airborne = 1; barrel.o->flags.transform_dirty = 1; update_mkobj(barrel.o); barrel_goes_on();
+}
+int barrel_goes_on(void) {
+    MkObj *o = MK_HDR_LIVE(barrel.o, barrel.life), *jug = MK_HDR_LIVE(barrel.jug, barrel.jug_life); RwMatrix now, to, by; if (o == 0 || jug == 0 || barrel.nodes == 0) return 0;
+    placed_in(jug, 0, &now); Vec middle = through(&now, barrel.middle), palm; const Vec side = column(now.at); now.pos = (RwV3d){0, 0, 0}; const Vec mouth = through(&now, barrel.mouth);
+    /* the gourd is wider: this one goes nearer to the palm, to where it touches it */
+Vec d = {0, 0, 0}; float far = 9; for (int hand = 24; hand < 26; hand++) { get_bone_world_pos(barrel.body, hand, &palm); Vec to_it = add(palm, middle, -1); to_it = add(to_it, mouth, -(to_it.x * mouth.x + to_it.y * mouth.y + to_it.z * mouth.z)); const float l = sqrtf(to_it.x * to_it.x + to_it.y * to_it.y + to_it.z * to_it.z); if (l < far) { far = l; d = to_it; } }
+    if (far > PALM_AWAY) middle = add(middle, d, fminf(far - PALM_AWAY, 0.12f) / far);
+    frame(middle, mouth, side, &to); RwMatrixMultiply(&by, &barrel.undo, &to);
+    for (int i = 0; i < barrel.nodes; i++) RwMatrixMultiply(&barrel.bones[i], &barrel.was[i], &by);
+    arena_pose(o, barrel.bones); return 1;
+}
+void barrel_on_again(MkObj* body) { if (body && barrel.material && barrel.body == body && barrel.body_life == body->hdr.instance) { show_material(shape_of(body)->matList.materials[barrel.material - 1]); if (barrel.stopper) show_material(shape_of(body)->matList.materials[barrel.stopper - 1]); } if (barrel.body == body) memset(&barrel, 0, sizeof barrel); }

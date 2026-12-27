@@ -7,6 +7,8 @@ struct MkObj* boneman_loads(int slot);          /* from Deadly Alliance's Sub-Ze
 struct MkObj* hood_loads(struct MkObj* body, int slot);
 void hood_off(int hand), hood_thrown(Vec way), hood_on_again(struct MkObj* body);
 int hood_goes_on(void);
+void barrel_taken(struct MkObj* body, int slot, struct MkObj* jug), barrel_on_again(struct MkObj* body);
+int barrel_goes_on(void);
 void boneman_falls(Vec push);
 float boneman_goes_on(Vec* skull);
 #endif
