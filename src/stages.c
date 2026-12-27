@@ -574,7 +574,13 @@ static unsigned int play(int id, float volume) {
     sound_of_setting(which, volume);
     return mslBankPlayVolPanPitch(bank, id, which == MUSIC ? 0 : -1, 0x40, volume * game_settings.volume[which], 0, 1, 0);       /* one tune at a time, and anything else beside it */
 }
-unsigned int stage_sound(int id) { return play(id, id < SURROUNDINGS ? 0.55f : 0.24f); }
+enum { WIND = 100 };
+unsigned int stage_sound(int id) {
+    if (id != WIND) return play(id, id < SURROUNDINGS ? 0.55f : 0.24f);
+    if (bank == 0) return 0;
+    sound_of_setting(1, 0.23f);
+    return mslBankPlayVolPanPitch(bank, 0, -1, 0x40, 0.23f * game_settings.volume[1], 0, 1, 0);      /* the Sky Temple's, as loud as there */
+}
 static float p_thunder(void) {      /* some time after the flash */
     Thunder* t = (Thunder*)apdata;
     if (t == 0) return -1;
@@ -1534,6 +1540,20 @@ static void portal(void) {
     air.portal = 1; start_air();
 }
 
+/* Katakombs: the one stage of Deception's own here. Its script starts the flames and the snow and nothing else, and its table names no wind. */
+#define KATAKOMBS_ART "katakombs.sec"
+static void* sound_bank(char* file) {
+    static struct { void (*callback)(void*); int status; void* result; } response;
+    response.callback = 0;
+    mslBankLoadAsync(0, 0, file, &response);
+    return response.status ? 0 : response.result;
+}
+static void katakombs(void) {
+    bank = sound_bank("bg_sky_temple.msb");
+    g_game_info.section->secondary_music_id = 0x7DA0000 | WIND;
+    katakombs_begin();
+}
+
 static const struct { const char *file, *art, *name; void (*start)(void); } stages[STAGES] = {
     {"da_cruins.ssf", "DA_CRUINS", "HOUSE OF PEKARA", cruins},
     {"da_canvastraining.ssf", "DA_CANVASTRAINING", "WU SHI ACADEMY", canvastraining},
@@ -1556,19 +1576,20 @@ int stages_to_choose(void) {
     if (there < 0) { there = 1; for (int i = 0; i < STAGES; i++) if (disc_file(stages[i].file) == 0) there = 0; }
     return there && !online_busy() ? STAGES : 0;
 }
+int katakombs_here(void) { static int there = -1; if (there < 0) there = disc_file("katakombs.ssf") != 0; return there; }
 static int number(int place) { return place >= FIRST_STAGE && place < FIRST_STAGE + STAGES ? place - FIRST_STAGE : -1; }
-const char* stage_file_name(int place) { return number(place) < 0 ? 0 : stages[number(place)].file; }
-const char* stage_name(int place) { return number(place) < 0 ? 0 : stages[number(place)].name; }
+const char* stage_file_name(int place) { return place == KATAKOMBS ? "katakombs.ssf" : number(place) < 0 ? 0 : stages[number(place)].file; }
+const char* stage_name(int place) { return place == KATAKOMBS ? get_string_by_id(0x10025) : /* the disc still has its name, in every language */ number(place) < 0 ? 0 : stages[number(place)].name; }
 
 /* The disc has none, so tools/stage_pictures.py took one of each. */
 RwTexture* stage_picture(int place) {
-    static OUTLIVES unsigned char* pixels[STAGES];
-    static OUTLIVES int w[STAGES], h[STAGES];
-    int i = number(place);
+    static OUTLIVES unsigned char* pixels[STAGES + 1];
+    static OUTLIVES int w[STAGES + 1], h[STAGES + 1];
+    int i = place == KATAKOMBS ? STAGES : number(place);
     char name[40];
     if (i < 0) return 0;
     if (pixels[i] == 0) {
-        snprintf(name, sizeof name, "%.*s.png", (int)strlen(stages[i].file) - 4, stages[i].file);
+        snprintf(name, sizeof name, "%.*s.png", (int)strlen(stage_file_name(place)) - 4, stage_file_name(place));
         pixels[i] = picture_file(name, &w[i], &h[i]);
         if (h[i] > w[i] / 2) h[i] = w[i] / 2;       /* without the ground before one's feet */
         if (pixels[i] == 0) { w[i] = h[i] = 8; pixels[i] = picture_room(64 * 4); for (int k = 0; k < 64; k++) pixels[i][k * 4 + 3] = 255; }
@@ -1640,16 +1661,16 @@ static RpAtomic* first_ground(RpAtomic* a, void* unused) {
 static int hides_walls;
 int stage_hides_walls(void) { return hides_walls; }      /* so that the start of a round leaves them on the list */
 void stage_begin(const char* art) {
+
     extern int objects_update_themselves;
-    memset(&air, 0, sizeof air); bank = 0; sky_in_haze = painted_ground = hides_walls = 0;
+    memset(&air, 0, sizeof air); bank = 0; sky_in_haze = painted_ground = hides_walls = 0; katakombs_ends();
     if (!objects_update_themselves) return;     /* only looked at */
+    if (art && !strcmp(art, KATAKOMBS_ART)) { katakombs(); return; }
     for (int i = 0; art && i < STAGES; i++) if (!strcmp(stages[i].art, art)) {
-        static struct { void (*callback)(void*); int status; void* result; } response;
         char file[40];
         dice = mt[mti];         /* so that the weather is another each time. Only looked at: the fight's own chance stays as it was, and online both see the same */
         snprintf(file, sizeof file, "%.*s.msb", (int)strlen(stages[i].file) - 4, stages[i].file);
-        response.callback = 0;
-        mslBankLoadAsync(0, 0, file, &response); bank = response.status ? 0 : response.result;
+        bank = sound_bank(file);
         g_game_info.section->secondary_music_id = -1;
         in_haze = i > 8;
         stages[i].start();

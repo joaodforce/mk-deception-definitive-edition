@@ -501,12 +501,12 @@ static void hold_for_tests(void) {
     p[0]->mirror_a->pos.value.x = at->x + fx / l * 1.1f; p[0]->mirror_a->pos.value.z = at->z + fz / l * 1.1f;
 }
 
-/* For tests: MKD_ROUND=1 leads both round the arena, to its edges and half way, in line with the edge and across it: what the camera then sees. 100 ticks for each place. */
+/* For tests: MKD_ROUND=1, or how far from its middle, leads both round the arena, to its edges and half way, in line with the edge and across it: what the camera then sees. 100 ticks for each place. */
 static void round_for_tests(void) {
     PlyrInfo* p[2] = {&g_game_info.plyr0, &g_game_info.plyr1}; static int ticks;
     if (g_game_info.flag_bits.controllers_disabled || !p[0]->mirror_a || !p[1]->mirror_a) return;
     for (int i = 0; i < 2; i++) if (p[i]->life < 0.5f) p[i]->life = 0.5f;
-    int n = ticks / 100, now = ticks++ % 100, way = n % 3; float a = 6.2831853f / 24 * (n / 3 % 24), far = n / 72 % 2 ? 4 : 16;
+    int n = ticks / 100, now = ticks++ % 100, way = n % 3; float a = 6.2831853f / 24 * (n / 3 % 24), most = atof(getenv("MKD_ROUND")), far = n / 72 % 2 ? 4 : most > 1 ? most : 16;
     extern int force_midpoint_calculation_update;
     for (int i = 0; i < 2; i++) set_constrain_last_pos(i, (Vec*)&p[i]->mirror_a->pos.value);        /* the line they fight along follows them */
     force_midpoint_calculation_update = 1;      /* or the camera waits until one of them stirs */

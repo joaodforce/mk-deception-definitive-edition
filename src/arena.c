@@ -62,6 +62,7 @@ static SceneLights struck_lights;    /* what is to be broken in Test Your Might 
 static int in_might;
 static ArenaTable* table;
 static ArenaLevel* level;
+static ArenaLevel* floors(void);
 static SceneLights* scene_lights;
 
 /* The lamp that throws the fighters' shadows; arena scripts may move it (shadow.c in the game). */
@@ -159,7 +160,7 @@ uint32_t player_as_told(const PlyrInfo* p) {
 
 void tell_scripts(void) {
     if (table == 0) return;
-    if (g_game_info.active_level >= 0 && g_game_info.active_level < level_count) level = (ArenaLevel*)WIDE(table->levels) + g_game_info.active_level;
+    if (g_game_info.active_level >= 0 && g_game_info.active_level < level_count) level = floors() + g_game_info.active_level;
     for (int i = 0; i < SHARED; i++) memcpy(&shadow_info[shared[i].at], shared[i].field, 4);     /* the low half is a script's pointer */
     shadow_info[0x0C / 4] = (uint32_t)(uintptr_t)table;
     shadow_info[0x10 / 4] = (uint32_t)(uintptr_t)level;
@@ -798,14 +799,24 @@ static void update_objects(void);
 extern int objects_update_themselves, load_effect_bank(char* name);
 extern void load_art_section_by_name(int handle, const char* name);
 
+/* The Katakombs' table knows only its upper floor. */
+static ArenaLevel both_floors[2];
+static ArenaLevel* floors(void) {
+    ArenaLevel* own = WIDE(table->levels);
+    if (!table->art_name || strcmp(WIDE(table->art_name), "katakombs.sec")) return own;
+    both_floors[0] = both_floors[1] = *own;
+    both_floors[1].ground = -20;
+    return both_floors;
+}
+
 unsigned int native_level_count(void) { return level_count; }
 
 /* The same settings again in the shape that the game's own compiled code reads. */
 static void publish_levels(void) {
     static BgndDataTable section;
-    ArenaLevel* from = WIDE(table->levels);
+    ArenaLevel* from = floors();
     BgndMisc* misc;
-    level_count = get_row_count_for_table_by_pointer(g_game_info.cmdscript, from) - 1;      /* the last row is an empty one */
+    level_count = from == both_floors ? 2 : get_row_count_for_table_by_pointer(g_game_info.cmdscript, from) - 1;      /* the last row is an empty one */
     if (level_count < 1) level_count = 1;
     section.near_clip = table->near_clip; section.far_clip_cam = table->far_clip; section.far_clip = table->far_clip2;
     memcpy(&section.fog_r, table->fog, sizeof table->fog);
@@ -971,7 +982,7 @@ static void light_place(SceneLights* lights) {
     read_lights(level->lights_plyr, lights->ambient, lights->dir, lights->color);
     memcpy(lights->shine_dir, lights->dir[0], sizeof lights->shine_dir);
     memcpy(lights->shine_color, lights->color[0], sizeof lights->shine_color);
-    if (getenv("MKD_WALLS")) for (int i = 0; i < level_count; i++) { const ArenaLevel* l = (ArenaLevel*)WIDE(table->levels) + i; printf("level %d scripts: enter %u fatality %u set up %u\n", i, l->enter_script, l->fatality_script, l->script); }
+    if (getenv("MKD_WALLS")) for (int i = 0; i < level_count; i++) { const ArenaLevel* l = floors() + i; printf("level %d scripts: enter %u fatality %u set up %u\n", i, l->enter_script, l->fatality_script, l->script); }
     if (getenv("MKD_WALLS")) printf("walls listed under %s\n", table->obstacles ? (char*)WIDE(table->obstacles) : "nothing");
     if (table->flags70 & 1) {
         UpdateShadowCameraLightSource(level->shadow_light);
@@ -1012,7 +1023,7 @@ int arena_load(const char* path, SceneLights* lights) {
     }
     if (g_game_info.cmdscript == 0) { fprintf(stderr, "%s has no script\n", path); return 0; }
     table = get_data_table(g_game_info.cmdscript, g_game_info.cmdscript->table_count);
-    level = WIDE(table->levels);
+    level = floors();
     publish_levels();
 
     back = load_object("BACKGROUND", 0x1004);
@@ -1055,7 +1066,7 @@ int arena_load(const char* path, SceneLights* lights) {
 /* Puzzle Kombat's place: a script with everything an arena has, but nothing to see. */
 void native_place_without_scenery(void) {
     table = get_data_table(g_game_info.cmdscript, g_game_info.cmdscript->table_count);
-    level = WIDE(table->levels);
+    level = floors();
     publish_levels();
     start_uv_scroll_proc();
     light_place(stage_lights());
