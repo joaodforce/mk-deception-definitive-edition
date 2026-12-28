@@ -329,6 +329,7 @@ static unsigned int play(void) {
     unsigned int to = right ? PAD_LEFT : PAD_RIGHT, away = right ? PAD_RIGHT : PAD_LEFT;
     if (getenv("MKD_LESSON_STATES")) { static int a, b; if (a != me->pdata->state || b != other->pdata->state) printf("states: %d: %x %x, %.2f apart, at %.1f %.1f and %.1f %.1f, %.1f high\n", tick, a = me->pdata->state, b = other->pdata->state, hypotf(me->mirror_a->pos.value.x - other->mirror_a->pos.value.x, me->mirror_a->pos.value.z - other->mirror_a->pos.value.z), me->mirror_a->pos.value.x, me->mirror_a->pos.value.z, other->mirror_a->pos.value.x, other->mirror_a->pos.value.z, other->mirror_a->pos.value.y); }
     if (pressing > 0) { pressing--; return pressing > 5 ? keys & 0xF000 : pressing > 1 ? keys : 0; }
+    static int waits; if (waits > 0) { waits--; return 0; }
     if (rest > 0) { rest--; return 0; }
     far = hypotf(me->mirror_a->pos.value.x - other->mirror_a->pos.value.x, me->mirror_a->pos.value.z - other->mirror_a->pos.value.z);
     static const char* last; static int row_of, pause[20], kept[20], best = -1, most, sure; static unsigned int dice = 1;
@@ -349,6 +350,7 @@ static unsigned int play(void) {
     if (part[parts].keys) parts++;
     if (parts == 0) return 0;
     if (parts && part[parts - 1].late) part[parts++].keys = "YAXB"[attempt / 5 % 4] == 'Y' ? PAD_1 : attempt / 5 % 4 == 1 ? PAD_2 : attempt / 5 % 4 == 2 ? PAD_3 : PAD_4;
+    if (want && strstr(want, "2,,,") && parts < 19) { part[parts] = part[parts - 1]; parts++; }        /* two of them in the air */
     int special = !(part[0].keys & ~0xF000u);           /* he throws something, or runs in from afar */
     int turns = parts == 1 && part[0].keys == PAD_THROW && blows == 0;        /* it may be what turns a blow back, and that needs one */
     if ((want == 0 || !*want) && find(now.teacher, now.lesson, CONDITION) && find(now.teacher, now.lesson, CONDITION)[0] == 24) {      /* blood: what stays in him draws it all the time, and a blade more than a fist */
@@ -357,6 +359,8 @@ static unsigned int play(void) {
     }
     if (row_of == 0) {
         static int change;
+        MkObj *a = me->mirror_a, *b = other->mirror_a;      /* back to the middle: with the wall behind the other some blows go past him */
+        if (getenv("MKD_LESSON_MIDDLE") && hypotf(b->pos.value.x, b->pos.value.z) > 7) { float x = (a->pos.value.x + b->pos.value.x) / 2, z = (a->pos.value.z + b->pos.value.z) / 2; a->pos.value.x -= x; b->pos.value.x -= x; a->pos.value.z -= z; b->pos.value.z -= z; }
         if (blows == 1 && parts > 1 && attempt > 8) style = attempt / 9 % 3;       /* some special moves belong to one style, and the lesson leaves it to him to change */
         static const float near[] = {1.7f, 1.7f, 1.3f, 0.95f};
         static const float close[] = {1.7f, 1.7f, 1.3f, 3, 1.7f, 4.5f, 1.3f, 6};
@@ -369,13 +373,14 @@ static unsigned int play(void) {
         if (sure > 0) { if (--sure == 0) best = -1; }
         else if (most > best || best < 0) { best = most; memcpy(kept, pause, sizeof kept); }        /* what got furthest stays, and the rest is tried anew */
         most = 0;
-        for (int i = 0; i < 20; i++) { dice = dice * 1103515245 + 12345; int n = dice >> 16 & 0x7FFF; pause[i] = sure || (i + 1 < best && attempt % 8) ? kept[i] : part[i].late ? 4 + n % (attempt % 2 ? 60 : 160) : attempt < 5 ? attempt * 4 : n % 40; }
+        for (int i = 0; i < 20; i++) { dice = dice * 1103515245 + 12345; int n = dice >> 16 & 0x7FFF; pause[i] = sure || (i + 1 < best && attempt % 8) ? kept[i] : part[i].late ? 4 + n % (attempt % 2 ? 60 : 160) : getenv("MKD_QUICK") ? n % atoi(getenv("MKD_QUICK")) : attempt < 5 ? attempt * 4 : n % 40; }
     }
     if (row_of && blow > most) most = blow;
     keys = part[row_of].keys;
     pressing = keys & 0xF000 && keys & ~0xF000u ? 9 : 5;
-    if (!(keys & ~0xF000u)) { pressing = 6; if (part[row_of + 1].keys == PAD_3 && keys == PAD_UP) { part[row_of + 1].keys |= keys; keys |= PAD_3; row_of++; pressing = 9; } }         /* a direction of a special move */
+    if (!(keys & ~0xF000u)) { pressing = getenv("MKD_TIGHT") ? 5 : 6; if (part[row_of + 1].keys == PAD_3 && keys == PAD_UP) { part[row_of + 1].keys |= keys; keys |= PAD_3; row_of++; pressing = 9; } }         /* a direction of a special move */
     else rest = pause[row_of];                 /* some combos want them quicker than others */
+    if (part[row_of].late && getenv("MKD_TIGHT")) { dice = dice * 1103515245 + 12345; const char* r = getenv("MKD_TIGHT"); int from = 10, to_ = 90; for (int i = 0; i < row_of; i++) if (part[i].late && strchr(r, ',')) r = strchr(r, ',') + 1; sscanf(r, "%d-%d", &from, &to_); rest = 0; waits = from + (dice >> 16 & 0x7FFF) % (to_ - from); }
     if (++row_of >= parts) { row_of = 0; rest = blows == 0 && !turns ? 5 + attempt * 11 % 70 : blows > 1 ? 60 : 40; }
     return 0;
 }

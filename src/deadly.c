@@ -413,6 +413,8 @@ int deadly_holds(int reaction) {
     if (deadly_style(plyr_pdata)) for (int i = 0; i < 4; i++) if (to[i][0] == reaction) return to[i][1];
     return reaction;
 }
+/* Whoever falls on his front after a third blow falls as high as the script says there. Here the floor pulled him down at once, and a fourth blow, like the last of Sambo's combos, always went over him. 162 is dizzyfall2 */
+void deadly_tumble(void) { if (his_pdata && deadly_style(his_pdata) && his_pdata->pending_reaction == 162) plyr_obj->flags.launched = 0; }
 /* A blow to the head that sends him reeling ends a combo in Deception, and in Deadly Alliance, whose lessons want such combos, it goes on after it. */
 int deadly_hit(int reaction) { return lessons_fight() && (reaction == HEAD || reaction == HEAD + 2) ? OPEN_HEAD + (reaction - HEAD) / 2 : reaction; }
 

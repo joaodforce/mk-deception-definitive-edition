@@ -13,6 +13,7 @@ int deadly_instead(int number);                         /* those that Deception 
 enum { OWN_REACTIONS = 315 };
 struct ReactionXferAddress;
 int deadly_holds(int reaction);
+void deadly_tumble(void);                                /* who falls on his front after a third blow stays as high as the fall itself says */
 int deadly_hit(int reaction);                            /* what this blow of his does to the other */
 const struct ReactionXferAddress* deadly_reactions(const struct ReactionXferAddress* own);
 int their_shout(int group);       /* a group of Deadly Alliance's shouts, as Deception numbers it */

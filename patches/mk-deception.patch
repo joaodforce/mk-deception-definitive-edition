@@ -2303,7 +2303,7 @@ index dcd8311d..a15166b0 100644
          if (p1_rumble_on == 0) {
              return;
 diff --git a/src/game/ejb.c b/src/game/ejb.c
-index b822ab90..33400892 100644
+index b822ab90..8997b35e 100644
 --- a/src/game/ejb.c
 +++ b/src/game/ejb.c
 @@ -39,6 +39,9 @@
@@ -2444,7 +2444,17 @@ index b822ab90..33400892 100644
      return 1;
  }
  
-@@ -2562,8 +2594,8 @@ void play_sound_1(int sound) {
+@@ -2241,6 +2273,9 @@ float ani_to_frame_x_col(
+     plyr_pdata->attack_region = attack_region;
+     g_no_throw_f = 0;
+     start_plyr_attack(adjusted_vertical);
++#ifdef MKD_NATIVE
++    if (plyr_pdata->collision_result == 0 && deadly_style(plyr_pdata)) plyr_pdata->collision_result = -1;     /* the rest of a swing that has missed so far */
++#endif
+ 
+     if (plyr_anim_pdata->frame >= target_frame) {
+         collision_result =
+@@ -2562,8 +2597,8 @@ void play_sound_1(int sound) {
  }
  
  void play_sound_2(int first_sound, int second_sound) {
@@ -2455,7 +2465,7 @@ index b822ab90..33400892 100644
  }
  
  static inline void create_force_proc(
-@@ -2806,6 +2838,10 @@ void uv_my_angle_y(Vec* direction, float angle_offset) {
+@@ -2806,6 +2841,10 @@ void uv_my_angle_y(Vec* direction, float angle_offset) {
      uv_my_angle_y_impl(direction, angle_offset);
  }
  
@@ -2466,7 +2476,7 @@ index b822ab90..33400892 100644
  int super_charge_me(void) {
      ScalePdata* scale_pdata;
  
-@@ -2815,6 +2851,9 @@ int super_charge_me(void) {
+@@ -2815,6 +2854,9 @@ int super_charge_me(void) {
          plyr_pdata->damage_boost = 1.3f;
          plyr_pdata->damage_boost_until = game_tick_ctr +
              (int)(60.0f * inverse_game_speed + 0.5f);
@@ -2476,7 +2486,7 @@ index b822ab90..33400892 100644
          scale_pdata = MK_HDR_LIVE(plyr_pdata->scale_pdata, plyr_pdata->scale_pdata_instance);
  
          if (scale_pdata != 0) {
-@@ -2830,6 +2869,9 @@ int super_charge_me(void) {
+@@ -2830,6 +2872,9 @@ int super_charge_me(void) {
          }
          return 1;
      }
@@ -2486,7 +2496,17 @@ index b822ab90..33400892 100644
      snd_req(0xD88);
      return 0;
  }
-@@ -2950,6 +2992,13 @@ static int check_button_and_pad(
+@@ -2877,6 +2922,9 @@ int get_his_attack_counter(void) {
+ }
+ 
+ int was_i_hit_x_times(unsigned int hits) {
++#ifdef MKD_NATIVE
++    if ((int)hits <= plyr_pdata->hit_count) deadly_tumble();
++#endif
+     return (int)hits <= plyr_pdata->hit_count;
+ }
+ 
+@@ -2950,6 +2998,13 @@ static int check_button_and_pad(
      if (current_index == log_index) {
          return 0;
      }
@@ -2500,7 +2520,7 @@ index b822ab90..33400892 100644
      if (button == switch_log[next_index].switch_index &&
          (pad == 0 || direction == switch_log[next_index].joy_state)) {
          advance_my_current_switch();
-@@ -2960,6 +3009,9 @@ static int check_button_and_pad(
+@@ -2960,6 +3015,9 @@ static int check_button_and_pad(
  }
  
  void glitch_to_fstance(float blend_rate) {
@@ -2510,7 +2530,7 @@ index b822ab90..33400892 100644
      plyr_obj->flags.bit0A_6 ^= 1;
      plyr_anim_pdata->flags ^= 8;
      plyr_match_weapon_flip_to_obj_flip(plyr_pdata);
-@@ -2973,6 +3025,9 @@ void glitch_to_stance(float blend_rate) {
+@@ -2973,6 +3031,9 @@ void glitch_to_stance(float blend_rate) {
  int blend_to_fstance(float blend_rate) {
      MkObj* object = plyr_obj;
  
@@ -2520,7 +2540,7 @@ index b822ab90..33400892 100644
      object->flags.bit0A_6 ^= 1;
      plyr_anim_pdata->flags ^= 8;
      plyr_match_weapon_flip_to_obj_flip(plyr_pdata);
-@@ -3185,6 +3240,9 @@ void shake_hit_voice(
+@@ -3185,6 +3246,9 @@ void shake_hit_voice(
      if (fighter_voice != -1) {
          random_voice(fighter_voice);
      }
@@ -2530,7 +2550,7 @@ index b822ab90..33400892 100644
      rumble_strength = 400.0f * rumble_scale;
      if (rumble_strength > 10) {
          rumble_strength = 10;
-@@ -3209,11 +3267,21 @@ void slip_voice(void) {
+@@ -3209,11 +3273,21 @@ void slip_voice(void) {
  }
  
  void ejb_call(int index) {
@@ -2552,7 +2572,7 @@ index b822ab90..33400892 100644
  }
  
  static void scorpion_voice_call(void) {
-@@ -3279,6 +3347,9 @@ void impale_him(void) {
+@@ -3279,6 +3353,9 @@ void impale_him(void) {
      MkObj* source;
      MkObj* target;
  
@@ -2562,7 +2582,7 @@ index b822ab90..33400892 100644
      if (is_weapon_style(plyr_pdata->fighter_definition) == 0) {
          return;
      }
-@@ -3430,6 +3501,9 @@ static void zero_my_hit_count(void) {
+@@ -3430,6 +3507,9 @@ static void zero_my_hit_count(void) {
  int disable_impale_check(void) {
      int previous_state;
  
@@ -2572,7 +2592,7 @@ index b822ab90..33400892 100644
      if (plyr_pdata->blocking_disabled_2 == 1) {
          return 1;
      }
-@@ -4124,9 +4198,16 @@ int get_his_previous_state(void) {
+@@ -4124,9 +4204,16 @@ int get_his_previous_state(void) {
      return his_pdata->previous_state;
  }
  
