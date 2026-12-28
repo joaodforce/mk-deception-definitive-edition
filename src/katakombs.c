@@ -29,6 +29,11 @@ extern int are_death_traps_on(void), is_blood_disabled(void);
 extern void set_background_color(int red, int green, int blue, int alpha);
 extern float r_call_script_function(void);
 extern void* get_animation(int id);
+extern void bgnd_pulsate_object(int id, int shines, float rises, int rests, float falls), snd_stop(unsigned int sound);
+extern unsigned int plyr_snd_req(int which);
+extern void sound_softer(unsigned int sound, float share);
+extern RwRaster* RwRasterCreate(int width, int height, int depth, int flags);
+extern RwTexture* RwTextureCreate(RwRaster* raster);
 
 enum { FIRST = 70, LAST = 172, PIECES = LAST - FIRST + 1, BELOW = 13, CRACKS = 2, UPPER = 0, LOWER = 1, WORM = 180, STAGE_PROC = 0x3061, EDGE = 0x29 };
 #define DEPTH 20.0f
@@ -39,7 +44,7 @@ static struct {
     Piece piece[PIECES];
     MkSobj* below[BELOW]; RwMatrix rest[BELOW];      /* what the lower floor borrows */
     MkSobj* worm[2]; WormPose pose; int beast, ticks, rests; float view;       /* what the worm does, for how long, and until it does something */
-    RpAtomic *bowl, *sky[4]; int skies;     /* the disc's painted reflection for the upper floor; the sky with its mountains */
+    RpAtomic *line, *sky[4]; int skies; RwMatrix line_from;     /* the red line at the edges, and where its frame was when it was drawn; the sky with its mountains */
     RpAtomic* trim; NativeMesh* stand;      /* the frame round the ice; the wall with a stand for a torch */
 } k;
 
@@ -200,19 +205,22 @@ static void worm_ticks(void) {
     worm_pose(&k.pose);
 }
 
-static void suits_the_floor(int level);
+static void suits_the_floor(int level), show_line(void);
 static float p_stage(void) {
     if (k.landing) { PlyrInfo* who = k.landing == 1 ? &g_game_info.plyr0 : &g_game_info.plyr1; Vec at;
         if (k.waits > 0) k.waits--;
         else if (who->mirror_a) { get_bone_world_pos(who->mirror_a, 0, &at); if (at.y < g_game_info.ground_height + 0.3f) { k.landing = 0; crack(&at); } }
     }
     pieces(); worm_ticks(); air = (Air*)apdata; if (air) air_tick();
-    static const char* const outside[] = {"snow", "snow_splash"}; static const float few[] = {110, 3};        /* it does not snow in the cavern */
+    static const char* const outside[] = {"snow", "snow_splash"}; static const int most[] = {90, 20};        /* it does not snow in the cavern */
     for (int i = 0; i < 2; i++) { MkPfx* snow = find_pfx_by_name_by_bankowner(outside[i], 4); if (!snow) continue;
         hide_pfx(snow, g_game_info.active_level == LOWER);
-        PfxVmEmitter* e = pfx_get_emitter(&snow->vm, 0); if (e) e->birth_rate = few[i];        /* its script has 800 and 16, through which one hardly sees the fight */
+        /* As its script has it there are always 800 flakes, through which one hardly sees the fight: they live so long that fewer new ones alone change nothing. */
+        PfxVmEmitter* e = pfx_get_emitter(&snow->vm, 0); int many = most[i];
+        if (e) e->birth_rate = many / 28.0f;
+        if (snow->vm.particles.cursor > many) snow->vm.particles.cursor = many;
     }
-    suits_the_floor(g_game_info.active_level);
+    suits_the_floor(g_game_info.active_level); show_line();
     int thin = katakombs_warns(), falls_off = g_game_info.active_level == LOWER && !g_game_info.flag_bits.level_fatality_active && are_death_traps_on();        /* the light by the life bar: here the next strong blow does more than hurt */
     for (int i = 0; i < 2; i++) { PlyrInfo* p = i ? &g_game_info.plyr1 : &g_game_info.plyr0; if (p->mirror_a) p->fighting_lights.green_trigger = (thin && in_the_middle(&p->mirror_a->pos.value)) || (falls_off && fabsf(p->mirror_a->pos.value.x) > EDGE_AT); }
     return 1;
@@ -282,11 +290,56 @@ static void suits_the_floor(int level) {        /* each tick, as an online guess
     if (k.stand && k.stand->rest) k.stand->subs[stand_sub].index_count = level == UPPER ? stand_points : stand_points * 3;
 }
 
+/* A red line along each edge that one can be thrown over, as the Sky Temple and others have: as wide, as red, as soft and with the same slow pulse.
+   It takes the place of the disc's painted reflection, which the ice does not need, as it mirrors. */
+enum { LINE = 299, LINE_POINTS = 11, LINE_PICTURE = 32 };
+static const float LINE_AT = 8.65f, LINE_WIDE = 0.45f, LINE_LONG = 10.35f;
+static RpAtomic* becomes_line(RpAtomic* a, void* unused) {
+    static unsigned char red[LINE_PICTURE * LINE_PICTURE * 4]; static RwTexture* picture;
+    RpMaterialList* l = &a->geometry->matList; (void)unused;
+    if (l->numMaterials == 0 || l->materials[0]->texture == 0 || (l->materials[0]->texture != picture && strcmp(l->materials[0]->texture->name, "KK_Reflection"))) return a;
+    if (picture == 0) {
+        for (int i = 0; i < LINE_PICTURE * LINE_PICTURE; i++) {
+            float off = fabsf((i / LINE_PICTURE + 0.5f) / LINE_PICTURE - 0.5f) * 2;      /* 0 in the middle of the line, 1 at its rim */
+            red[i * 4] = 162; red[i * 4 + 1] = red[i * 4 + 2] = 32; red[i * 4 + 3] = (unsigned char)(215 * (1 - ease((off - 0.35f) / 0.6f)));
+        }
+        RwRaster* r = RwRasterCreate(LINE_PICTURE, LINE_PICTURE, 32, 0x504 | 0x80);
+        r->unk04 = red; r->unk18 = LINE_PICTURE * 4; r->unk28 = r->unk2C = LINE_PICTURE;
+        picture = RwTextureCreate(r); picture->filter_flags = 0x3302; strcpy(picture->name, "katakombs line");
+    }
+    if (l->materials[0]->texture != picture) RpMaterialSetTexture(l->materials[0], picture);     /* which keeps count, so the picture outlives the stage */
+    MK_ATOMIC_PLUGIN(a)->flags = (MK_ATOMIC_PLUGIN(a)->flags & ~0xFFFu) | LINE;
+    k.line = a; memset(&k.line_from, 0, sizeof k.line_from);
+    return a;
+}
+/* Its points, from where its frame is: the game moves that once the stage stands. */
+static void draw_line(void) {
+    NativeMesh* m = k.line ? native_mesh(k.line->geometry) : 0; if (m == 0 || m->vertex_count < LINE_POINTS * 4) return;
+    const RwMatrix* w = RwFrameGetLTM(k.line->object.parent);
+    if (!memcmp(w, &k.line_from, sizeof *w)) return;
+    k.line_from = *w;
+    unsigned int n = 0;
+    for (int side = 0; side < 2; side++) for (int i = 0; i < LINE_POINTS; i++) for (int rim = 0; rim < 2; rim++) {
+        NativeVertex* v = &m->vertices[(side * LINE_POINTS + i) * 2 + rim]; float along = i == 0 ? -0.5f : i == LINE_POINTS - 1 ? 0.5f : -0.49f + 0.98f * (i - 1) / (LINE_POINTS - 3);
+        float x = (side ? -LINE_AT : LINE_AT) + (rim - 0.5f) * LINE_WIDE - w->pos.x, y = -DEPTH + 0.03f - w->pos.y, z = along * LINE_LONG - w->pos.z;
+        for (int c = 0; c < 3; c++) { const RwV3d* axis = c == 0 ? &w->right : c == 1 ? &w->up : &w->at; v->pos[c] = x * axis->x + y * axis->y + z * axis->z; v->normal[c] = axis->y; }
+        v->uv[0] = i / (LINE_POINTS - 1.0f); v->uv[1] = rim;
+        v->color[0] = v->color[1] = v->color[2] = 128; v->color[3] = i == 0 || i == LINE_POINTS - 1 ? 0 : 255;
+        if (rim && i + 1 < LINE_POINTS) { unsigned int a = (side * LINE_POINTS + i) * 2, q[6] = {a, a + 2, a + 1, a + 1, a + 2, a + 3}; memcpy(m->indices + n, q, sizeof q); n += 6; }
+    }
+    m->subs[0].first_index = 0; m->subs[0].index_count = n; for (int s = 1; s < m->sub_count; s++) m->subs[s].index_count = 0;
+    m->size = 0; m->moved = 1;
+}
+static void show_line(void) {
+    MkSobj* s = k.line ? obj_find_sobj_by_id(g_game_info.bgnd_obj, LINE) : 0; if (s == 0) return;
+    (g_game_info.active_level == LOWER && are_death_traps_on() && !g_game_info.flag_bits.level_fatality_active ? unhide_sobj : hide_sobj)(s);
+    draw_line();
+}
+
 static RpAtomic* look(RpAtomic* a, void* unused) {
     const NativeMesh* m = native_mesh(a->geometry); int id = MK_ATOMIC_PLUGIN(a)->flags & 0xFFF; const RwMatrix* w = RwFrameGetLTM(a->object.parent);
     const RpMaterialList* l = &a->geometry->matList;
     const char* name = l->numMaterials && l->materials[0]->texture ? l->materials[0]->texture->name : "";
-    if (!strcmp(name, "KK_Reflection")) k.bowl = a;
     if (!strcmp(name, "KK_FloorTile03")) rwTextureWriteAddressModes(l->materials[0]->texture, 3);       /* a quarter of the floor's middle, four times over: where they meet it must not take from its other side */
     if (!strcmp(name, "KK_Sky") && k.skies < 4) k.sky[k.skies++] = a;
     if (id == WORM || id == WORM + 1) worm_part((NativeMesh*)m, id - WORM, RwFrameGetLTM(a->object.parent)->pos.y);
@@ -317,6 +370,7 @@ static void tell_walls(void) {
 void katakombs_begin(void* const banks[4]) {
     Air* data = 0; MkObj* place = g_game_info.bgnd_obj;
     memset(&k, 0, sizeof k);
+    RpClumpForAllAtomics(place->clumps[0], becomes_line, 0);
     obj_create_sobjs(place);
     RpClumpForAllAtomics(place->clumps[0], look, 0);
     for (int i = 0; i < BELOW; i++) if ((k.below[i] = obj_find_sobj_by_id(place, below[i]))) k.rest[i] = *RwFrameGetLTM(k.below[i]->atomic->object.parent);
@@ -330,6 +384,8 @@ void katakombs_begin(void* const banks[4]) {
     ice_sounds = banks[0]; cave_sounds = banks[1]; roars = banks[2]; hisses = banks[3];
     edge(-9.4f); edge(9.4f);
     if (getenv("MKD_WALLS")) tell_walls();
+    bgnd_pulsate_object(LINE, 30, 6, 50, 6);
+    MkSobj* line = obj_find_sobj_by_id(place, LINE); if (line) sobj_set_priority(line, 0x13);        /* after the ice, which one sees through */
     k.on = 1;
 }
 void katakombs_ends(void) { k.on = 0; }
@@ -343,7 +399,6 @@ void katakombs_level(int level) {
         place_part(k.worm[i]->atomic, &rest, &none, &none, &up, 0);
     }
     sleeps(); if (getenv("MKD_WORM")) k.rests = 60;
-    if (k.bowl) hide_atomic(k.bowl);        /* a painted reflection of lights; now the ice mirrors them itself */
     /* Below, its walls leave gaps through which one would see the sky under the horizon. There it is dark. */
     BgndDataTable* s = g_game_info.section;
     for (int i = 0; i < k.skies; i++) (level == UPPER ? unhide_atomic : hide_atomic)(k.sky[i]);
@@ -450,6 +505,7 @@ static void at_the_abyss(void) {        /* from the ice, along its edge */
     camera_set_look_mode(0); camera_set_movement_mode(0);        /* and it does not follow them into the deep */
     rest(5000);
 }
+enum { FALLS_FAR = 86 };        /* the long scream with which one falls into The Pit */
 static float swallowed(void) {          /* as The Pit's script has it, up to where something waits below */
     int me = plyr_pdata->plyr_num; MkProc* other = get_player_proc(his_obj); Vec* at = &plyr_obj->pos.value;
     float side = at->x > 0 ? 1 : -1, z = fmaxf(-2.2f, fminf(2.2f, at->z)); if (getenv("MKD_WORM_Z")) z = atof(getenv("MKD_WORM_Z"));
@@ -460,7 +516,7 @@ static float swallowed(void) {          /* as The Pit's script has it, up to whe
     k.view = z > 0 ? -1 : 1; k.pose = (WormPose){.x = side * GAP, .z = z, .top = DEEP, .turn = side > 0 ? 3.14159f : 0}; wakes(EATS);       /* its flat underside to the ice and to the picture */
     run_camera(at_the_abyss);
     face_opponent_now(); init_air_move_no_aniproc(); stop_me(); head_tracking_off(); tightrope_restrictions_off();
-    random_voice(20); random_hit(4); random_hit(5); shake_camera(3, 0.04f); ck_rumble_controller(me, 6, 20);
+    unsigned int scream = plyr_snd_req(FALLS_FAR); random_hit(4); random_hit(5); shake_camera(3, 0.04f); ck_rumble_controller(me, 6, 20);
     blend_to_ani(get_animation(201), 0, 0.1f); set_ani_speed(1);
     if (his_obj->pos.value.x * side > 5.4f) his_obj->pos.value.x = side * 5.4f;     /* the picture has just changed; closer it would go through them */
     Vec from = *at; int caught = 0;
@@ -476,9 +532,12 @@ static float swallowed(void) {          /* as The Pit's script has it, up to whe
             at->x += (to.x - at->x) * in; at->y += (to.y - at->y) * in; at->z += (to.z - at->z) * in;
         }
         if (t == SHUTS) {
-            random_voice(5); random_hit(9); ck_rumble_controller(me, 10, 40);
+            sound_softer(scream, 0.45f); random_hit(9);        /* from inside, until it is too deep */
+            ck_rumble_controller(me, 10, 40);
             red(); kill_plyr_life(me);
         }
+        if (t > SHUTS) sound_softer(scream, 0.975f);
+        if (t == SHUTS + 120) snd_stop(scream);
         if (t == SHUTS + 2) hide_player(plyr_pdata, 1);        /* the next round shows them again */
         plyr_obj->pos_vel.x = plyr_obj->pos_vel.y = plyr_obj->pos_vel.z = 0; plyr_obj->ground_colls_y = -DEPTH - 80;
         ani_loop_more_frames(1);

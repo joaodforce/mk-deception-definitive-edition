@@ -108,7 +108,7 @@ static const unsigned char shouts[][8] = {
     {1, 5, 0, 1, 2, 3, 4, 255}, {6, 9, 15, 16, 17, 18, 255}, {10, 12, 20, 21, 22, 255}, {13, 17, 25, 26, 27, 28, 255}, {18, 21, 30, 31, 32, 33, 60, 255},
     {22, 24, 35, 36, 37, 255}, {25, 27, 40, 41, 42, 255}, {28, 31, 25, 26, 27, 28, 255}, {32, 33, 100, 101, 255}, {34, 35, 40, 41, 42, 255},
     {36, 37, 65, 66, 75, 255}, {38, 39, 70, 71, 80, 255}, {40, 41, 85, 86, 255}, {43, 44, 90, 91, 255}, {46, 48, 95, 96, 97, 255}, {49, 50, 100, 101, 255},
-    {51, 52, 105, 106, 255}, {53, 56, 110, 111, 255}, {67, 70, 100, 101, 255}, {71, 72, 115, 255},
+    {51, 52, 105, 106, 255}, {53, 56, 110, 111, 255}, {67, 70, 100, 101, 255}, {71, 72, 115, 255}, {86, 86, 115, 255},
 };
 /* Many of them share a voice, each has a name, and the announcer says who wins: numbers of sounds there. */
 static const struct { unsigned char fighter, voice, name, wins; } heard_as[] = {
@@ -121,6 +121,7 @@ int deadly_voice(const PlyrPdata* who, int asked, unsigned int* handle) {
     int first = voice_of(who->character_id);
     if (first < 0) return 0;
     *handle = 0;
+    if (asked == 86 && who->character_id == CYRAX) { *handle = heard(first + 35, 4, 0.9f); return 1; }       /* where the others scream the machine is silent; this is the longest cry it has */
     for (int i = 0; i < (int)(sizeof shouts / sizeof *shouts); i++) if (asked >= shouts[i][0] && asked <= shouts[i][1]) {
         int n = 0; while (n < 5 && shouts[i][2 + n] != 255) n++;
         *handle = heard(first + shouts[i][2 + (asked - shouts[i][0]) % n], 4, 0.9f); break;
