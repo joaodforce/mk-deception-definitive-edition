@@ -917,7 +917,11 @@ Deadly Alliance's own Konquest is a training with ten lessons for each fighter. 
   - `MKD_LESSON_QUESTS=1` counts the quests as done.
   - `MKD_LESSON_PLAY=1` plays the lessons by itself, one after the other. With `MKD_LESSON_ONCE=1` it ends after the first that it passes, and `MKD_LESSON_TIME=10` gives it ten times as long.
   - `MKD_TRAINING=1` prints what is asked for and what was done, `MKD_LESSON_STATES=1` what the two are doing.
-  - It has passed 204 of the 210. Kenshi's 4, Cyrax's 5, 8 and 9 and Drahmin's 6 and 7 hang on exact timing that it does not manage: all their blows register, and moves and reactions are that game's own data. Nobody has shown yet that they can be passed.
+  - `MKD_TIGHT=30-50` says how many ticks it waits after a blow that sends the opponent up, `MKD_TIGHT=146-156,30-60` for the first and the second such wait. `MKD_QUICK=6` keeps the pauses inside a combo below 6 ticks, and `MKD_LESSON_MIDDLE=1` puts the two back into the middle of the room before each try.
+  - It has passed all 210. The last six needed these waits: Kenshi's 4 (`45-70`, quick 14, middle), Cyrax's 5 (`0-60`), 8 (`0-70`) and 9 (`35-65`), Drahmin's 6 (`56-66`) and 7 (`146-156,30-60`), all with ten times as long.
+- **Two faults that these lessons brought to light**, in every fight with Deadly Alliance's fighters:
+  - *The rest of a swing.* Some blows of Drahmin's Propeller Clock are looked for in two pieces of his animation, one after the other. Deception's function gave up on the second piece when the first had missed, so of three blows two hit. Now they come as on the PS2, tick for tick. No other move there is built like this.
+  - *The fall after a third blow.* The victim of a row of three falls on his front, and that game's script lets him fall as high as it says itself. Deception's pulls him to the floor at once, so the last blow of Cyrax's long Sambo combo always went over him (`deadly_tumble`).
 
 ### Saving
 
