@@ -78,6 +78,12 @@ The PS2 disc does not have them. We compared every script that both discs have, 
 - The main menu shows a random fighter you can play. The PS2 has no large picture of these two, so theirs is the GameCube's.
 - Three finishing moves have another version for when Goro is the loser: one each of Dairou's, Kenshi's and Sub-Zero's. Those come from the GameCube. Its other small changes to scripts stay out, so the PS2's 24 fighters play as they do on the PS2.
 
+### Which copies work
+
+`tools/discs.py` knows a game by the files in it, not by a hash, so a changed or repacked copy works if it has the files the port reads. It opens disc images and folders with the files already taken out, also when the names are in small letters or the game is one folder further down. A missing or cut-off file is named.
+
+The main program is the exception. Its tables are read from fixed places, so it has to be laid out as in the USA version: the same parts, with the same addresses and sizes. Another region's program is refused.
+
 ## How setup works
 
 `setup.py` leaves you with four folders that Git ignores:
@@ -87,7 +93,7 @@ The PS2 disc does not have them. We compared every script that both discs have, 
 - `data/`: the files that the current build uses, from the PS2 disc or the GameCube disc.
 - `icons/`: the app's icons, see below.
 
-It checks that the discs are the exact USA versions, because the tables are read from known places. It fetches [decomp-toolkit](https://github.com/encounter/decomp-toolkit) to read the GameCube program. It does not need the original compilers, because it does not rebuild the original.
+It checks that every file the port reads is on your discs, and that the main programs are those of the USA versions, because tables are read from known places in them ([which copies work](#which-copies-work)). It fetches [decomp-toolkit](https://github.com/encounter/decomp-toolkit) to read the GameCube program. It does not need the original compilers, because it does not rebuild the original.
 
 We publish patches instead of a modified copy of the decompilation. That keeps other people's work in its own place, shows exactly what we changed, and makes moving to a newer version a deliberate step.
 
@@ -682,7 +688,7 @@ One button on the character select, square or X, changes the outfit of the fight
 
 ### Deadly Alliance's fighters
 
-Fifteen fighters whom Deception does not let you choose come from the same disc: Jax, Shang Tsung, Kung Lao, Johnny Cage, Sonya, Kitana, Frost, Nitara, Quan Chi, Drahmin, Kano, Mavado, Reptile, Cyrax and Hsu Hao. So do Deadly Alliance's own versions of the six who are in both games. They keep the whole feel they have there: their three styles, combos, distances, damage and special moves are read from Deadly Alliance's own scripts and animations (`tools/deadly_fighters.py`), and what its code does for them is in `src/deadly.c`.
+Fifteen fighters whom Deception does not let you choose come from Deadly Alliance: Jax, Shang Tsung, Kung Lao, Johnny Cage, Sonya, Kitana, Frost, Nitara, Quan Chi, Drahmin, Kano, Mavado, Reptile, Cyrax and Hsu Hao. So do Deadly Alliance's own versions of the six who are in both games. They keep the whole feel they have there: their three styles, combos, distances, damage and special moves are read from Deadly Alliance's own scripts and animations (`tools/deadly_fighters.py`), and what its code does for them is in `src/deadly.c`. That takes both of its discs: the PS2's has the better models, pictures and sounds, and the GameCube's program still has the names of everything in it, which is how the scripts are read.
 
 - **Breaker** is the one thing they gain from Deception. Weapon impalement and the reversal, which Deception dropped, work for them.
 - **The select screen** has a board of eleven by four, so that all of Deadly Alliance's cast fits around Deception's, whose fighters stay in their rows. It does not scroll, because two players choose at the same time. The places are three quarters of their size, so the board is as high as before. It is put together from pieces of the game's own frame (`WideGrid` in `src/screens.cpp`).
