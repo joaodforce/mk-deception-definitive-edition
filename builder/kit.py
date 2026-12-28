@@ -13,9 +13,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROO
 OUT = 'builder/out/kit'
 # name: SDK, name for the linker, target, oldest system, extra flags, frameworks beside SDL, folder in SDL3.xcframework, project
 APPLE = {
-    'mac': ('macosx', 'macos', 'arm64-apple-macos14.0', '14.0', [], [], 'macos-arm64_x86_64', 'mac-app/project.yml'),
-    'ios': ('iphoneos', 'ios', 'arm64-apple-ios17.0', '17.0', ['-DMKD_PHONE=1'], ['Foundation', 'CoreFoundation', 'Metal', 'CoreGraphics', 'CoreText'], 'ios-arm64', 'ios/project.yml'),
-    'appletv': ('appletvos', 'tvos', 'arm64-apple-tvos17.0', '17.0', [], ['Foundation', 'CoreFoundation', 'Security', 'TVServices', 'AVFoundation'], 'tvos-arm64', 'apple-tv/project.yml')}
+    'mac': ('macosx', 'macos', 'arm64-apple-macos14.0', '14.0', [], ['Foundation', 'CoreFoundation', 'GameController', 'CoreHaptics'], 'macos-arm64_x86_64', 'mac-app/project.yml'),
+    'ios': ('iphoneos', 'ios', 'arm64-apple-ios15.0', '15.0', ['-DMKD_PHONE=1'], ['Foundation', 'CoreFoundation', 'GameController', 'CoreHaptics', 'CoreMotion', 'Metal', 'CoreGraphics', 'CoreText'], 'ios-arm64', 'ios/project.yml'),
+    'appletv': ('appletvos', 'tvos', 'arm64-apple-tvos17.0', '17.0', [], ['Foundation', 'CoreFoundation', 'GameController', 'CoreHaptics', 'Security', 'TVServices', 'AVFoundation'], 'tvos-arm64', 'apple-tv/project.yml')}
 OWN_C = '__cxa_atexit memset_pattern4 memset_pattern8 memset_pattern16 bzero __bzero __stack_chk_fail __stack_chk_guard __memcpy_chk __memset_chk __strcpy_chk __sprintf_chk __snprintf_chk __vsnprintf_chk __strcat_chk __strncpy_chk __error dyld_stub_binder sincosf __sincosf_stret __sincos_stret __sincosf __sincos __exp10 __exp10f'
 
 def run(*c, **k): return subprocess.run([str(x) for x in c], check=True, **k)
@@ -50,7 +50,7 @@ def own_objects(target, disc, to, sdl, cc=None, extra=()):
     jobs = [[*cc, 'third_party/monocypher/monocypher.c', '-o', to + '/monocypher.o']]
     for f in glob.glob('third_party/miniupnpc/src/*.c'): jobs.append([*cc, '-w', '-DMINIUPNP_STATICLIB', '-DMINIUPNPC_GET_SRC_ADDR', '-Ithird_party/miniupnpc/include', '-Ithird_party/miniupnpc/src', f, '-o', f'{to}/upnp_{os.path.basename(f)[:-2]}.o'])
     for f in hosts: jobs.append([*cc, '-ffp-contract=off', '-Wall', *sdl, *extra, '-Isrc', '-Ithird_party', '-Ithird_party/miniupnpc/include', '-DMINIUPNP_STATICLIB', f'-DMKD_{disc.upper()}=1', f, '-o', f'{to}/src_{os.path.basename(f)[:-2]}.o'])
-    if target == 'appletv': jobs.append([*cc, '-fobjc-arc', '-Isrc', 'src/topshelf.m', '-o', to + '/src_topshelf.o'])
+    for m in {'mac': ['haptics_apple'], 'ios': ['haptics_apple', 'tilt_apple'], 'appletv': ['haptics_apple', 'topshelf']}.get(target, []): jobs.append([*cc, '-fobjc-arc', *sdl, '-Isrc', f'src/{m}.m', '-o', f'{to}/src_{m}.o'])
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(os.cpu_count()) as pool: done = list(pool.map(lambda j: subprocess.run([str(x) for x in j], capture_output=True, text=True, errors='replace'), jobs))
     lost = [r for r in done if r.returncode]
@@ -64,18 +64,17 @@ def libraries(target, to, want):
     for f in glob.glob('builder/include/**/*.h', recursive=True): c |= set(re.findall(r'\b([a-z_]\w*)\s*\(', open(f).read())) | set(re.findall(r'__std\w+p', open(f).read()))
     want = want | {'_' + n for n in c} | {'dyld_stub_binder', '_objc_msgSend'}
     for f in [f'{S}/usr/lib/{n}.tbd' for n in ('libSystem', 'libobjc', 'libcompression')] + [f'{S}/System/Library/Frameworks/{x}.framework/{x}.tbd' for x in frameworks]:
-        if target == 'mac' and 'libSystem' not in f: continue
         for doc in open(f).read().split('--- !tapi-tbd')[1:]:
             n = re.search(r"install-name:\s*'?([^'\n]+)'?", doc)[1]; n = '/usr/lib/libSystem.B.dylib' if n.startswith('/usr/lib/system/') else n
             for k, m in re.findall(r'(objc-classes|weak-symbols|symbols):\s*\[([^\]]*)\]', doc):
-                libs.setdefault(n, set()).update(('_OBJC_CLASS_$_' if k == 'objc-classes' else '') + s for s in re.findall(r"[^\s,']+", m))
+                libs.setdefault(n, set()).update(p + s for s in re.findall(r"[^\s,']+", m) for p in (('_OBJC_CLASS_$_', '_OBJC_METACLASS_$_') if k == 'objc-classes' else ('',)))
     names = set()
     for n, has in libs.items():
         mine = sorted((want & has) - names); names |= set(mine)
         if not mine: continue
-        q = lambda a: ', '.join("'%s'" % x for x in a); cls = [m[14:] for m in mine if m.startswith('_OBJC_CLASS_$_')]
+        q = lambda a: ', '.join("'%s'" % x for x in a); cls = sorted({m.split('CLASS_$_')[1] for m in mine if m.startswith(('_OBJC_CLASS_$_', '_OBJC_METACLASS_$_'))})
         with open(f'{to}/{os.path.basename(n)}.tbd', 'w') as f:
-            f.write(f"--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-{plat} ]\ninstall-name: '{n}'\nexports:\n  - targets: [ arm64-{plat} ]\n    symbols: [ {q(m for m in mine if not m.startswith('_OBJC_CLASS'))} ]\n" + (f'    objc-classes: [ {q(cls)} ]\n' if cls else '') + '...\n')
+            f.write(f"--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-{plat} ]\ninstall-name: '{n}'\nexports:\n  - targets: [ arm64-{plat} ]\n    symbols: [ {q(m for m in mine if not m.startswith(('_OBJC_CLASS', '_OBJC_METACLASS')))} ]\n" + (f'    objc-classes: [ {q(cls)} ]\n' if cls else '') + '...\n')
     with open(to + '/known.txt', 'w') as f: f.write('\n'.join(sorted(names)))
 
 def with_libraries(file, bin):

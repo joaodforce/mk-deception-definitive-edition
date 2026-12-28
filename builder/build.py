@@ -9,7 +9,7 @@ import argparse, glob, json, os, plistlib, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 KIT = os.path.dirname(os.path.abspath(__file__)); GAMES = 'gamecube', 'ps2', 'deadly-alliance', 'deadly-alliance-gamecube', 'armageddon', 'mortal-kombat-4'
 WINDOWS = sys.platform == 'win32'; EXE = '.exe' if WINDOWS else ''; NAME = 'MK Deception'
-TARGETS = {'windows': ('x86_64-w64-windows-gnu', '', ''), 'mac': ('arm64-apple-macos14.0', 'macos', '14.0'), 'ios': ('arm64-apple-ios17.0', 'ios', '17.0'), 'appletv': ('arm64-apple-tvos17.0', 'tvos', '17.0')}
+TARGETS = {'windows': ('x86_64-w64-windows-gnu', '', ''), 'mac': ('arm64-apple-macos14.0', 'macos', '14.0'), 'ios': ('arm64-apple-ios15.0', 'ios', '15.0'), 'appletv': ('arm64-apple-tvos17.0', 'tvos', '17.0')}
 
 class Trouble(Exception):
     """What went wrong, in words for the player."""
@@ -61,7 +61,6 @@ class Build:
     def objects(self, target, base):
         """Compiles the game for one kind of machine, puts our own files beside it, and says where."""
         here = os.path.join(KIT, 'targets', target); disc = 'gamecube' if os.path.exists(self.path('data/gamecube')) else 'ps2'
-        if disc == 'gamecube' and target in ('ios', 'appletv'): raise Trouble('The iPhone and Apple TV apps need the PS2 disc too, for now.')
         out = self.path('obj', target); shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
         jobs = json.load(open(f'{here}/{disc}.json'))
         def one(j):
@@ -160,7 +159,7 @@ class Build:
         """An unsigned .ipa, which is a zip file: the player signs it with a tool of their choice."""
         import zipfile
         self.say(f'Compiling the game for the {what}'); game = self.program(target); here = os.path.join(KIT, 'targets', target); app = 'Payload/MKDeception.app/'
-        info = self.info(target, {'MinimumOSVersion': '17.0', 'CFBundleSupportedPlatforms': [system], 'UIDeviceFamily': family}); info['CFBundleExecutable'] = info['CFBundleName'] = 'MKDeception'; add = {}
+        info = self.info(target, {'MinimumOSVersion': TARGETS[target][2], 'CFBundleSupportedPlatforms': [system], 'UIDeviceFamily': family}); info['CFBundleExecutable'] = info['CFBundleName'] = 'MKDeception'; add = {}
         if target == 'ios':
             sizes = {'Icon60x60@2x': 120, 'Icon60x60@3x': 180, 'Icon76x76@2x~ipad': 152, 'Icon83.5x83.5@2x~ipad': 167}
             for n, data in self.icons(sorted(set(sizes.values()))).items(): add.update({f'{k}.png': data for k, v in sizes.items() if v == n})
@@ -172,7 +171,7 @@ class Build:
             more = json.load(open(here + '/info.json'))['TopShelf']; add[shelf + 'Info.plist'] = plistlib.dumps(dict(more, CFBundleExecutable='TopShelf', CFBundleIdentifier=info['CFBundleIdentifier'] + '.shelf', CFBundleName='TopShelf', CFBundlePackageType='XPC!',
                 CFBundleVersion='1', CFBundleInfoDictionaryVersion='6.0', MinimumOSVersion='17.0', CFBundleSupportedPlatforms=[system], UIDeviceFamily=family), fmt=plistlib.FMT_BINARY)
             files += [(f, shelf + os.path.basename(f)) for f in self.shelf()]
-        elif glob.glob(self.path('data/da_*.ssf')): self.on_mac()       # its pictures of the arenas
+        else: self.on_mac()       # its pictures of the arenas
         add['Info.plist'] = plistlib.dumps(info, fmt=plistlib.FMT_BINARY); add['PkgInfo'] = b'APPL????'
         self.say(f'Putting the {what} app together')
         for top, into in ((here + '/SDL3.framework', 'Frameworks/SDL3.framework/'), (made, 'data/')):
@@ -203,7 +202,6 @@ class Build:
 
     def pictures(self, game):
         """Those the game draws itself, for the arena choice; kept with what was read from the discs."""
-        if not glob.glob(self.path('data/da_*.ssf')): return
         r = quiet(PYTHON, self.path('tools/stage_pictures.py'), game, cwd=self.work); print(r.stdout, r.stderr[-500:])
 
     def all(self):

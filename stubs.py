@@ -62,7 +62,9 @@ for name in missing:
     else: print(f'_Alignas(16) char {name}[65536];')
 # What our own code calls has to be there: a function that got lost from it is a mistake, not a part to be ported
 own = [o for o in objects if os.path.basename(o).startswith('src_')]
-wanted = set(re.findall(r'\bU _?(\w+)', subprocess.run(['nm', '-u', '-A', *own], capture_output=True, text=True, errors='replace').stdout)) | set(re.findall(r': _(\w+)$', subprocess.run(['nm', '-u', '-A', *own], capture_output=True, text=True, errors='replace').stdout, re.M))
+if windows: said = subprocess.run([os.environ.get('OBJDUMP') or 'objdump', '-t', *own], capture_output=True, text=True, errors='replace').stdout; wanted = set(re.findall(r'\(sec  0\).*\(scl   2\).* 0x0+ (\w+)', said))
+else: said = subprocess.run([os.environ.get('NM') or 'nm', '-u', '-A', *own], capture_output=True, text=True, errors='replace').stdout; wanted = set(re.findall(r'\bU _?(\w+)', said)) | set(re.findall(r': _(\w+)$', said, re.M))
+if own and not wanted: sys.exit('what our own code calls cannot be read')
 lost = sorted(wanted & calls & set(missing))        # data stays zeros, as always
 if lost: sys.stderr.write('MISSING FROM OUR OWN CODE: ' + ', '.join(lost) + '\n')
 sys.stderr.write(f'{len(missing)} placeholders\n')

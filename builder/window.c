@@ -23,7 +23,7 @@ static const struct { const char *key, *name, *about; } kinds[KINDS] = {
 #ifdef SDL_PLATFORM_WINDOWS
     {"windows", "Windows game", "Ready to play"}
 #else
-    {"mac", "Mac app", "Ready to play"}, {"ios", "iPhone and iPad app", "Needs the PS2 disc. You sign it"}, {"appletv", "Apple TV app", "Needs the PS2 disc. You sign it"}
+    {"mac", "Mac app", "Ready to play"}, {"ios", "iPhone and iPad app", "You sign it yourself"}, {"appletv", "Apple TV app", "You sign it yourself"}
 #endif
 };
 static struct { char* file; char note[400]; int bad; } slot[DISCS];

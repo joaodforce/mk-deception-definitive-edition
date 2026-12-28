@@ -19,7 +19,7 @@ Use the USA versions. Only the first one is required.
 
 ## The builder
 
-The builder makes the game for you, without a command line: choose your discs, choose what to make and press Build. On a Mac with Apple silicon it makes the Mac app and, with the PS2 disc, an iPhone and iPad app and an Apple TV app that you sign yourself. On 64-bit Windows 10 and 11 it makes a folder with the game, ready to play. It needs an internet connection the first time.
+The builder makes the game for you, without a command line: choose your discs, choose what to make and press Build. On a Mac with Apple silicon it makes the Mac app, and an iPhone and iPad app and an Apple TV app that you sign yourself. On 64-bit Windows 10 and 11 it makes a folder with the game, ready to play. It needs an internet connection the first time.
 
 Get `MK-Deception-Builder-mac.zip` or `MK-Deception-Builder-windows.zip` from the [releases](https://github.com/joaodforce/mk-deception-definitive-edition/releases). Apple does not know the app, so macOS stops its first start: open System Settings > Privacy & Security and press Open Anyway. Windows may do the same: press More info, then Run anyway. Unpack the whole .zip first. To set things up by hand instead, go on reading.
 
