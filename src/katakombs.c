@@ -11,6 +11,7 @@
 #include "runtime/mk_plugins.h"
 #include "native.h"
 #include "libmkparticle/emitter.h"
+#include "libmkparticle/behavior.h"
 #include <stdio.h>
 #include <stdlib.h>
 extern NativeMesh* native_mesh(RpGeometry* geometry);
@@ -212,13 +213,15 @@ static float p_stage(void) {
         else if (who->mirror_a) { get_bone_world_pos(who->mirror_a, 0, &at); if (at.y < g_game_info.ground_height + 0.3f) { k.landing = 0; crack(&at); } }
     }
     pieces(); worm_ticks(); air = (Air*)apdata; if (air) air_tick();
-    static const char* const outside[] = {"snow", "snow_splash"}; static const int most[] = {90, 20};        /* it does not snow in the cavern */
+    static const char* const outside[] = {"snow", "snow_splash"}; static const int most[] = {155, 36};        /* it does not snow in the cavern */
     for (int i = 0; i < 2; i++) { MkPfx* snow = find_pfx_by_name_by_bankowner(outside[i], 4); if (!snow) continue;
         hide_pfx(snow, g_game_info.active_level == LOWER);
         /* As its script has it there are always 800 flakes, through which one hardly sees the fight: they live so long that fewer new ones alone change nothing. */
         PfxVmEmitter* e = pfx_get_emitter(&snow->vm, 0); int many = most[i];
-        if (e) e->birth_rate = many / 28.0f;
-        if (snow->vm.particles.cursor > many) snow->vm.particles.cursor = many;
+        /* It begins with hundreds, so it is emptied then, all its groups with it (those that fall, those that lie): a group that counts more than there are
+           mixes them up, and they hang in the air. */
+        if (snow->vm.particles.cursor > many + 30) { snow->vm.particles.cursor = 0; for (int g = 0; g < snow->vm.behavior_count; g++) snow->vm.behavior_list[g]->particle_count = 0; }
+        if (e) e->birth_rate = snow->vm.particles.cursor < many ? many / 28.0f : 0;
     }
     suits_the_floor(g_game_info.active_level); show_line();
     int thin = katakombs_warns(), falls_off = g_game_info.active_level == LOWER && !g_game_info.flag_bits.level_fatality_active && are_death_traps_on();        /* the light by the life bar: here the next strong blow does more than hurt */
