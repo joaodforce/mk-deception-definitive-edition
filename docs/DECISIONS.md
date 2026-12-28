@@ -909,6 +909,9 @@ Deadly Alliance's own Konquest is a training with ten lessons for each fighter. 
 - **The room is that game's too** (`training` in `src/stages.c`). It is one room, with another wall around it and other pictures on its floor for each of its regions. It cannot be chosen for other fights.
 - **The music is that game's training music**, nine tunes from your Deadly Alliance disc. That game takes the next one after each lesson that is passed. Here every lesson has a fixed one, in the same order, and it plays on through all parts of the lesson.
 - **Each part begins like a new round.** That game puts both fighters back where they began, and so does `reset_fight` here. Both keep the style they were in. In that game four lessons (Mavado's second, Nitara's third and eighth, Drahmin's ninth) go on where the fighters stood. Here they start over too.
+- **The end of a lesson.** In that game no teacher says a word there. The announcer praises instead, in four ways that take turns, and so it is here (`lessons_passed`). Deception's own teachers do speak, which is why the others seem silent beside them.
+- **He keeps looking at Shujinko.** While Shujinko changes back, Deception puts the fighter he was far away, always at the same place, and an opponent who follows him with his eyes turns towards it. In these lessons that place is straight behind Shujinko. Deception's own lessons are as they were.
+- **The last words.** The tenth lesson of each fighter says something after its fight is won, when the controllers are already off. They are on while such a window waits for a button (`WORDS` in `lessons_run`).
 - **"..." in a command** is that game's own sign for a juggle: hit him again before he lands.
 - **Shujinko turns into the fighter first**, as in Deception's lessons.
 - **Choosing.** That game went from one lesson to the next on its map. Here the fighter shows a list of all ten, with the next one chosen, and then what the map said about it. After a lesson that was passed the list opens again.
@@ -922,7 +925,7 @@ Deadly Alliance's own Konquest is a training with ten lessons for each fighter. 
 - **For tests:**
   - `MKD_LESSON=304` starts the fourth lesson of the teacher with number 3 as soon as Shujinko can walk. `MKD_LESSON_AT=3` puts him before that teacher.
   - `MKD_LESSON_QUESTS=1` counts the quests as done.
-  - `MKD_LESSON_PLAY=1` plays the lessons by itself, one after the other. With `MKD_LESSON_ONCE=1` it ends after the first that it passes, and `MKD_LESSON_TIME=10` gives it ten times as long.
+  - `MKD_LESSON_PLAY=1` plays the lessons by itself, one after the other. With `MKD_LESSON_ONCE=1` it ends once it is back in the realm after the first that it passes, with `MKD_LESSON_HANDS=1` it presses nothing after a lesson is passed, so that `--made-keys` or `--made-pad` has to, and `MKD_LESSON_TIME=10` gives it ten times as long.
   - `MKD_TRAINING=1` prints what is asked for and what was done, `MKD_LESSON_STATES=1` what the two are doing.
   - `MKD_TIGHT=30-50` says how many ticks it waits after a blow that sends the opponent up, `MKD_TIGHT=146-156,30-60` for the first and the second such wait. `MKD_QUICK=6` keeps the pauses inside a combo below 6 ticks, and `MKD_LESSON_MIDDLE=1` puts the two back into the middle of the room before each try.
   - It has passed all 210. The last six needed these waits: Kenshi's 4 (`45-70`, quick 14, middle), Cyrax's 5 (`0-60`), 8 (`0-70`) and 9 (`35-65`), Drahmin's 6 (`56-66`) and 7 (`146-156,30-60`), all with ten times as long.

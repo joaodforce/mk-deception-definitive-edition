@@ -74,6 +74,7 @@ extern float quest_width(const char* text);
 extern void konquest_transition_to_fight(int);
 extern MslSoundHandle bgnd_music_ptr1;
 extern int exec_tick_ctr;
+extern void turn_controllers_on(void), turn_controllers_off(void);
 extern void set_monk_position(float x, float y, float z, float angle);
 extern int npc_get_punch_count(void), display_konquest_text(float left, float bottom, float wide, unsigned int text, unsigned int flags);
 extern void npc_run_script(unsigned int function);
@@ -110,7 +111,14 @@ void lessons_music(void) {
     if (bgnd_music_ptr1) snd_stop(bgnd_music_ptr1);
     mine = bgnd_music_ptr1 = stage_tune((8 + now.teacher * LESSONS + now.lesson) % 9);      /* that game takes the next one for each lesson passed, of all fighters, and the first eight teach the basics */
 }
-void lessons_passed(void) { set_done(now.teacher, now.lesson); now.passed = 1; if (getenv("MKD_TRAINING")) printf("training: lesson %d passed\n", now.lesson + 1); if (getenv("MKD_LESSON_ONCE")) exit(0); }
+static void rest(int ticks) { _mkproc_sleep_ticks = ticks; aproc->vtbl->sleep(); }
+/* Nobody who teaches says a word at the end, there or here: it is the announcer who praises, in four ways that take turns */
+void lessons_passed(void) {
+    static OUTLIVES int praise; extern void deadly_says(int which);
+    set_done(now.teacher, now.lesson); now.passed = 1; rest(15);
+    deadly_says(1 + praise++ % 4);
+    if (getenv("MKD_TRAINING")) printf("training: lesson %d passed\n", now.lesson + 1);
+}
 
 /* How a move is shown: the discs of the PS2 and the GameCube have other letters for the four attacks, and these are the former's */
 #ifdef MKD_PS2
@@ -129,7 +137,6 @@ static const char* shown(const char* move) {
 #endif
 }
 static float real(int word) { float f; memcpy(&f, &word, 4); return f; }
-static void rest(int ticks) { _mkproc_sleep_ticks = ticks; aproc->vtbl->sleep(); }
 /* That game presses the buttons of the move for him, so nothing comes of it while he is hit, lies or is still at the last one. Started right away all the time, the move never
    got past its first picture, and whoever was thrown meanwhile stayed in the air. */
 static void special(int player, PlyrInfo* he, int function) {
@@ -146,7 +153,11 @@ void lessons_run(int function) {
         const int* a = c + 1;
         switch (*c >> 16) {
         case SLEEP: rest(a[0]); break;
-        case WORDS: trial_show_text_window(a[0], real(a[1]), real(a[2]), real(a[3]), a[4], a[5]); break;
+        case WORDS: {                           /* a last lesson says something after its fight is won, when the controllers are off, and waits for a button */
+            int off = g_game_info.flag_bits.controllers_disabled; if (off) turn_controllers_on();
+            trial_show_text_window(a[0], real(a[1]), real(a[2]), real(a[3]), a[4], a[5]);
+            if (off) turn_controllers_off();
+            break; }
         case KOINS: give_koin_award(a[0], a[1] < 6 ? a[1] : 2 + randu0(4)); break;
         case ROUNDS: trial_set_num_rounds(a[0]); break;
         case TIMER: trial_set_round_timer(a[0] * (getenv("MKD_LESSON_TIME") ? atoi(getenv("MKD_LESSON_TIME")) : 1)); break;
@@ -242,6 +253,11 @@ static void page_opens(int t, int at) {
 }
 void lessons_tick(void) {
     if (konquest_pdata == 0 || get_game_state() == 0x14) return;
+    if (getenv("MKD_TRAINING") && free_to_talk()) {
+        static int told = -1; int is = now.back | now.passed << 1;
+        if (told != is) { told = is; printf("training: in the realm; done:"); for (int t = 0; t < TEACHERS; t++) { int n = 0; for (int l = 0; l < LESSONS; l++) n += done(t, l); if (n) printf(" %s %d", lessons_name(t), n); } printf("\n"); }
+        if (getenv("MKD_LESSON_ONCE") && now.passed) exit(0);       /* only here, for the way back is a part of it */
+    }
     if (!decided && free_to_talk()) {        /* once in each visit, or he would appear before one's eyes */
         decided = 1;
         for (int t = 0; t < TEACHERS; t++) {
@@ -410,7 +426,7 @@ static void stay_inside(void) {
 }
 void lessons_step(unsigned int held[2]) {
     stay_inside();
-    if (getenv("MKD_LESSON_PLAY") && (now.on || open)) held[0] = play();
+    if (getenv("MKD_LESSON_PLAY") && (now.on || open) && !(now.passed && getenv("MKD_LESSON_HANDS"))) held[0] = play();       /* MKD_LESSON_HANDS=1: once it has passed, somebody else presses, by --made-pad or --made-keys */
     unsigned int is = held[0] | held[1], pressed = is & ~before;
     if (closing && !is) closing = 0;
     if (!open && !closing) return;

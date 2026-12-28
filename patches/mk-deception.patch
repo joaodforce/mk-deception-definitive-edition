@@ -6282,11 +6282,14 @@ index 6179fb63..ef632888 100644
      return result;
  }
 diff --git a/src/game/konquest_missions.c b/src/game/konquest_missions.c
-index e5af6c5e..a708bdd9 100644
+index e5af6c5e..2ee24a41 100644
 --- a/src/game/konquest_missions.c
 +++ b/src/game/konquest_missions.c
-@@ -1,9 +1,15 @@
+@@ -1,9 +1,18 @@
 +#ifdef MKD_NATIVE
++#ifdef MKD_NATIVE
++#include <math.h>
++#endif
 +#include "homes.h"
 +#include "lessons.h"
 +#define OUR_FIGHT (dojo_fight() || lessons_fight())
@@ -6301,7 +6304,7 @@ index e5af6c5e..a708bdd9 100644
  #include "game/anim_tables.h"
  #include "game/konquest_pdata.h"
  #include "game/konquest_region.h"
-@@ -53,9 +59,18 @@
+@@ -53,9 +62,18 @@
  #include "game/ai.h"
  #include "game/ncs.h"
  #include "game/switch.h"
@@ -6320,7 +6323,7 @@ index e5af6c5e..a708bdd9 100644
  #define TRIAL_ANI_MONK 0
  #define TRIAL_ANI_LOSER_START 2
  #define TRIAL_ANI_LOSER_LOOP 5
-@@ -69,6 +84,7 @@
+@@ -69,6 +87,7 @@
  #define SND_TEXT_WINDOW_SELECT 0x15ED
  #define SND_MONK_TRANSFORM 0x15EF
  #define TRIAL_PROC_PRIORITY 0x1F
@@ -6328,7 +6331,7 @@ index e5af6c5e..a708bdd9 100644
  #define MOVE_PARAM_Y 0x16C
  #define MOVE_PARAM_BOX_Y 0x166
  #define MOVE_MESSAGE_STRING(message) \
-@@ -81,6 +97,7 @@
+@@ -81,6 +100,7 @@
  #define PROGRESS_BOX_Y 0x144
  #define PROGRESS_BOX_H 0x1C
  #endif
@@ -6336,7 +6339,7 @@ index e5af6c5e..a708bdd9 100644
  
  #ifdef VERSION_SLUS_208_81
  #define SND_TRIAL_ROUND_WON 0x163C
-@@ -89,15 +106,22 @@
+@@ -89,15 +109,22 @@
  #define SND_TEXT_WINDOW_SELECT 0x1641
  #define SND_MONK_TRANSFORM 0x1643
  #define TRIAL_PROC_PRIORITY 0x1E
@@ -6365,7 +6368,7 @@ index e5af6c5e..a708bdd9 100644
  #define PROGRESS_BOX_H 0x22
  #endif
  
-@@ -158,7 +182,11 @@ struct KonquestComboRequirement {
+@@ -158,7 +185,11 @@ struct KonquestComboRequirement {
  
  struct KonquestMissionState {
      MkHdr hdr;
@@ -6377,7 +6380,7 @@ index e5af6c5e..a708bdd9 100644
          struct KonquestComboRequirement combo;
          struct KonquestSuccessCondition success_conditions[35];
          struct KonquestRequiredSequenceList required_sequences;
-@@ -239,16 +267,16 @@ struct KonquestTrialScriptAttrs {
+@@ -239,16 +270,16 @@ struct KonquestTrialScriptAttrs {
  
  struct TrialWrapupEntry {
      int sound_id;
@@ -6399,7 +6402,7 @@ index e5af6c5e..a708bdd9 100644
  };
  
  static struct KonquestMissionState* mission_state;
-@@ -266,9 +294,13 @@ struct TrialWrapupEntry generic_char_failure_table[5] = {
+@@ -266,9 +297,13 @@ struct TrialWrapupEntry generic_char_failure_table[5] = {
      {0x40, 0, 10.0f, 0x10}, {0x41, 0, 10.0f, 0x11},
      {0x42, 0, 0.0f, 0x12}
  };
@@ -6413,7 +6416,7 @@ index e5af6c5e..a708bdd9 100644
  int text_window_state;
  
  static void enable_lip_synch_anim(void);
-@@ -428,10 +460,17 @@ MkObj* trial_get_monk(void) {
+@@ -428,10 +463,17 @@ MkObj* trial_get_monk(void) {
      return MK_HDR_LIVE(state->monk, state->monk_instance);
  }
  
@@ -6431,7 +6434,24 @@ index e5af6c5e..a708bdd9 100644
      konquest_save_data.player_a =
          pair_a_low | (pair_a_high << 16);
      konquest_save_data.player_b =
-@@ -876,6 +915,9 @@ void trial_game_init(void) {
+@@ -668,6 +710,16 @@ static float p_finish_transform_monk(void) {
+ 
+     xfer_camera(p_idle, 1);
+     hide_player(mission_state->fight->pdata, 1);
++#ifdef MKD_NATIVE
++    if (lessons_fight() && mission_state->drone->mirror_a != 0) {      /* the opponent keeps his eyes on where he is: as far away, but behind the monk */
++        const Vec* from = &mission_state->drone->mirror_a->pos.value;
++        float x = monk->pos.value.x - from->x, z = monk->pos.value.z - from->z, far = sqrtf(x * x + z * z);
++        if (far > 0.01f) {
++            position.x = from->x + x / far * 5000.0f;
++            position.z = from->z + z / far * 5000.0f;
++        }
++    }
++#endif
+     move_player(player_object, &position, &angles);
+     if (sidekick != 0) {
+         sidekick->pos.value.x = position.x;
+@@ -876,6 +928,9 @@ void trial_game_init(void) {
      if (mission_state == 0) {
          return;
      }
@@ -6441,7 +6461,7 @@ index e5af6c5e..a708bdd9 100644
      konquest_save_data.passed_last_mission = 0;
      konquest_save_data.progression = 0;
      zero_pdata_payload(sizeof(*mission_state), &mission_state->hdr);
-@@ -914,6 +956,9 @@ void trial_game_init(void) {
+@@ -914,6 +969,9 @@ void trial_game_init(void) {
      sprintf(
          mission_name, "mission_%03d.mko",
          mission_state->mission_index);
@@ -6451,7 +6471,7 @@ index e5af6c5e..a708bdd9 100644
      mission_state->tick_script =
          cmdscript_loadfile_by_name(0x10, mission_name);
      trial_load_monk();
-@@ -922,6 +967,9 @@ void trial_game_init(void) {
+@@ -922,6 +980,9 @@ void trial_game_init(void) {
      wait_for_slot_load(0x2001E);
      load_font(6);
      load_font(7);
@@ -6461,7 +6481,7 @@ index e5af6c5e..a708bdd9 100644
      mission_state->tune_table =
          get_data_table_by_name("bgnd_music");
      g_game_info.plyr0.life = 1.0f;
-@@ -967,6 +1015,10 @@ void trial_round_init(void) {
+@@ -967,6 +1028,10 @@ void trial_round_init(void) {
      if (mission_state->display_flags & 4) {
          turn_controllers_on();
          mission_state->display_flags &= ~4;
@@ -6472,7 +6492,7 @@ index e5af6c5e..a708bdd9 100644
          memset(
              &mission_state->required_sequences, 0,
              sizeof(mission_state->required_sequences));
-@@ -982,10 +1034,18 @@ void trial_round_init(void) {
+@@ -982,10 +1047,18 @@ void trial_round_init(void) {
              mission_state->drone->field_40 = 0;
              mission_state->current_setup_function = 1;
          }
@@ -6491,7 +6511,7 @@ index e5af6c5e..a708bdd9 100644
          if (trial_show_standard_fight_messages()) {
              turn_controllers_off();
          }
-@@ -1073,16 +1133,16 @@ static float successful_trial_drone_wrapup(void) {
+@@ -1073,16 +1146,16 @@ static float successful_trial_drone_wrapup(void) {
      float animation_duration;
  
      if (wrapup != 0) {
@@ -6512,7 +6532,7 @@ index e5af6c5e..a708bdd9 100644
      post_sound_delay = entry->post_sound_delay;
  
      set_ani_speed(1.0f);
-@@ -1152,16 +1212,16 @@ static float failed_trial_drone_wrapup(void) {
+@@ -1152,16 +1225,16 @@ static float failed_trial_drone_wrapup(void) {
      float animation_duration;
  
      if (wrapup != 0) {
@@ -6533,7 +6553,7 @@ index e5af6c5e..a708bdd9 100644
      post_sound_delay = 0.0f;
  
      set_ani_speed(1.0f);
-@@ -1340,6 +1400,9 @@ int trial_end_round(void) {
+@@ -1340,6 +1413,9 @@ int trial_end_round(void) {
          if (player_won_round != 0 &&
              player_rounds < mission_state->num_rounds) {
              trial_announce_success();
@@ -6543,7 +6563,7 @@ index e5af6c5e..a708bdd9 100644
              trial_do_success();
          }
          f_fatality_finished = 1;
-@@ -1352,8 +1415,16 @@ int trial_end_round(void) {
+@@ -1352,8 +1428,16 @@ int trial_end_round(void) {
          if (value >= 0xFF) {
              value = 0xFF;
          }
@@ -6560,7 +6580,7 @@ index e5af6c5e..a708bdd9 100644
          trial_do_success();
  
          trial_transform_monk(1);
-@@ -1364,6 +1435,9 @@ int trial_end_round(void) {
+@@ -1364,6 +1448,9 @@ int trial_end_round(void) {
  
      if (drone_rounds >= drone_round_limit) {
          turn_controllers_on();
@@ -6570,7 +6590,7 @@ index e5af6c5e..a708bdd9 100644
          retry = trial_do_failure();
          turn_controllers_off();
          if (retry != 0) {
-@@ -1383,6 +1457,9 @@ int trial_end_round(void) {
+@@ -1383,6 +1470,9 @@ int trial_end_round(void) {
  
      trial_reset_state();
      if (trial_show_standard_fight_messages() ||
@@ -6580,7 +6600,7 @@ index e5af6c5e..a708bdd9 100644
          (mission_state->display_flags & 8)) {
          reset_fight(1);
      } else {
-@@ -1430,6 +1507,12 @@ static float p_trial_tick(void) {
+@@ -1430,6 +1520,12 @@ static float p_trial_tick(void) {
      if (state->tick_script_function == 0) {
          return -1.0f;
      }
@@ -6593,7 +6613,7 @@ index e5af6c5e..a708bdd9 100644
      cmdscript_setup_execution(
          state->tick_script, state->tick_script_function);
      cmdscript_execute(mission_state->tick_script);
-@@ -1583,6 +1666,7 @@ void trial_state_collision_check(int collision_result, int player) {
+@@ -1583,6 +1679,7 @@ void trial_state_collision_check(int collision_result, int player) {
      int boost_active;
      int condition_mode;
  
@@ -6601,7 +6621,7 @@ index e5af6c5e..a708bdd9 100644
      mission_state = state;
      if (state == 0 || mode_of_play != 8 ||
          !g_game_info.flag_bits.lens_flare_enabled) {
-@@ -1734,6 +1818,9 @@ int trial_check_state(void) {
+@@ -1734,6 +1831,9 @@ int trial_check_state(void) {
          complete = state->combo.complete;
          break;
      }
@@ -6611,7 +6631,7 @@ index e5af6c5e..a708bdd9 100644
      if (mission_state->field_2E8 != 2) {
          if (complete) {
              result = 2;
-@@ -2070,6 +2157,9 @@ static void increment_progress_count(unsigned char increment) {
+@@ -2070,6 +2170,9 @@ static void increment_progress_count(unsigned char increment) {
              mission_state->progress_required;
      }
      if (increment > 0) {
@@ -6621,7 +6641,7 @@ index e5af6c5e..a708bdd9 100644
          snd_req(SND_TRIAL_PROGRESS);
      }
      if (increment > 0 && (mission_state->display_flags & 2)) {
-@@ -2383,6 +2473,9 @@ void drone_set_difficulty_level(int difficulty) {
+@@ -2383,6 +2486,9 @@ void drone_set_difficulty_level(int difficulty) {
      PlyrInfo* drone = mission_state->drone;
      PlyrPdata* fighter = drone->pdata;
      int* state = &drone->player_state;
@@ -6631,7 +6651,7 @@ index e5af6c5e..a708bdd9 100644
  
      wait_for_player_to_stand(1);
      if (difficulty == 8) {
-@@ -2418,6 +2511,35 @@ static int is_active_player_on_the_right(void) {
+@@ -2418,6 +2524,35 @@ static int is_active_player_on_the_right(void) {
      return 0;
  }
  
@@ -6667,7 +6687,7 @@ index e5af6c5e..a708bdd9 100644
  static float p_flip_move_description(void) {
      int flipped;
  
-@@ -2475,7 +2597,14 @@ void trial_show_text_window(
+@@ -2475,7 +2610,14 @@ void trial_show_text_window(
          return;
      }
  
@@ -6682,7 +6702,7 @@ index e5af6c5e..a708bdd9 100644
      drone_is_right = is_active_player_on_the_right();
      if (drone_is_right != 0) {
          swap_buttons = 1;
-@@ -2526,7 +2655,7 @@ void trial_show_spoken_text_window(
+@@ -2526,7 +2668,7 @@ void trial_show_spoken_text_window(
      MslSoundHandle voice = 0;
  
      if (sound >= 0) {
@@ -6691,7 +6711,7 @@ index e5af6c5e..a708bdd9 100644
      }
      trial_show_text_window(string_id, x, y, scale, style, flags);
      if (voice != 0) {
-@@ -2653,7 +2782,11 @@ int trial_get_drone_difficulty(void) {
+@@ -2653,7 +2795,11 @@ int trial_get_drone_difficulty(void) {
      }
      if (state->drone_difficulty == 9) {
          completed = 0;
@@ -6703,7 +6723,7 @@ index e5af6c5e..a708bdd9 100644
              if (p1_profile_konquest->trained_characters[index] != 0) {
                  completed++;
              }
-@@ -2668,6 +2801,9 @@ void trial_set_next_mission(
+@@ -2668,6 +2814,9 @@ void trial_set_next_mission(
      int mission, int pair_a_low, int pair_a_high,
      int pair_b_low, int pair_b_high, int value_a, int value_b,
      int background_root) {
@@ -6713,7 +6733,7 @@ index e5af6c5e..a708bdd9 100644
      konquest_save_data.player_a =
          pair_a_low | (pair_a_high << 16);
      konquest_save_data.player_b =
-@@ -2708,6 +2844,9 @@ float p_show_text_window(void) {
+@@ -2708,6 +2857,9 @@ float p_show_text_window(void) {
          _mkproc_sleep_ticks = 1.0f;
          aproc->vtbl->sleep();
          if (mcard_msg_active == 0) {
@@ -6723,7 +6743,7 @@ index e5af6c5e..a708bdd9 100644
              if (((window->prompt_flags & 1) ||
                   (window->prompt_flags & 4)) &&
                  check_switch_edge(window->controller_port, 6)) {
-@@ -3059,7 +3198,18 @@ static void trial_do_success(void) {
+@@ -3059,7 +3211,18 @@ static void trial_do_success(void) {
  
      mission_state = state;
      if (state != 0) {
@@ -6742,7 +6762,7 @@ index e5af6c5e..a708bdd9 100644
          if (state->winner_end_function != 0) {
              cmdscript_setup_execution(
                  state->tick_script, state->winner_end_function);
-@@ -3069,9 +3219,19 @@ static void trial_do_success(void) {
+@@ -3069,9 +3232,19 @@ static void trial_do_success(void) {
  }
  
  static int trial_do_failure(void) {
@@ -6762,7 +6782,7 @@ index e5af6c5e..a708bdd9 100644
      if (mission_state->loser_end_function != 0) {
          cmdscript_setup_execution(
              mission_state->tick_script,
-@@ -3104,6 +3264,15 @@ void trial_register_script_function(unsigned int function) {
+@@ -3104,6 +3277,15 @@ void trial_register_script_function(unsigned int function) {
      if (aproc->pid != 0x1001 && aproc->pid != 0x1002) {
          return;
      }
@@ -6778,7 +6798,7 @@ index e5af6c5e..a708bdd9 100644
      if (plyr_pdata != 0) {
          trial_register_attack(
                  plyr_pdata->plyr_num,
-@@ -3111,7 +3280,21 @@ void trial_register_script_function(unsigned int function) {
+@@ -3111,7 +3293,21 @@ void trial_register_script_function(unsigned int function) {
      }
  }
  
@@ -6800,7 +6820,7 @@ index e5af6c5e..a708bdd9 100644
      struct KonquestMissionState* state = MK_HDR_LIVE(mission_state_item.state, mission_state_item.instance);
  
      mission_state = state;
-@@ -3238,7 +3421,7 @@ void trial_restart_round(void) {
+@@ -3238,7 +3434,7 @@ void trial_restart_round(void) {
      start_constrain_proc();
      skip_camera_intro();
      stop_tunes();
@@ -6809,7 +6829,7 @@ index e5af6c5e..a708bdd9 100644
          g_game_info.section->music_id_round_0_1);
      set_camera_destination(&camera_obj->pos.value);
      set_camera_target_angle(&camera_obj->ang);
-@@ -3301,7 +3484,7 @@ void play_background_music(int sound) {
+@@ -3301,7 +3497,7 @@ void play_background_music(int sound) {
          if (bgnd_music_ptr1 != 0) {
              snd_stop(bgnd_music_ptr1);
          }
@@ -6818,7 +6838,7 @@ index e5af6c5e..a708bdd9 100644
      }
  }
  
-@@ -3314,6 +3497,14 @@ void trial_start_tunes(void) {
+@@ -3314,6 +3510,14 @@ void trial_start_tunes(void) {
      if (state == 0) {
          return;
      }
@@ -6833,7 +6853,7 @@ index e5af6c5e..a708bdd9 100644
      function = check_script_function_exists(
          state->tick_script, "use_scene_music");
      if (function != 0) {
-@@ -3328,7 +3519,7 @@ void trial_start_tunes(void) {
+@@ -3328,7 +3532,7 @@ void trial_start_tunes(void) {
              if (bgnd_music_ptr1 != 0) {
                  snd_stop(bgnd_music_ptr1);
              }
@@ -6842,7 +6862,7 @@ index e5af6c5e..a708bdd9 100644
          }
      } else if (trial_show_standard_fight_messages()) {
          if (g_game_info.pselect.round_number == 1) {
-@@ -3339,7 +3530,7 @@ void trial_start_tunes(void) {
+@@ -3339,7 +3543,7 @@ void trial_start_tunes(void) {
                  if (bgnd_music_ptr1 != 0) {
                      snd_stop(bgnd_music_ptr1);
                  }
@@ -6851,7 +6871,7 @@ index e5af6c5e..a708bdd9 100644
              }
          } else {
              music = mission_state->tune_table
-@@ -3348,7 +3539,7 @@ void trial_start_tunes(void) {
+@@ -3348,7 +3552,7 @@ void trial_start_tunes(void) {
                  if (bgnd_music_ptr1 != 0) {
                      snd_stop(bgnd_music_ptr1);
                  }
@@ -6860,7 +6880,7 @@ index e5af6c5e..a708bdd9 100644
              }
          }
      } else if (g_game_info.pselect.round_number == 1) {
-@@ -3359,7 +3550,7 @@ void trial_start_tunes(void) {
+@@ -3359,7 +3563,7 @@ void trial_start_tunes(void) {
              if (bgnd_music_ptr1 != 0) {
                  snd_stop(bgnd_music_ptr1);
              }
@@ -6869,7 +6889,7 @@ index e5af6c5e..a708bdd9 100644
          }
      }
  }
-@@ -3375,12 +3566,17 @@ void trial_end_tunes(void) {
+@@ -3375,12 +3579,17 @@ void trial_end_tunes(void) {
      if (!trial_show_standard_fight_messages()) {
          return;
      }
@@ -6888,7 +6908,7 @@ index e5af6c5e..a708bdd9 100644
      }
  }
  
-@@ -3441,6 +3637,9 @@ void give_koin_award(int amount, int type) {
+@@ -3441,6 +3650,9 @@ void give_koin_award(int amount, int type) {
      StringObj* amount_string;
      int alpha;
  
