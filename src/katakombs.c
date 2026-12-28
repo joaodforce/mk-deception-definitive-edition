@@ -167,7 +167,7 @@ static void looks_up(void) {
     if (t == 84) { shake_camera(3, 0.02f); splinters(); }
     if (t == 120) roar(0.75f, 0.62f);
     if (t == 224) sounds(cave_sounds, CAVE_THUNDERS, 0.4f, 1.3f);       /* its jaws meet */
-    w->top = DEEP + (-DEPTH + 0.9f - DEEP) * (ease(t / 105.0f) - ease((t - 250) / 110.0f)) + 0.8f * (ease((t - 105) / 35.0f) - ease((t - 215) / 40.0f));
+    w->top = DEEP + (-DEPTH + 1.55f - DEEP) * (ease(t / 105.0f) - ease((t - 250) / 110.0f)) + 0.8f * (ease((t - 105) / 35.0f) - ease((t - 215) / 40.0f));
     w->open = 0.05f + ease((t - 108) / 35.0f) * 0.7f - ease((t - 215) / 9.0f) * 0.7f + 0.05f * sinf(t * 0.5f) * ease((t - 140) / 20.0f) * (1 - ease((t - 200) / 10.0f));
     w->back = 0.3f; w->lean_x = -side * 0.2f; w->lean_z = 0.4f * sinf(t * 0.025f); w->wave = t * 0.06f;
     if (t > 365) sleeps();
@@ -180,7 +180,7 @@ static void eats(void) {
     if (t == 30) roar(0.9f, 0.7f);
     if (t == 48) { shake_camera(4, 0.04f); splinters(); }
     if (t == SHUTS - 2) { sounds(cave_sounds, CAVE_THUNDERS, 0.9f, 1.4f); shake_camera(5, 0.05f); }
-    w->top = DEEP + (-DEPTH + 3.4f - DEEP) * ease((t + 20) / 80.0f) + 0.8f * ease((t - MEETS) / 26.0f) - (-DEPTH + 4.2f - DEEP) * ease((t - 165) / 80.0f);
+    w->top = DEEP + (-DEPTH + 4.05f - DEEP) * ease((t + 20) / 80.0f) + 0.8f * ease((t - MEETS) / 26.0f) - (-DEPTH + 4.85f - DEEP) * ease((t - 165) / 80.0f);
     w->open = ease((t - 15) / 25.0f) * (1 - shut) + (0.04f + 0.12f * fmaxf(0, sinf((t - SHUTS) * 0.2f))) * shut * (1 - ease((t - 135) / 15.0f));       /* it chews */
     w->back = 1; w->lean_x = 0; w->lean_z = 1.1f * shut * sinf((t - SHUTS) * 0.13f) * (1 - ease((t - 140) / 30.0f)); w->wave = t * 0.08f;
     if (t > 250) { k.beast = SLEEPS; k.rests = 3000; show_worm(0); }
@@ -196,6 +196,7 @@ static void worm_ticks(void) {
         wakes(LOOKS); k.pose.x = side * GAP; k.pose.z = sfrand(1); k.pose.turn = randu0(2) ? 1.5708f : -1.5708f; if (getenv("MKD_WORM_Z")) k.pose.z = atof(getenv("MKD_WORM_Z")); if (getenv("MKD_WORM_TURN")) k.pose.turn = atof(getenv("MKD_WORM_TURN"));
     }
     k.ticks++; if (k.beast == EATS) eats(); else looks_up();
+    for (int i = 0; i < 2; i++) worm_frame(i, &RwFrameGetLTM(k.worm[i]->atomic->object.parent)->pos.x);
     worm_pose(&k.pose);
 }
 

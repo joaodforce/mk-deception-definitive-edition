@@ -11,6 +11,7 @@ typedef struct WormPose {
     float back;             /* 1: its jaw stays where it is and the skull bends back further */
     float wave;             /* goes on while it moves */
 } WormPose;
+void worm_frame(int jaw, const float at[3]);     /* where its frame is now: the game moves it once the stage stands */
 void worm_part(NativeMesh* mesh, int jaw, float up);       /* `up`: where its frame had it */
 void worm_pose(const WormPose* pose);
 void worm_mouth(const WormPose* pose, float at[3]);         /* the middle between its open jaws */

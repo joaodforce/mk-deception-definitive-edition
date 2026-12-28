@@ -95,6 +95,8 @@ static void jaws(const WormPose* w, int jaw, float p[3], float n[3]) {
     float c = cosf(angle), s = sinf(angle), x = p[0] - hinge[0], y = p[1] - hinge[1], nx = n[0];
     p[0] = hinge[0] + x * c - y * s; p[1] = hinge[1] + x * s + y * c; n[0] = nx * c - n[1] * s; n[1] = nx * s + n[1] * c;
 }
+static float moved[2][3];
+void worm_frame(int jaw, const float at[3]) { memcpy(moved[jaw], at, 12); }
 void worm_pose(const WormPose* w) {
     for (int j = 0; j < 2; j++) { NativeMesh* m = part[j].mesh; if (m == 0) continue;
         for (unsigned int i = 0; i < m->vertex_count; i++) {
@@ -104,6 +106,7 @@ void worm_pose(const WormPose* w) {
             /* its own colours are those of the depths; further up the lanterns reach it */
             float high = soft((v->pos[1] + 40) / 20), in = v->normal[0] * (w->x > 0 ? -1 : 1), light = high * 34 * (0.3f + 0.7f * fmaxf(0, 0.55f * v->normal[1] + 0.75f * in));
             for (int k = 0; k < 3; k++) { float c = r->color[k] * (1 + 0.6f * high) + light * (k == 2 ? 1.1f : 1); v->color[k] = c > 200 ? 200 : (unsigned char)c; }
+            for (int k = 0; k < 3; k++) v->pos[k] -= moved[j][k];
         }
         m->size = 0; m->moved = 1;
     }
