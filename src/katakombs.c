@@ -1,14 +1,16 @@
 /* Frozen Katakombs: what its makers had not got to before they left it out. The disc has both floors, the hundred pieces that the
    upper one breaks into and the worm below, but no script that does anything with them. The way down follows the Slaughterhouse's
-   own script: the first strong blow upwards cracks the ice where the victim lands, the next one breaks it. */
+   own script: the first two strong blows upwards crack the ice where the victim lands, the third one breaks it. */
 #include "deadly_own.h"
 #include "stages.h"
 #include "flames.h"
 #include "worm.h"
+#include "scene.h"
 #include "game/bgnd.h"
 #include "runtime/cam_shake.h"
 #include "runtime/mk_plugins.h"
 #include "native.h"
+#include "libmkparticle/emitter.h"
 #include <stdio.h>
 #include <stdlib.h>
 extern NativeMesh* native_mesh(RpGeometry* geometry);
@@ -28,7 +30,7 @@ extern void set_background_color(int red, int green, int blue, int alpha);
 extern float r_call_script_function(void);
 extern void* get_animation(int id);
 
-enum { FIRST = 70, LAST = 172, PIECES = LAST - FIRST + 1, BELOW = 13, UPPER = 0, LOWER = 1, WORM = 180, STAGE_PROC = 0x3061, EDGE = 0x29 };
+enum { FIRST = 70, LAST = 172, PIECES = LAST - FIRST + 1, BELOW = 13, CRACKS = 2, UPPER = 0, LOWER = 1, WORM = 180, STAGE_PROC = 0x3061, EDGE = 0x29 };
 #define DEPTH 20.0f
 static const float MIDDLE = 7.5f, HOLE = 2.7f, EDGE_AT = 7.4f;
 typedef struct Piece { MkSobj* part; RwMatrix rest; Vec middle, at, speed, axis; float turn, turning; int waits, state; } Piece;       /* state: 1 it lies crooked, 2 it falls, 3 it is gone */
@@ -37,10 +39,15 @@ static struct {
     Piece piece[PIECES];
     MkSobj* below[BELOW]; RwMatrix rest[BELOW];      /* what the lower floor borrows */
     MkSobj* worm[2]; WormPose pose; int beast, ticks, rests; float view;       /* what the worm does, for how long, and until it does something */
-    RpAtomic *bowl, *sky[4]; int skies;     /* the lights that the upper floor mirrors; the sky with its mountains */
+    RpAtomic *bowl, *sky[4]; int skies;     /* the disc's painted reflection for the upper floor; the sky with its mountains */
+    RpAtomic* trim; NativeMesh* stand;      /* the frame round the ice; the wall with a stand for a torch */
 } k;
 
 int katakombs_on(void) { return k.on; }
+float katakombs_ice(float* height) {
+    static int dull = -1; if (dull < 0) dull = getenv("MKD_NO_ICE") != 0;
+    int low = g_game_info.active_level == LOWER; *height = low ? -DEPTH : 0; return !k.on || dull ? 0 : low ? 2 : 1.25f;
+}       /* for renderer.c: it mirrors what stands on it. How bright: it is dark down there */
 
 /* ---- what is heard and what flies about ---- */
 /* From the disc too: Sub-Zero's ice as it bursts, and the Beetle Lair's thunder of stone. */
@@ -85,31 +92,40 @@ static void air_tick(void) {
 }
 
 /* ---- the ice ---- */
-static void place_part(MkSobj* s, const RwMatrix* rest, const Vec* middle, const Vec* at, const Vec* axis, float turn) {      /* turned about its own middle, and that moved by `at` */
+enum { SLAB = 190 };
+static const unsigned char below[BELOW] = {40, 41, 42, 60, SLAB, SLAB + 1, SLAB + 2, SLAB + 3, SLAB + 4, SLAB + 5, SLAB + 6, SLAB + 7, SLAB + 8};
+static void place_part(RpAtomic* a, const RwMatrix* rest, const Vec* middle, const Vec* at, const Vec* axis, float turn) {      /* turned about its own middle, and that moved by `at` */
     RwMatrix m, whole; RwV3d back = {-middle->x, -middle->y, -middle->z}, to = {middle->x + at->x, middle->y + at->y, middle->z + at->z};
     RwMatrixRotate(&m, (const RwV3d*)axis, turn, 0);
     m.pos.x = back.x * m.right.x + back.y * m.up.x + back.z * m.at.x + to.x;
     m.pos.y = back.x * m.right.y + back.y * m.up.y + back.z * m.at.y + to.y;
     m.pos.z = back.x * m.right.z + back.y * m.up.z + back.z * m.at.z + to.z;
-    RwMatrixMultiply(&whole, rest, &m); RwFrameTransform(s->atomic->object.parent, &whole, 0);
+    RwMatrixMultiply(&whole, rest, &m); RwFrameTransform(a->object.parent, &whole, 0);
 }
-static void show_piece(Piece* p) { place_part(p->part, &p->rest, &p->middle, &p->at, &p->axis, p->turn); }
+static void show_piece(Piece* p) { place_part(p->part->atomic, &p->rest, &p->middle, &p->at, &p->axis, p->turn); }
+/* Until it cracks the ice is nine slabs. Its pieces have sides, which one sees through it. */
+static void in_pieces(int yes) {
+    for (int i = 0; i < PIECES; i++) if (k.piece[i].part) (yes ? unhide_sobj : hide_sobj)(k.piece[i].part);
+    for (int i = 0; i < BELOW; i++) if (k.below[i] && below[i] >= SLAB) (yes ? hide_sobj : unhide_sobj)(k.below[i]);
+}
 static void whole_again(void) {
     k.cracks = k.landing = 0;
     for (int i = 0; i < PIECES; i++) if (k.piece[i].part) {
         Piece* p = &k.piece[i]; p->at = p->speed = (Vec){0, 0, 0}; p->axis = (Vec){0, 1, 0}; p->turn = p->turning = 0; p->state = p->waits = 0;
-        show_piece(p); unhide_sobj(p->part);
+        if (FIRST + i == 105 || FIRST + i == 111) p->at.y = -0.004f;        /* these two overlap a neighbour */
+        show_piece(p);
     }
+    in_pieces(0);
 }
 static float away(const Piece* p, const Vec* from) { float x = p->middle.x - from->x, z = p->middle.z - from->z; return sqrtf(x * x + z * z); }
 
-/* The pieces round there sink a little and stay crooked. */
+/* The pieces round there sink a little and stay crooked, and more so the second time. */
 static void crack(const Vec* at) {
-    k.cracks++;
-    for (int i = 0; i < PIECES; i++) { Piece* p = &k.piece[i]; float d = p->part ? away(p, at) : 9; if (d > 2.4f || p->state) continue;
+    if (k.cracks++ == 0) in_pieces(1);
+    for (int i = 0; i < PIECES; i++) { Piece* p = &k.piece[i]; float d = p->part ? away(p, at) : 9; if (d > 2.4f || p->state > 1) continue;
         float much = 1 - d / 3;
-        p->state = 1; p->axis = (Vec){at->z - p->middle.z + 0.01f, 0, p->middle.x - at->x}; normalize_v3(&p->axis);
-        p->turn = (2.5f + frand(2)) * much; p->at.y = -(0.05f + frand(0.05f)) * much; show_piece(p);
+        if (p->state == 0) { p->axis = (Vec){at->z - p->middle.z + 0.01f, 0, p->middle.x - at->x}; normalize_v3(&p->axis); }
+        p->state = 1; p->turn += (2.5f + frand(2)) * much; p->at.y -= (0.05f + frand(0.05f)) * much; show_piece(p);
     }
     sounds(ice_sounds, ICE_CRACKS, 0.8f, 0.85f); shake_camera(3, 0.03f); dust((Vec){at->x, g_game_info.ground_height, at->z}, 0.9f, 12, 0.07f);
 }
@@ -131,10 +147,8 @@ static void pieces(void) {
 /* ---- the stage ---- */
 /* The disc has no ground for the lower floor, and gaps in its walls to the north and the south. Its flames burn there just as above, and
    the upper floor's walls fit to the centimetre: so it was to have the same. Nobody sees both at once. */
-enum { SLAB = 190 };
-static const unsigned char below[BELOW] = {40, 41, 42, 60, SLAB, SLAB + 1, SLAB + 2, SLAB + 3, SLAB + 4, SLAB + 5, SLAB + 6, SLAB + 7, SLAB + 8};
 static int in_the_middle(const Vec* at) { return at->x * at->x + at->z * at->z < MIDDLE * MIDDLE; }
-static int katakombs_warns(void) { return k.on && k.cracks && g_game_info.active_level == UPPER; }
+static int katakombs_warns(void) { return k.on && k.cracks >= CRACKS && g_game_info.active_level == UPPER; }
 /* ---- the worm ---- */
 enum { SLEEPS, LOOKS, EATS };
 enum { WORM_ROARS = 14, WORM_CALLS = 12, WORM_HISSES = 0 };
@@ -179,43 +193,117 @@ static void worm_ticks(void) {
         float side = a->pos.value.x + b->pos.value.x > 0 ? -1 : 1;       /* where nobody stands: its jaw reaches over the ice */
         const char* e = getenv("MKD_WORM"); if (e) side = atof(e);       /* for tests: on which side */
         else if (a->pos.value.x * side > 4 || b->pos.value.x * side > 4) return;
-        wakes(LOOKS); k.pose.x = side * GAP; k.pose.z = sfrand(1); k.pose.turn = randu0(2) ? 1.5708f : -1.5708f; if (getenv("MKD_WORM_Z")) k.pose.z = atof(getenv("MKD_WORM_Z"));
+        wakes(LOOKS); k.pose.x = side * GAP; k.pose.z = sfrand(1); k.pose.turn = randu0(2) ? 1.5708f : -1.5708f; if (getenv("MKD_WORM_Z")) k.pose.z = atof(getenv("MKD_WORM_Z")); if (getenv("MKD_WORM_TURN")) k.pose.turn = atof(getenv("MKD_WORM_TURN"));
     }
     k.ticks++; if (k.beast == EATS) eats(); else looks_up();
     worm_pose(&k.pose);
 }
 
+static void suits_the_floor(int level);
 static float p_stage(void) {
     if (k.landing) { PlyrInfo* who = k.landing == 1 ? &g_game_info.plyr0 : &g_game_info.plyr1; Vec at;
         if (k.waits > 0) k.waits--;
         else if (who->mirror_a) { get_bone_world_pos(who->mirror_a, 0, &at); if (at.y < g_game_info.ground_height + 0.3f) { k.landing = 0; crack(&at); } }
     }
     pieces(); worm_ticks(); air = (Air*)apdata; if (air) air_tick();
-    static const char* const outside[] = {"snow", "snow_splash"};        /* it does not snow in the cavern */
-    for (int i = 0; i < 2; i++) { MkPfx* snow = find_pfx_by_name_by_bankowner(outside[i], 4); if (snow) hide_pfx(snow, g_game_info.active_level == LOWER); }
+    static const char* const outside[] = {"snow", "snow_splash"}; static const float few[] = {110, 3};        /* it does not snow in the cavern */
+    for (int i = 0; i < 2; i++) { MkPfx* snow = find_pfx_by_name_by_bankowner(outside[i], 4); if (!snow) continue;
+        hide_pfx(snow, g_game_info.active_level == LOWER);
+        PfxVmEmitter* e = pfx_get_emitter(&snow->vm, 0); if (e) e->birth_rate = few[i];        /* its script has 800 and 16, through which one hardly sees the fight */
+    }
+    suits_the_floor(g_game_info.active_level);
     int thin = katakombs_warns(), falls_off = g_game_info.active_level == LOWER && !g_game_info.flag_bits.level_fatality_active && are_death_traps_on();        /* the light by the life bar: here the next strong blow does more than hurt */
     for (int i = 0; i < 2; i++) { PlyrInfo* p = i ? &g_game_info.plyr1 : &g_game_info.plyr0; if (p->mirror_a) p->fighting_lights.green_trigger = (thin && in_the_middle(&p->mirror_a->pos.value)) || (falls_off && fabsf(p->mirror_a->pos.value.x) > EDGE_AT); }
     return 1;
 }
+/* ---- what the lower floor lacks ---- */
+/* It has fires in the air to the north, where the stands are missing, and dark lanterns far in the east. And round its ice one looks past the edge into
+   the deep, where the upper one has a frame. All that is on the disc: a stand to the south, the flames of the lanterns in the west, and that frame. */
+enum { FAR_FLAMES = 19 };
+static int sub_named(const NativeMesh* m, const RpMaterialList* l, const char* name) {
+    for (int s = 0; s < m->sub_count; s++) { const RwTexture* t = l->materials[m->subs[s].material]->texture; if (t && !strcmp(t->name, name)) return s; }
+    return -1;
+}
+static unsigned int whole(const NativeMesh* m, int s) { return (s + 1 < m->sub_count ? m->subs[s + 1].first_index : m->index_count) - m->subs[s].first_index; }
+/* The triangles of a part of the mesh once more, each point where `to` puts it. */
+static void again(NativeMesh* m, int s, unsigned int count, void (*to)(NativeVertex*, float), float where, int turned) {
+    unsigned int first = m->subs[s].first_index, end = first + whole(m, s);
+    m->vertices = realloc(m->vertices, (m->vertex_count + count) * sizeof *m->vertices); m->indices = realloc(m->indices, (m->index_count + count) * sizeof *m->indices);
+    memmove(m->indices + end + count, m->indices + end, (m->index_count - end) * sizeof *m->indices);
+    for (unsigned int i = 0; i < count; i++) {
+        unsigned int from = first + (turned ? i / 3 * 3 + 2 - i % 3 : i); NativeVertex v = m->vertices[m->indices[from]];
+        to(&v, where); m->vertices[m->vertex_count + i] = v; m->indices[end + i] = m->vertex_count + i;
+    }
+    for (int k = s + 1; k < m->sub_count; k++) m->subs[k].first_index += count;
+    m->vertex_count += count; m->index_count += count; m->subs[s].index_count += count; m->size = 0;
+}
+static int done(NativeMesh* m) { if (m->rest) return 1; m->rest = calloc(1, sizeof *m->rest); return 0; }        /* the same stage once more */
+static void to_the_north(NativeVertex* v, float x) { v->pos[0] = x - v->pos[0]; v->pos[2] = -v->pos[2]; v->normal[0] = -v->normal[0]; v->normal[2] = -v->normal[2]; }
+static void to_the_east(NativeVertex* v, float x) { v->pos[0] = -v->pos[0] - 2 * x - 0.18f; v->normal[0] = -v->normal[0]; }
+static int stand_sub; static unsigned int stand_points;
+static void add_stands(NativeMesh* m, const RpMaterialList* l) {
+    int s = sub_named(m, l, "KK_TorchHolder"); if (s < 0 || done(m)) return;
+    stand_sub = s; stand_points = m->subs[s].index_count;
+    again(m, s, stand_points, to_the_north, 0.03f + 2.83f, 0); again(m, s, stand_points, to_the_north, 0.03f - 2.94f, 0);
+}
+/* And the torches that are painted on the far walls glow without a flame. These are their tops. */
+static const float torch[][2] = {{27.72f, 12.93f}, {28.28f, -13.05f}, {-28.18f, 12.93f}, {-28.74f, -13.05f}, {27.04f, -26.04f}, {27.04f, -39.05f}, {28.87f, -51.93f}, {-27.49f, -26.04f}, {-27.49f, -39.05f}, {-29.33f, -51.93f},
+    {25.93f, 25.69f}, {25.93f, 38.79f}, {25.93f, 50.51f}, {25.93f, 60.7f}, {-26.38f, 25.69f}, {-26.38f, 38.79f}, {-26.38f, 50.51f}, {-26.38f, 60.7f}};
+static Vec from_lantern; static const float* to_torch;
+static void to_the_wall(NativeVertex* v, float x) { v->pos[0] += (to_torch[0] > 0 ? to_torch[0] - 0.15f : to_torch[0] + 0.15f) - x; v->pos[1] += -18.88f - from_lantern.y; v->pos[2] += to_torch[1] - from_lantern.z; }
+static void add_flames(NativeMesh* m, const RwMatrix* w) {
+    if (done(m)) return;
+    unsigned int two = m->subs[0].index_count; float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
+    for (unsigned int i = 0; i < two / 2; i++) for (int c = 0; c < 3; c++) { float p = m->vertices[m->indices[m->subs[0].first_index + i]].pos[c]; low[c] = fminf(low[c], p); high[c] = fmaxf(high[c], p); }
+    from_lantern = (Vec){0, low[1] + w->pos.y, (low[2] + high[2]) / 2 + w->pos.z};
+    again(m, 0, two, to_the_east, w->pos.x, 1);
+    for (unsigned int i = 0; i < sizeof torch / sizeof *torch; i++) { to_torch = torch[i]; again(m, 0, two / 2, to_the_wall, (low[0] + high[0]) / 2 + w->pos.x, 0); }
+}
+/* To the east and the west the ice ends over the abyss. So those sides of the frame go last in its lists, and only the upper floor shows them. */
+static int over_the_abyss(const NativeMesh* m, const unsigned int* t) {
+    float x = 0, z = 0; for (int i = 0; i < 3; i++) { x += m->vertices[t[i]].pos[0] / 3; z += m->vertices[t[i]].pos[2] / 3; }
+    return fabsf(x) > 9 && fabsf(z) < 7;
+}
+static unsigned int framed[4];
+static void frame_below(NativeMesh* m) {
+    if (done(m)) return;
+    unsigned int* sorted = malloc(m->index_count * sizeof *sorted);
+    for (int s = 0; s < m->sub_count && s < 4; s++) {
+        unsigned int *from = m->indices + m->subs[s].first_index, count = m->subs[s].index_count, n = 0;
+        for (int last = 0; last < 2; last++) { for (unsigned int i = 0; i + 2 < count; i += 3) if (over_the_abyss(m, from + i) == last) { memcpy(sorted + n, from + i, 3 * sizeof *sorted); n += 3; } if (!last) framed[s] = n; }
+        memcpy(from, sorted, n * sizeof *sorted);
+    }
+    free(sorted);
+}
+static void suits_the_floor(int level) {        /* each tick, as an online guess may have been taken back */
+    NativeMesh* m = k.trim ? native_mesh(k.trim->geometry) : 0;
+    for (int s = 0; m && s < m->sub_count && s < 4; s++) m->subs[s].index_count = level == UPPER ? whole(m, s) : framed[s];
+    if (k.stand && k.stand->rest) k.stand->subs[stand_sub].index_count = level == UPPER ? stand_points : stand_points * 3;
+}
+
 static RpAtomic* look(RpAtomic* a, void* unused) {
-    const NativeMesh* m = native_mesh(a->geometry); int id = MK_ATOMIC_PLUGIN(a)->flags & 0xFFF;
+    const NativeMesh* m = native_mesh(a->geometry); int id = MK_ATOMIC_PLUGIN(a)->flags & 0xFFF; const RwMatrix* w = RwFrameGetLTM(a->object.parent);
     const RpMaterialList* l = &a->geometry->matList;
     const char* name = l->numMaterials && l->materials[0]->texture ? l->materials[0]->texture->name : "";
     if (!strcmp(name, "KK_Reflection")) k.bowl = a;
+    if (!strcmp(name, "KK_FloorTile03")) rwTextureWriteAddressModes(l->materials[0]->texture, 3);       /* a quarter of the floor's middle, four times over: where they meet it must not take from its other side */
     if (!strcmp(name, "KK_Sky") && k.skies < 4) k.sky[k.skies++] = a;
     if (id == WORM || id == WORM + 1) worm_part((NativeMesh*)m, id - WORM, RwFrameGetLTM(a->object.parent)->pos.y);
+    if (!strcmp(name, "KK_FloorTrim") && id == FIRST) { k.trim = a; frame_below((NativeMesh*)m); return a; }       /* it has a piece's number, but is none */
+    if (id == below[0]) { k.stand = (NativeMesh*)m; add_stands(k.stand, l); }
+    if (id == FAR_FLAMES && !strcmp(name, "KK_Fire")) add_flames((NativeMesh*)m, w);
     if (id < FIRST || id > LAST || m == 0) return a;
     float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
-    const RwMatrix* w = RwFrameGetLTM(a->object.parent);
     for (unsigned int i = 0; i < m->vertex_count; i++) for (int c = 0; c < 3; c++) { const float* v = m->vertices[i].pos;
         float at = v[0] * (&w->right.x)[c] + v[1] * (&w->up.x)[c] + v[2] * (&w->at.x)[c] + (&w->pos.x)[c]; lo[c] = fminf(lo[c], at); hi[c] = fmaxf(hi[c], at); }
-    k.piece[id - FIRST].rest = *w;
+    k.piece[id - FIRST].part = MK_ATOMIC_PLUGIN(a)->sobj; k.piece[id - FIRST].rest = *w;
     k.piece[id - FIRST].middle = (Vec){(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2};
     return a;
 }
-/* The lower floor's walls are open to the east and the west, where the ice ends over the abyss. Nobody walks off it, as in The Pit. */
+/* The lower floor's walls are open to the east and the west, where the ice ends over the abyss. Nobody walks off it, as in The Pit.
+   Such a wall pushes to one side only, and that has to be the inner one. */
 static void edge(float x) {
-    CollisionShape s; float z = x > 0 ? 5.4f : -5.4f, foot = -DEPTH - 0.5f, top = -DEPTH + 5;
+    CollisionShape s; float z = x > 0 ? -5.4f : 5.4f, foot = -DEPTH - 0.5f, top = -DEPTH + 5;
     memset(&s, 0, sizeof s); s.type = 4;
     s.quad.vertices[0].value = (Vec){x, foot, z}; s.quad.vertices[1].value = (Vec){x, foot, -z}; s.quad.vertices[2].value = (Vec){x, top, -z}; s.quad.vertices[3].value = (Vec){x, top, z};
     add_shape_to_background_obstacle_list(&s, EDGE);
@@ -230,9 +318,8 @@ void katakombs_begin(void* const banks[4]) {
     memset(&k, 0, sizeof k);
     obj_create_sobjs(place);
     RpClumpForAllAtomics(place->clumps[0], look, 0);
-    for (int i = 0; i < PIECES; i++) k.piece[i].part = obj_find_sobj_by_id(place, FIRST + i);
     for (int i = 0; i < BELOW; i++) if ((k.below[i] = obj_find_sobj_by_id(place, below[i]))) k.rest[i] = *RwFrameGetLTM(k.below[i]->atomic->object.parent);
-    for (int i = 0; i < 2; i++) k.worm[i] = obj_find_sobj_by_id(place, WORM + i);
+    for (int i = 0; i < 2; i++) if ((k.worm[i] = obj_find_sobj_by_id(place, WORM + i))) sobj_set_priority(k.worm[i], 0x11);       /* before the ice, which lets one see through */
     MkProc* p = _create_mkproc_generic_nostack(STAGE_PROC, 0x1C, p_stage, sizeof *data, &data);
     if (p) {
         mk_insert(&p->hdr, &place->child_list);
@@ -252,10 +339,10 @@ void katakombs_level(int level) {
     if (level == UPPER) whole_again();
     for (int i = 0; i < 2; i++) if (k.worm[i]) {        /* its points are where they are in the world */
         static const RwMatrix rest = {.right = {1, 0, 0}, .up = {0, 1, 0}, .at = {0, 0, 1}}; static const Vec none = {0, 0, 0}, up = {0, 1, 0};
-        place_part(k.worm[i], &rest, &none, &none, &up, 0);
+        place_part(k.worm[i]->atomic, &rest, &none, &none, &up, 0);
     }
     sleeps(); if (getenv("MKD_WORM")) k.rests = 60;
-    if (k.bowl) (level == UPPER ? unhide_atomic : hide_atomic)(k.bowl);
+    if (k.bowl) hide_atomic(k.bowl);        /* a painted reflection of lights; now the ice mirrors them itself */
     /* Below, its walls leave gaps through which one would see the sky under the horizon. There it is dark. */
     BgndDataTable* s = g_game_info.section;
     for (int i = 0; i < k.skies; i++) (level == UPPER ? unhide_atomic : hide_atomic)(k.sky[i]);
@@ -264,9 +351,11 @@ void katakombs_level(int level) {
     float shine = level == UPPER ? 0.75f : 0.12f; native_lamp_color(0x2008, shine, shine, shine);        /* or it bleaches the sides of the ground's frame */
     for (int i = 0; i < BELOW; i++) if (k.below[i]) {
         static const Vec none = {0, 0, 0}, down = {0, -DEPTH, 0}, up = {0, 1, 0};
-        place_part(k.below[i], &k.rest[i], &none, level == UPPER ? &none : &down, &up, 0);
-        (level == UPPER && below[i] >= SLAB ? hide_sobj : unhide_sobj)(k.below[i]);
+        place_part(k.below[i]->atomic, &k.rest[i], &none, level == UPPER ? &none : &down, &up, 0);
+        if (level == LOWER || below[i] < SLAB) unhide_sobj(k.below[i]);
     }
+    if (k.trim) { static const RwMatrix rest = {.right = {1, 0, 0}, .up = {0, 1, 0}, .at = {0, 0, 1}}; static const Vec none = {0, 0, 0}, down = {0, -DEPTH, 0}, up = {0, 1, 0}; place_part(k.trim, &rest, &none, level == UPPER ? &none : &down, &up, 0); }
+    suits_the_floor(level);
 }
 
 /* ---- the way down ---- */
@@ -321,7 +410,7 @@ static float falls(void) {              /* the victim */
     damage_me(0.05f); tightrope_restrictions_off();
     hole = plyr_obj->pos.value; hole.y = 0;
     if (getenv("MKD_WALLS")) printf("breaks at %.2f %.2f %.2f, attacker %.2f %.2f, tick %d\n", plyr_obj->pos.value.x, plyr_obj->pos.value.y, plyr_obj->pos.value.z, his_obj->pos.value.x, his_obj->pos.value.z, exec_tick_ctr);
-    breaks(&hole, &his_obj->pos.value); if (k.bowl) hide_atomic(k.bowl);
+    breaks(&hole, &his_obj->pos.value);
     sounds(ice_sounds, ICE_BREAKS, 0.9f, 0.8f); sounds(cave_sounds, CAVE_THUNDERS, 0.6f, 1); dust(hole, 1.6f, 20, 0.09f);
     shake_camera(2, 0.03f); ck_rumble_controller(me, 4, 15); head_tracking_off();
     bgnd_launch_plyr_up_and_forward(-DEPTH, -0.004f, 0, 0, 0, 0, 0);
@@ -405,7 +494,7 @@ MkProcEntryFn katakombs_hit(PlyrPdata* victim, int flags, int power) {
     }
     if (!k.on || g_game_info.active_level != UPPER || g_game_info.flag_bits.level_transition_active || !(flags & 0x80)) return 0;
     if (!in_the_middle(&victim->plyr_info->mirror_a->pos.value)) return 0;
-    if (k.cracks) { k.cracks = 0; bgnd_current_rx_set_info(7, 0); return falls; }       /* that says who hit whom, for the script that the attacker waits in */
+    if (k.cracks >= CRACKS) { k.cracks = 0; bgnd_current_rx_set_info(7, 0); return falls; }       /* that says who hit whom, for the script that the attacker waits in */
     k.landing = side_of(victim) + 1; k.waits = 20;
     return 0;
 }

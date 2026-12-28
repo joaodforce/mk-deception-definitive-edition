@@ -48,6 +48,7 @@ typedef struct SceneLights {
     float lantern[128][4], lantern_color[128][4]; int lantern_count, soft, soft_shadows; float evening;      /* evening: 0 to 24 while windows are lit, or -1 */      /* Konquest's lanterns, lamps and fires: place and reach; and their colour at this hour */
     const unsigned char* lava_map; int lava_version; float lava, lava_clock;       /* Konquest's lava from above, see lava.c, whether some is near, and a clock */
     float wet, drops, rain_clock;           /* Konquest's ground after rain: how wet, how much falls now, and a clock for the rings in the puddles */
+    float ground, ice;                      /* how high the ground is that mirrors the scene; more than 0: it is ice and not wet, and how much */
     float fog[4], fog_from, fog_to;         /* scenery fades to this colour with distance; w is 1 when it does */
     /* the fighters' shadows: the lamp's right, up and forward, how dark, and the floor they fall on */
     float shadow_axes[3][4], shadow_strength, shadow_floor;

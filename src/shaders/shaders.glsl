@@ -348,8 +348,16 @@ vec3 lava_light() {
 // The world is reflected at the height that every realm's ground has, 0; it was drawn before, upside down.
 vec3 soaked(vec3 c, vec3 paint) {
     vec3 x = dFdx(at), y = dFdy(at), n = cross(y, x), to = f.eye.xyz - at;
-    float much = f.wet.x * smoothstep(0.93, 0.99, n.y * inversesqrt(max(dot(n, n), 1e-20))) * (1.0 - smoothstep(0.15, 0.5, abs(at.y)));
+    float much = f.wet.x * smoothstep(0.93, 0.99, n.y * inversesqrt(max(dot(n, n), 1e-20))) * (1.0 - smoothstep(0.15, 0.5, abs(at.y - f.eye.w)));
     if (much <= 0.0) return c;
+    if (f.wet.w < 0.0) {        // smooth ice: all of it mirrors, a little blurred, and less where frost has drawn its lines
+        float up = clamp(to.y * inversesqrt(dot(to, to)), 0.0, 1.0), low = 1.0 - up, l2 = low * low;
+        vec2 p = gl_FragCoord.xy / (2.0 * vec2(textureSize(mirrored, 0))); p.y = 1.0 - p.y;
+        vec3 seen = mix(textureLod(mirrored, p, 0.0).rgb, textureLod(dull_map, p, 0.0).rgb, 0.3);
+        much *= 1.0 - 0.5 * smoothstep(0.35, 0.7, dot(c, vec3(0.3, 0.6, 0.1)));
+        much *= 0.45 + 0.3 * l2 * l2;
+        return c * (1.0 - 0.85 * much) + seen * (-f.wet.w * much);
+    }
     float away = dot(to, to), wide = sqrt(max(dot(x.xz, x.xz), dot(y.xz, y.xz)));       // how many metres a dot of the screen is
     float green = smoothstep(1.02, 1.2, paint.g / max(max(paint.r, paint.b), 0.02)), bare = f.wet.w * (1.0 - 0.8 * green), lum = dot(paint, vec3(0.3, 0.6, 0.1));
     float low = textureLod(low_map, at.xz / 60.0, log2(max(wide * 8.5, 1.0))).r - 0.10 * smoothstep(0.1, 0.6, lum);      // stones stand out of the water between them

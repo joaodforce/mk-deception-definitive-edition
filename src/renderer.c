@@ -1196,7 +1196,7 @@ static int gets_wet(const ModelBuffers* b, int piece, const float world[4][4]) {
     if (b->resent || fabsf(world[0][1]) + fabsf(world[2][1]) > 0.02f * fabsf(world[1][1])) return 1;       /* it leans */
     if (x->low[0] > x->high[0]) return 0;
     for (int a = 0; a < 3; a++) { float p = world[a][1] * x->low[a], q = world[a][1] * x->high[a]; low += fminf(p, q); high += fmaxf(p, q); }
-    return low < 0.5f && high > -0.5f;
+    return low < scene->ground + 0.5f && high > scene->ground - 0.5f;
 }
 static Box in_world(const Box* b, const float world[4][4]) {
     Box o; for (int k = 0; k < 3; k++) { o.low[k] = o.high[k] = world[3][k]; for (int a = 0; a < 3; a++) { float p = world[a][k] * b->low[a], q = world[a][k] * b->high[a]; o.low[k] += fminf(p, q); o.high[k] += fmaxf(p, q); } }
@@ -1269,7 +1269,7 @@ static int start_mirror(void) {
 
 /* What is in view there, above the ground, and large enough from here to be worth it */
 #define ABOVE 0.06f
-static struct { float side[4][4], eye[3]; } mirror_sees;
+static struct { float side[4][4], eye[3], ground; } mirror_sees;
 static int reflected(const NativeMesh* mesh, const float world[4][4]) {
     float at[3], big = 0, away = 0;
     if (mesh->size == 0) return 1;      /* not measured yet */
@@ -1281,9 +1281,9 @@ static int reflected(const NativeMesh* mesh, const float world[4][4]) {
     if (b && !b->resent) {      /* the ground itself, and what else lies flat on it, has nothing to show there */
         float top = -1e9f;
         for (int i = 0; i < mesh->sub_count; i++) if (b->boxes[i].low[0] <= b->boxes[i].high[0]) { float y = world[3][1]; for (int a = 0; a < 3; a++) y += fmaxf(world[a][1] * b->boxes[i].low[a], world[a][1] * b->boxes[i].high[a]); top = fmaxf(top, y); }
-        if (top < ABOVE) return 0;
+        if (top < mirror_sees.ground + ABOVE) return 0;
     }
-    return at[1] + big >= ABOVE && away < 45 * 45 * big * big && away < (90 + big) * (90 + big);
+    return at[1] + big >= mirror_sees.ground + ABOVE && away < 45 * 45 * big * big && away < (90 + big) * (90 + big);
 }
 
 /* Leaves and flowers have soft edges. Where such an edge fills in the depth, it keeps the leaves behind it from being drawn, and a line of
@@ -1393,6 +1393,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     memset(frame.wet, 0, sizeof frame.wet); memcpy(frame.eye, lights->eye_from, 16);
     int heated = lights->lava > 0 && lava_map && !model->sky && !model->painted;
     memset(frame.lava, 0, sizeof frame.lava); frame.lava[1] = lights->lava_clock; frame.lava[2] = 1 / 500.0f;
+    frame.eye[3] = lights->ground;
     if (soaks) { frame.wet[0] = lights->wet; frame.wet[1] = lights->rain_clock; frame.wet[2] = lights->drops; }
     ModelBuffers* b = model->mesh->gpu;
     memcpy(frame.view_projection, vp, sizeof frame.view_projection);
@@ -1444,7 +1445,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
         frame.second[1] = !cut ? model->cutoff : soft_turn ? -FIRM : FIRM; frame.second[2] = model->blend_from == 2; frame.second[3] = m->glare;
         int hides = is_solid(model, i);
         if (hdr) glare(pass, m->glare);
-        frame.wet[0] = soaks && !m->upright && !m->burns ? lights->wet : 0; frame.wet[3] = m->grass ? 0.6f : 1;
+        frame.wet[0] = soaks && !m->upright && !m->burns ? lights->wet : 0; frame.wet[3] = lights->ice > 0 ? -lights->ice : m->grass ? 0.6f : 1;
         frame.lava[0] = heated && !m->lava && !m->burns ? lights->lava : 0;
         pick_lamps(b, i, frame.world, all_at, all_color, frame.lantern, frame.lantern_color);
         frame.lantern_color[0][3] = m->burns;
@@ -1804,16 +1805,16 @@ static void draw_mirror(SDL_GPUCommandBuffer* c, const Sorted* sorted, int n, Sc
     SDL_GPUColorTargetInfo color = {0};
     SDL_GPUDepthStencilTargetInfo z = {0};
     float m[4][4], steepest = 0.05f, (*side)[4] = mirror_sees.side;
-    for (int k = 0; k < 4; k++) for (int r = 0; r < 4; r++) m[k][r] = vp[k][r] * (k == 1 ? -1 : 1);
+    for (int k = 0; k < 4; k++) for (int r = 0; r < 4; r++) m[k][r] = vp[k][r] * (k == 1 ? -1 : 1) + (k == 3 ? 2 * lights->ground * vp[1][r] : 0);
     for (int i = 0; i < 4; i++) for (int k = 0; k < 4; k++) side[i][k] = m[k][3] + (i & 1 ? 1 : -1) * m[k][i >> 1];      /* what is inside the picture's edges */
     for (int i = 0; i < 4; i++) { float l = sqrtf(side[i][0] * side[i][0] + side[i][1] * side[i][1] + side[i][2] * side[i][2]); for (int k = 0; k < 4; k++) side[i][k] /= l; }
-    memcpy(mirror_sees.eye, lights->eye_from, 12);
+    memcpy(mirror_sees.eye, lights->eye_from, 12); mirror_sees.ground = lights->ground;
     /* the most height for a metre away, at the picture's corners: from w = a direction's share ahead */
     float ahead[3] = {m[0][3], m[1][3], m[2][3]}, right[3] = {m[0][0], m[1][0], m[2][0]}, up[3] = {m[0][1], m[1][1], m[2][1]};
     float r2 = right[0] * right[0] + right[1] * right[1] + right[2] * right[2], u2 = up[0] * up[0] + up[1] * up[1] + up[2] * up[2];
     for (int i = 0; i < 4; i++) steepest = fmaxf(steepest, ahead[1] + (i & 1 ? 1 : -1) * right[1] / r2 + (i & 2 ? 1 : -1) * up[1] / u2);
     for (int k = 0; k < 4; k++) { m[k][1] = -m[k][1]; m[k][2] = 0; }
-    m[1][2] = 0.98f / steepest; m[3][2] = -ABOVE * m[1][2];
+    m[1][2] = 0.98f / steepest; m[3][2] = -(lights->ground + ABOVE) * m[1][2];
 
     color.texture = mirror_target; color.resolve_texture = mirrored; color.load_op = SDL_GPU_LOADOP_CLEAR; color.store_op = SDL_GPU_STOREOP_RESOLVE;
     color.clear_color = (SDL_FColor){lights->back[0], lights->back[1], lights->back[2], hdr ? 0 : 1};
@@ -2024,7 +2025,7 @@ static void draw_scene(SDL_GPUCommandBuffer* c, SceneModel** models, int count, 
     color.load_op = SDL_GPU_LOADOP_CLEAR; color.store_op = SDL_GPU_STOREOP_RESOLVE;
     color.clear_color = (SDL_FColor){lights->back[0], lights->back[1], lights->back[2], hdr ? 0 : 1};
     z.texture = depth; z.clear_depth = 1; z.load_op = SDL_GPU_LOADOP_CLEAR; z.store_op = SDL_GPU_STOREOP_DONT_CARE;
-    if (lights->wet > 0 && share_count == 0 && start_mirror()) { const Order o = in_order(models, count, lights, vp, 0); draw_mirror(c, o.models, o.count, lights, vp); }
+    if (lights->wet > 0 && share_count == 0 && lights->eye_from[1] > lights->ground && start_mirror()) { const Order o = in_order(models, count, lights, vp, 0); draw_mirror(c, o.models, o.count, lights, vp); }
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(c, &color, 1, &z);
     middle(pass);
     if (share_count == 0 && lights->lava <= 0 && (bare[0] > 0 || bare[1] < 1)) {       /* the air over lava takes its picture from a little beside */
