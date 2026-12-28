@@ -7,5 +7,6 @@ enum { CONTROL_SOUTH, CONTROL_EAST, CONTROL_WEST, CONTROL_NORTH, CONTROL_L1, CON
        CONTROL_UP, CONTROL_DOWN, CONTROL_LEFT, CONTROL_RIGHT, CONTROL_P1, CONTROL_P2, CONTROL_P3, CONTROL_P4, CONTROL_TOUCHPAD, CONTROLS };
 enum { BUTTON_SIDE = 128 };
 /* RGBA, BUTTON_SIDE square, the same address every time. key: what is written on a key; only for LOOK_KEYS. */
+int button_writes(const char* key);         /* there is a letter for all of it */
 const unsigned char* button_picture(int look, int control, const char* key);
 #endif

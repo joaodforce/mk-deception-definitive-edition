@@ -84,8 +84,8 @@ int motor_on(void) { return g.on; }
 int motor_by_touch(void) { extern int by_touch(void); return by_touch() && motor_there(); }
 int motor_stage(void) { return !g.on ? MOTOR_AWAY : g.flies ? MOTOR_FLIES : g.race.over ? MOTOR_OVER : MOTOR_DRIVES; }
 /* Whose presses the pause menu gets besides player one's, a bit for each: it is his, or player two's, and fight.c passes on to it what the third or the
-   fourth press who asked for it; and what anybody presses when he has no controller left. */
-int motor_paused_by(void) { return motornet_on() ? 0 : !g.on || !fight_paused() ? 0 : input_gone(0) ? 14 : g.plyr[g.paused_by] ? 0 : 1 << g.seat[g.paused_by]; }
+   fourth press who asked for it. */
+int motor_paused_by(void) { return motornet_on() ? 0 : !g.on || !fight_paused() ? 0 : g.plyr[g.paused_by] ? 0 : 1 << g.seat[g.paused_by]; }
 
 static const char* const TRACKS[] = {"linkuei", "volcano", "jungle", "desert", "motortown"};
 GcPadSlot* fight_pad(int which);          /* fight.c */

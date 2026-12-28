@@ -577,6 +577,23 @@ static int on_fighters(int user, bool chess) {
     chain_of(m->m_stack[m->m_activeCount]->GetRoot(), user, &c);
     return c.count && is_cell(c.part[c.count - 1]);
 }
+/* What the player's buttons do on a page where fighters are chosen, for the lists beside it (selectlist.c): PAD_ bits. 0: it is no such page, or not to be used now. */
+const char* pointer_select_page(void) {
+    ScreenMgr* m = native_screens();
+    if (!screen_open() || m->m_eventsEnabled == 0) return 0;
+    const char* name = m->m_stack[m->m_activeCount]->GetName();
+    return name;
+}
+unsigned int pointer_select_does(int user) {
+    static const struct { int id; unsigned int bit; } all[] = {{SE_EVT_CONFIRM, PAD_3}, {SE_EVT_FACE_Y, PAD_2}, {SE_EVT_FACE_X, PAD_4}, {SE_EVT_BACK, PAD_1}, {SE_EVT_L1, PAD_STYLE}, {SE_EVT_L2, PAD_ITEM}, {SE_EVT_R1, PAD_THROW}, {SE_EVT_R2, PAD_BLOCK}, {SE_EVT_START, PAD_START}};
+    ScreenMgr* m = native_screens();
+    unsigned int does = 0;
+    Chain c;
+    if (!pointer_select_page()) return 0;
+    chain_of(m->m_stack[m->m_activeCount]->GetRoot(), user, &c);
+    for (int i = 0; i < c.count; i++) for (size_t k = 0; k < sizeof all / sizeof *all; k++) if (does_something(c.part[i], all[k].id)) does |= all[k].bit;
+    return does;
+}
 int pointer_on_fighters(int user) { return on_fighters(user, false); }
 int pointer_can_turn(int user) { return on_fighters(user, true); }
 int pointer_on_portraits(void) {
@@ -742,6 +759,7 @@ unsigned int pointer_step(const Pointer* p) {
         return online_click(p);
     }
     mouse = *p;
+    mouse_x = p->x * screen_width - (screen_width - 640) / 2; mouse_y = p->y * 480;
     if (controls_shown()) {
         on_page.moved |= p->moved; on_page.click |= p->choose >> 1 & 1; on_page.back |= p->back >> 1 & 1;
         moved = pressed = fresh = false; hold = 0; wheel_left = 0;
@@ -752,7 +770,6 @@ unsigned int pointer_step(const Pointer* p) {
     if (trader_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return trader_point(p); }
     if (challenge_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return challenge_point(p); }
     if (lessons_up()) { moved = pressed = fresh = dragging = false; hold = 0; wheel_left = 0; return lessons_point(p); }
-    mouse_x = p->x * screen_width - (screen_width - 640) / 2; mouse_y = p->y * 480;
     if (part.left) part.left--;
     if (part.board_left) part.board_left--;
     if (p->moved || p->choose & 2) nudged = true;

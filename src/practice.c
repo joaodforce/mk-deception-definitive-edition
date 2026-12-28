@@ -184,6 +184,33 @@ void training_draw(void) {
     native_menu_layer(0);
 }
 
+/* ---- the other side ----
+   In practice the player can move the opponent, to put them somewhere or in some stance. The controller changes hands: whoever has none stands still, as the opponent
+   always did. */
+static OUTLIVES int side, side_wanted;
+int practice_sides(void) { return flow_practice() && !native_training; }
+int practice_side(void) { return side_wanted; }
+void practice_choose_side(int which) { side_wanted = which; }
+static void change_hands(void) {
+    PlyrInfo *from = me(), *to = other();
+    int port = from->pad_index, state = from->player_state;
+    if (port != 0 && port != 1) return;
+    g_game_info.pads[port].player = to; to->pad_index = port; from->pad_index = -1;
+    from->player_state = to->player_state; to->player_state = state;
+    if (from->pdata) from->pdata->controller_port = -1;
+    if (to->pdata) to->pdata->controller_port = port;
+    set_game_switch_maps();
+    fight_new_screen();         /* what is held now was meant for the other one */
+    side = !side;
+}
+static void side_step(void) {
+    if (side == side_wanted) return;
+    change_hands();
+    renderer_say(side ? "YOU CONTROL THE OPPONENT" : "YOU CONTROL YOUR FIGHTER");
+    if (getenv("MKD_INPUT")) fprintf(stderr, "practice: side %d\n", side);
+}
+void practice_side_back(void) { if (side && me()->pad_index >= 0) change_hands(); side = side_wanted = 0; }
+
 /* Between ticks, when no process is running. */
 void practice_step(unsigned int held[2]) {
     unsigned int now = held[0] | held[1], pressed = now & ~before;
@@ -192,11 +219,12 @@ void practice_step(unsigned int held[2]) {
     if (!ready) {
         held[0] &= ~PAD_SELECT; held[1] &= ~PAD_SELECT;
         if (!g_game_info.flag_bits.lens_flare_enabled || g_game_info.flag_bits.controllers_disabled || display_off || fight_paused()) return;       /* the first: the round runs */
-        ready = 1; marked = 0;
+        ready = 1; marked = 0; side = side_wanted = 0;
         remember(FIGHT);
         return;
     }
     if (native_training) training_step(&held[me()->pad_index & 1], pressed);
-    else if (pressed & PAD_SELECT && practice_can_reset() && go_back(FIGHT) && getenv("MKD_INPUT")) fprintf(stderr, "practice starts again\n");
+    else if (pressed & PAD_SELECT && practice_can_reset() && go_back(FIGHT)) { side = 0; if (getenv("MKD_INPUT")) fprintf(stderr, "practice starts again\n"); }      /* the beginning has the usual sides; side_step puts it right */
+    if (!native_training && !fight_paused()) side_step();
     held[0] &= ~PAD_SELECT; held[1] &= ~PAD_SELECT;       /* the game itself does not know this button */
 }

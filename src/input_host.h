@@ -11,5 +11,4 @@ void input_lights(void);                /* once a picture */
 SDL_Gamepad* input_remote(void);        /* the Apple TV's, or 0 */
 int input_pads(void);                   /* how many gamepads there are */
 int input_lost(void);                   /* once after a gamepad that was in use went away */
-int input_free_key(int scancode), input_free_control(int control);
 #endif

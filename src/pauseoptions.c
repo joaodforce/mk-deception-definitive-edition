@@ -20,9 +20,9 @@
 extern void menu_sound(int sound), sound_setting(int which, float volume), sound_through_pause(int on);
 extern int pause_player, mode_of_play;
 
-enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
+enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC, SIDES };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
 enum { LIST = -1, MOTOR, KOMBAT, KONQUEST, AUDIO, VIDEO };       /* also their places in rows[] */
-enum { BLACKS = 13, CRT, FILTER, HDR, METER, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LESSONS, LIGHT, HAPTICS, TILT, GAS, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
+enum { BLACKS = 13, CRT, FILTER, HDR, METER, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LESSONS, LIGHT, HAPTICS, TILT, GAS, SIDE, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
 static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     {"MOTOR KOMBAT", LIST, TOPIC, MOTOR}, {"KOMBAT", LIST, TOPIC, KOMBAT}, {"KONQUEST", LIST, TOPIC, KONQUEST}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
     {"BLOOD LEVEL", KOMBAT, BLOOD}, {"DARK FATALITIES", KOMBAT, RULE},
@@ -31,12 +31,12 @@ static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH},
     [HERO] = {"PLAYABLE SHUJINKO", KONQUEST, SWITCH}, [FIGHTERS] = {"PLAYABLE FIGHTERS", KONQUEST, SWITCH}, [PEOPLE] = {"DETAILED PEOPLE", KONQUEST, SWITCH},
     [LAMPS] = {"WARM LAMPS", KONQUEST, SWITCH}, [SOFT] = {"SOFT PICTURE", KONQUEST, SWITCH}, [WINDOWS] = {"LIT WINDOWS", KONQUEST, SWITCH}, [AIR] = {"LEAVES AND EMBERS", KONQUEST, SWITCH}, [SHADOWS] = {"SOFT SHADOWS", KONQUEST, SWITCH}, [GRASS] = {"GRASS", KONQUEST, SWITCH}, [WAYLIGHT] = {"WAYPOINT LIGHT", KONQUEST, SWITCH}, [CHESTS] = {"GLOWING CHESTS", KONQUEST, SWITCH}, [WET] = {"WET GROUND", KONQUEST, SWITCH}, [SMOKE_ROW] = {"SMOKE", KONQUEST, SWITCH}, [LAVA] = {"LAVA GLOW", KONQUEST, SWITCH}, [BIRDS] = {"BIRDS AND CRICKETS", KONQUEST, SWITCH}, [STEP_ROW] = {"FOOTPRINTS", KONQUEST, SWITCH}, [HOMES] = {"LIVED-IN HOMES", KONQUEST, SWITCH}, [TRADER] = {"KOIN TRADER", KONQUEST, SWITCH}, [DOORS] = {"DOOR CHALLENGES", KONQUEST, SWITCH}, [LESSONS] = {"FIGHTER TRAINING", KONQUEST, SWITCH}, [LIGHT] = {"CONTROLLER LIGHT", KONQUEST, SWITCH}, [HAPTICS] = {"CONTROLLER HAPTICS", KONQUEST, SWITCH},
-    [TILT] = {"TILT TO STEER", MOTOR, SWITCH}, [GAS] = {"AUTO ACCELERATE", MOTOR, SWITCH}};
+    [TILT] = {"TILT TO STEER", MOTOR, SWITCH}, [GAS] = {"AUTO ACCELERATE", MOTOR, SWITCH}, [SIDE] = {"YOU CONTROL", LIST, SIDES}};       /* in practice, whom the player moves */
 static int open, topic, row, first, closing, changed, repeat;       /* first: the line of the page that is at its top */
 static unsigned int before;
 
 /* Without blood there are no fatalities: that is for the menu before the fight. */
-static int offered(int r) { return rows[r].in == MOTOR ? motor_running() == 2 && motor_by_touch() : rows[r].in == KONQUEST ? mode_of_play == 7 && (r != LESSONS || lessons_there()) : rows[r].kind == RULE || rows[r].kind == PAGE ? !online_on() : rows[r].kind == BLOOD ? !online_on() && game_settings.blood_level > 0 : 1; }
+static int offered(int r) { return rows[r].kind == SIDES ? practice_sides() : rows[r].in == MOTOR ? motor_running() == 2 && motor_by_touch() : rows[r].in == KONQUEST ? mode_of_play == 7 && (r != LESSONS || lessons_there()) : rows[r].kind == RULE || rows[r].kind == PAGE ? !online_on() : rows[r].kind == BLOOD ? !online_on() && game_settings.blood_level > 0 : 1; }
 static int there(int r) {
     if (rows[r].in != topic || rows[r].kind != TOPIC) return rows[r].in == topic && offered(r);
     for (int i = 0; i < ROWS; i++) if (rows[i].in == rows[r].id && offered(i)) return 1;
@@ -58,6 +58,7 @@ void pause_options_open(void) { open = 1; show(LIST, 0); before = ~0u; changed =
 
 static int value(int r) {
     if (rows[r].kind == PAGE || rows[r].kind == TOPIC) return 0;
+    if (rows[r].kind == SIDES) return practice_side();
     if (rows[r].kind == BLOOD) return game_settings.blood_level;
     if (rows[r].kind == VOLUME) return (get_volume(rows[r].id) + 5) / 10;
     switch (r) {
@@ -100,6 +101,7 @@ static int least(int r) { return rows[r].kind == BLOOD; }
 static int most(int r) { int k = rows[r].kind; return k == STEPS || k == VOLUME ? 10 : k == BLOOD ? 3 : 1; }
 static void set(int r, int v) {
     if (!mine() || v < least(r) || v > most(r) || v == value(r)) return;
+    if (rows[r].kind == SIDES) { practice_choose_side(v); return; }
     changed = 1;
     if (rows[r].kind == VOLUME) { set_volume(rows[r].id, v * 10); sound_setting(rows[r].id, game_settings.volume[rows[r].id]); return; }
     if (rows[r].kind == BLOOD) { game_settings.blood_level = v; return; }
@@ -164,7 +166,7 @@ void pause_options(unsigned int held[2]) {
     if (go) { do row = (row + go + ROWS) % ROWS; while (!there(row)); follow(); heard(); }
     else if (rows[row].kind == PAGE && pressed & PAD_3) { heard(); controls_open(1); }
     else if (rows[row].kind == TOPIC && pressed & PAD_3) { heard(); show(rows[row].id, 0); }
-    else if (rows[row].in == LIST && way) {}
+    else if (rows[row].in == LIST && rows[row].kind != SIDES && way) {}
     else if (way || (pressed & PAD_3 && most(row) < 10)) {
         if (most(row) == 1) set(row, !value(row));
         else if (way) set(row, value(row) + way);
@@ -231,6 +233,7 @@ void pause_options_draw(void) {
             static const unsigned char lit[3] = {235, 150, 30}, set[3] = {130, 82, 18}, off[3] = {45, 40, 36};
             window_box(l + 192 + i * 12, y + 7, l + 202 + i * 12, y + ROW - 10, !full ? off : r == row ? lit : set);
         }
+        else if (rows[r].kind == SIDES) window_words(font, value(r) ? "THE OPPONENT" : "YOUR FIGHTER", right - 12 - window_width(font, value(r) ? "THE OPPONENT" : "YOUR FIGHTER"), y + 18, 0, c);
         else if (rows[r].in != LIST) window_words(font, rows[r].kind == BLOOD ? bloods[value(r)] : value(r) ? "ON" : "OFF", l + 251, y + 18, 1, c);
     }
     if (hidden()) {
