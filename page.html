@@ -39,6 +39,7 @@ nav a{color:#ff8a66;text-decoration:none;font:600 16px/1 var(--head);padding:14p
 .facts li{padding:14px 8px;border-block:1px solid var(--line);border-left:1px solid var(--line)}.facts li:first-child{border-left:0}
 .facts b{display:block;font:800 40px/1.1 var(--head);color:#ff5a36}
 .small{font-size:16px;color:var(--soft)}
+.cols li:has(.needs),dd:has(.needs){line-height:1.75}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 56px;margin-top:36px}
 .cols h3{padding-bottom:10px;border-bottom:2px solid var(--red)}
 .cols ul{list-style:none;padding:0}.cols li{padding:11px 0;border-bottom:1px solid var(--line)}
@@ -51,6 +52,9 @@ nav a{color:#ff8a66;text-decoration:none;font:600 16px/1 var(--head);padding:14p
 .get{background:radial-gradient(120% 90% at 50% 0,#a51c06,#3d0a03);color:#fff;border:1px solid #d8401c;padding:26px;position:sticky;top:16px}
 .nums{display:flex;flex-wrap:wrap;gap:12px 32px;margin:14px 0}.nums strong{display:block;font:800 56px/1 var(--head)}
 .get ul{padding-left:20px}.get li{margin:5px 0}
+.needs{display:inline-flex;align-items:center;gap:6px;border:1px solid #a8401c;background:#2a0a04;color:#ffc79a;font:500 14px/1.4 "Alegreya Sans",Arial,sans-serif;padding:1px 9px 1px 5px;border-radius:12px;white-space:nowrap}
+.needs::before{content:"";width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,#2a0a04 0 16%,transparent 17%),conic-gradient(from 20deg,#fff,#f0922e,#ffe9b0,#c2410c,#fff,#f0922e,#ffe9b0,#c2410c,#fff)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .text{display:grid;gap:14px;margin-top:18px;font-size:18px}
 .steps{list-style:none;padding:0;counter-reset:s;display:grid;gap:26px}
 .steps li{counter-increment:s;padding-left:58px;position:relative}
@@ -116,7 +120,7 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <h2>Why “Definitive Edition”?</h2>
 <p class="lead">I’m a long-time player, and these are the things I wanted to see done. That makes it definitive for me. The core game is the same, with additions around it. Most of the visual changes can be turned off.</p>
 <dl class="qa">
-<div><dt>Extras</dt><dd>Stages, outfits and minigames from <i>Deadly Alliance</i>, and Motor Kombat from <i>Armageddon</i>, read from your own discs.</dd></div>
+<div><dt>Extras</dt><dd>Stages, outfits and minigames from <i>Deadly Alliance</i>, and Motor Kombat from <i>Armageddon</i>, read from your own discs. <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span> <span class="needs"><span class="sr">Needs </span>Armageddon PS2</span></dd></div>
 <div><dt>Eye candy</dt><dd>Up to 4K, wide screen, HDR, and full fighter models on the arcade tower.</dd></div>
 <div><dt>Versatility</dt><dd>Mac, Windows, iPhone, iPad and Apple TV. Play with a controller, a keyboard or touch.</dd></div>
 <div><dt>Quality of life</dt><dd>Waypoints in Konquest, fatalities in the move list, and a setting that skips loading screens.</dd></div>
@@ -126,6 +130,7 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <section class="band" id="new">
 <h2>What the port changes</h2>
 <p class="lead">The game’s decompiled code is compiled for your computer, and a new renderer draws it to match the PS2 version. The port includes Arcade, Versus, Konquest, Chess Kombat, Puzzle Kombat and the Krypt.</p>
+<p style="margin-top:12px">A badge like this <span class="needs">Armageddon PS2</span> names the extra disc a feature needs. Everything else works with the GameCube disc of <i>Deception</i>.</p>
 <div class="cols">
 <div><h3>Picture</h3><ul>
 <li>Draws at your screen’s resolution, up to 4K, and fills wide screens</li>
@@ -135,8 +140,12 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 </ul></div>
 <div><h3>Fights</h3><ul>
 <li>All 26 fighters, with Goro and Shao Kahn, and all 22 arenas are open from the start</li>
-<!--part:fighters--><li>Fifteen fighters from <i>Deadly Alliance</i>, and its own versions of six more<!--tag--></li><!--/part-->
+<!--part:fighters--><li>Fifteen fighters from <i>Deadly Alliance</i>, and its own versions of six more <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span> <span class="needs"><span class="sr">Needs </span>Deadly Alliance GameCube</span><!--tag--></li><!--/part-->
 <!--part:katakombs--><li>Frozen Katakombs, a stage the disc has only in part. I finished it<!--tag--></li><!--/part-->
+<li>Fifteen arenas from <i>Deadly Alliance</i> <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span></li>
+<li>Two more outfits each for six fighters <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span></li>
+<li>Test Your Might and Test Your Sight, on their own or between fights <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span></li>
+<li>Motor Kombat, a kart race for up to four players on one screen <span class="needs"><span class="sr">Needs </span>Armageddon PS2</span></li>
 <li>The arcade tower shows the fighters’ full models instead of the simple ones</li>
 <li>The move list includes fatalities and hara-kiris</li>
 <!--part:fatality-training--><li>Fatality Training: practice against an opponent who stays dizzy<!--tag--></li><!--/part-->
@@ -147,7 +156,7 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <li>Up to 24 people in the streets, up from 15</li>
 <!--part:konquest-help--><li>The map marks quest givers and counts chests, and you can go back to the first village<!--tag--></li><!--/part-->
 <!--part:konquest-look--><li>Rounder character models, lamps that light their surroundings, grass, puddles and birds. Each has its own setting<!--tag--></li><!--/part-->
-<!--part:training--><li>The training lessons of 21 <i>Deadly Alliance</i> fighters<!--tag--></li><!--/part-->
+<!--part:training--><li>The training lessons of 21 <i>Deadly Alliance</i> fighters <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span> <span class="needs"><span class="sr">Needs </span>Deadly Alliance GameCube</span><!--tag--></li><!--/part-->
 </ul></div>
 <div><h3>Menus and controls</h3><ul>
 <li>A setting that skips loading screens</li>
@@ -159,8 +168,7 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <div><h3>Online</h3><ul>
 <li>Fights, Chess Kombat and Puzzle Kombat for two players. The devices connect directly, without a server. Both need the same version of the port, made from the same discs</li>
 <li>Fights use rollback, so your moves show at once despite network delay</li>
-<!--part:race-online--><li>Motor Kombat races for up to eight players<!--tag--></li><!--/part-->
-<li>Tested on a home network. Not tested over the internet yet</li>
+<!--part:race-online--><li>Motor Kombat races for up to eight players <span class="needs"><span class="sr">Needs </span>Armageddon PS2</span><!--tag--></li><!--/part-->
 </ul></div>
 <div><h3>Platforms</h3><ul>
 <li>Macs with Apple silicon, and PCs with 64-bit Windows 10 or 11</li>
