@@ -13,14 +13,14 @@ sim=${MKD_SIMULATOR:-}
 export MKD_ICLOUD=${MKD_ICLOUD:-}
 : ${MKD_TEAM:?the ten letters and digits of your Apple developer team}
 export MKD_TEAM MKD_APP_ID=${MKD_APP_ID:-local.$MKD_TEAM.mkdeception} MKD_GAMECENTER=${MKD_GAMECENTER:-} MKD_SDL=SDL3${sim:+-simulator}
-export MKD_OBJ=obj-ios${sim:+-simulator}${MKD_ICLOUD:+-icloud}${MKD_GAMECENTER:+-gamecenter} MKD_FRAMEWORKS=${MKD_GAMECENTER:+-framework GameKit -framework UIKit} MKD_ENTITLEMENTS=${MKD_ICLOUD:+../mac-app/${${MKD_GAMECENTER:+friends}:-saves}.entitlements}
+gc=; [[ ! -e ../data/gamecube ]] || gc=-gamecube
+export MKD_OBJ=obj$gc-ios${sim:+-simulator}${MKD_ICLOUD:+-icloud}${MKD_GAMECENTER:+-gamecenter} MKD_FRAMEWORKS=${MKD_GAMECENTER:+-framework GameKit -framework UIKit} MKD_ENTITLEMENTS=${MKD_ICLOUD:+../mac-app/${${MKD_GAMECENTER:+friends}:-saves}.entitlements}
 if [[ ! -d $MKD_SDL/SDL3.framework ]]; then
   echo "fetching SDL $SDL_VERSION"; mkdir -p $MKD_SDL/disc; slice=ios-arm64; [[ -z $sim ]] || slice=ios-arm64_x86_64-simulator
   curl -fL -o $MKD_SDL/SDL3.dmg https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.dmg
   hdiutil attach -quiet -nobrowse -readonly -mountpoint $MKD_SDL/disc $MKD_SDL/SDL3.dmg
   cp -R $MKD_SDL/disc/SDL3.xcframework/$slice/SDL3.framework $MKD_SDL/; hdiutil detach -quiet $MKD_SDL/disc; rm $MKD_SDL/SDL3.dmg
 fi
-[[ ! -e ../data/gamecube ]] || { echo "the iPhone app needs both discs for now"; exit 1; }
 [[ -e Assets.xcassets ]] || python3 ../tools/icon.py
 TARGET=ios IOSSDL=$PWD/$MKD_SDL ../build.sh
 xcodegen -q

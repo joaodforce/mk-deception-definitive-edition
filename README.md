@@ -104,7 +104,7 @@ On an HDR screen, HDR in Game Options, Video makes fire, sparks, weapon trails a
 
 ## Apple TV
 
-With a Mac, Xcode and an Apple developer account, you can put the game on your own Apple TV 4K. Do the setup above with both discs first, and pair the Apple TV in Xcode (Window > Devices and Simulators).
+With a Mac, Xcode and an Apple developer account, you can put the game on your own Apple TV 4K. Do the setup above first, and pair the Apple TV in Xcode (Window > Devices and Simulators).
 
 ```sh
 brew install xcodegen
@@ -119,7 +119,7 @@ You need a game controller to fight. The remote works in the menus: move a finge
 
 ## iPhone and iPad
 
-This works like the Apple TV: setup with both discs, Xcode and an Apple developer account. Connect the iPhone or iPad to the Mac, unlock it and trust the Mac.
+This works like the Apple TV: the setup above, Xcode and an Apple developer account. Connect the iPhone or iPad to the Mac, unlock it and trust the Mac.
 
 ```sh
 brew install xcodegen
