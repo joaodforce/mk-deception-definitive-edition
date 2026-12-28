@@ -8,15 +8,15 @@ import json, re, sys
 
 RELEASE = 'https://github.com/joaodforce/mk-deception-definitive-edition/releases'
 
-PARTS = {                       # True: in, False: out, None: not decided yet
-    'fighters': None,           # Deadly Alliance's fighters, and with them the discs of its GameCube version and Mortal Kombat 4
-    'konquest-look': None,      # lamps, windows, grass, weather, detailed people
-    'konquest-help': None,      # quest marker, treasure count, way back to the village
-    'training': None,           # Deadly Alliance's lessons in Konquest
+PARTS = {                       # True: in, False: out, None: not decided yet. All in: João, 2026-12-28
+    'fighters': True,           # Deadly Alliance's fighters, and with them the discs of its GameCube version and Mortal Kombat 4
+    'konquest-look': True,      # lamps, windows, grass, weather, detailed people
+    'konquest-help': True,      # quest marker, treasure count, way back to the village
+    'training': True,           # Deadly Alliance's lessons in Konquest
     'katakombs': True,          # Frozen Katakombs (João, 2026-12-28). Out again: 22 arenas, 37 with Deadly Alliance, in page.html
-    'race-online': None,        # Motor Kombat for up to eight online
-    'fatality-training': None,
-    'controller': None,         # controller light and haptics
+    'race-online': True,        # Motor Kombat for up to eight online
+    'fatality-training': True,
+    'controller': True,         # controller light and haptics
 }
 
 draft = '--draft' in sys.argv
