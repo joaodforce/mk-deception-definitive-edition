@@ -113,6 +113,11 @@ void lessons_music(void) {
 void lessons_passed(void) { set_done(now.teacher, now.lesson); now.passed = 1; if (getenv("MKD_TRAINING")) printf("training: lesson %d passed\n", now.lesson + 1); if (getenv("MKD_LESSON_ONCE")) exit(0); }
 
 /* How a move is shown: the discs of the PS2 and the GameCube have other letters for the four attacks, and these are the former's */
+#ifdef MKD_PS2
+#define ATTACKS "YAXB"
+#else
+#define ATTACKS "BYAX"
+#endif
 static const char* shown(const char* move) {
 #ifdef MKD_PS2
     return move;
@@ -354,7 +359,7 @@ static unsigned int play(void) {
         return 0; }
     memset(part, 0, sizeof part);
     for (const char* c = want && *want ? want : tick / 90 % 2 ? "A,A,Y" : "X,X,B"; *c && parts < 19; c++) {      /* a comma more: until he comes down again. A 2 is the sign for any button at all */
-        unsigned int key = *c == 'Y' ? PAD_1 : *c == 'A' ? PAD_2 : *c == 'X' ? PAD_3 : *c == 'B' ? PAD_4 : *c == '{' ? PAD_DOWN : *c == '(' ? PAD_UP : *c == '/' ? to : *c == ':' ? away : *c == 'l' ? PAD_STYLE : *c == 'r' ? PAD_THROW : *c == '<' ? PAD_BLOCK : 0;
+        unsigned int key = *c == ATTACKS[0] ? PAD_1 : *c == ATTACKS[1] ? PAD_2 : *c == ATTACKS[2] ? PAD_3 : *c == ATTACKS[3] ? PAD_4 : *c == '{' ? PAD_DOWN : *c == '(' ? PAD_UP : *c == '/' ? to : *c == ':' ? away : *c == 'l' ? PAD_STYLE : *c == 'r' ? PAD_THROW : *c == '<' ? PAD_BLOCK : 0;
         if (*c == ',') { if (part[parts].keys) parts++; else if (parts) part[parts - 1].late = 1; }
         part[parts].keys |= key;
     }

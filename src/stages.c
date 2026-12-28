@@ -1731,6 +1731,9 @@ void stage_begin(const char* art) {
         snprintf(file, sizeof file, "%.*s.msb", (int)strlen(stages[i].file) - 4, stages[i].file);
         bank = sound_bank(file);
         g_game_info.section->secondary_music_id = -1;
+#ifndef MKD_PS2
+        if (g_game_info.section->sound_bank_3 == 79) g_game_info.section->sound_bank_3 = 61;     /* the steps, fs_concrete: the stages' files have the PS2's number for them */
+#endif
         in_haze = i > 8 && i < STAGES;
         stages[i].start();
         hides_walls = 1;
