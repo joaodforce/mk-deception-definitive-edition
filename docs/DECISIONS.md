@@ -412,6 +412,10 @@ These are the game's own code. The menu engine reads the disc's screen files, so
 - **Edges.** Cut-out pictures have a colour, mostly white or black, where nothing shows. Enlarging them for a modern screen mixed it into their edges, as thin pale lines on roofs and hills. The renderer now gives those dots the colour of the picture next to them (`clean_edges` in `src/renderer.c`).
 - **Fighting style names** at the start of a fight are skipped while a loading picture is still up. Ours could end a moment after the fight began, so the fight now waits for it.
 
+### Goro's Foot Planter in the move list
+
+The disc's list says attacks 2 and 4 for this combo of Goro's Shokan style (triangle, circle). His script goes on from attack 2 only with attack 3 (triangle, cross), so the listed buttons never worked, in the original either. We correct the list (`correct_buttons` in `acb.c`) and leave the move alone. We compared the listed combos of all playable fighters with their scripts, and this is the only one that differs.
+
 ### Finishing moves in the move list
 
 The original keeps finishing moves out of its move list. We added a page for them after the special moves, with the two fatalities, the hara-kiri and the distance for each.

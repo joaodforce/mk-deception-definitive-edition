@@ -1136,7 +1136,7 @@ index 26a015c7..3f266ef7 100644
  
  #endif
 diff --git a/src/game/acb.c b/src/game/acb.c
-index e0c8d4de..24320cbc 100644
+index e0c8d4de..b1132a47 100644
 --- a/src/game/acb.c
 +++ b/src/game/acb.c
 @@ -26,7 +26,18 @@
@@ -1159,7 +1159,7 @@ index e0c8d4de..24320cbc 100644
  static const char movelist_charmap[] = "lrRLYBAX...../.:.";
  #endif
  
-@@ -235,6 +246,60 @@ static void add_move_desc(int style_index, const char* name, const char* button_
+@@ -235,6 +246,73 @@ static void add_move_desc(int style_index, const char* name, const char* button_
      style->max_move++;
  }
  
@@ -1217,10 +1217,23 @@ index e0c8d4de..24320cbc 100644
 +}
 +#endif
 +
++#ifdef MKD_NATIVE
++/* The disc's list gives attacks 2 and 4 for Goro's Foot Planter, but his script (shokan_2) goes on from attack 2 only with 3.
++   It is the only one of the combos listed for the playable fighters that cannot be done as written. The list is put right, not the move. */
++static void correct_buttons(const char* name, char* buttons) {
++#ifdef MKD_PS2
++    static const char listed[] = "A,B", right[] = "A,X";
++#else
++    static const char listed[] = "Y,X", right[] = "Y,A";
++#endif
++    if (strcmp(name, "FOOT PLANTER") == 0 && strcmp(buttons, listed) == 0) strcpy(buttons, right);
++}
++#endif
++
  static void init_movelist(MovelistPdata* movelist_pdata) {
      int row_count;
      int style_slot;
-@@ -262,6 +327,16 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
+@@ -262,6 +340,17 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
      move_table = table_container->move_table;
      if (move_table != 0) {
          row_count = get_row_count_for_table_by_pointer(cmo, move_table);
@@ -1230,6 +1243,7 @@ index e0c8d4de..24320cbc 100644
 +#ifdef MKD_PS2
 +            strcpy(WIDE(row->rewrite_buf), WIDE(row->rewrite_src));
 +#endif
++            correct_buttons(WIDE(row->name), WIDE(row->rewrite_buf));
 +            add_move_desc(row->style_index, WIDE(row->name), WIDE(row->button_text), WIDE(row->rewrite_buf), row->special_arg);
 +        }
 +        row_count = 0;
@@ -1237,7 +1251,7 @@ index e0c8d4de..24320cbc 100644
          for (row_index = 0; row_index < row_count; row_index++) {
  #ifdef VERSION_GQNE5D
              row_rewrite_src = move_table[row_index].rewrite_src;
-@@ -316,6 +391,9 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
+@@ -316,6 +405,9 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
              named_pfx->y = screen_height - 0x188;
          }
      }
