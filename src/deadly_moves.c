@@ -305,6 +305,7 @@ static void fans_moves(Tra* t) {
         if (t->left-- > 0) return;
         if (t->him->state == 0x608 && t->left == -1) {
             t->me->thrown_fan[0].obj = t->me->thrown_fan[1].obj = 0;
+            trial_increment_state_value(t->me->plyr_num, 31, 0);        /* a lesson counts it, as impale_him does for blades that stay in the hand until then */
             for (int i = 0; i < 2; i++) { MkObj* m = i ? b : a; m->flags.airborne = 0; m->ang = (Vec){0, 0, 0}; m->flags.transform_dirty = 1; native_impale(t->him, i, m, &face[i]); }
         } else a->flags.hidden = b->flags.hidden = 1;
         t->thing = 0; t->life = 0; return;
