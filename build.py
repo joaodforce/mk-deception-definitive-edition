@@ -13,7 +13,7 @@ PARTS = {                       # True: in, False: out, None: not decided yet
     'konquest-look': None,      # lamps, windows, grass, weather, detailed people
     'konquest-help': None,      # quest marker, treasure count, way back to the village
     'training': None,           # Deadly Alliance's lessons in Konquest
-    'katakombs': False,         # Frozen Katakombs: João wants to test it more first (2026-12-27)
+    'katakombs': True,          # Frozen Katakombs (João, 2026-12-28). Out again: 22 arenas, 37 with Deadly Alliance, in page.html
     'race-online': None,        # Motor Kombat for up to eight online
     'fatality-training': None,
     'controller': None,         # controller light and haptics

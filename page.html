@@ -114,7 +114,7 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <div><div class="go"><a class="main" href="{{release}}">Get the builder</a><a href="#setup">How it works</a></div>
 <p class="small" style="margin-top:14px">Free. No game files included. <a href="#ai">Made with heavy use of AI</a>.</p></div>
 </section>
-<ul class="facts"><li><b>26</b>fighters</li><li><b>22</b>arenas</li><li><b>4K</b>maximum resolution</li><li><b>1</b>disc needed</li></ul>
+<ul class="facts"><li><b>26</b>fighters</li><li><b>23</b>arenas</li><li><b>4K</b>maximum resolution</li><li><b>1</b>disc needed</li></ul>
 
 <section class="band alt" id="why">
 <h2>Why “Definitive Edition”?</h2>
@@ -134,14 +134,14 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <div class="cols">
 <div><h3>Picture</h3><ul>
 <li>Draws at your screen’s resolution, up to 4K, and fills wide screens</li>
-<li>A texture filter that smooths jagged edges. P turns it on and off</li>
+<li>A texture filter that smooths jagged edges. You can turn it off in the Video options</li>
 <li>A CRT setting with the brighter shades and stronger colours of a tube television</li>
 <li>HDR for fire, sparks, magic and some fighters’ eyes. Off at first</li>
 </ul></div>
 <div><h3>Fights</h3><ul>
-<li>All 26 fighters, with Goro and Shao Kahn, and all 22 arenas are open from the start</li>
+<li>All 26 fighters, with Goro and Shao Kahn, and all 23 arenas are open from the start</li>
 <!--part:fighters--><li>Fifteen fighters from <i>Deadly Alliance</i>, and its own versions of six more <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span> <span class="needs"><span class="sr">Needs </span>Deadly Alliance GameCube</span><!--tag--></li><!--/part-->
-<!--part:katakombs--><li>Frozen Katakombs, a stage the disc has only in part. I finished it<!--tag--></li><!--/part-->
+<!--part:katakombs--><li>Frozen Katakombs, a stage that is unfinished on the disc. I completed it with the disc’s own pieces: two floors, breaking ice and a giant worm<!--tag--></li><!--/part-->
 <li>Fifteen arenas from <i>Deadly Alliance</i> <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span></li>
 <li>Two more outfits each for six fighters <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span></li>
 <li>Test Your Might and Test Your Sight, on their own or between fights <span class="needs"><span class="sr">Needs </span>Deadly Alliance PS2</span></li>
@@ -193,7 +193,7 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <!--part:fighters--><label><input type="checkbox" id="mk4"><span><b><i>Mortal Kombat 4</i>, PlayStation<!--tag--></b><span>A second fatality for two of the <i>Deadly Alliance</i> fighters</span></span></label><!--/part-->
 </div>
 <div class="get" aria-live="polite"><h3>With these discs you get</h3>
-<div class="nums"><span><strong id="nf">26</strong>fighters</span><span><strong id="na">22</strong>arenas</span></div>
+<div class="nums"><span><strong id="nf">26</strong>fighters</span><span><strong id="na">23</strong>arenas</span></div>
 <ul id="adds"><li>The whole game on Mac or Windows</li></ul></div>
 </div>
 </section>
@@ -220,7 +220,7 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 
 <section class="band alt" id="controls">
 <h2>Controls</h2>
-<p class="lead">Default buttons. You can change them in the options. To join as the second player, press Start on another controller.</p>
+<p class="lead">Default buttons. You can change them in the options. Whoever starts the match is player one. The next to press Start on a controller, or Enter on the keyboard, is player two.</p>
 <div class="scroll"><table>
 <thead><tr><th>Action</th><th>Keyboard</th><th>PlayStation</th><th>Xbox</th></tr></thead>
 <tbody>
@@ -231,7 +231,6 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <tr><td>Throw</td><td>Left Ctrl</td><td>R1</td><td>RB</td></tr>
 <tr><td>Pick up a weapon</td><td>Tab</td><td>L2</td><td>LT</td></tr>
 <tr><td>Pause</td><td>Return or Esc</td><td>Options</td><td>Menu</td></tr>
-<tr><td>Texture filter</td><td>P</td><td>Press right stick</td><td>Press right stick</td></tr>
 </tbody></table></div>
 </section>
 
@@ -282,7 +281,7 @@ const show=()=>{
   if(fightersIn&&on('dagc')&&!on('da'))a.push('The GameCube disc of Deadly Alliance adds nothing without its PlayStation 2 disc');
   if(on('mka'))a.push('Motor Kombat: five tracks and ten drivers, for up to four players on one screen');
   if(on('mk4'))a.push(both?'Second fatalities for Johnny Cage and Reptile from Mortal Kombat 4':'Mortal Kombat 4 adds nothing without both Deadly Alliance discs');
-  $('nf').textContent=both?41:26;$('na').textContent=on('da')?37:22;
+  $('nf').textContent=both?41:26;$('na').textContent=on('da')?38:23;
   $('adds').replaceChildren(...a.map(t=>Object.assign(document.createElement('li'),{textContent:t})));
 };
 $('list').addEventListener('change',show);show();
