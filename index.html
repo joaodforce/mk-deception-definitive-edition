@@ -35,10 +35,11 @@ nav a{color:#ff8a66;text-decoration:none;font:600 16px/1 var(--head);padding:14p
 .go{display:flex;flex-wrap:wrap;gap:12px}
 .go a{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;font-weight:700;font-size:18px;text-decoration:none;border:2px solid var(--gold)}
 .go .main{background:linear-gradient(#ffe39a,#e39a1f);color:#1d0c02}
-.facts{list-style:none;margin:0;padding:0 max(16px,calc((100vw - 1180px)/2),5vw) clamp(36px,5vw,64px);display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
+.facts{list-style:none;margin:0;padding:0 max(16px,calc((100vw - 1180px)/2),5vw);display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
 .facts li{padding:14px 8px;border-block:1px solid var(--line);border-left:1px solid var(--line)}.facts li:first-child{border-left:0}
 .facts b{display:block;font:800 40px/1.1 var(--head);color:#ff5a36}
 .small{font-size:16px;color:var(--soft)}
+.factnote{margin:0;padding:14px max(16px,calc((100vw - 1180px)/2),5vw) clamp(36px,5vw,64px);text-align:center;max-width:none}.ast{color:inherit;text-decoration:none}
 .cols li:has(.needs),dd:has(.needs){line-height:1.75}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 56px;margin-top:36px}
 .cols h3{padding-bottom:10px;border-bottom:2px solid var(--red)}
@@ -114,7 +115,8 @@ footer{background:linear-gradient(#5a1004,#1d0502);color:#fff}footer p+p{margin-
 <div><div class="go"><a class="main" href="https://github.com/joaodforce/mk-deception-definitive-edition/releases">Get the builder</a><a href="#setup">How it works</a></div>
 <p class="small" style="margin-top:14px">Free. No game files included. <a href="#ai">Made with heavy use of AI</a>.</p></div>
 </section>
-<ul class="facts"><li><b>26</b>fighters</li><li><b>23</b>arenas</li><li><b>4K</b>maximum resolution</li><li><b>1</b>disc needed</li></ul>
+<ul class="facts"><li><b>26</b>fighters</li><li><b>23</b>arenas</li><li><b>4K</b>maximum resolution</li><li><b>1<a class="ast" href="#one-disc" aria-label="Note about the disc">*</a></b>disc needed</li></ul>
+<p class="factnote small" id="one-disc">* The full game needs only the GameCube disc of <i>Deception</i>. Features with a disc badge need extra discs. <a href="#discs">See what each disc adds</a>.</p>
 
 <section class="band alt" id="why">
 <h2>Why “Definitive Edition”?</h2>
