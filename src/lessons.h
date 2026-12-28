@@ -8,6 +8,7 @@ int lessons_press(void), lessons_up(void);
 int lessons_sign(int region, int n, float* x, float* z);     /* 0: there are no more */
 const char* lessons_name(int n);
 /* in the fight, for konquest_missions.c */
+int lessons_part(void);        /* and it is one with parts to do, not the fight at the end */
 int lessons_fight(void);       /* 1: the fight that is on is a lesson, and must leave no mark on the story */
 int lessons_region(void);
 void lessons_run(int function);        /* one of the lesson's functions */

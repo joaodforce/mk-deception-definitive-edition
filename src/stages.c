@@ -18,6 +18,7 @@
 #include "runtime/mk_fileinfo.h"
 #include "game/bgnd.h"
 #include "game/collision.h"
+#include "game/konquest_missions.h"
 #include "game/constrain.h"
 #include "runtime/cam.h"
 #include "runtime/mk_obj_bone.h"
@@ -1595,6 +1596,12 @@ static void training(void) {
     }
     BgndDataTable* here = g_game_info.section;
     here->music_id_round_0_1 = here->music_id_round_2_plus = here->finish_music_id = here->end_music_id = -1;      /* each lesson has its own */
+    here->start_music_callback = trial_start_tunes; here->end_music_callback = trial_end_tunes;       /* the realms' own rooms say so in their scripts */
+#ifdef MKD_PS2
+    here->sound_bank_0 = 130;       /* konq_mission_general, in the program's list of banks: a page turned, a part passed */
+#else
+    here->sound_bank_0 = 111;
+#endif
     /* How Shujinko moves in lessons is in the file of every realm's own */
     const MkFileEntry* was = get_current_ssf_file();
     load_ssf(kq_er1_fight_file_table); load_background_anims("er1_trial_anims.sec", TRAINING_ROOM);

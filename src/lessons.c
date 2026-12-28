@@ -101,11 +101,14 @@ static void set_done(int t, int l) { p1_profile_konquest->trained_characters[pla
 
 /* ---- the lesson, while it is on ---- */
 int lessons_fight(void) { return now.on; }
+int lessons_part(void) { return now.on && !trial_show_standard_fight_messages(); }
 int lessons_region(void) { return now.on ? fighter(now.teacher)->region : 0; }
 const char* lessons_words(int id, const char* usual) { return now.on ? file() + id : usual; }
 void lessons_music(void) {
+    static MslSoundHandle mine;
+    if (lessons_part() && mine && mine == bgnd_music_ptr1 && mslSoundIsValid(mine)) return;       /* also when a part starts over */
     if (bgnd_music_ptr1) snd_stop(bgnd_music_ptr1);
-    bgnd_music_ptr1 = stage_tune(now.lesson % 9);
+    mine = bgnd_music_ptr1 = stage_tune((8 + now.teacher * LESSONS + now.lesson) % 9);      /* that game takes the next one for each lesson passed, of all fighters, and the first eight teach the basics */
 }
 void lessons_passed(void) { set_done(now.teacher, now.lesson); now.passed = 1; if (getenv("MKD_TRAINING")) printf("training: lesson %d passed\n", now.lesson + 1); if (getenv("MKD_LESSON_ONCE")) exit(0); }
 

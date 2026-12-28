@@ -3333,7 +3333,7 @@ index 5bdcea38..9095acbc 100644
      int winner;
  
 diff --git a/src/game/game.c b/src/game/game.c
-index 92b1c369..43da4be3 100644
+index 92b1c369..5fd4ea4c 100644
 --- a/src/game/game.c
 +++ b/src/game/game.c
 @@ -1,3 +1,5 @@
@@ -3342,12 +3342,13 @@ index 92b1c369..43da4be3 100644
  #include "game/konquest_missions.h"
  #include "game/pwrbar.h"
  #include "game/controller.h"
-@@ -51,6 +53,12 @@
+@@ -51,6 +53,13 @@
  #include "game/konquest_pdata.h"
  #include "game/constrain.h"
  #include "game/reactions.h"
 +#ifdef MKD_NATIVE
 +#include "stages.h"
++#include "lessons.h"
 +#define IS_ARENA(id) ((id) >= 0 && (id) < 0x23 || stage_name(id) != 0)
 +#else
 +#define IS_ARENA(id) ((id) >= 0 && (id) < 0x23)
@@ -3355,7 +3356,7 @@ index 92b1c369..43da4be3 100644
  
  char* mk6_version_string = MK6_VERSION_STRING;
  int b_game_timer_off = 1;
-@@ -58,11 +66,16 @@ int b_game_timer_off = 1;
+@@ -58,11 +67,16 @@ int b_game_timer_off = 1;
  static int continue_timer;
  MkHdrLatch df_press_start_item;
  MkHdrLatch df_press_start_proc_item;
@@ -3376,7 +3377,7 @@ index 92b1c369..43da4be3 100644
  int f_fatality_available;
  int f_fatality_was_done;
  StringObjLatch game_timer_item;
-@@ -71,7 +84,7 @@ static int game_time_tick;
+@@ -71,7 +85,7 @@ static int game_time_tick;
  static int last_timer_sec;
  int round_winner;
  s32 display_off;
@@ -3385,7 +3386,7 @@ index 92b1c369..43da4be3 100644
  
  static char timer_string[10];
  
-@@ -152,6 +165,9 @@ struct EndingTiming plyr_ending_timings[] = {
+@@ -152,6 +166,9 @@ struct EndingTiming plyr_ending_timings[] = {
      {14, 650.0f, 690.0f, 390.0f, 120.0f, 60.0f, 120.0f, 5.0f, 70.0f},
      {3, 700.0f, 860.0f, 330.0f, 150.0f, 60.0f, 120.0f, 5.0f, 40.0f},
      {15, 530.0f, 560.0f, 550.0f, 120.0f, 60.0f, 120.0f, 5.0f, 70.0f},
@@ -3395,7 +3396,7 @@ index 92b1c369..43da4be3 100644
      {-1, 1500.0f, 1500.0f, 1500.0f, 120.0f, 60.0f, 120.0f, 5.0f, 140.0f},
  };
  
-@@ -496,6 +512,9 @@ int check_for_winner(void) {
+@@ -496,6 +513,9 @@ int check_for_winner(void) {
              g_game_info.plyr0.life = 0.0f;
          } else if (g_game_info.plyr0.life == g_game_info.plyr1.life) {
              if (!g_game_info.feature_flags.online_game &&
@@ -3405,7 +3406,7 @@ index 92b1c369..43da4be3 100644
                  g_game_info.plyr0.life == g_game_info.plyr0.max_life &&
                  g_game_info.plyr1.life == g_game_info.plyr1.max_life) {
                  winner = 3;
-@@ -575,7 +594,11 @@ float do_join_in(void) {
+@@ -575,7 +595,11 @@ float do_join_in(void) {
      g_game_info.plyr1.player_state = 1;
      overlay = load_2d_pfxobj(0, 0x2020, 0x10017, 0, 0x1E);
      if (overlay != 0) {
@@ -3417,7 +3418,7 @@ index 92b1c369..43da4be3 100644
          overlay->y = 0xBE;
          overlay->flag_bits.scaled = 1;
          overlay->scale_x = 22.0f;
-@@ -622,6 +645,11 @@ float do_join_in(void) {
+@@ -622,6 +646,11 @@ float do_join_in(void) {
  }
  
  int ok_to_join_in(void) {
@@ -3429,7 +3430,7 @@ index 92b1c369..43da4be3 100644
      if (mode_of_play == 4) {
          return 0;
      }
-@@ -854,6 +882,12 @@ static void update_single_player_game_stats(void) {
+@@ -854,6 +883,12 @@ static void update_single_player_game_stats(void) {
      }
  }
  
@@ -3442,7 +3443,7 @@ index 92b1c369..43da4be3 100644
  static int count_active_players(void) {
      int count = 0;
  
-@@ -966,16 +1000,25 @@ void do_win_effect(void) {
+@@ -966,16 +1001,25 @@ void do_win_effect(void) {
          sprintf(message, format);
      } else {
          if (mode_of_play == 8 && round_winner == 0) {
@@ -3471,7 +3472,23 @@ index 92b1c369..43da4be3 100644
          }
      }
  
-@@ -1249,6 +1292,9 @@ void reset_fight(int death_trap) {
+@@ -1226,6 +1270,9 @@ void reset_fight(int death_trap) {
+         reset_severed_limbs(1);
+         bleed_restart();
+ 
++#ifdef MKD_NATIVE
++        if (!lessons_part()) {      /* between the parts of a lesson each keeps his style, as in that game */
++#endif
+         if (g_game_info.plyr0.pdata->character_id != 0x1B ||
+             g_game_info.plyr0.pdata->sidekick_active == 0) {
+             while (g_game_info.plyr0.pdata->player_slot != 0) {
+@@ -1246,9 +1293,15 @@ void reset_fight(int death_trap) {
+                 advance_active_moveset(g_game_info.plyr1.pdata);
+             }
+         }
++#ifdef MKD_NATIVE
++        }
++#endif
  
          g_game_info.plyr0.mirror_a->flags.bit0A_6 = 0;
          g_game_info.plyr1.mirror_a->flags.bit0A_6 = 1;
@@ -3481,7 +3498,7 @@ index 92b1c369..43da4be3 100644
          if (mode_of_play == 8) {
              xfer_proc(
                  g_game_info.plyr0.idle_proc,
-@@ -1361,6 +1407,12 @@ int round_over(void) {
+@@ -1361,6 +1414,12 @@ int round_over(void) {
          case 4:
          case 8:
              round_winner_info->field_44 = 0;
@@ -3494,7 +3511,7 @@ index 92b1c369..43da4be3 100644
              break;
          default:
              round_winner_info->field_40++;
-@@ -1411,6 +1463,22 @@ int round_over(void) {
+@@ -1411,6 +1470,22 @@ int round_over(void) {
      }
  
      turn_controllers_off();
@@ -3517,7 +3534,7 @@ index 92b1c369..43da4be3 100644
      switch (mode_of_play) {
      case 4:
      case 8:
-@@ -1766,7 +1834,7 @@ int update_game_timer(void) {
+@@ -1766,7 +1841,7 @@ int update_game_timer(void) {
          }
  
          timer = string_center_xy(
@@ -3526,7 +3543,7 @@ index 92b1c369..43da4be3 100644
          if (timer != 0) {
              game_timer_item.object = timer;
              game_timer_item.instance = timer->instance;
-@@ -1838,6 +1906,28 @@ static struct LoadingScreenEntry* get_loading_table(void) {
+@@ -1838,6 +1913,28 @@ static struct LoadingScreenEntry* get_loading_table(void) {
      }
  }
  
@@ -3555,7 +3572,7 @@ index 92b1c369..43da4be3 100644
  static float p_load_screen(void) {
      ScreenObj* last_image;
      struct LoadScreenPdata* pdata;
-@@ -1847,6 +1937,30 @@ static float p_load_screen(void) {
+@@ -1847,6 +1944,30 @@ static float p_load_screen(void) {
      pdata = (struct LoadScreenPdata*)apdata;
      meter = MK_LIVE(pdata->meter, pdata->meter_instance);
  
@@ -3586,7 +3603,7 @@ index 92b1c369..43da4be3 100644
      if (meter == 0) {
          ScreenObj* image;
          ScreenObj* line;
-@@ -1868,7 +1982,11 @@ static float p_load_screen(void) {
+@@ -1868,7 +1989,11 @@ static float p_load_screen(void) {
              image->x = -50;
              image->y = -50;
              image->flag_bits.scaled = 1;
@@ -3598,7 +3615,7 @@ index 92b1c369..43da4be3 100644
              image->scale_y = 40.0f;
          }
  
-@@ -1891,6 +2009,9 @@ static float p_load_screen(void) {
+@@ -1891,6 +2016,9 @@ static float p_load_screen(void) {
              pdata->section_slot, 0x2058,
              pdata->table[pdata->image_index].left_image, 0,
              x, 0x70, 0x34);
@@ -3608,7 +3625,7 @@ index 92b1c369..43da4be3 100644
          if (last_image != 0) {
              mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
              if ((int)pdata->table[pdata->image_index].right_image != -1) {
-@@ -1898,6 +2019,9 @@ static float p_load_screen(void) {
+@@ -1898,6 +2026,9 @@ static float p_load_screen(void) {
                      pdata->section_slot, 0x2058,
                      pdata->table[pdata->image_index].right_image, 0,
                      x + 0x200, 0x70, 0x34);
@@ -3618,7 +3635,7 @@ index 92b1c369..43da4be3 100644
                  if (last_image != 0) {
                      mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
                  }
-@@ -1908,7 +2032,7 @@ static float p_load_screen(void) {
+@@ -1908,7 +2039,7 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3627,7 +3644,7 @@ index 92b1c369..43da4be3 100644
                  line->scale_y = 1.0f;
                  line->x = 0;
                  line->y = last_image->y - 3;
-@@ -1919,10 +2043,10 @@ static float p_load_screen(void) {
+@@ -1919,10 +2050,10 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3640,7 +3657,7 @@ index 92b1c369..43da4be3 100644
              }
          }
  
-@@ -1943,7 +2067,11 @@ static float p_load_screen(void) {
+@@ -1943,7 +2074,11 @@ static float p_load_screen(void) {
      } else {
          if (g_game_info.flag_bits.load_complete) {
              meter->scale_x = 91.0f;
@@ -3652,7 +3669,7 @@ index 92b1c369..43da4be3 100644
              aproc->vtbl->sleep();
              delete_screen_obj_oid(0x2058);
              unload_section_slot(pdata->section_slot);
-@@ -1951,7 +2079,11 @@ static float p_load_screen(void) {
+@@ -1951,7 +2086,11 @@ static float p_load_screen(void) {
              return -1.0f;
          }
  
@@ -3664,7 +3681,7 @@ index 92b1c369..43da4be3 100644
  
          if (progress > 1.0f) {
              progress = 1.0f;
-@@ -1962,6 +2094,9 @@ static float p_load_screen(void) {
+@@ -1962,6 +2101,9 @@ static float p_load_screen(void) {
      return 1.0f;
  }
  
@@ -3674,7 +3691,7 @@ index 92b1c369..43da4be3 100644
  int is_load_meter_active(void) {
      return g_game_info.flag_bits.high_res_path;
  }
-@@ -1998,6 +2133,11 @@ static int get_loading_image_offset(void) {
+@@ -1998,6 +2140,11 @@ static int get_loading_image_offset(void) {
          break;
      }
  
@@ -3686,7 +3703,7 @@ index 92b1c369..43da4be3 100644
      if (table[*image_index].left_image == 0xFFFFFFFFu) {
          *image_index = 0;
      }
-@@ -2019,6 +2159,9 @@ void display_load_meter(int section_slot) {
+@@ -2019,6 +2166,9 @@ void display_load_meter(int section_slot) {
          return;
      }
  
@@ -3696,7 +3713,7 @@ index 92b1c369..43da4be3 100644
      pdata->meter = 0;
      pdata->meter_instance = 0;
      pdata->image_index = get_loading_image_offset();
-@@ -2101,9 +2244,17 @@ int ck_fatality_available(void) {
+@@ -2101,9 +2251,17 @@ int ck_fatality_available(void) {
          if (fatality->primary_script == 0) {
              return 0;
          }
@@ -3714,7 +3731,7 @@ index 92b1c369..43da4be3 100644
      if (mode_of_play == 8) {
          return 0;
      }
-@@ -2145,7 +2296,7 @@ static float p_say_finish_him(void) {
+@@ -2145,7 +2303,7 @@ static float p_say_finish_him(void) {
              first->x = -((float)combined_width * first->scale_x -
                           (float)(screen_width / 2));
              first->y = -((float)(first->pfx2d->tex_h / 2) *
@@ -3723,7 +3740,7 @@ index 92b1c369..43da4be3 100644
              second->scale_x = scale;
              second->scale_y = scale;
              second->x = (float)first->pfx2d->tex_w * first->scale_x +
-@@ -2236,6 +2387,9 @@ static void ck_do_fatality(void) {
+@@ -2236,6 +2394,9 @@ static void ck_do_fatality(void) {
                  break;
              }
              _mkproc_sleep_ticks = 1.0f;
@@ -3733,7 +3750,7 @@ index 92b1c369..43da4be3 100644
              timeout--;
              aproc->vtbl->sleep();
          }
-@@ -2285,6 +2439,19 @@ static void ck_do_fatality(void) {
+@@ -2285,6 +2446,19 @@ static void ck_do_fatality(void) {
          }
          ending_ticks = plyr_ending_timings[timeout].defeated;
          break;
@@ -3753,7 +3770,7 @@ index 92b1c369..43da4be3 100644
      default:
          ending_ticks = 0.0f;
          break;
-@@ -2484,6 +2651,9 @@ float p_game_loop(void) {
+@@ -2484,6 +2658,9 @@ float p_game_loop(void) {
  
      if (round_over() != 0) {
          game_loop_count++;
@@ -3763,7 +3780,7 @@ index 92b1c369..43da4be3 100644
          game_save_loop_count++;
          force_bgnd_num = -1;
  
-@@ -2517,12 +2687,18 @@ float p_game_loop(void) {
+@@ -2517,12 +2694,18 @@ float p_game_loop(void) {
              break;
          }
  
@@ -3783,7 +3800,7 @@ index 92b1c369..43da4be3 100644
                      fade_to_black(12, 1);
                      save_both_profiles(2);
                      game_save_loop_count = 0;
-@@ -2553,7 +2729,7 @@ float p_game_loop(void) {
+@@ -2553,7 +2736,7 @@ float p_game_loop(void) {
              }
              gamelogic_jump(0, p_attract_mode);
          }
@@ -3792,7 +3809,7 @@ index 92b1c369..43da4be3 100644
              fade_to_black(12, 1);
              save_both_profiles(2);
              game_save_loop_count = 0;
-@@ -2619,27 +2795,36 @@ float p_gamelogic(void) {
+@@ -2619,27 +2802,36 @@ float p_gamelogic(void) {
      }
  
      g_game_info.pselect.round_number = 1;
@@ -3832,7 +3849,7 @@ index 92b1c369..43da4be3 100644
      _mkproc_sleep_ticks = 6.0f;
      g_game_info.flag_bits.load_complete = 1;
      aproc->vtbl->sleep();
-@@ -2648,6 +2833,12 @@ float p_gamelogic(void) {
+@@ -2648,6 +2840,12 @@ float p_gamelogic(void) {
      aproc->vtbl->sleep();
      end_first_pass_render();
      turn_camera_off();
@@ -6265,7 +6282,7 @@ index 6179fb63..ef632888 100644
      return result;
  }
 diff --git a/src/game/konquest_missions.c b/src/game/konquest_missions.c
-index e5af6c5e..268fbf01 100644
+index e5af6c5e..a708bdd9 100644
 --- a/src/game/konquest_missions.c
 +++ b/src/game/konquest_missions.c
 @@ -1,9 +1,15 @@
@@ -6553,7 +6570,17 @@ index e5af6c5e..268fbf01 100644
          retry = trial_do_failure();
          turn_controllers_off();
          if (retry != 0) {
-@@ -1430,6 +1504,12 @@ static float p_trial_tick(void) {
+@@ -1383,6 +1457,9 @@ int trial_end_round(void) {
+ 
+     trial_reset_state();
+     if (trial_show_standard_fight_messages() ||
++#ifdef MKD_NATIVE
++        lessons_fight() ||      /* that game puts both back to where they began */
++#endif
+         (mission_state->display_flags & 8)) {
+         reset_fight(1);
+     } else {
+@@ -1430,6 +1507,12 @@ static float p_trial_tick(void) {
      if (state->tick_script_function == 0) {
          return -1.0f;
      }
@@ -6566,7 +6593,7 @@ index e5af6c5e..268fbf01 100644
      cmdscript_setup_execution(
          state->tick_script, state->tick_script_function);
      cmdscript_execute(mission_state->tick_script);
-@@ -1583,6 +1663,7 @@ void trial_state_collision_check(int collision_result, int player) {
+@@ -1583,6 +1666,7 @@ void trial_state_collision_check(int collision_result, int player) {
      int boost_active;
      int condition_mode;
  
@@ -6574,7 +6601,7 @@ index e5af6c5e..268fbf01 100644
      mission_state = state;
      if (state == 0 || mode_of_play != 8 ||
          !g_game_info.flag_bits.lens_flare_enabled) {
-@@ -1734,6 +1815,9 @@ int trial_check_state(void) {
+@@ -1734,6 +1818,9 @@ int trial_check_state(void) {
          complete = state->combo.complete;
          break;
      }
@@ -6584,7 +6611,7 @@ index e5af6c5e..268fbf01 100644
      if (mission_state->field_2E8 != 2) {
          if (complete) {
              result = 2;
-@@ -2070,6 +2154,9 @@ static void increment_progress_count(unsigned char increment) {
+@@ -2070,6 +2157,9 @@ static void increment_progress_count(unsigned char increment) {
              mission_state->progress_required;
      }
      if (increment > 0) {
@@ -6594,7 +6621,7 @@ index e5af6c5e..268fbf01 100644
          snd_req(SND_TRIAL_PROGRESS);
      }
      if (increment > 0 && (mission_state->display_flags & 2)) {
-@@ -2383,6 +2470,9 @@ void drone_set_difficulty_level(int difficulty) {
+@@ -2383,6 +2473,9 @@ void drone_set_difficulty_level(int difficulty) {
      PlyrInfo* drone = mission_state->drone;
      PlyrPdata* fighter = drone->pdata;
      int* state = &drone->player_state;
@@ -6604,7 +6631,7 @@ index e5af6c5e..268fbf01 100644
  
      wait_for_player_to_stand(1);
      if (difficulty == 8) {
-@@ -2418,6 +2508,35 @@ static int is_active_player_on_the_right(void) {
+@@ -2418,6 +2511,35 @@ static int is_active_player_on_the_right(void) {
      return 0;
  }
  
@@ -6640,7 +6667,7 @@ index e5af6c5e..268fbf01 100644
  static float p_flip_move_description(void) {
      int flipped;
  
-@@ -2475,7 +2594,14 @@ void trial_show_text_window(
+@@ -2475,7 +2597,14 @@ void trial_show_text_window(
          return;
      }
  
@@ -6655,7 +6682,7 @@ index e5af6c5e..268fbf01 100644
      drone_is_right = is_active_player_on_the_right();
      if (drone_is_right != 0) {
          swap_buttons = 1;
-@@ -2526,7 +2652,7 @@ void trial_show_spoken_text_window(
+@@ -2526,7 +2655,7 @@ void trial_show_spoken_text_window(
      MslSoundHandle voice = 0;
  
      if (sound >= 0) {
@@ -6664,7 +6691,7 @@ index e5af6c5e..268fbf01 100644
      }
      trial_show_text_window(string_id, x, y, scale, style, flags);
      if (voice != 0) {
-@@ -2653,7 +2779,11 @@ int trial_get_drone_difficulty(void) {
+@@ -2653,7 +2782,11 @@ int trial_get_drone_difficulty(void) {
      }
      if (state->drone_difficulty == 9) {
          completed = 0;
@@ -6676,7 +6703,7 @@ index e5af6c5e..268fbf01 100644
              if (p1_profile_konquest->trained_characters[index] != 0) {
                  completed++;
              }
-@@ -2668,6 +2798,9 @@ void trial_set_next_mission(
+@@ -2668,6 +2801,9 @@ void trial_set_next_mission(
      int mission, int pair_a_low, int pair_a_high,
      int pair_b_low, int pair_b_high, int value_a, int value_b,
      int background_root) {
@@ -6686,7 +6713,7 @@ index e5af6c5e..268fbf01 100644
      konquest_save_data.player_a =
          pair_a_low | (pair_a_high << 16);
      konquest_save_data.player_b =
-@@ -2708,6 +2841,9 @@ float p_show_text_window(void) {
+@@ -2708,6 +2844,9 @@ float p_show_text_window(void) {
          _mkproc_sleep_ticks = 1.0f;
          aproc->vtbl->sleep();
          if (mcard_msg_active == 0) {
@@ -6696,7 +6723,7 @@ index e5af6c5e..268fbf01 100644
              if (((window->prompt_flags & 1) ||
                   (window->prompt_flags & 4)) &&
                  check_switch_edge(window->controller_port, 6)) {
-@@ -3059,7 +3195,18 @@ static void trial_do_success(void) {
+@@ -3059,7 +3198,18 @@ static void trial_do_success(void) {
  
      mission_state = state;
      if (state != 0) {
@@ -6715,7 +6742,7 @@ index e5af6c5e..268fbf01 100644
          if (state->winner_end_function != 0) {
              cmdscript_setup_execution(
                  state->tick_script, state->winner_end_function);
-@@ -3069,9 +3216,19 @@ static void trial_do_success(void) {
+@@ -3069,9 +3219,19 @@ static void trial_do_success(void) {
  }
  
  static int trial_do_failure(void) {
@@ -6735,7 +6762,7 @@ index e5af6c5e..268fbf01 100644
      if (mission_state->loser_end_function != 0) {
          cmdscript_setup_execution(
              mission_state->tick_script,
-@@ -3104,6 +3261,15 @@ void trial_register_script_function(unsigned int function) {
+@@ -3104,6 +3264,15 @@ void trial_register_script_function(unsigned int function) {
      if (aproc->pid != 0x1001 && aproc->pid != 0x1002) {
          return;
      }
@@ -6751,7 +6778,7 @@ index e5af6c5e..268fbf01 100644
      if (plyr_pdata != 0) {
          trial_register_attack(
                  plyr_pdata->plyr_num,
-@@ -3111,7 +3277,21 @@ void trial_register_script_function(unsigned int function) {
+@@ -3111,7 +3280,21 @@ void trial_register_script_function(unsigned int function) {
      }
  }
  
@@ -6773,7 +6800,7 @@ index e5af6c5e..268fbf01 100644
      struct KonquestMissionState* state = MK_HDR_LIVE(mission_state_item.state, mission_state_item.instance);
  
      mission_state = state;
-@@ -3238,7 +3418,7 @@ void trial_restart_round(void) {
+@@ -3238,7 +3421,7 @@ void trial_restart_round(void) {
      start_constrain_proc();
      skip_camera_intro();
      stop_tunes();
@@ -6782,7 +6809,7 @@ index e5af6c5e..268fbf01 100644
          g_game_info.section->music_id_round_0_1);
      set_camera_destination(&camera_obj->pos.value);
      set_camera_target_angle(&camera_obj->ang);
-@@ -3301,7 +3481,7 @@ void play_background_music(int sound) {
+@@ -3301,7 +3484,7 @@ void play_background_music(int sound) {
          if (bgnd_music_ptr1 != 0) {
              snd_stop(bgnd_music_ptr1);
          }
@@ -6791,7 +6818,7 @@ index e5af6c5e..268fbf01 100644
      }
  }
  
-@@ -3314,6 +3494,14 @@ void trial_start_tunes(void) {
+@@ -3314,6 +3497,14 @@ void trial_start_tunes(void) {
      if (state == 0) {
          return;
      }
@@ -6806,7 +6833,7 @@ index e5af6c5e..268fbf01 100644
      function = check_script_function_exists(
          state->tick_script, "use_scene_music");
      if (function != 0) {
-@@ -3328,7 +3516,7 @@ void trial_start_tunes(void) {
+@@ -3328,7 +3519,7 @@ void trial_start_tunes(void) {
              if (bgnd_music_ptr1 != 0) {
                  snd_stop(bgnd_music_ptr1);
              }
@@ -6815,7 +6842,7 @@ index e5af6c5e..268fbf01 100644
          }
      } else if (trial_show_standard_fight_messages()) {
          if (g_game_info.pselect.round_number == 1) {
-@@ -3339,7 +3527,7 @@ void trial_start_tunes(void) {
+@@ -3339,7 +3530,7 @@ void trial_start_tunes(void) {
                  if (bgnd_music_ptr1 != 0) {
                      snd_stop(bgnd_music_ptr1);
                  }
@@ -6824,7 +6851,7 @@ index e5af6c5e..268fbf01 100644
              }
          } else {
              music = mission_state->tune_table
-@@ -3348,7 +3536,7 @@ void trial_start_tunes(void) {
+@@ -3348,7 +3539,7 @@ void trial_start_tunes(void) {
                  if (bgnd_music_ptr1 != 0) {
                      snd_stop(bgnd_music_ptr1);
                  }
@@ -6833,7 +6860,7 @@ index e5af6c5e..268fbf01 100644
              }
          }
      } else if (g_game_info.pselect.round_number == 1) {
-@@ -3359,7 +3547,7 @@ void trial_start_tunes(void) {
+@@ -3359,7 +3550,7 @@ void trial_start_tunes(void) {
              if (bgnd_music_ptr1 != 0) {
                  snd_stop(bgnd_music_ptr1);
              }
@@ -6842,7 +6869,7 @@ index e5af6c5e..268fbf01 100644
          }
      }
  }
-@@ -3375,12 +3563,17 @@ void trial_end_tunes(void) {
+@@ -3375,12 +3566,17 @@ void trial_end_tunes(void) {
      if (!trial_show_standard_fight_messages()) {
          return;
      }
@@ -6861,7 +6888,7 @@ index e5af6c5e..268fbf01 100644
      }
  }
  
-@@ -3441,6 +3634,9 @@ void give_koin_award(int amount, int type) {
+@@ -3441,6 +3637,9 @@ void give_koin_award(int amount, int type) {
      StringObj* amount_string;
      int alpha;
  
