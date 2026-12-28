@@ -72,15 +72,15 @@ float quest_width(const char* text) {
     pfxfont_string_cleanup(&s);
     return w;
 }
-/* one quest, over as many lines as it takes */
-static void add_quest(int state, const char* text) {
+/* one quest or who asked for it, over as many lines as it takes */
+static void add_text(int kind, int more, int state, const char* text, float wide) {
     char line[LETTERS + 32];
-    for (int kind = WORDS; *text; kind = MORE) {
+    for (; *text; kind = more) {
         int fits = 0, i = 1;
         for (; i < LETTERS && text[i - 1]; i++) {
             if (text[i] != ' ' && text[i] != 0) continue;
             snprintf(line, sizeof line, "%.*s", i, text);
-            if (fits && quest_width(line) > RIGHT - LEFT - 74) break;
+            if (fits && quest_width(line) > wide) break;
             fits = i;
         }
         if (fits == 0) fits = i;
@@ -88,6 +88,10 @@ static void add_quest(int state, const char* text) {
         for (text += fits; *text == ' '; text++) {}
     }
 }
+static void add_quest(int state, const char* text) { add_text(WORDS, MORE, state, text, RIGHT - LEFT - 74); }
+#define ON_MAP "On the map"
+static int marked(int quest) { return quest && quest == quest_marked(); }
+static float on_map(void) { return RIGHT - 28 - quest_width(ON_MAP); }       /* where it begins, beside who asked for the marked one */
 /* what a line shows beside it, and the title of its group */
 enum { GOING = 1, GONE, FINISHED, HINT };
 static void add_treasure(int region, const char* title) {
@@ -114,7 +118,7 @@ static void show(int r) {
             const Giver* g = giver_of(q->number);
             char who[80];
             snprintf(who, sizeof who, "Asked by %s", g ? g->who : "somebody");
-            add(WHO, state, who, LETTERS + 16);
+            add_text(WHO, WHO, state, who, (marked(q->number) ? on_map() - 14 : RIGHT - 28) - (LEFT + 40));       /* the marked one leaves room for ON_MAP */
             for (int k = from; k < count; k++) lines[k].quest = q->number;
         }
     }
@@ -173,6 +177,12 @@ static int act(void) {
     if (!can_mark()) return 0;
     int q = lines[at].quest, on = quest_marked() != q;
     quest_mark(on ? q : 0);
+    int before_it = at - first;         /* the marked one may take a line more: the list again, with the same place in it */
+    show(realm);
+    for (at = 0; at < count - 1 && (lines[at].kind != WORDS || lines[at].quest != q); at++) {}
+    first = at > before_it ? at - before_it : 0;
+    while (first > 0 && lines[first].kind >= MORE) first--;
+    follow();
     menu_sound(2);
     if (!on || !over_map) return 0;
     int r = quest_region(q);
@@ -250,14 +260,14 @@ void quests_draw(void) {
     float y = LIST;
     for (int i = first; i < count; i++) {
         const struct Line* l = &lines[i];
-        int on = l->quest && l->quest == quest_marked();
+        int on = marked(l->quest);
         const unsigned char* c = l->state == GOING ? white : grey;
         if (i > first) y += above(i);
         if (l->kind < MORE && y + tall(i, next(l->kind == TITLE && next(i, 1) < count && lines[next(i, 1)].kind != TITLE ? next(i, 1) : i, 1)) > END) break;       /* never half a quest, nor a heading alone */
         if (i == at) window_row(LEFT + 12, RIGHT - 20, y - 7, y + tall(i, next(i, 1)) - 3, 1);       /* as far above the capitals as below the last line: they stand 3 above their row */
         if (l->kind == TITLE) window_words(line, l->text, LEFT + 18, y + 11, 0, l->state == GOING || l->state == HINT ? gold : grey);
         else words(l->text, LEFT + 40, y + 15, 0, l->kind == WHO ? on ? gold : who : c);
-        if (l->kind == WHO && on) window_words(&font_table[TEXT_FONT].slot, "On the map", RIGHT - 28 - quest_width("On the map"), y + 15, 0, gold);
+        if (l->kind == WHO && on && lines[i - 1].kind != WHO) words(ON_MAP, on_map(), y + 15, 0, gold);
         if (l->kind == WORDS && l->state == HINT) box(LEFT + 23, y + 2, LEFT + 27, y + 6, grey);
         else if (l->kind == WORDS) {      /* a square, filled once it is done */
             float x = LEFT + 20, t = y - 1;
