@@ -274,6 +274,7 @@ static unsigned int mouse_buttons(void) {
     unsigned int b;
     mouse.x = mouse_at[0]; mouse.y = mouse_at[1];
     renderer_point(&mouse.x, &mouse.y);
+    if (!input_mouse_may(pointer_pad())) mouse.moved = mouse.wheel = mouse.back = mouse.choose = 0;       /* its player is somebody else */
     b = pointer_step(&mouse);
     mouse.moved = mouse.wheel = 0; mouse.choose &= 1; mouse.back &= 1;
     return b;
@@ -291,7 +292,7 @@ static void touched(void) {
 #endif
 }
 static void show_mouse(void) {
-    bool show = behind() || (pointer_wanted() && SDL_GetTicks() - mouse_seen < 3000);
+    bool show = behind() || (pointer_wanted() && input_mouse_may(pointer_pad()) && SDL_GetTicks() - mouse_seen < 3000);
     if (show != SDL_CursorVisible()) { if (show) SDL_ShowCursor(); else SDL_HideCursor(); }
 }
 /* For tests: tick:x:y or tick:x:y:what, one after the other with commas: from then on the mouse is there, on the game's 640 by 480
@@ -309,6 +310,7 @@ static unsigned int scripted_mouse(const char* list, int tick) {
         }
         list = strchr(list, ','); if (list) list++;
     }
+    if (!input_mouse_may(pointer_pad())) mouse.moved = mouse.wheel = mouse.back = mouse.choose = 0;
     unsigned int b = pointer_step(&mouse);
     mouse.moved = mouse.wheel = mouse.back = 0; mouse.choose &= 1;
     return b;
@@ -359,6 +361,10 @@ static void pretend_pad(int which, const char* script, int tick) {
     for (size_t i = 0; i < SDL_arraysize(made_of); i++) {
         if (made_of[i].button >= 0) SDL_SetJoystickVirtualButton(made[which], made_of[i].button, (now & made_of[i].bit) != 0);
         else SDL_SetJoystickVirtualAxis(made[which], made_of[i].button == -1 ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER, now & made_of[i].bit ? 32767 : -32768);
+    }
+    for (const char* s = which == 0 ? getenv("MKD_MADE_STICK") : 0; s && *s; s = strchr(s, ',') ? strchr(s, ',') + 1 : 0) {       /* tick:x:y in hundredths, right and down */
+        int at, x, y;
+        if (sscanf(s, "%d:%d:%d", &at, &x, &y) == 3 && at == tick) { SDL_SetJoystickVirtualAxis(made[which], SDL_GAMEPAD_AXIS_LEFTX, (Sint16)(x * 32767 / 100)); SDL_SetJoystickVirtualAxis(made[which], SDL_GAMEPAD_AXIS_LEFTY, (Sint16)(y * 32767 / 100)); }
     }
 }
 /* After the program was away, or a player's gamepad went: Start is pressed for them until the fight is paused. The game only
@@ -726,9 +732,10 @@ int main(int argc, char** argv) {
             due += 16666667; while (due > net_ns() + 200000) SDL_DelayNS(100000); if (due + 100000000 < net_ns()) due = net_ns();
             if (motornet_on()) { if (i % 600 == 599) motornet_report(); goto alone; }
             if (!online_on()) { online_wait(); if (asked_at_start && !motornet_on()) { i--; continue; } if (online_on()) { i--; continue; } goto alone; }
-            if (made_pad[0]) made_step(made_pad, made_keys, i);
+            int made = made_pad[0] || made_keys;
+            if (made) made_step(made_pad, made_keys, i);
             static int clicked = -1; unsigned int clicks = made_mouse && clicked != i ? scripted_mouse(made_mouse, i) : 0; clicked = i;       /* once, however long this tick waits */
-            if (!online_step(clicks | scripted(input[0], i) | (made_pad[0] ? input_buttons(0) | input_buttons(1) : 0))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
+            if (!online_step(clicks | scripted(input[0], i) | (made ? input_buttons(0) | input_buttons(1) : 0))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
             if (i % 600 == 599) online_report();
             input_feel();
             goto stepped;
@@ -825,8 +832,6 @@ int main(int argc, char** argv) {
                 touch_event(&e, SDL_GetWindowFromEvent(&e));
 #endif
                 if (IN_APP && e.type == SDL_EVENT_DROP_FILE && e.drop.data && shortcut_take(e.drop.data)) pausing = 0;      /* an address from the Top Shelf */
-                if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK && input_free_control(CONTROL_R3)) filter_turn();
-                if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_P && input_free_key(SDL_SCANCODE_P)) filter_turn();
                 if (e.type == SDL_EVENT_QUIT || (!fighting && e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_ESCAPE)) run = 0;       /* in the game, Escape goes back or pauses */
                 if (e.type == SDL_EVENT_MOUSE_MOTION && (e.motion.state & SDL_BUTTON_LMASK)) {
                     turn += e.motion.xrel * 0.4f;
@@ -863,6 +868,7 @@ int main(int argc, char** argv) {
                     unsigned int clicks = made_mouse ? scripted_mouse(made_mouse, ticks) : mouse_buttons(), remote_now = made_remote ? scripted_remote(made_remote, ticks) : remote_buttons();
                     screen_touch(touch_shown() || getenv("MKD_TOUCH"));
                     input_step(0);
+                    if (!input_remote_may(pointer_pad())) remote_now = 0;
                     if (input_lost() && fight_person() >= 0) pause_soon();        /* its battery is empty: pause, and any other can go on */
                     if (clicks) input_used(ON_PHONE && input_pads() == 0 ? LOOK_TOUCH : LOOK_KEYS); if (remote_now) input_used(LOOK_REMOTE);
                     for (int i = 0; i < 4; i++) fight_buttons(i, (i == pointer_pad() ? clicks : 0) | input_buttons(i) | (i == pointer_pad() ? remote_now : 0) | pause_press(i));

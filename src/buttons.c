@@ -195,6 +195,7 @@ static void dot(int look, int control) {        /* one point of a picture */
 static struct { int look, control; unsigned char* pixels; char key[12]; } *made;
 static int count, room;
 
+int button_writes(const char* s) { int size; if (*s == 0) return 0; for (; *s; s += size) if (*lines_of(s, &size) == 0) return 0; return 1; }
 const unsigned char* button_picture(int look, int control, const char* key) {
     enum { N = BUTTON_SIDE };
     if (key == 0) key = "";

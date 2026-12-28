@@ -11669,7 +11669,7 @@ index aa136118..194c58aa 100644
          if (flight_sound != 0) {
              proj_pdata->flight_sound = flight_sound;
 diff --git a/src/game/pselect.c b/src/game/pselect.c
-index 5afc6cb1..1853ac09 100644
+index 5afc6cb1..9a7f0838 100644
 --- a/src/game/pselect.c
 +++ b/src/game/pselect.c
 @@ -1,3 +1,7 @@
@@ -12590,7 +12590,7 @@ index 5afc6cb1..1853ac09 100644
      load_art_section_by_name(PSELECT_SEC_SLOT, STR_BG_ART);
      load_screen(STR_BG_SELECT, PSELECT_SEC_SLOT, &pdata->hdr, 0);
      turn_camera_on();
-@@ -2192,6 +2651,34 @@ float p_pz_pselect(void) {
+@@ -2192,6 +2651,68 @@ float p_pz_pselect(void) {
      return sleep_ticks_one;
  }
  
@@ -12598,6 +12598,7 @@ index 5afc6cb1..1853ac09 100644
 +/* Versus against the computer: a second player presses Start and takes over the other side. The screen begins again as the one
 +   for two, and player one's box stays where it was. */
 +extern int input_second(void), flow_moving(void);        /* src/input.c, src/flow.c */
++extern void input_leave(int player);
 +static OUTLIVES int native_kept_box = -1, native_kept_turn;
 +
 +static float p_second_joins(void) {
@@ -12620,12 +12621,45 @@ index 5afc6cb1..1853ac09 100644
 +    gamelogic_jump(1, p_pselect);
 +    return -1.0f;
 +}
++
++/* And the other way round: when the second player goes back, only he leaves. The screen begins again for the first alone, in the tower or
++   against the computer, where somebody may join as before. */
++static int native_leaving;
++int native_may_leave(int user) {
++    return user == 2 && pselect_mode == 0 && (mode_of_play == 0 || mode_of_play == 1) && !g_game_info.feature_flags.online_game && !flow_together()
++        && g_game_info.plyr0.player_state != 0 && g_game_info.plyr1.player_state == 1;
++}
++void native_leave(void) {
++    native_leaving = 1;
++}
++static float p_second_leaves(void) {
++    if (native_leaving == 0 || target_game_mode == 5) {
++        return 1.0f;
++    }
++    turn_controllers_off();
++    fade_to_black(8, 1);
++    if (flow_moving()) {
++        return -1.0f;
++    }
++    native_kept_box = p1_selbox_pos;
++    native_kept_turn = native_turned_over;
++    input_leave(1);
++    unassign_player(&g_game_info.plyr1);
++    set_player_state(&g_game_info.plyr0, 1);
++    set_player_state(&g_game_info.plyr1, 0);
++    if (mode_of_play == 1) {
++        native_single = 1;
++    }
++    g_game_info.assigned_player_count = 1;
++    gamelogic_jump(1, p_pselect);
++    return -1.0f;
++}
 +#endif
 +
  float p_pselect(void) {
      GameInfo* gi;
      PlyrInfo* plyr1;
-@@ -2200,6 +2687,11 @@ float p_pselect(void) {
+@@ -2200,6 +2721,11 @@ float p_pselect(void) {
      int n_selecting;
  
      turn_controllers_off();
@@ -12637,19 +12671,22 @@ index 5afc6cb1..1853ac09 100644
      pselect_mode = 0;
      pselect_init();
      push_game_state(4);
-@@ -2223,6 +2715,11 @@ float p_pselect(void) {
+@@ -2223,6 +2749,14 @@ float p_pselect(void) {
          ck_for_controller_removed();
      }
  
 +#ifdef MKD_NATIVE
 +    if (native_single) {
 +        _create_mkproc_generic_bigstack(0x90FD, 0x1F, p_second_joins, 0, 0);
++    } else if (!flow_together()) {
++        native_leaving = 0;
++        _create_mkproc_generic_bigstack(0x90FD, 0x1F, p_second_leaves, 0, 0);
 +    }
 +#endif
      gi = &g_game_info;
      plyr1 = &gi->plyr1;
      plyr0 = &gi->plyr0;
-@@ -2262,11 +2759,24 @@ float p_pselect(void) {
+@@ -2262,11 +2796,24 @@ float p_pselect(void) {
                          gi->field_1FC = 0;
                          gamelogic_jump(6, p_ladder_select);
                      } else {
@@ -12674,7 +12711,7 @@ index 5afc6cb1..1853ac09 100644
                      pad2->connected = 1;
                      assign_player(2);
                      pad2->connected = 0;
-@@ -2303,6 +2813,14 @@ static void init_startup_selboxes(void) {
+@@ -2303,6 +2850,14 @@ static void init_startup_selboxes(void) {
          p1_selbox_start_pos = 0;
          p2_selbox_start_pos = 5;
      }
@@ -12689,7 +12726,7 @@ index 5afc6cb1..1853ac09 100644
  
      switch (mop) {
      case 6:
-@@ -2357,6 +2875,12 @@ static void pselect_init(void) {
+@@ -2357,6 +2912,12 @@ static void pselect_init(void) {
  
      p1_selbox_pos = p1_selbox_start_pos;
      p2_selbox_pos = p2_selbox_start_pos;
@@ -12702,7 +12739,7 @@ index 5afc6cb1..1853ac09 100644
      p1_alternate = 0;
      p2_alternate = 0;
      p1_alternate_alpha = 0;
-@@ -2385,4 +2909,11 @@ static void pselect_init(void) {
+@@ -2385,4 +2946,11 @@ static void pselect_init(void) {
      g_game_info.bgnd_id = 0x23;
      init_wagering();
      init_current_ladder_char();
@@ -14203,7 +14240,7 @@ index 8bee04c9..ab97a521 100644
      int index;
  
 diff --git a/src/mw/mwScreenEngineGlue.cpp b/src/mw/mwScreenEngineGlue.cpp
-index 6cdebcdd..e91ed04c 100644
+index 6cdebcdd..a724ae2d 100644
 --- a/src/mw/mwScreenEngineGlue.cpp
 +++ b/src/mw/mwScreenEngineGlue.cpp
 @@ -1,3 +1,4 @@
@@ -14840,11 +14877,11 @@ index 6cdebcdd..e91ed04c 100644
  }
  
 +#ifdef MKD_NATIVE
-+extern "C" void outfits_switches(unsigned int pressed, int user);
++extern "C" unsigned int outfits_switches(unsigned int pressed, int user);
 +#endif
  void screen_engine_fire_switches(int port, unsigned int switches, int plyr_idx) {
 +#ifdef MKD_NATIVE
-+    outfits_switches(switches, plyr_idx + 1);
++    switches = outfits_switches(switches, plyr_idx + 1);
 +#endif
      check_edge_event(port, switches, plyr_idx + 1, 0,
                       SE_EVT_L2, 0, 0);
@@ -15099,7 +15136,7 @@ index da9d738d..50c86508 100644
          return;
      }
 diff --git a/src/platform/io.c b/src/platform/io.c
-index 968307d6..20a0313e 100644
+index 968307d6..5353da1c 100644
 --- a/src/platform/io.c
 +++ b/src/platform/io.c
 @@ -1,5 +1,12 @@
@@ -15115,7 +15152,7 @@ index 968307d6..20a0313e 100644
  
  #include "game/controller.h"
  #include "game/game_info.h"
-@@ -21,6 +28,9 @@
+@@ -21,15 +28,25 @@
  
  #include "game/fatality.h"
  #include "runtime/cfile.h"
@@ -15125,7 +15162,23 @@ index 968307d6..20a0313e 100644
  
  static float p_switch_log_fadeoff(void);
  
-@@ -38,7 +48,11 @@ struct SwitchLogEntry p2_pad_switch_log[30];
+ static char* error_log_path = "/logs/errorlog.txt";
+ 
++#ifdef MKD_PS2          /* the letters of its font; the GameCube's are in another order */
++const char* practice_font_offset_tbl[16] = {
++    "L", "R", "l", "r", "A", "B", "X", "Y",
++    " ", " ", " ", " ", "(", "/", "{", ":"
++};
++#else
+ const char* practice_font_offset_tbl[16] = {
+     " ", "R", "l", "r", "Y", "X", "A", "B",
+     " ", " ", " ", " ", "(", "/", "{", ":"
+ };
++#endif
+ 
+ struct SwitchLogEntry p1_switch_log[30];
+ struct SwitchLogEntry p2_switch_log[30];
+@@ -38,7 +55,11 @@ struct SwitchLogEntry p2_pad_switch_log[30];
  int practice_p1_list[5];
  int practice_p2_list[5];
  
@@ -15137,7 +15190,7 @@ index 968307d6..20a0313e 100644
  int p1_log_index = -1;
  int p2_log_index = -1;
  int p1_pad_log_index = -1;
-@@ -166,10 +180,19 @@ void reapply_controller_disabled_state(unsigned int state) {
+@@ -166,10 +187,19 @@ void reapply_controller_disabled_state(unsigned int state) {
      else g_game_info.flag_bits.controllers_disabled = 0;
  }
  
@@ -15157,7 +15210,7 @@ index 968307d6..20a0313e 100644
          if (g_game_info.pads[port].flag_bits.connected &&
              !g_game_info.pads[port].flag_bits.disabled) {
              if (g_game_info.pads[port].player == 0) {
-@@ -208,7 +231,12 @@ void unstack_switches(void) {
+@@ -208,7 +238,12 @@ void unstack_switches(void) {
  
  int check_switch(int port, int switch_index) {
      unsigned int switches;
@@ -15171,7 +15224,7 @@ index 968307d6..20a0313e 100644
      if (plyr_pdata != 0 && mode_of_play == 8 && current_player_is_drone()) {
          player = &g_game_info.plyr1;
          if (g_game_info.plyr0.player_state == 3) player = &g_game_info.plyr0;
-@@ -230,6 +258,9 @@ int check_switch(int port, int switch_index) {
+@@ -230,6 +265,9 @@ int check_switch(int port, int switch_index) {
  }
  
  int check_switch_edge(int port, int switch_index) {
@@ -15181,7 +15234,7 @@ index 968307d6..20a0313e 100644
      PlyrInfo* player = g_game_info.pads[port].player;
      if (mode_of_play == 8 && current_player_is_drone()) {
          unsigned int state;
-@@ -279,6 +310,9 @@ int get_stick_pos(int port, int stick, float* horizontal, float* vertical) {
+@@ -279,6 +317,9 @@ int get_stick_pos(int port, int stick, float* horizontal, float* vertical) {
      int x = 0;
      int y = 0;
      if (port < 0) return 0;
@@ -15191,7 +15244,7 @@ index 968307d6..20a0313e 100644
      if (g_game_info.flag_bits.controllers_disabled) return 0;
      if (g_game_info.pads[port].stick_pack == 0) {
          return 0;
-@@ -292,6 +326,11 @@ int get_stick_pos(int port, int stick, float* horizontal, float* vertical) {
+@@ -292,6 +333,11 @@ int get_stick_pos(int port, int stick, float* horizontal, float* vertical) {
      }
      if (__abs(x) < stick_dead_zone) x = 0;
      if (__abs(y) < stick_dead_zone) y = 0;
@@ -15203,7 +15256,7 @@ index 968307d6..20a0313e 100644
      if (x < 0) *horizontal = (float)x / 56.0f;
      else *horizontal = (float)x / 56.0f;
      if (y < 0) *vertical = (float)y / 56.0f;
-@@ -497,7 +536,7 @@ static void execute_scan_sequence_cmd(unsigned int action,
+@@ -497,7 +543,7 @@ static void execute_scan_sequence_cmd(unsigned int action,
      switch (execution_mode) {
      case 0x01000000:
          aproc->vtbl
@@ -15212,7 +15265,7 @@ index 968307d6..20a0313e 100644
          break;
      case 0x02000000:
          cmdscript_reset_stack();
-@@ -607,6 +646,11 @@ void scan_switch_sequences(unsigned int* sequence) {
+@@ -607,6 +653,11 @@ void scan_switch_sequences(unsigned int* sequence) {
                      !get_fatality_available_flag() ||
                      (action == (unsigned int)do_my_fatality &&
                       !is_special_move_available(plyr_pdata, 0x4243)) ||

@@ -182,6 +182,10 @@ int fight_start(const char* first, const char* second, int first_look, int secon
 void fight_buttons(int pad, unsigned int buttons);
 int flow_practice(void);            /* a practice fight, and nothing else about to come up */
 int practice_can_reset(void);
+int practice_sides(void);           /* there are two sides to choose from */
+int practice_side(void);            /* 1: the player moves the opponent now */
+void practice_choose_side(int which);       /* as soon as the fight goes on */
+void practice_side_back(void);      /* before the fight ends */
 void practice_step(unsigned int held[2]);
 int training_shown(void); void training_draw(void);     /* practice.c: the list of fatality training */
 void fight_new_screen(void);
@@ -211,6 +215,7 @@ int shortcut_step(int place, int at_menu);
 unsigned int shortcut_buttons(void);
 int menu_running(void);             /* one of the game's flat screens and not a fight or the tower */
 enum { SECOND_NONE, SECOND_MAY, SECOND_WAITS, SECOND_HERE };
+int flow_owned(void);               /* each device belongs to one player: 1 yes, 0 no, -1 as before */
 int flow_second(void);              /* the second player: cannot join, may by pressing Start, is waited for, or plays */
 /* Motor Kombat's players, on its select screen and in the race (motormenu.cpp). */
 int motor_second(void);              /* as flow_second, or -1 elsewhere */
@@ -299,9 +304,12 @@ void controls_open(int in_game), controls_gone(void), controls_draw(void);      
 int controls_shown(void), controls_hides(const char* picture);
 unsigned int controls_step(unsigned int held);
 void page_sign(const unsigned char* picture, float x, float y, float size);      /* its middle, in the 640 by 480 of the menus */
+void page_shade(float l, float t, float r, float b, int solid);
 float page_words(const char* text, float x, float y, float size, int side, int shade);    /* side: 0 begins at x, 1 around x, 2 ends at x; gives the width */
 unsigned int pointer_outfit_button(void);       /* changes the outfit on the character select */
 int pointer_on_fighters(int user);              /* this player's cursor is on the fighters there */
+const char* pointer_select_page(void);          /* the open page if fighters are chosen there, else 0 */
+unsigned int pointer_select_does(int user);     /* PAD_ bits that do something for player 1 or 2 there now */
 int pointer_can_turn(int user);                 /* the same, also when Chess Kombat's teams are chosen: SELECT turns some portraits */
 void pause_options(unsigned int held[2]), pause_options_draw(void);         /* pauseoptions.c */
 int pause_options_up(void);

@@ -94,7 +94,7 @@ The game starts as the original does, with its logos and title. In Versus, a sec
 
 ## Texture filter
 
-The textures are shown twice as fine, with smooth edges in place of jagged ones. This happens while the game runs and adds no detail. P, or pressing the right stick, switches it off and on at any moment to compare, and so does Texture Filter in Game Options, Video. The game remembers the choice. On the Apple TV it starts switched off. [How it works](docs/DECISIONS.md#texture-filter).
+The textures are shown twice as fine, with smooth edges in place of jagged ones. This happens while the game runs and adds no detail. Texture Filter in Game Options, Video, also in the pause menu, switches it off and on. The game remembers the choice. On the Apple TV it starts switched off. [How it works](docs/DECISIONS.md#texture-filter).
 
 ## HDR
 
@@ -154,17 +154,18 @@ The game shows the buttons of the controller you hold: PlayStation, Xbox or Nint
 | Throw | Left Ctrl | R1 | RB |
 | Pick up a weapon | Tab | L2 | LT |
 | Start, pause | Return or Esc | Options | Menu |
-| [Texture filter](#texture-filter) on or off | P | Press the right stick | Press the right stick |
 
-To change the buttons, open the controls page in the options of the main menu, or Controls in the pause menu's options. Each player's controller and the keyboard have their own buttons there, and vibration can be turned off. The light of a PlayStation controller takes the colour of your fighter or of the realm you are in; that can be turned off there, too. A DualSense also lets you feel how hard a hit was, unless you choose the original's rumble there. Menus always use the same buttons: Return, cross or A chooses, and Esc or the button shown beside Back goes back.
+To change the buttons, open the controls page in the options of the main menu, or Controls in the pause menu's options. It has a page for the controller you use and one for the keyboard. Each controller keeps its own buttons if it says which one it is, as PlayStation controllers do; all others share a set. Vibration can be turned off there. The light of a PlayStation controller takes the colour of your fighter or of the realm you are in; that can be turned off there, too. A DualSense also lets you feel how hard a hit was, unless you choose the original's rumble there. Menus always use the same buttons: Return, cross or A chooses, and Esc or the button shown beside Back goes back.
 
 The keys are those of Mortal Kombat 9 on the PC, with its Tag key picking up weapons.
 
-**Two players.** Every controller and the keyboard belong to player 1 until a second player joins from another one: in Versus, press Start on it (Enter on the keyboard) on the character select screen; in Arcade, press the same during a fight; on other two-player screens, any button. The keyboard is for one player. If a player's controller is lost during a fight, the game pauses.
+**Two players.** No controller belongs to a player beforehand. Whatever you use to choose a match, controller or keyboard, is player 1. The next one to press Start (Enter on the keyboard) is player 2, on character select or, in Arcade, also during a fight. In Motor Kombat a third and a fourth can join the same way. They keep their places until you are back in the main menu. The keyboard and mouse are for one player. If a player's controller is lost, the game pauses; that controller takes its place again when it is back, and Start on a free one takes it over. In Practice, Konquest and the Krypt, and online, everything you have connected works at once.
 
 Controllers keep working while another window is in front, and the game goes on. The keyboard and the mouse only count while the game is in front.
 
-On the select screen, throw opens the arena picker. With two players, L2 there opens the handicap (with only the GameCube disc, the triangle button). Quit Game at the end of the main menu closes the game.
+The select screens list what your buttons do there, such as the arena, the outfit and going back. If player 2 goes back, only player 2 leaves.
+
+In practice, You Control in the pause menu's options lets you move the opponent, for example to put them in a corner. Quit Game at the end of the main menu closes the game.
 
 The mouse works in the menus too: point at something to select it and click to choose it. Right-click goes back, and the wheel moves up and down. To change the profile, press Left Shift in the main menu or click the profile at the bottom. In the Krypt, click the gravestone in front of you to open it, and beside it to walk that way. On the chess board, click a piece and then a square.
 

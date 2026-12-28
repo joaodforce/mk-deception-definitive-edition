@@ -392,7 +392,7 @@ void sprites_gather(void) {
     blend_from = 5; blend_to = 6;
     layer = motor_tracks_up() ? 4 : 1; render_2d_objs(0); layer = 1;       /* the page with Motor Kombat's tracks is drawn in place of the screen, which still does all it does */
     if (motor_tracks_up()) sprites_clear(4);
-    { extern void outfits_draw(void), joining_draw(void); outfits_draw(); joining_draw(); }
+    { extern void outfits_draw(void), joining_draw(void), select_list_draw(void); outfits_draw(); joining_draw(); select_list_draw(); }
     motor_seats_draw();
     controls_draw();
     pause_options_draw();

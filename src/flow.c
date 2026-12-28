@@ -254,6 +254,7 @@ void flow_step(void) {
     extern float hdr_asked;
     extern void set_top_shelf(int shown);
     Kept k;
+    if (next || rematch) practice_side_back();
     renderer_deep_blacks(deep_blacks || (game_settings.extras & EXTRA_DEEP_BLACKS));
     renderer_meter((game_settings.more & MORE_FRAME_RATE) != 0 || getenv("MKD_FPS"));
     if (crt_asked < 0) renderer_crt(get_crt_look() / 10.0f);
@@ -359,6 +360,18 @@ int flow_second(void) {
     if (two->player_state == 0 && (running == p_pselect || running == p_bg_pselect || running == p_pz_pselect)) return next ? SECOND_NONE : SECOND_MAY;      /* "Press Start button" stands there on the second player's side */
     if (two->player_state == 0 && flow_place() == PLACE_FIGHT && !fight_paused() && ok_to_join_in()) return SECOND_MAY;
     return g_game_info.pads[1].player && flow_place() == PLACE_FIGHT ? SECOND_HERE : SECOND_NONE;
+}
+/* Whether the devices have places, so that each belongs to one player (input.c): 1 in what two can play, 0 where one person may use them all,
+   -1 on a screen between two others, where it stays as it was. */
+int flow_owned(void) {
+    if (together || g_game_info.feature_flags.powerbars_locked) return 0;
+    if (only_fights) return mode_of_play != 4;
+    static const MainProcEntryFn nobodys[] = {p_attract_mode, p_main_menu, p_online_page, p_konquest_mode, p_krypt_mode, p_game_options, p_controller_config, p_create_profile, p_view_profile, p_delete_profile, p_soundtrack, p_kontent, p_credits_screen};
+    for (size_t i = 0; i < sizeof nobodys / sizeof *nobodys; i++) if (running == nobodys[i]) return 0;
+    if (motor_running()) return 1;
+    if (mode_of_play == 7 || mode_of_play == 8 || (mode_of_play == 4 && !native_single)) return 0;
+    return running == p_gamelogic || running == p_ladder_select || running == p_pselect || running == p_bg_pselect || running == p_pz_pselect || running == p_mk_chess
+        || running == p_mk_chess_continue || running == p_might_mode || running == p_sight_mode || puzzle ? 1 : -1;
 }
 /* The original shook only if the game's own page said so. A match online plays some ticks again, and those are not felt twice. */
 void native_rumble(int player, int strength, int ticks) {

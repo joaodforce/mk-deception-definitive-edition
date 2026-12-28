@@ -28,7 +28,7 @@ struct RwTexture; struct RwTexture* outfit_picture(int fighter, int look);      
 void outfit_load_pictures(int slot);
 void outfits_draw(void);
 int outfits_under(float x, float y);                    /* a click here changes the outfit */
-void outfits_switches(unsigned int pressed, int user);
+unsigned int outfits_switches(unsigned int pressed, int user);
 int outfits_turn_under(float x, float y);               /* a click here turns the portrait: the fighter as in the other game */
 extern int outfits_by_touch;                            /* touch.c has buttons for them, so the lines name none */
 int outfits_choices(int user);                          /* pointer_on_portraits' bits from 2 on */

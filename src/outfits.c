@@ -894,11 +894,15 @@ static int choosing(int user) {
     if (mode_of_play == 4 && g_game_info.players[i].player_state != 1) i = !i;
     return g_game_info.players[i].player_state == 1 && native_outfit_shown(i) >= 0 ? i : -1;
 }
-void outfits_switches(unsigned int pressed, int user) {
+/* Gives what the screen itself is still to hear. */
+unsigned int outfits_switches(unsigned int pressed, int user) {
+    extern int native_may_leave(int user); extern void native_leave(void);
+    if (pressed & pointer_usual_back() && pointer_on_fighters(user) && native_may_leave(user)) { native_leave(); return pressed & ~pointer_usual_back(); }
     if (pressed & PAD_SELECT && pointer_can_turn(user)) native_turn(user);
-    if ((pressed & pointer_outfit_button()) == 0 || !pointer_on_fighters(user)) return;
+    if ((pressed & pointer_outfit_button()) == 0 || !pointer_on_fighters(user)) return pressed;
     int i = choosing(user);
     if (i >= 0) native_next_outfit(i);
+    return pressed;
 }
 
 /* The line above the fighter's name: the button, and which outfit is shown. Only for fighters who have more than one to choose from. */
@@ -945,18 +949,10 @@ void outfits_draw(void) {
         line_draw(i, NAME_END, LINE, says, sign, mine ? 235 : 160);
     }
 }
-/* Versus against the computer, and what player one does not use: how somebody joins with it (p_second_joins in pselect.c). */
+/* What the screens' own "Press Start" says. In Versus against the computer the list beside the portraits says it (selectlist.c). */
 void joining_draw(void) {
     extern void joins_say(int with_keys, int with_pad);     /* src/screens.cpp */
     if (!native_single && flow_second() == SECOND_MAY && !input_second()) joins_say(input_joins() & JOIN_KEYS, input_joins() & JOIN_PAD);
-    if (!native_single || flow_second() != SECOND_MAY || input_second() || !pointer_on_fighters(1) && !pointer_on_fighters(2)) return;
-    static const char* const says[] = {0, "PLAYER 2: PRESS START", "PLAYER 2: PRESS ENTER", "PLAYER 2: PRESS START OR ENTER"};
-    const char* line = says[input_joins()];
-    if (line == 0) return;
-    const float x = 320, y = 466;
-    float at = x + (screen_width - 640) / 2;
-    page_words(line, at + 1.2f, y + 1.2f, 0.66f, 1, 0);
-    page_words(line, at, y, 0.66f, 1, 200);
 }
 int outfits_turn_under(float x, float y) {
     int user = pointer_pad() + 1, i = pointer_can_turn(user) ? native_turns(user) : -1;
