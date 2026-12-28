@@ -6,27 +6,17 @@ word in Deception's form, and nothing is looked up from the old game while playi
 shares a style with them keeps the usual one. Deception itself may come from either of its discs. Nothing is written before all of it is ready."""
 import bisect, collections, os, re, struct, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from deadly_alliance import Iso, members, animation, picture, chunks, stop, sounds
-
-import deadly_kata
+from deadly_alliance import members, animation, picture, chunks, stop, sounds
+import deadly_kata, discs
 from mko import Files, Script, Section, FUNCTION, NAMES, TABLE, put, read, u32
 
 # ---- the GameCube disc ----
 
 class Cube:
     def __init__(self, file):
-        self.f = open(file, 'rb'); head = self.read(0, 0x440)
-        if head[:4] not in (b'GMKE', b'GMKP'): stop('that is not the GameCube disc')
-        at, size = struct.unpack('>2I', head[0x424:0x42C]); t = self.read(at, size); n, = struct.unpack_from('>I', t, 8); names = t[12 * n:]
-        self.files = {}; inside = [(n, '')]
-        for i in range(1, n):
-            name, a, b = struct.unpack_from('>3I', t, 12 * i)
-            while i >= inside[-1][0]: inside.pop()
-            path = inside[-1][1] + names[name & 0xFFFFFF:].split(b'\0')[0].decode('latin1')
-            if name >> 24: inside.append((b, path + '/'))
-            else: self.files[path.lower()] = a, b
-    def read(self, at, size): self.f.seek(at); return self.f.read(size)
-    def file(self, name): return self.read(*self.files[name])
+        kind, self.disc = discs.open_game(file, os.path.join(ROOT, 'game/build/tools/dtk' + '.exe' * (sys.platform == 'win32')))
+        if kind != 'deadly-alliance-gamecube': stop(f'{self.disc.name} is {discs.TITLES[kind]}, and not {discs.TITLES["deadly-alliance-gamecube"]}')
+    def file(self, name): return self.disc.whole('files/' + name)
 def cube_members(b):
     n, = struct.unpack_from('>I', b, 16)
     return [(kind, b[at:at + size]) for kind, at, size in (struct.unpack_from('>3I', b, 24 + 12 * i) for i in range(n))]
@@ -467,15 +457,13 @@ def small_face(like, top, body, middle):
     return bytes(to.x)
 
 def main():
-    if len(sys.argv) != 5 or not all(os.path.isfile(f) for f in sys.argv[1:3]): stop('the fighters need both of its discs: deadly_fighters.py <GameCube disc> <PS2 disc> <geninclude> <data>')
+    if len(sys.argv) != 5: stop('the fighters need both of its discs: deadly_fighters.py <GameCube disc> <PS2 disc> <geninclude> <data>')
     files = Files(sys.argv[3], sys.argv[4])
     if 'da_tonfa' in files.listing: stop('the fighters are there already: run setup.py first')
-    cube = Cube(sys.argv[1]); program = Program(cube.file('mk5gc_release.elf')); iso = Iso(sys.argv[2])
-    pak, _ = iso.find('MKDA.PAK'); count, at, text = struct.unpack_from('<3I', iso.read(pak, 20), 8)
-    index = iso.read(pak + at, 12 * count + text); names = {}
-    for i in range(count):
-        n, start, size = struct.unpack_from('<3I', index, 12 * i); n += 12 * count
-        names[index[n:index.index(b'\0', n)].decode().split('\\')[-1].lower()] = pak + start, size
+    cube = Cube(sys.argv[1]); program = Program(cube.file('mk5gc_release.elf'))
+    kind, iso = discs.open_game(sys.argv[2])
+    if kind != 'deadly-alliance': stop(f'{iso.name} is {discs.TITLES[kind]}, and not {discs.TITLES["deadly-alliance"]}')
+    names = discs.packed_files(iso)
     two = lambda name: members(iso.read(*names[name]))[1]
     if os.path.exists(sys.argv[4] + '/gamecube'): from_gamecube()            # whose files setup.py found
     jax = Fighter(cube, two, program, files, 'jax', 1, 'mkda_jax'); reaction_scripts(program, jax.common, files, jax.shared); here = 'mkda_jax'; own = jax.moves('mkda_jax.mko', ('da_muay_thai', 'da_judo', 'da_tonfa'))
@@ -519,4 +507,6 @@ def cues(program):
     for i in range(1410):
         bank, cue = program.u(at + 28 * i, 2); out.append((BANKS[bank], cue) if bank in BANKS else (1, 0xFFFFFF))
     return out
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    try: main()
+    except discs.Problem as e: stop(str(e))
