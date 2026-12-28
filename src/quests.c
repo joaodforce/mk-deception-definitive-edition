@@ -209,7 +209,7 @@ unsigned int quests_point(const Pointer* p) {
     if (y > END + 6) return x > (LEFT + RIGHT) / 2 + 40 && can_mark() ? PAD_3 : PAD_2;
     if (y < LIST - 8) return x < (LEFT + RIGHT) / 2 ? PAD_LEFT : PAD_RIGHT;
     if (x > RIGHT - 40 && most()) { scroll(y < (LIST + END) / 2 ? -5 : 5); return 0; }
-    float top = LIST;
+    float top = LIST - 5;       /* the chosen one's frame, from quests_draw */
     for (int i = first; i < count && top < END; i = next(i, 1)) {
         float high = tall(i, next(i, 1));
         if (i > first) top += above(i);
@@ -254,13 +254,13 @@ void quests_draw(void) {
         const unsigned char* c = l->state == GOING ? white : grey;
         if (i > first) y += above(i);
         if (l->kind < MORE && y + tall(i, next(l->kind == TITLE && next(i, 1) < count && lines[next(i, 1)].kind != TITLE ? next(i, 1) : i, 1)) > END) break;       /* never half a quest, nor a heading alone */
-        if (i == at) window_row(LEFT + 12, RIGHT - 20, y - 2, y + tall(i, next(i, 1)) + 3, 1);
+        if (i == at) window_row(LEFT + 12, RIGHT - 20, y - 7, y + tall(i, next(i, 1)) - 3, 1);       /* as far above the capitals as below the last line: they stand 3 above their row */
         if (l->kind == TITLE) window_words(line, l->text, LEFT + 18, y + 11, 0, l->state == GOING || l->state == HINT ? gold : grey);
         else words(l->text, LEFT + 40, y + 15, 0, l->kind == WHO ? on ? gold : who : c);
         if (l->kind == WHO && on) window_words(&font_table[TEXT_FONT].slot, "On the map", RIGHT - 28 - quest_width("On the map"), y + 15, 0, gold);
-        if (l->kind == WORDS && l->state == HINT) box(LEFT + 23, y + 5, LEFT + 27, y + 9, grey);
+        if (l->kind == WORDS && l->state == HINT) box(LEFT + 23, y + 2, LEFT + 27, y + 6, grey);
         else if (l->kind == WORDS) {      /* a square, filled once it is done */
-            float x = LEFT + 20, t = y + 2;
+            float x = LEFT + 20, t = y - 1;
             box(x, t, x + 10, t + 10, l->state == GOING || on ? gold : l->state == FINISHED ? grey : dim);
             if (l->state != FINISHED) box(x + 2, t + 2, x + 8, t + 8, ground);
         }

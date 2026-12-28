@@ -48,10 +48,11 @@ static void tell_all(const char* section, const char* model) {
     unload_section_slot(SLOT);
 }
 /* ---- the things ---- */
-enum { RUG, MAT, POTS, POT, SACKS, BARREL, KEG, LANTERN, PLANT, TWIGS, WASHING, TABLE, STOOL, THINGS };
+enum { RUG, MAT, POTS, POT, SACKS, BARREL, KEG, LANTERN, PLANT, TWIGS, WASHING, TABLE, STOOL, BOARD, THINGS };
 static const struct Thing { int inside, kind; float wide; /* what he walks into, 0: nothing */ } things[THINGS] = {
     [RUG] = {0, 41, 0}, [MAT] = {1, 26, 0}, [POTS] = {0, 42, 0.62f}, [POT] = {0, 46, 0.3f}, [SACKS] = {0, 43, 0.62f}, [BARREL] = {0, 70, 0.38f}, [KEG] = {0, 72, 0.4f},
     [LANTERN] = {0, 56, 0}, [PLANT] = {0, 86, 0.35f}, [TWIGS] = {0, 12, 0}, [WASHING] = {0, 45, 0}, [TABLE] = {0, 44, 0.6f}, [STOOL] = {1, 22, 0.3f},
+    [BOARD] = {0, 72, 0},      /* the head of a keg, for the signs over doors */
 };
 typedef struct Spot { int thing; float x, z, turn, size, y, narrow; } Spot;       /* size, narrow: 0 stands for 1. From the middle of the room; the camera looks towards -x, or from a corner in the large room */
 #define LAYOUTS 5        /* the last is the trader's */
@@ -65,6 +66,9 @@ static const struct House { int building, door; int layout; const char* who; } h
 static struct { MkObj* object; unsigned int instance; } models[THINGS];
 static struct { float x, y, z; } lamps[4];
 static int lamp_count;
+#define BOARD_WIDE 0.694f       /* the keg lies: its head and its length */
+#define BOARD_TALL 1.05f
+#define BOARD_DEEP 0.09f
 static float reach[THINGS][4];       /* how far each goes from its middle: the least x and z, the greatest x and z */
 static MkPtr* hits;
 static KonquestNpcData* at_home;
@@ -105,7 +109,7 @@ void homes_load(void) {
             insert_fgnd_mkobj(o); obj_create_sobjs(o); in_places(o, SPOTS);
             reach[i][0] = reach[i][1] = 1e9f; reach[i][2] = reach[i][3] = -1e9f;
             RpClumpForAllAtomics(clump, measure, reach[i]);
-            if (getenv("MKD_PARTS") || getenv("MKD_WALK")) printf("thing %d from %.2f %.2f to %.2f %.2f\n", i, reach[i][0], reach[i][1], reach[i][2], reach[i][3]);
+            if (getenv("MKD_PARTS") || getenv("MKD_WALK")) printf("thing %d from %.3f %.3f to %.3f %.3f\n", i, reach[i][0], reach[i][1], reach[i][2], reach[i][3]);
             models[i].object = o; models[i].instance = o->hdr.instance;
         }
         unload_section_slot(SLOT);
@@ -140,6 +144,26 @@ static KonquestNpc* gone_home(const char* name) {
     KonquestTimedEvent* e = n ? AT(n->data->timed_events) : 0;
     int last = e ? get_row_count_for_table_by_pointer(konquest_pdata->script_owner, e) - 1 : 0;
     return last > 0 && (hour < e[0].time.hour + e[0].time.minute / 60.0f || hour > e[last].time.hour + e[last].time.minute / 60.0f + 0.2f) ? n : 0;
+}
+
+/* The board that a koin hangs on over a door: a keg's head, as wide as told and thin, with its back to the wall */
+void homes_board(int n, const Vec* at, float way, float wide) {
+    MkObj* o = alive(BOARD);
+    if (o == 0) return;
+    if (n < 0) { none(o); return; }
+    float s = sinf(way), c = cosf(way), deep = BOARD_DEEP / BOARD_TALL; wide /= BOARD_WIDE;
+    for (MkPtr* p = o->sobj_list; p; p = p->next) {
+        MkSobj* part = (MkSobj*)p->hdr;
+        PebbleData* d = MK_HDR_LIVE((PebbleData*)part->bound_hdr, part->bound_instance);
+        if (d == 0 || n >= d->capacity) continue;
+        RwMatrix* m = &d->pebbles[n].matrix;
+        RwMatrixSetIdentityMacro(m);
+        m->right.x = c * wide; m->right.y = 0; m->right.z = -s * wide;
+        m->up.y = wide;
+        m->at.x = s * deep; m->at.z = c * deep;
+        m->pos.x = at->x; m->pos.y = at->y - BOARD_WIDE / 2 * wide; m->pos.z = at->z;
+        d->count = n + 1;
+    }
 }
 
 /* Something of the game's stands there: a koin, a chest, a person */

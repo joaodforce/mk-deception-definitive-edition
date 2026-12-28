@@ -1,5 +1,5 @@
 /* The koin trader of Konquest: takes koins of one colour for koins of another. Ours, there is none in the original. He lives in a house
-   that was empty. A platinum koin turns over his door and his house is marked on the map, the same way in every realm that has one. */
+   that was empty. A platinum koin hangs over his door and his house is marked on the map, the same way in every realm that has one. */
 #include "game/collision.h"
 #include "game/game_info.h"
 #include "game/konquest.h"
@@ -26,10 +26,11 @@
 #include <string.h>
 
 enum { KOINS = 6, PILE = 5, NOTE_TEXT = 0x9F12, FEE = 20 /* of each hundred */, STEP = 10 };
+#define SIGN_OUT 0.1f        /* how far the koin is from the wall */
 static const char* const names[KOINS] = {"Platinum", "Onyx", "Sapphire", "Jade", "Ruby", "Gold"};       /* in the profile's order */
 static const unsigned char tint[KOINS][3] = {{225, 228, 235}, {62, 62, 70}, {50, 90, 225}, {40, 165, 70}, {200, 35, 30}, {235, 175, 50}};
-/* where the sign hangs, and the house on the map */
-static const struct Shop { int region, building; float x, y, z, turn; } shops[] = {{1, 2661, 13.8f, 2.75f, 127.4f, 0}};
+/* where the sign hangs on the wall and looks to, and the house on the map */
+static const struct Shop { int region, building; float x, y, z, turn; } shops[] = {{1, 2661, 13.8f, 2.8f, 128.08f, 3.1416f}};
 
 extern void sprite_add(int which, const RwTexture* texture, int from, int to, const SpriteVertex corners[4]);
 extern void menu_sound(int sound), npc_lip_synch(int sound_id, LipSyncKeyframe* keyframes);
@@ -78,13 +79,13 @@ static void load(void) {
     }
     if (getenv("MKD_TRADER")) printf("trader: koins loaded, he has %d %d %d %d %d %d\n", have(0), have(1), have(2), have(3), have(4), have(5));
 }
-/* flat: it lies on its face */
+/* flat: it lies on its face. The model stands a metre up, over a shadow painted on a plate; ours has its middle where it is put, and no such plate. */
 static void put(MkObj* o, int n, const Vec* at, float turn, float size, int flat) {
     float c = cosf(turn) * size, s = sinf(turn) * size;
     for (MkPtr* p = o->sobj_list; p; p = p->next) {
         MkSobj* part = (MkSobj*)p->hdr;
         PebbleData* d = MK_HDR_LIVE((PebbleData*)part->bound_hdr, part->bound_instance);
-        if (d == 0) continue;
+        if (d == 0 || part->frame->modelling.pos.y < 0.5f) continue;
         d->count = n + (at != 0);
         if (at == 0) continue;
         RwMatrix* m = &d->pebbles[n].matrix;
@@ -92,8 +93,16 @@ static void put(MkObj* o, int n, const Vec* at, float turn, float size, int flat
         m->right.x = c; m->right.y = 0; m->right.z = -s;
         if (flat) { m->up.x = s; m->up.y = 0; m->up.z = c; m->at.x = 0; m->at.y = -size; m->at.z = 0; }
         else { m->up.y = size; m->at.x = s; m->at.z = c; }
-        m->pos.x = at->x; m->pos.y = at->y; m->pos.z = at->z;
+        float high = part->frame->modelling.pos.y;
+        m->pos.x = at->x - m->up.x * high; m->pos.y = at->y - m->up.y * high; m->pos.z = at->z - m->up.z * high;
     }
+}
+
+/* A sign: the koin of that colour on a board, still, flat against the wall at x, y, z; way: where it looks */
+static void hang(int colour, int n, float x, float y, float z, float way) {
+    Vec back = {x + sinf(way) * 0.05f, y, z + cosf(way) * 0.05f}, at = {x + sinf(way) * SIGN_OUT, y, z + cosf(way) * SIGN_OUT};
+    homes_board(n, &back, way, 0.95f);
+    put(alive(colour), 0, &at, way, 1.05f, 0);
 }
 
 void trader_enter(KonquestNpcData* who, const Vec* table) { trader = who; stall = *table; near_now = 0; }
@@ -118,12 +127,11 @@ void trader_tick(void) {
             put(alive(i), n, &at, i * 1.3f + n, 0.42f, 1);
         }
     }
-    if (!inside && trader_on() && alive(0)) { Vec at = {s->x, s->y + 0.04f * sinf(exec_tick_ctr * 0.03f), s->z}; put(alive(0), 0, &at, s->turn + exec_tick_ctr * 0.02f, 1.9f, 0); }
+    homes_board(-1, 0, 0, 0);
+    int signs = 0;
+    if (!inside && trader_on() && alive(0)) hang(0, signs++, s->x, s->y, s->z, s->turn);
     float x, z; int colour;
-    for (int n = 0; !inside && challenge_sign(konquest_pdata->region_index, n, &x, &z, &colour); n++) if (colour >= 0 && alive(colour)) {       /* the other doors' signs */
-        Vec at = {x + sinf(challenge_way(n)) * 1.7f, s->y + 0.04f * sinf(exec_tick_ctr * 0.03f + n), z + cosf(challenge_way(n)) * 1.7f};
-        put(alive(colour), 0, &at, exec_tick_ctr * 0.02f + n, 1.9f, 0);
-    }
+    for (int n = 0; !inside && challenge_sign(konquest_pdata->region_index, n, &x, &z, &colour); n++) if (colour >= 0 && alive(colour)) { const float* at = challenge_wall(n); hang(colour, signs++, at[0], at[1], at[2], challenge_way(n)); }       /* the other doors' signs */
     challenge_tick();
     int now = before_him();
     if (now == near_now) return;
@@ -145,7 +153,7 @@ void trader_light(struct SceneLights* l) {
     day = day < 0 ? 0 : day > 1 ? 1 : day;
     if (!s || !trader_on() || day > 0.95f || get_game_state() == 0x14 || l->lantern_count >= 128) return;
     float* to = l->lantern[l->lantern_count]; float* c = l->lantern_color[l->lantern_count++];
-    to[0] = s->x; to[1] = s->y - 0.2f; to[2] = s->z - 0.8f; to[3] = 5;
+    to[0] = s->x; to[1] = s->y - 0.2f; to[2] = s->z - 1.3f; to[3] = 5;
     c[0] = 0.95f * (1 - day); c[1] = 0.68f * (1 - day); c[2] = 0.28f * (1 - day);
 }
 

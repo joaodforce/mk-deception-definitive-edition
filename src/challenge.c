@@ -23,7 +23,7 @@
 #include <string.h>
 
 enum { DOJO, MIGHT, NOTE_TEXT = 0x9F13, LEVELS = 3, HALL = 1 /* which part of Earthrealm's arena */, FREE_FIGHT = 13 /* the mission with the last lesson: a plain fight of two rounds */ };
-static const struct Door { int region, kind; float x, z, reach, way; /* that he comes from */ } doors[] = {{1, DOJO, -71.5f, -98.0f, 2.6f, 3.14f}, {1, MIGHT, 3.8f, 128.0f, 2.6f, 3.14f}};
+static const struct Door { int region, kind; float x, z, reach, way; /* that he comes from */ float wall[3]; /* where the sign hangs */ } doors[] = {{1, DOJO, -71.5f, -98.0f, 2.6f, 3.1416f, {-71.5f, 3.3f, -98.08f}}, {1, MIGHT, 3.8f, 128.0f, 2.6f, 3.1416f, {3.8f, 2.8f, 126.92f}}};
 static const struct { const char* name; int drone, koins; } levels[LEVELS] = {{"Novice", 2, 50}, {"Adept", 4, 120}, {"Master", 7, 250}};
 static const struct { const char* name; int object; } things[LEVELS] = {{"First three", 0}, {"Next three", 3}, {"Last two", 6}};
 
@@ -44,6 +44,7 @@ int challenge_sign(int region, int n, float* x, float* z, int* colour) {
     *x = doors[n].x; *z = doors[n].z; *colour = doors[n].region != region || !there(&doors[n]) ? -1 : doors[n].kind == DOJO ? 4 : 3;
     return 1;
 }
+const float* challenge_wall(int n) { return doors[n].wall; }
 float challenge_way(int n) { return doors[n].way; }
 const char* challenge_name(int n) { return doors[n].kind == DOJO ? "Dojo" : "Test Your Might"; }
 
