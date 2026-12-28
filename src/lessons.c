@@ -122,6 +122,14 @@ static const char* shown(const char* move) {
 }
 static float real(int word) { float f; memcpy(&f, &word, 4); return f; }
 static void rest(int ticks) { _mkproc_sleep_ticks = ticks; aproc->vtbl->sleep(); }
+/* That game presses the buttons of the move for him, so nothing comes of it while he is hit, lies or is still at the last one. Started right away all the time, the move never
+   got past its first picture, and whoever was thrown meanwhile stayed in the air. */
+static void special(int player, PlyrInfo* he, int function) {
+    static MkProcEntryFn at_it; int state = he->pdata->state;
+    if (at_it && he->idle_proc->entry == at_it) return;
+    if (state != 0 && (state & 0xF000) != 0x2000) return;
+    drone_do_special_move(player, function); at_it = he->idle_proc->entry;
+}
 void lessons_run(int function) {
     const int* l = lesson(now.teacher, now.lesson); const char* text = file();
     if (function < 0 || function >= l[1]) return;
@@ -148,7 +156,7 @@ void lessons_run(int function) {
         case DISPATCH: drone_dispatch_switches(a[0]); break;
         case STYLE: drone_change_to_style(a[0], a[1]); break;
         case SPECIAL: { int side = (g_game_info.plyr0.player_state == 2) == (a[0] != 0);
-            int f = get_script_function_by_name((&g_game_info.plyr0)[side].pdata->cmo, text + a[1]); if (f) drone_do_special_move(a[0], f); break; }
+            PlyrInfo* he = &g_game_info.plyr0 + side; int f = get_script_function_by_name(he->pdata->cmo, text + a[1]); if (f) special(a[0], he, f); break; }
         case NEXT: trial_set_next_setup_function(a[0]); break;
         case MOVE: trial_set_move_message(text + a[0], shown(text + a[1])); break;
         case LEVEL: drone_set_difficulty_level(a[0]); break;
