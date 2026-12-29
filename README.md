@@ -39,7 +39,7 @@ You can also [build from the source code](docs/BUILDING.md).
 ## Good to know
 
 - **AI:** this project relies heavily on AI for development and testing, so mistakes can happen. The characters, arenas, textures, music and voices come from the original discs. AI was not used to generate or replace them. [How I use AI](https://joaodforce.github.io/mk-deception-definitive-edition/#ai).
-- **Accuracy:** the port is not tournament accurate. I try to keep the feel and the rules of the original, but some rules may work differently.
+- **Accuracy:** the port is likely not tournament accurate. I try to keep the feel and the rules of the original, but some rules may work differently.
 - **Konquest** can be played to its ending. It is new and has mostly been played by an automatic test, so it may have bugs.
 - **Bugs and balance problems:** [open an issue](https://github.com/joaodforce/mk-deception-definitive-edition/issues). Don't attach files from your discs.
 
