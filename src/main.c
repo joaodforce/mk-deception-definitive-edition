@@ -2,6 +2,9 @@
    scorpion [data file] [--shot picture.png] [--frame n] [--size 1920x1080]
             [--turn degrees] [--pitch d] [--distance d] [--height h] [--fov d] [--bench frames] */
 #include <unistd.h>
+#ifdef _WIN32
+#include <wchar.h>
+#endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <math.h>
@@ -602,13 +605,24 @@ int filter_asked;       /* the same for the texture filter */
 int filter_at_first = !ON_TV, crt_at_first = ON_TV ? 0 : 2;    /* until someone chooses; what they cost an Apple TV is not measured yet */
 int finishers_go_dark = 1;       /* the arena darkens during a finishing move, as on the consoles; 0 leaves it lit */
 
+static int go_to(const char* folder) {      /* SDL tells folders in UTF-8, which Windows' chdir does not take: a name with an accent would not be found */
+#ifdef _WIN32
+    wchar_t* w = (wchar_t*)SDL_iconv_string("UTF-16LE", "UTF-8", folder, SDL_strlen(folder) + 1);
+    int failed = w == 0 || _wchdir(w);
+    SDL_free(w);
+    return failed;
+#else
+    return chdir(folder);
+#endif
+}
+
 int main(int argc, char** argv) {
 #if defined(SDL_PLATFORM_TVOS) || defined(SDL_PLATFORM_IOS) || defined(MKD_ICLOUD)      /* an app, with its data inside */
-    if (chdir(SDL_GetBasePath())) fprintf(stderr, "cannot reach the app's files\n");
+    if (go_to(SDL_GetBasePath())) fprintf(stderr, "cannot reach the app's files\n");
 #else
     char beside[1024];                 /* its own data, whatever folder it is started from */
     SDL_snprintf(beside, sizeof beside, "%sdata/gameart.ssf", SDL_GetBasePath() ? SDL_GetBasePath() : "");
-    if (SDL_GetBasePath() && SDL_GetPathInfo(beside, 0) && chdir(SDL_GetBasePath())) fprintf(stderr, "cannot reach the game's files\n");
+    if (SDL_GetBasePath() && SDL_GetPathInfo(beside, 0) && go_to(SDL_GetBasePath())) fprintf(stderr, "cannot reach the game's files\n");
 #endif
     if (ON_PHONE) {
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");        /* touch.c does it better */
