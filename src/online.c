@@ -283,18 +283,29 @@ static void one_tick(void) {
     sound_ticked(); agree(a); sums[t] = a[0] ^ a[1] * 31; if (!again) diary_tick(now, b, sums[t]); if (in_words()) diary_say(now, sums[t]);
     now++;
 }
-static void note_tick(void) { if (marking) rewind_mark(); }
-static void note_ticks(int on_now) { if (on_now && !marking) rewind_start(); marking = on_now; }
+/* Noting how everything is before a tick costs far more than playing one, which takes a fifth of a millisecond. So it is done only where it may be needed, that is before a tick with a guess in
+   it, and then not before each: going back goes to the last note that has only known ticks before it, and plays a few ticks more from there. */
+enum { NOTE_EVERY = 8 };
+static int noted[REWIND_MOST], notes;
+static void note_tick(void) {
+    if (!marking || now <= last || (notes && now - noted[notes - 1] < NOTE_EVERY)) return;
+    rewind_mark();
+    if (notes == REWIND_MOST) memmove(noted, noted + 1, --notes * sizeof *noted);
+    noted[notes++] = now;
+}
+static void note_ticks(int on_now) { if (on_now && !marking) { rewind_start(); notes = 0; } marking = on_now; }
 static int replaying;
 int online_replays(void) { return replaying; }
 static void go_back(void) {
     int from = wrong, to = now; Uint64 begun = SDL_GetTicksNS();
     if (from < 0) return;
     wrong = -1;
-    if (!marking || !rewind_back(to - from)) { over("The two games no longer matched, so the match had to end"); return; }
+    int n = 1; while (n <= notes && noted[notes - n] > from) n++;
+    if (!marking || n > notes || !rewind_back(n)) { over("The two games no longer matched, so the match had to end"); return; }
     sound_back(); renderer_went_back();
     replaying = 1;
-    for (now = from; now < to;) { if (now > from) rewind_mark(); one_tick(); }
+    notes -= n - 1; from = noted[notes - 1];
+    for (now = from; now < to;) { note_tick(); one_tick(); }
     replaying = 0;
     sound_settled();
     float ms = (SDL_GetTicksNS() - begun) / 1e6f; count.back_ms += ms; count.back_most = SDL_max(count.back_most, ms);

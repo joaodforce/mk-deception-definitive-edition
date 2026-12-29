@@ -11,6 +11,7 @@
 #include <mach-o/ldsyms.h>
 #endif
 #include "host_data.h"
+#include <SDL3/SDL.h>
 #include "rewind.h"
 
 enum { PIECE = 4096, PARTS = 4 };
@@ -65,6 +66,35 @@ static void find(void) {
 #ifdef _WIN32
 static void** pages; static size_t page_room;
 #endif
+static int differs(const Part* p, size_t i) { size_t n = length(p, i, real); return n && memcmp(p->live + i * PIECE, p->copy + i * PIECE, n); }
+
+/* Comparing fifty megabytes takes one processor core 5 ms, a third of a tick, and going back does it more than once. So a few cores share it: each
+   takes the next stretch until there is none left, and notes which pieces differ. Only that is shared; what follows from it, one does alone. */
+enum { STRETCH = 256, HELPERS = 3 };
+static struct { const Part* p; size_t pieces; SDL_AtomicInt next; unsigned char* found; size_t room; SDL_Semaphore *go, *done; int helpers; } look;
+static void look_through(void) {
+    for (size_t from; (from = (size_t)SDL_AddAtomicInt(&look.next, 1) * STRETCH) < look.pieces;)
+        for (size_t i = from; i < from + STRETCH && i < look.pieces; i++) look.found[i] = differs(look.p, i) != 0;
+}
+static int SDLCALL help(void* unused) {
+    (void)unused; SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
+    for (;;) { SDL_WaitSemaphore(look.go); look_through(); SDL_SignalSemaphore(look.done); }
+}
+static void find_differences(const Part* p) {
+    static int begun;
+    if (!begun) {
+        int cores = getenv("MKD_CORES") ? atoi(getenv("MKD_CORES")) : SDL_GetNumLogicalCPUCores();
+        begun = 1; look.go = SDL_CreateSemaphore(0); look.done = SDL_CreateSemaphore(0);
+        for (int i = 0; look.go && look.done && i < SDL_min(HELPERS, cores - 1); i++) { SDL_Thread* t = SDL_CreateThread(help, "rewind", 0); if (t) { SDL_DetachThread(t); look.helpers++; } }
+    }
+    look.p = p; look.pieces = p->size / PIECE;
+    if (look.pieces > look.room) { free(look.found); look.found = room_for(look.room = p->room / PIECE); }
+    SDL_SetAtomicInt(&look.next, 0);
+    int with = look.pieces > 2 * STRETCH ? look.helpers : 0;
+    for (int i = 0; i < with; i++) SDL_SignalSemaphore(look.go);
+    look_through();
+    for (int i = 0; i < with; i++) SDL_WaitSemaphore(look.done);
+}
 /* Calls what for each piece that may have changed since the last time. */
 static void changed(void (*what)(Part*, size_t)) {
     for (Part* p = part; p < part + PARTS; p++) {
@@ -75,10 +105,11 @@ static void changed(void (*what)(Part*, size_t)) {
             if (windows_written(p->live, p->size, pages, &n)) { for (size_t i = 0; i < n; i++) what(p, ((unsigned char*)pages[i] - p->live) / PIECE); continue; }
         }
 #endif
-        for (size_t i = 0; i < p->size / PIECE; i++) what(p, i);
+        if (p->size == 0) continue;
+        find_differences(p);
+        for (size_t i = 0; i < look.pieces; i++) if (look.found[i]) what(p, i);
     }
 }
-static int differs(const Part* p, size_t i) { size_t n = length(p, i, real); return n && memcmp(p->live + i * PIECE, p->copy + i * PIECE, n); }
 static void put_on_list(Part* p, size_t i) {
     Step* s = &step[newest];
     if (!differs(p, i)) return;
