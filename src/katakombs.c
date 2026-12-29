@@ -331,7 +331,7 @@ static void draw_line(void) {
         if (rim && i + 1 < LINE_POINTS) { unsigned int a = (side * LINE_POINTS + i) * 2, q[6] = {a, a + 2, a + 1, a + 1, a + 2, a + 3}; memcpy(m->indices + n, q, sizeof q); n += 6; }
     }
     m->subs[0].first_index = 0; m->subs[0].index_count = n; for (int s = 1; s < m->sub_count; s++) m->subs[s].index_count = 0;
-    m->size = 0; m->moved = 1;
+    m->size = 0; m->gpu = 0;       /* sent afresh: where it was drawn before, the graphics chip has the reflection's triangles, and those between the line's corners cover the whole picture in red */
 }
 static void show_line(void) {
     MkSobj* s = k.line ? obj_find_sobj_by_id(g_game_info.bgnd_obj, LINE) : 0; if (s == 0) return;
@@ -388,7 +388,7 @@ void katakombs_begin(void* const banks[4]) {
     edge(-9.4f); edge(9.4f);
     if (getenv("MKD_WALLS")) tell_walls();
     bgnd_pulsate_object(LINE, 30, 6, 50, 6);
-    MkSobj* line = obj_find_sobj_by_id(place, LINE); if (line) sobj_set_priority(line, 0x13);        /* after the ice, which one sees through */
+    MkSobj* line = obj_find_sobj_by_id(place, LINE); if (line) { sobj_set_priority(line, 0x13); hide_sobj(line); }        /* after the ice, which one sees through; show_line() shows it */
     k.on = 1;
 }
 void katakombs_ends(void) { k.on = 0; }
