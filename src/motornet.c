@@ -262,17 +262,17 @@ static Off off[MOTOR_KARTS + 1], old[MOTOR_KARTS + 1];      /* the last is the c
 static Off where(const Race* r, int i) { return i < MOTOR_KARTS ? (Off){ r->kart[i].car.pos, r->kart[i].car.ang } : (Off){ r->eye[0].pos, r->eye[0].ang }; }
 static float turn_by(float a, float b) { float d = a - b; while (d > PI) d -= TURN; while (d < -PI) d += TURN; return d; }
 
-static void report(const MotorSaid* s) { if (news_count < 64) news[news_count++] = *s; }
+static void tell(const MotorSaid* s) { if (news_count < 64) news[news_count++] = *s; }
 /* What must not turn out to be untrue is told only once it is certain. */
 static int waits(int what) { return what == SAY_FINISH || what == SAY_LAP || what == SAY_LAST_LAP || what == SAY_DIES; }
 static void listen(const Race* r, int final) {
     enum { SAME = 24 };
     for (int i = 0; i < r->said_count; i++) {
         const MotorSaid* s = &r->said[i]; int tick = (int)r->tick, best = -1, old_news = tick < t.now - 40;
-        if (waits(s->what)) { if (final && (!old_news || s->what == SAY_LAST_LAP)) report(s); continue; }
+        if (waits(s->what)) { if (final && (!old_news || s->what == SAY_LAST_LAP)) tell(s); continue; }
         for (int j = 0; j < heard_count; j++) if (!heard[j].met && heard[j].what.kart == s->kart && heard[j].what.what == s->what && heard[j].what.other == s->other && abs(heard[j].tick - tick) <= SAME
             && (best < 0 || abs(heard[j].tick - tick) < abs(heard[best].tick - tick))) best = j;
-        if (best < 0) { if (old_news || heard_count == 512) continue; best = heard_count++; heard[best].what = *s; report(s); }
+        if (best < 0) { if (old_news || heard_count == 512) continue; best = heard_count++; heard[best].what = *s; tell(s); }
         heard[best].tick = tick; heard[best].met = 1; heard[best].final = (uint8_t)final;
     }
 }

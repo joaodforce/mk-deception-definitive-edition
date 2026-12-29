@@ -49,7 +49,8 @@ def own_objects(target, disc, to, sdl, cc=None, extra=()):
     hosts = re.search(r'(?m)^HOST=\((.*?)\)', open('build.sh').read())[1].split() + ['src/snapshot.c'] + (['src/touch.c', 'src/touchart.c'] if target == 'ios' else [])
     jobs = [[*cc, 'third_party/monocypher/monocypher.c', '-o', to + '/monocypher.o']]
     for f in glob.glob('third_party/miniupnpc/src/*.c'): jobs.append([*cc, '-w', '-DMINIUPNP_STATICLIB', '-DMINIUPNPC_GET_SRC_ADDR', '-Ithird_party/miniupnpc/include', '-Ithird_party/miniupnpc/src', f, '-o', f'{to}/upnp_{os.path.basename(f)[:-2]}.o'])
-    for f in hosts: jobs.append([*cc, '-ffp-contract=off', '-Wall', *sdl, *extra, '-Isrc', '-Ithird_party', '-Ithird_party/miniupnpc/include', '-DMINIUPNP_STATICLIB', f'-DMKD_{disc.upper()}=1', f, '-o', f'{to}/src_{os.path.basename(f)[:-2]}.o'])
+    own_tell = lambda f: ['-DNO_OLDNAMES'] if target == 'windows' and re.search(r'(?m)^static \w+ tell\(', open(f).read()) else []       # Windows has a function by that name: such a file goes without its old names
+    for f in hosts: jobs.append([*cc, '-ffp-contract=off', '-Wall', *own_tell(f), *sdl, *extra, '-Isrc', '-Ithird_party', '-Ithird_party/miniupnpc/include', '-DMINIUPNP_STATICLIB', f'-DMKD_{disc.upper()}=1', f, '-o', f'{to}/src_{os.path.basename(f)[:-2]}.o'])
     for m in {'mac': ['haptics_apple'], 'ios': ['haptics_apple', 'tilt_apple'], 'appletv': ['haptics_apple', 'topshelf']}.get(target, []): jobs.append([*cc, '-fobjc-arc', *sdl, '-Isrc', f'src/{m}.m', '-o', f'{to}/src_{m}.o'])
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(os.cpu_count()) as pool: done = list(pool.map(lambda j: subprocess.run([str(x) for x in j], capture_output=True, text=True, errors='replace'), jobs))

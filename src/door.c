@@ -172,19 +172,19 @@ static int stun(const char* host, const char* service, char to[16]) {
 
 /* ---- the thread: it stays, and brings the router to what is wanted last ---- */
 static int ask(Router* r) { return r->kind == UPNP ? upnp_ask(r) : pmp_ask(r, LEASE); }
-static void report(int p, int now) { if (SDL_GetAtomicInt(&wanted) == p) SDL_SetAtomicInt(&state, now); }
+static void tell(int p, int now) { if (SDL_GetAtomicInt(&wanted) == p) SDL_SetAtomicInt(&state, now); }
 static int find(Router* r) {
     const char* test = getenv("MKD_ROUTER");
     char seen[16];
     memset(r, 0, sizeof *r);
-    if (test && !strcmp(test, "none")) { report(port, DOOR_NO); return 0; }
+    if (test && !strcmp(test, "none")) { tell(port, DOOR_NO); return 0; }
     if (upnp_find(r) || (!test && pmp_find(r))) {
-        if (!is_public(r->outside)) { report(port, DOOR_SHARED); return 0; }
+        if (!is_public(r->outside)) { tell(port, DOOR_SHARED); return 0; }
         if (SDL_GetAtomicInt(&wanted) != port) return 0;
-        if (ask(r)) { set_address(r->outside); report(port, DOOR_OPEN); return 1; }
+        if (ask(r)) { set_address(r->outside); tell(port, DOOR_OPEN); return 1; }
     }
     if (!test && SDL_GetAtomicInt(&wanted) == port && (stun("stun.l.google.com", "19302", seen) || stun("stun.cloudflare.com", "3478", seen))) set_address(seen);
-    report(port, DOOR_NO);
+    tell(port, DOOR_NO);
     return 0;
 }
 static int SDLCALL work(void* unused) {

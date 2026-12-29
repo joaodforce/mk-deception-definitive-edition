@@ -18,7 +18,7 @@ What this repository does contain from others:
 - `third_party/monocypher/` is [Monocypher](https://monocypher.org), cryptography by Loup Vaillant, under BSD-2-Clause or CC0 1.0.
 - `third_party/miniupnpc/` is the library part of [miniupnpc](https://miniupnp.tuxfamily.org) 2.3.3 by Thomas Bernard, which talks to routers, under BSD-3-Clause.
 - `third_party/stb/` is [stb_truetype](https://github.com/nothings/stb) by Sean Barrett, in the public domain or under MIT.
-- The builder's download also holds LLVM's compiler and linker (Apache 2.0 with LLVM exceptions), Python (PSF licence), SDL (zlib) and decomp-toolkit (MIT or Apache 2.0).
+- The builder's download also holds LLVM's compiler and linker (Apache 2.0 with LLVM exceptions), Python (PSF licence), SDL (zlib) and decomp-toolkit (MIT or Apache 2.0). The one for Windows also holds [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) with the headers and libraries of [mingw-w64](https://www.mingw-w64.org), under their own licences, and 7zr from [7-Zip](https://www.7-zip.org) (LGPL 2.1 or later).
 - `tailnet/` uses [Tailscale](https://github.com/tailscale/tailscale)'s tsnet, under BSD-3-Clause, and the Go modules it needs, listed in `tailnet/go.mod` with their own licences. None of their code is here: the build fetches it.
 - `src/borrowed.c`, and a few short functions elsewhere in `src/`, follow functions in mk-deception.
 

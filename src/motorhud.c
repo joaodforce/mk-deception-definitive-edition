@@ -345,7 +345,7 @@ static ScreenObj* put_fatality(int view, const char* name) {
     const Layout* l = seen_by(view); o->flag_bits.scaled = 1; o->scale_x = l->fatal_size; o->scale_y = l->fatal_size * TALLER;
     o->x = (int)(middle_x(view) - 192 * l->fatal_size); o->y = (int)((middle_y(view) + l->fatal) * TALLER); return o;
 }
-static void report(const MotorWorld* w, const Race* r) {       /* what concerns them all */
+static void tell(const MotorWorld* w, const Race* r) {       /* what concerns them all */
     char text[80];
     if (h.message_for > 0 && --h.message_for == 0) hush();
     flash_boost();
@@ -464,7 +464,7 @@ MotorSays motorhud_step(const MotorWorld* w, const Race* r, const char* const* n
     h.race = r; h.faces = heads;
     if (r->over) { all_leave(); return ending(r, names, heads) ? HUD_END : HUD_NOTHING; }
     int go = move_signs(r->tick);
-    report(w, r);
+    tell(w, r);
     for (int i = 0; i < h.views; i++) step_one(w, r, i);
     if (h.views > 1) return go ? HUD_GO : HUD_NOTHING;
     lift_dial(); turn_needle(k->speed);

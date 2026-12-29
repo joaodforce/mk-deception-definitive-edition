@@ -217,7 +217,7 @@ void online_opened(void) { hosted_at = SDL_GetTicks(); door_open(net_port()); }
 
 /* ---- packets ---- */
 static int known_to(void) { return SDL_min(last, now - 1); }        /* both players' buttons are known up to this tick, and it was played with them */
-static void report(int what) {
+static void tell(int what) {
     uint8_t packet[NET_PLAIN] = {0}, *p = packet;
     int from = has_mine + 1, n = SDL_clamp(planned - from, 0, SENT_MOST), c = known_to() / CHECK_EVERY * CHECK_EVERY;
     if (now - c >= RING / 2 || known_to() < 0 || wrong >= 0) c = -1;
@@ -305,8 +305,8 @@ int online_step(unsigned int buttons) {
     if (net_heard() > SILENCE) { over("The connection was lost"); return 0; }
     go_back();
     if (!on) return 0;
-    if (!compare()) { for (int i = 0; i < 5; i++) report(DRIFTED); over("The two games no longer matched"); return 0; }
-    if (known_to() == now - 1 && flow_online_left()) { for (int i = 0; i < 5; i++) report(LEFT); over("The match was left"); return 0; }
+    if (!compare()) { for (int i = 0; i < 5; i++) tell(DRIFTED); over("The two games no longer matched"); return 0; }
+    if (known_to() == now - 1 && flow_online_left()) { for (int i = 0; i < 5; i++) tell(LEFT); over("The match was left"); return 0; }
 
     int guess = flow_can_guess() && !flow_moving(), line = (int)SDL_ceilf(trip / 2 / (1000 / 60.0f)), delay = guess ? DELAY : SDL_clamp(line + 1, DELAY, 14);
     /* the one who is ahead has to guess more: let the other catch up, a tick now and then */
@@ -321,7 +321,7 @@ int online_step(unsigned int buttons) {
         waiting_place = -1;
     }
     if (held_back) waiting_buttons = held_back = 0;
-    if (!wait || net_ms() - sent_at > 15) report(PLAY);
+    if (!wait || net_ms() - sent_at > 15) tell(PLAY);
     if (wait) { count.waits++; return 0; }
     if (guess && !marking) { rewind_start(); marking = 1; }
     if (!guess) marking = 0;
@@ -359,7 +359,7 @@ unsigned int online_secret_sum(const uint8_t one[SECRET], const uint8_t two[SECR
 void online_point(int place) { waiting_place = place & 0xFFF; }
 int online_me(void) { return me; }
 void online_leave(void) {
-    if (on) for (int i = 0; i < 5; i++) report(LEFT);
+    if (on) for (int i = 0; i < 5; i++) tell(LEFT);
     if (online_busy()) over("The match was left");
 }
 void online_report(void) {
