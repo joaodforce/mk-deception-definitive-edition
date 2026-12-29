@@ -237,12 +237,12 @@ static void choose(void) {
     }
     y += 10; text(&title, 40, y, 19, GOLD, 0, "MAKE"); y += 28;
     for (int i = 0, n = 0; i < KINDS; i++) {
-        float x = 40 + n * 262; int on;
+        float x = 40 + n * 262;
         if (!kinds[i].key || !there[i]) continue;
-        n++; on = !i || slot[1].file; if (!on) wanted[i] = 0;
-        if (on && over(x, y, 250, 56)) { hand = 1; if (clicked) wanted[i] = !wanted[i]; }
-        box(x, y + 3, 20, 20, (Color){20, 8, 9, 255}); edge(x, y + 3, 20, 20, on ? GOLD : DIM); if (wanted[i]) box(x + 5, y + 8, 10, 10, GOLD);
-        text(&body, x + 30, y + 3, 18, on ? CREAM : DIM, 0, kinds[i].name); text(&body, x + 30, y + 27, 14, DIM, 0, kinds[i].about); any |= wanted[i];
+        n++;
+        if (over(x, y, 250, 56)) { hand = 1; if (clicked) wanted[i] = !wanted[i]; }
+        box(x, y + 3, 20, 20, (Color){20, 8, 9, 255}); edge(x, y + 3, 20, 20, GOLD); if (wanted[i]) box(x + 5, y + 8, 10, 10, GOLD);
+        text(&body, x + 30, y + 3, 18, CREAM, 0, kinds[i].name); text(&body, x + 30, y + 27, 14, DIM, 0, kinds[i].about); any |= wanted[i];
     }
     y += 62; text(&body, 40, y + 6, 16, DIM, 0, "Put it in"); fitted(&body, 112, y + 6, 16, CREAM, 0, 480, folder);
     if (button(W - 162, y, 122, 32, "Change", 0, 1)) SDL_ShowOpenFolderDialog(chosen, (void*)(intptr_t)DISCS, window, folder, false);
