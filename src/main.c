@@ -15,6 +15,9 @@
 #if defined(SDL_PLATFORM_TVOS) || defined(SDL_PLATFORM_IOS)
 #include <os/proc.h>
 #include <sys/sysctl.h>
+#elif defined(__ANDROID__)
+#include "android_host.h"
+#define TARGET_OS_SIMULATOR 0
 #endif
 #ifdef SDL_PLATFORM_TVOS
 enum { ON_TV = 1 };
@@ -22,7 +25,7 @@ enum { ON_TV = 1 };
 enum { ON_TV = 0 };
 #endif
 #ifdef MKD_PHONE
-enum { ON_PHONE = 1, SIMULATED = TARGET_OS_SIMULATOR };       /* an iPhone or iPad; the simulator always has a gamepad, whether there is one or not */
+enum { ON_PHONE = 1, SIMULATED = TARGET_OS_SIMULATOR };       /* an iPhone, an iPad or an Android device; Apple's simulator always has a gamepad, whether there is one or not */
 #else
 enum { ON_PHONE = 0, SIMULATED = 0 };
 #endif
@@ -597,9 +600,10 @@ enum { MOST_LINES = 1440, FEW_LINES = 750 };      /* on an iPad; on an old iPhon
 /* How old an iPhone or iPad is: 2 with a chip up to the A11 (iPhone 6s to X), which gets a plainer picture; 1 with an A12 or A13, which only
    gets fewer lines where it is late; 0 for all others. For tests, MKD_WEAK. */
 static int weak;
+int own_clock;      /* pictures are not held back for the screen (renderer.c) */
 static int how_weak(void) {
     if (getenv("MKD_WEAK")) return atoi(getenv("MKD_WEAK"));
-#ifdef MKD_PHONE
+#if defined(MKD_PHONE) && defined(__APPLE__)
     static const struct { const char* name; int plain, late; } kinds[] = {{"iPhone", 10, 12}, {"iPad", 7, 12}, {"iPod", 9, 9}};
     char model[64] = ""; size_t size = sizeof model; int number = 0;
     if (sysctlbyname("hw.machine", model, &size, 0, 0)) return 0;
@@ -608,6 +612,8 @@ static int how_weak(void) {
         if (strncmp(model, kinds[i].name, n) || sscanf(model + n, "%d,", &number) != 1) continue;
         return number <= kinds[i].plain ? 2 : number <= kinds[i].late;
     }
+#elif defined(__ANDROID__)
+    return 1;       /* too many kinds to list */
 #endif
     return 0;
 }
@@ -630,7 +636,9 @@ static int go_to(const char* folder) {      /* SDL tells folders in UTF-8, which
 }
 
 int main(int argc, char** argv) {
-#if defined(SDL_PLATFORM_TVOS) || defined(SDL_PLATFORM_IOS) || defined(MKD_ICLOUD)      /* an app, with its data inside */
+#ifdef __ANDROID__
+    android_start();
+#elif defined(SDL_PLATFORM_TVOS) || defined(SDL_PLATFORM_IOS) || defined(MKD_ICLOUD)      /* an app, with its data inside */
     if (go_to(SDL_GetBasePath())) fprintf(stderr, "cannot reach the app's files\n");
 #else
     char beside[1024];                 /* its own data, whatever folder it is started from */
@@ -640,6 +648,7 @@ int main(int argc, char** argv) {
     if (ON_PHONE) {
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");        /* touch.c does it better */
         SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+        SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
         SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");        /* a swipe from the lower edge only counts the second time: thumbs are there in a fight */
     }
     int sized = 0;
@@ -858,6 +867,7 @@ int main(int argc, char** argv) {
                 point(&e);
 #ifdef MKD_PHONE
                 touch_event(&e, SDL_GetWindowFromEvent(&e));
+                if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_AC_BACK) touch_back();
 #endif
                 if (IN_APP && e.type == SDL_EVENT_DROP_FILE && e.drop.data && shortcut_take(e.drop.data)) pausing = 0;      /* an address from the Top Shelf */
                 if (e.type == SDL_EVENT_QUIT || (!fighting && e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_ESCAPE)) run = 0;       /* in the game, Escape goes back or pauses */
@@ -869,12 +879,16 @@ int main(int argc, char** argv) {
             }
             if (SDL_GetAtomicInt(&away)) { net_away(); SDL_WaitEventTimeout(0, 100); last = SDL_GetTicksNS(); continue; }
             if (SDL_SetAtomicInt(&was_away, 0) && fighting) pause_soon();      /* come back to a paused fight */
+            Uint64 beat = 0;
+#ifdef __ANDROID__
+            if (own_clock) beat = android_beat();
+#endif
             Uint64 now = SDL_GetTicksNS(), stepped, gathered;
-            float step = SDL_min(steady((now - last) / 1e9f) * 60, 4);
-            if (window_test && ticks > 60) { float ms = (now - last) / 1e6f; pictures++; late += ms > 25; uneven += moved != 1; longest = SDL_max(longest, ms); }
-            float since_last = (now - last) / 1e6f; static float ours; last = now; moved = ticks;
+            float step = SDL_min(steady((beat ? beat : now - last) / 1e9f) * 60, 4);
+            if (window_test && ticks > 60) { float ms = (now - last) / 1e6f; if (!own_clock || moved) { pictures++; late += own_clock ? moved > 1 : ms > 25; uneven += moved != 1; } longest = SDL_max(longest, ms); }
+            float since_last = (now - last) / 1e6f; static float ours; last = now; int jumped = moved; moved = ticks;
             if (since_last > 20 && getenv("MKD_LATE")) { extern int exec_tick_ctr; printf("late at tick %d: %.1f ms, %.1f of them the game\n", exec_tick_ctr, since_last, ours); }      /* for tests */
-            if (((ON_TV || weak) && !sized) || getenv("MKD_EASE")) { extern int mode_of_play; if (fighting) ease_step(arena_place() * 31 + mode_of_play, since_last, weak ? ours / 2 : ours); }
+            if (((ON_TV || weak) && !sized) || getenv("MKD_EASE")) { extern int mode_of_play; if (fighting && !(own_clock && jumped == 0)) ease_step(arena_place() * 31 + mode_of_play, own_clock && jumped > 1 ? 34 : since_last, weak ? ours / 2 : ours); }
             if (fighting) {
                 static float owed;
                 if (online_busy() && !online_on()) online_wait();
@@ -912,7 +926,7 @@ int main(int argc, char** argv) {
             if (fighting) input_lights();
             if (fighting) show_mouse();
             stepped = SDL_GetTicksNS(); moved = ticks - moved;
-            if (ON_PHONE && fighting && moved == 0) { SDL_DelayNS(1500000); continue; }      /* a screen with 120 pictures a second would show each one twice, for twice the heat */
+            if (ON_PHONE && fighting && moved == 0) { if (!beat) SDL_DelayNS(1500000); continue; }      /* a screen with 120 pictures a second would show each one twice, for twice the heat */
             if (!ON_TV) renderer_follow_window();
             if (fighting) game_views(vp, lights); else if (!view) camera(vp, lights);
             if (in_arena) arena_camera(eye_matrix);
@@ -932,6 +946,8 @@ int main(int argc, char** argv) {
         if (window_test && pictures) printf("the game %.2f ms (most %.1f), gathering %.2f (%.1f), drawing with waiting %.2f (%.1f)\n", spent[0] / pictures, most[0], spent[1] / pictures, most[1], spent[2] / pictures, most[2]);
 #if defined(SDL_PLATFORM_TVOS) || defined(SDL_PLATFORM_IOS)
         if (window_test) printf("%dx%d, %zu MB left\n", renderer_width(), renderer_height(), os_proc_available_memory() >> 20);
+#elif defined(__ANDROID__)
+        if (window_test) printf("%dx%d, %d MB left\n", renderer_width(), renderer_height(), android_left());
 #endif
     }
     if (window_test) motornet_report();

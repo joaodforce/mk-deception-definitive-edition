@@ -341,33 +341,37 @@ index d48f922..c0d60fd 100644
 -        _rpSkinGlobals.unk0C = (RWbavectorUnk03 *)(((unsigned int)_rpSkinGlobals.unk10 + 15) & ~15);
 +        _rpSkinGlobals.unk0C = (RWbavectorUnk03 *)(((unsigned long)_rpSkinGlobals.unk10 + 15) & ~15);
 diff --git a/src/rwstring.c b/src/rwstring.c
-index 341a3f3..deba7c0 100644
+index 341a3f3..998ea87 100644
 --- a/src/rwstring.c
 +++ b/src/rwstring.c
-@@ -111,0 +112,7 @@ static char *StrRChr(const char *arg0, int arg1)
+@@ -111,0 +112,11 @@ static char *StrRChr(const char *arg0, int arg1)
 +/* The engine table takes 32-bit lengths; the host library takes size_t. */
 +static char *HostStrNCpy(char *a, const char *b, unsigned int n) { return strncpy(a, b, n); }
 +static char *HostStrNCat(char *a, const char *b, unsigned int n) { return strncat(a, b, n); }
 +static int HostStrNCmp(const char *a, const char *b, unsigned int n) { return strncmp(a, b, n); }
 +static unsigned int HostStrLen(const char *a) { return (unsigned int)strlen(a); }
++#ifdef __ANDROID__       /* a va_list is a structure there and comes as its address */
++static int HostVSprintf(char *a, const char *b, void *c) { return vsprintf(a, b, *(va_list *)c); }
++#else
 +static int HostVSprintf(char *a, const char *b, void *c) { return vsprintf(a, b, (va_list)c); }
++#endif
 +
-@@ -115 +122 @@ int _rwStringOpen(void)
+@@ -115 +126 @@ int _rwStringOpen(void)
 -    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk04 = vsprintf;
 +    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk04 = HostVSprintf;
-@@ -117 +124 @@ int _rwStringOpen(void)
+@@ -117 +128 @@ int _rwStringOpen(void)
 -    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk0C = strncpy;
 +    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk0C = HostStrNCpy;
-@@ -119 +126 @@ int _rwStringOpen(void)
+@@ -119 +130 @@ int _rwStringOpen(void)
 -    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk14 = strncat;
 +    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk14 = HostStrNCat;
-@@ -125 +132 @@ int _rwStringOpen(void)
+@@ -125 +136 @@ int _rwStringOpen(void)
 -    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk28 = strncmp;
 +    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk28 = HostStrNCmp;
-@@ -127 +134 @@ int _rwStringOpen(void)
+@@ -127 +138 @@ int _rwStringOpen(void)
 -    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk30 = strlen;
 +    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk30 = HostStrLen;
-@@ -135 +142 @@ int _rwStringOpen(void)
+@@ -135 +146 @@ int _rwStringOpen(void)
 -    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk2C = strlen;
 +    ((RWrwstringUnk00 *)&RwEngineInstance[stkStringTable])->unk2C = HostStrLen;
 diff --git a/src/skinstream.c b/src/skinstream.c

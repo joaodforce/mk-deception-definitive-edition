@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #include "host_data.h"
 #include "files.h"
+#include "datafile.h"
 
 enum { KEPT_WHOLE = 64 << 20 };
 static DiscFile files[256];
@@ -19,7 +20,7 @@ const DiscFile* disc_file(const char* name) {
     if (i == 256) { fprintf(stderr, "too many disc files\n"); return 0; }
     if (files[i].size) return &files[i];
     snprintf(path, sizeof path, "data/%s", name);
-    f = fopen(path, "rb");
+    f = data_open(path);
     if (f == 0) { fprintf(stderr, "missing disc file %s\n", path); return 0; }
     fseek(f, 0, SEEK_END); size = ftell(f); rewind(f);
     if (size <= 0) { fprintf(stderr, "empty disc file %s\n", path); fclose(f); return 0; }

@@ -10,6 +10,9 @@
 #ifndef _WIN32
 #include <ifaddrs.h>
 #include <net/if.h>
+#ifndef IP_RECVPKTINFO
+#define IP_RECVPKTINFO IP_PKTINFO       /* Linux has one name for both */
+#endif
 #endif
 
 static int ours(uint32_t a) { uint32_t h = ntohl(a); return a != 0 && h != 0xFFFFFFFF && h >> 28 != 14; }

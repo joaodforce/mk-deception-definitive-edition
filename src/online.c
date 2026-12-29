@@ -5,6 +5,7 @@
    In menus, where a tick can load a whole arena, it waits instead, and the delay grows with the line.
    Now and then the two compare what they came to. If that differs, the match ends: it could only get stranger. */
 #include "host_data.h"
+#include "datafile.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,25 +57,19 @@ static uint32_t get32(const uint8_t** p) { uint32_t v = 0; for (int i = 0; i < 4
 /* ---- before a match ---- */
 /* The names and sizes of the files that a fight is made of: both need the same ones. Motor Kombat's, motor*.ssf, are not among them,
    so those who have Armageddon's disc and those who do not can fight each other. For a race only those count: Deception's own may be another disc's. */
-static SDL_EnumerationResult SDLCALL add_file(void* to, const char* folder, const char* file) {
-    size_t n = strlen(file); SDL_PathInfo info; char path[1536]; uint32_t h = 2166136261u;
-    if (n < 4 || (strcmp(file + n - 4, ".ssf") && strcmp(file + n - 4, ".SSF"))) return SDL_ENUM_CONTINUE;
-    SDL_snprintf(path, sizeof path, "%s/%s", folder, file);
-    if (*file == '.') return SDL_ENUM_CONTINUE;      /* what a Mac leaves next to files it copies elsewhere, as ._outfits.ssf */
+static void add_file(void* to, const char* file, uint64_t size) {
+    size_t n = strlen(file); uint32_t h = 2166136261u;
+    if (n < 4 || (strcmp(file + n - 4, ".ssf") && strcmp(file + n - 4, ".SSF"))) return;
+    if (*file == '.') return;      /* what a Mac leaves next to files it copies elsewhere, as ._outfits.ssf */
     int motor = !SDL_strncasecmp(file, "motor", 5);
-    if (motor && !SDL_strncasecmp(file, "motor_screens", 13)) return SDL_ENUM_CONTINUE;       /* only pictures */
-    if (!SDL_GetPathInfo(path, &info)) return SDL_ENUM_CONTINUE;
+    if (motor && !SDL_strncasecmp(file, "motor_screens", 13)) return;       /* only pictures */
     for (const char* c = file; *c; c++) h = (h ^ (uint8_t)SDL_tolower(*c)) * 16777619u;
-    ((uint32_t*)to)[motor] += (h ^ (uint32_t)info.size) * 16777619u;        /* in any order */
-    return SDL_ENUM_CONTINUE;
+    ((uint32_t*)to)[motor] += (h ^ (uint32_t)size) * 16777619u;        /* in any order */
 }
 static uint32_t files(int motor) {      /* 0: the fights', 1: Motor Kombat's, which is 0 without it */
     static uint32_t sum[2];
     if (sum[0]) return sum[motor];
-    /* the whole path: on an iPhone and an Apple TV, SDL looks for a short one among the app's documents and not where the program is */
-    char* here = SDL_GetCurrentDirectory(); char folder[1024];
-    SDL_snprintf(folder, sizeof folder, "%sdata", here ? here : ""); SDL_free(here);
-    if (!SDL_EnumerateDirectory(folder, add_file, sum) || sum[0] == 0) fprintf(stderr, "online: cannot list the game's files: %s\n", SDL_GetError());
+    if (!data_list(add_file, sum) || sum[0] == 0) fprintf(stderr, "online: cannot list the game's files: %s\n", SDL_GetError());
     return sum[motor];
 }
 

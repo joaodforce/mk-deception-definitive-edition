@@ -28,9 +28,14 @@ static float result;
 static void* scheduler_sp;
 
 static void* aproc_stack_low;
-#if defined(__aarch64__) && defined(__APPLE__)
+#ifdef __aarch64__
+#ifdef __APPLE__
+#define SYMBOL "_native_switch"
+#else
+#define SYMBOL "native_switch"
+#endif
 void native_switch(void** save, void* to);
-__asm__(".text\n.p2align 2\n.globl _native_switch\n_native_switch:\n"
+__asm__(".text\n.p2align 2\n.globl " SYMBOL "\n" SYMBOL ":\n"
         "sub sp, sp, #160\n"
         "stp x19, x20, [sp]\nstp x21, x22, [sp, #16]\nstp x23, x24, [sp, #32]\nstp x25, x26, [sp, #48]\n"
         "stp x27, x28, [sp, #64]\nstp x29, x30, [sp, #80]\n"
@@ -72,7 +77,7 @@ static void* fresh_stack(unsigned char* top, void (*entry)(void)) {
     return f;
 }
 #else
-#error "stack switching is only written for Apple silicon and for 64-bit Windows so far"
+#error "stack switching is only written for 64-bit ARM processors and for 64-bit Windows so far"
 #endif
 
 #ifdef ASAN

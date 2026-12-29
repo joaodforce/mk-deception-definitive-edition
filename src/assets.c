@@ -26,6 +26,7 @@
 #include "runtime/plyr_pdata.h"
 #include "game/anim_tables.h"
 #include "assets.h"
+#include "datafile.h"
 #include "runtime/wide.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -219,7 +220,7 @@ void load_scripts(unsigned char* data, Member* m, unsigned int count, const char
 }
 
 unsigned char* read_file(const char* path, size_t* size) {
-    FILE* f = fopen(path, "rb");
+    FILE* f = data_open(path);
     unsigned char* p;
     if (f == 0) return 0;
     fseek(f, 0, SEEK_END); *size = ftell(f); rewind(f);

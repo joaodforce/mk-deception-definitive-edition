@@ -1,4 +1,4 @@
-/* See touch.h. Sizes are in points, which are about as large on every iPhone and iPad; so are thumbs. */
+/* See touch.h. Sizes are in points, which are about as large on every phone and tablet; so are thumbs. */
 #include "touch.h"
 #include <math.h>
 #include <stdio.h>
@@ -231,12 +231,27 @@ static void up(Finger* f) {
     f->use = FREE; f->id = 0;
 }
 
+/* Apple's windows are measured in points and Android's in dots, of which the system says how many make a point. The buttons need 360 points
+   from top to bottom, and a player can ask for larger letters everywhere, which leaves fewer. */
+float touch_window(SDL_Window* w, float* across, float* down) {
+    int x, y;
+    if (w == 0 || !SDL_GetWindowSize(w, &x, &y) || x <= 0 || y <= 0) return 0;
+#ifdef __ANDROID__
+    float dots = SDL_GetWindowDisplayScale(w), least = SDL_min(x, y) / 360.0f;
+    if (dots <= 0 || dots > least) dots = least;
+    *across = x / dots; *down = y / dots;
+    return dots;
+#else
+    *across = x; *down = y;
+    return SDL_GetWindowPixelDensity(w);
+#endif
+}
 static void measure(SDL_Window* w) {
-    int x, y; SDL_Rect r;
-    if (w == 0 || !SDL_GetWindowSize(w, &x, &y) || x <= 0 || y <= 0) return;
+    float x, y; SDL_Rect r; int whole;
+    if (touch_window(w, &x, &y) <= 0) return;
     bool other = width != x || height != y;
     width = x; height = y;
-    if (SDL_GetWindowSafeArea(w, &r)) { safe[0] = r.x; safe[1] = r.y; safe[2] = x - r.x - r.w; safe[3] = y - r.y - r.h; }
+    if (SDL_GetWindowSafeArea(w, &r) && SDL_GetWindowSize(w, &whole, 0)) { float k = x / whole; safe[0] = r.x * k; safe[1] = r.y * k; safe[2] = x - (r.x + r.w) * k; safe[3] = y - (r.y + r.h) * k; }
     if (other) stick_home();
 }
 
@@ -254,6 +269,13 @@ void touch_event(const SDL_Event* e, SDL_Window* w) {
     else if (e->type == SDL_EVENT_FINGER_MOTION) moved(f, dx, dy);
     else if (e->type == SDL_EVENT_FINGER_CANCELED) { f->moved = 1e6f; up(f); }
     else up(f);
+}
+
+/* Android's own way back, a stroke from the edge or a button: what goes back in the menus, and elsewhere the pause sign. */
+void touch_back(void) {
+    if (layout == TOUCH_MENU) { pointed.back = 2; pointed_any = true; }
+    else if (layout == TOUCH_TALK && skips) skipping = 1;
+    else tapped |= PAD_START;
 }
 
 /* The sign for going back comes a moment after a screen, and only if that does not show another way. */

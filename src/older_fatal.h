@@ -6,11 +6,9 @@ static struct { int looked, count[OLDER]; const short (*rows[OLDER])[ROW]; } old
 
 static int older_load(void) {
     if (older.looked) return older.looked > 0;
-    const DiscFile* f = 0; FILE *there = fopen("data/mk4.moves", "rb"), *heard_too = fopen("data/sound/mk4.bank", "rb");
+    const DiscFile* f = 0;
     older.looked = -1;
-    if (there && heard_too) f = disc_file("mk4.moves");         /* one without the other is from an older version */
-    if (there) fclose(there);
-    if (heard_too) fclose(heard_too);
+    if (data_there("data/mk4.moves") && data_there("data/sound/mk4.bank")) f = disc_file("mk4.moves");         /* one without the other is from an older version */
     if (f == 0 || f->data == 0 || f->size < 12 + 4 * OLDER || memcmp(f->data, "MK4M", 4)) return 0;
     const int* head = (const int*)(f->data + 4); const short (*rows)[ROW] = (const short (*)[ROW])(f->data + 12 + 4 * OLDER); size_t all = 0;
     if (head[0] != OLDER || head[1] != ROW) return 0;

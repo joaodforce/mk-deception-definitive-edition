@@ -4,6 +4,8 @@
 #define MKD_OUTLIVE_H
 #ifdef _WIN32
 #define OUTLIVES __attribute__((section(".keep")))
+#elif defined(__ANDROID__)
+#define OUTLIVES __attribute__((section("mkd_keep")))
 #else
 #define OUTLIVES __attribute__((section("__KEEP,__data")))
 #endif

@@ -27,6 +27,7 @@
 #include "minihud.h"
 #include "motorown.h"
 #include "motorgame.h"
+#include "datafile.h"
 #include "input.h"
 #include "motormenu.h"
 #include "motornet.h"
@@ -76,7 +77,7 @@ static struct {
 
 int motor_there(void) {
     static OUTLIVES int there = -1;
-    if (there < 0) { FILE *a = fopen("data/motor.ssf", "rb"), *b = fopen("data/motor_volcano.ssf", "rb"); there = a && b; if (a) fclose(a); if (b) fclose(b); }
+    if (there < 0) { there = data_there("data/motor.ssf") && data_there("data/motor_volcano.ssf"); }
     return there;
 }
 int motor_on(void) { return g.on; }

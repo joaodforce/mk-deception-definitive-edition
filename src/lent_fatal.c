@@ -1,6 +1,7 @@
 /* The second fatalities of Deadly Alliance's fighters. That game gave each of them one; these are lent by fighters of Deception, whose
    scripts and animations are on the same disc. The lender's script goes into a slot of its own and runs as if it were the fighter's. */
 #include "deadly.h"
+#include "datafile.h"
 #include "tables.h"
 #include "game/fatality.h"
 #include "game/anim_tables.h"

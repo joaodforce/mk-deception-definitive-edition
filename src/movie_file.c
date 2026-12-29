@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "movie_file.h"
+#ifdef __ANDROID__        /* tools/icon.py uses this file without the rest */
+#include "datafile.h"
+#define fopen(path, how) data_open(path)
+#endif
 
 typedef unsigned char Byte;
 typedef struct Frame { Byte* plane[3]; } Frame;

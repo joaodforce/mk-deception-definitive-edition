@@ -433,8 +433,8 @@ static int fighter_for(const KonquestNpc* n) {
     return -1;
 }
 static int others_wanted(void) { return native_full_fighters(); }
-/* Each takes some 80 MB; the Apple TV and the iPhone have less to spare. */
-#if defined(__APPLE__) && (TARGET_OS_TV || TARGET_OS_IOS)
+/* Each takes some 80 MB; the Apple TV and phones have less to spare. */
+#if (defined(__APPLE__) && (TARGET_OS_TV || TARGET_OS_IOS)) || defined(__ANDROID__)
 enum { AT_ONCE = 2 };
 #else
 enum { AT_ONCE = OTHERS };

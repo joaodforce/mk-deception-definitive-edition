@@ -1,9 +1,12 @@
 /* Draws a scene with SDL3's GPU interface (Metal here, Direct3D or Vulkan on
-   Windows). The look follows the game's own skin shading: light is worked out
+   Windows, Vulkan on Android). The look follows the game's own skin shading: light is worked out
    at each vertex, and the highlight is a round spot looked up from the
    direction halfway between the light and the camera, masked by the gloss
    map stored in the texture's alpha. */
 #include <SDL3/SDL.h>
+#ifdef __ANDROID__
+#include "android_host.h"
+#endif
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -62,6 +65,8 @@ static int width, height, asked_w, asked_h;      /* the picture's size, and the 
 
 #ifdef _WIN32
 #define SHADERS (SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXBC)
+#elif defined(__ANDROID__)
+#define SHADERS SDL_GPU_SHADERFORMAT_SPIRV
 #else
 #define SHADERS SDL_GPU_SHADERFORMAT_MSL
 #endif
@@ -85,6 +90,9 @@ static SDL_GPUShader* shader(const char* name, SDL_GPUShaderStage stage, int uni
         info.code = compiled = windows_compile(built_shaders[i].text, built_shaders[i].text_size - 1, name, stage == SDL_GPU_SHADERSTAGE_VERTEX ? "vs_5_1" : "ps_5_1", &info.code_size);
         if (compiled == 0) return 0;
     }
+#elif defined(__ANDROID__)
+    info.format = SDL_GPU_SHADERFORMAT_SPIRV; info.entrypoint = "main";
+    info.code = (const Uint8*)built_shaders[i].spirv; info.code_size = built_shaders[i].spirv_size;
 #else
     info.format = SDL_GPU_SHADERFORMAT_MSL; info.entrypoint = "main0";
     info.code = (const Uint8*)built_shaders[i].text; info.code_size = built_shaders[i].text_size;
@@ -93,6 +101,16 @@ static SDL_GPUShader* shader(const char* name, SDL_GPUShaderStage stage, int uni
     free(compiled);
     return made;
 }
+
+/* What lies nearer or farther than the picture reaches is cut away. The backdrop, and what covers all, must not be. Most chips can
+   leave the cutting out; those in Android devices often cannot, so there the depth is made to fit instead. */
+#ifdef __ANDROID__
+enum { UNCUT = 0 };
+static void fit_depth(float vp[4][4], float depth) { for (int i = 0; i < 4; i++) vp[i][2] = vp[i][3] * depth; }
+#else
+enum { UNCUT = 1 };
+#define fit_depth(vp, depth) ((void)0)
+#endif
 
 /* The engine's blend codes, 1 zero to 10 inverse destination colour. */
 static SDL_GPUBlendFactor blend_factor(int code) {
@@ -148,7 +166,7 @@ static SDL_GPUGraphicsPipeline* scenery_pipeline(const SceneModel* m, int solid,
     p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     p.depth_stencil_state.enable_depth_test = !m->no_depth_test;
     p.depth_stencil_state.enable_depth_write = !m->no_depth_write && !soft_turn;
-    p.rasterizer_state.enable_depth_clip = m->sky != 2;
+    p.rasterizer_state.enable_depth_clip = !UNCUT || m->sky != 2;
     p.rasterizer_state.cull_mode = both ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
     p.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
     color.format = FINE;
@@ -232,7 +250,7 @@ static int start_shadows(const SDL_GPUGraphicsPipelineCreateInfo* fighter) {
     p.fragment_shader = shader("outline_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
     if (!p.vertex_shader || !p.fragment_shader) return 0;
     p.depth_stencil_state.enable_depth_test = p.depth_stencil_state.enable_depth_write = false;
-    p.rasterizer_state.enable_depth_clip = false;
+    p.rasterizer_state.enable_depth_clip = !UNCUT;
     p.target_info.color_target_descriptions = &color;
     p.target_info.has_depth_stencil_target = false;
     outline_pipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
@@ -268,7 +286,7 @@ static int start_marks(void) {
     p.fragment_shader = shader("outline_fragment", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
     if (!p.vertex_shader || !p.fragment_shader) return 0;
     p.depth_stencil_state.enable_depth_test = p.depth_stencil_state.enable_depth_write = false;
-    p.rasterizer_state.enable_depth_clip = false;
+    p.rasterizer_state.enable_depth_clip = !UNCUT;
     color.blend_state.enable_blend = true;  color.blend_state.color_blend_op = color.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
     color.blend_state.src_color_blendfactor = color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_CONSTANT_COLOR;
     color.blend_state.dst_color_blendfactor = color.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
@@ -407,7 +425,18 @@ int renderer_start(int w, int h, int show_window) {
     width = asked_w = w; height = asked_h = h;
     if (getenv("MKD_BAKED")) baked = atof(getenv("MKD_BAKED"));
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail("video");
+#ifdef __ANDROID__
+    SDL_PropertiesID needs = SDL_CreateProperties();        /* and nothing else, as every feature asked for leaves out some devices */
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, getenv("MKD_GPU_DEBUG") != 0);
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, false);
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, false);
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN, false);
+    gpu = SDL_CreateGPUDeviceWithProperties(needs);
+    SDL_DestroyProperties(needs);
+#else
     gpu = SDL_CreateGPUDevice(SHADERS, getenv("MKD_GPU_DEBUG") != 0, 0);
+#endif
     if (gpu == 0) return fail("graphics device");
     if (!SDL_GPUTextureSupportsSampleCount(gpu, SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM, smoothing)) smoothing = SDL_GPU_SAMPLECOUNT_4;       /* Apple's simulator has no 2 */
     if (show_window) {
@@ -416,6 +445,14 @@ int renderer_start(int w, int h, int show_window) {
         window = SDL_CreateWindow("Mortal Kombat: Deception", 1280, 720,
                                   SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (show_window == 2 ? SDL_WINDOW_HIDDEN : 0) | WHOLE_SCREEN | (whole ? SDL_WINDOW_FULLSCREEN : 0));
         if (window == 0 || !SDL_ClaimWindowForGPUDevice(gpu, window)) return fail("window");
+#ifdef __ANDROID__
+        /* Waiting for the screen would leave the graphics chip idle in between, which a phone takes for having time: it stays at a low clock, and the
+           pictures stay late. So the newest one is always shown, and the game's own clock (see main.c) says when there is a next one. */
+        extern int own_clock;
+        if (!getenv("MKD_VSYNC") && SDL_WindowSupportsGPUPresentMode(gpu, window, SDL_GPU_PRESENTMODE_MAILBOX))
+            android_sixty(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, 0)),
+            own_clock = SDL_SetGPUSwapchainParameters(gpu, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_MAILBOX);
+#endif
     }
     depth = surface(SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, 4);
     if (!depth) return fail("render surfaces");
@@ -511,9 +548,23 @@ static void send_pixels(SDL_GPUTexture* texture, const unsigned char* pixels, in
     SDL_EndGPUCopyPass(pass);
     if (own) SDL_ReleaseGPUTransferBuffer(gpu, own);
 }
+/* Each level from the one above it. SDL's own way asks Vulkan for a copy 0 dots wide where a texture is not square, which some phones answer by giving up. */
+static void make_levels(SDL_GPUTexture* texture, int w, int h) {
+#ifdef __ANDROID__
+    for (int i = 1; w > 1 || h > 1; i++) {
+        SDL_GPUBlitInfo b = {0};
+        b.source.texture = b.destination.texture = texture; b.source.mip_level = i - 1; b.destination.mip_level = i;
+        b.source.w = w; b.source.h = h; b.destination.w = w = SDL_max(w / 2, 1); b.destination.h = h = SDL_max(h / 2, 1);
+        b.load_op = SDL_GPU_LOADOP_DONT_CARE; b.filter = SDL_GPU_FILTER_LINEAR;
+        SDL_BlitGPUTexture(loading, &b);
+    }
+#else
+    if (w > 1 || h > 1) SDL_GenerateMipmapsForGPUTexture(loading, texture);
+#endif
+}
 static void fill_texture(SDL_GPUTexture* texture, const unsigned char* pixels, int w, int h, int again) {
     send_pixels(texture, pixels, w, h, again);
-    if (w > 1 || h > 1) SDL_GenerateMipmapsForGPUTexture(loading, texture);
+    make_levels(texture, w, h);
 }
 
 static int level_count(int w, int h) { int n = 0; for (int m = w > h ? w : h; m; m >>= 1) n++; return n; }
@@ -1433,6 +1484,7 @@ static void draw_scenery(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, Scene
     memcpy(frame.world, model->world, sizeof frame.world);
     memcpy(frame.fog, lights->fog, sizeof frame.fog);
     if (model->sky && model->sky != 3) frame.fog[3] = 0;
+    if (model->sky == 2) fit_depth(frame.view_projection, 0.99999f);
     memcpy(frame.opening, model->opening, sizeof frame.opening); memcpy(frame.seen_from, model->seen_from, sizeof frame.seen_from);
     float depth = lights->fog_to - lights->fog_from;
     frame.fog_range[0] = depth > 0 ? 1 / depth : 1; frame.fog_range[1] = lights->fog_to;
@@ -1554,7 +1606,7 @@ static SDL_GPUGraphicsPipeline* sprite_pipeline(int which, int from, int to) {
     p.multisample_state.sample_count = smoothing;
     p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     p.depth_stencil_state.enable_depth_test = which == 0;
-    p.rasterizer_state.enable_depth_clip = !on_top;
+    p.rasterizer_state.enable_depth_clip = !UNCUT || !on_top;
     color.format = FINE;
     set_blend(&color.blend_state, from, to);
     p.target_info.color_target_descriptions = &color; p.target_info.num_color_targets = 1;
@@ -1699,14 +1751,16 @@ static void send_sprites(SDL_GPUCommandBuffer* c, int which, const float vp[4][4
 static void draw_sprites(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, int which, const float vp[4][4]) {       /* which: SHARED_LISTS and on are drawn as 0 */
     SpriteList* l = sprites(which);
     SDL_GPUBufferBinding vb = {sprite_vertices[which], 0}, ib = {sprite_indices, 0};
+    float seen[4][4]; memcpy(seen, vp, sizeof seen);
     if (l->quad_count == 0) return;
+    if (which == 1) fit_depth(seen, 0.5f);
     for (int i = 0; i < l->batch_count; i++) {
         SpriteBatch* b = &l->batches[i];
         SDL_GPUTextureSamplerBinding t = {pick(shared_texture(b->pixels, b->width, b->height, b->sampling)), sampler_for(b->sampling)};
         SDL_BindGPUGraphicsPipeline(pass, sprite_pipeline(which < SPRITE_LISTS ? which : 0, b->blend_from, b->blend_to));
         if (i == 0) { SDL_BindGPUVertexBuffers(pass, 0, &vb, 1); SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT); }
         if (hdr) glare(pass, 0);
-        SDL_PushGPUVertexUniformData(c, 0, vp, 64);
+        SDL_PushGPUVertexUniformData(c, 0, seen, 64);
         SDL_BindGPUFragmentSamplers(pass, 0, &t, 1);
         SDL_DrawGPUIndexedPrimitives(pass, b->quads * 6, 1, b->first * 6, 0, 0);
     }
@@ -1914,7 +1968,7 @@ static void find_heat(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
         if (!p.fragment_shader || !(cools_all = SDL_CreateGPUGraphicsPipeline(gpu, &p))) { fail("hot air behind the meter"); return; }
         p.vertex_shader = shader("sprite_vertex", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
         p.vertex_input_state.vertex_buffer_descriptions = &buffer; p.vertex_input_state.num_vertex_buffers = 1; p.vertex_input_state.vertex_attributes = attributes; p.vertex_input_state.num_vertex_attributes = 4;
-        p.rasterizer_state.enable_depth_clip = false;
+        p.rasterizer_state.enable_depth_clip = !UNCUT;
         if (!p.vertex_shader || !(cools = SDL_CreateGPUGraphicsPipeline(gpu, &p))) { fail("hot air behind words"); return; }
     }
     if (!cools) return;
@@ -1948,7 +2002,8 @@ static void find_heat(SDL_GPUCommandBuffer* c, SceneModel** models, int count, c
         middle_part(pass, 0.25f);
         SDL_BindGPUGraphicsPipeline(pass, cools);
         SDL_BindGPUVertexBuffers(pass, 0, &(SDL_GPUBufferBinding){sprite_vertices[1], 0}, 1); SDL_BindGPUIndexBuffer(pass, &(SDL_GPUBufferBinding){sprite_indices, 0}, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-        SDL_PushGPUVertexUniformData(c, 0, flat, 64);
+        float seen[4][4]; memcpy(seen, flat, sizeof seen); fit_depth(seen, 0.5f);
+        SDL_PushGPUVertexUniformData(c, 0, seen, 64);
         for (int i = 0, from = 0; i <= l->quad_count; i++) {        /* but a veil over the whole picture, or what is not to be seen, keeps nothing still */
             const SpriteVertex* v = &l->corners[i * 4];
             int still = i < l->quad_count && fabsf((v[0].pos[0] - v[2].pos[0]) * (v[0].pos[1] - v[2].pos[1])) < 0.25f && v[0].color[3] + v[1].color[3] + v[2].color[3] + v[3].color[3] > 0;
@@ -2113,6 +2168,10 @@ static void follow_screen(void) {
     static float asked = -1;
     if (asked < 0) asked = getenv("MKD_ROOM") ? atof(getenv("MKD_ROOM")) : 0;      /* for tests without such a screen */
     int now = asked > 1 && !window && hdr_strength > 0;
+    SDL_GPUPresentMode pace = SDL_GPU_PRESENTMODE_VSYNC;
+#ifdef __ANDROID__
+    extern int own_clock; if (own_clock) pace = SDL_GPU_PRESENTMODE_MAILBOX;
+#endif
     if (window && hdr_strength > 0) {
 #ifdef SDL_PLATFORM_TVOS
         extern int tv_has_hdr(void);        /* topshelf.m; how bright the television gets, only the player can say */
@@ -2128,7 +2187,7 @@ static void follow_screen(void) {
     now = now && SDL_GPUTextureSupportsFormat(gpu, SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UNORM, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
     if (now == hdr) return;
     SDL_WaitForGPUIdle(gpu);
-    if (window && !SDL_SetGPUSwapchainParameters(gpu, window, now ? SDL_GPU_SWAPCHAINCOMPOSITION_HDR_EXTENDED_LINEAR : SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_VSYNC)) { fail("HDR"); hdr_strength = 0; return; }
+    if (window && !SDL_SetGPUSwapchainParameters(gpu, window, now ? SDL_GPU_SWAPCHAINCOMPOSITION_HDR_EXTENDED_LINEAR : SDL_GPU_SWAPCHAINCOMPOSITION_SDR, pace)) { fail("HDR"); hdr_strength = 0; return; }
     hdr = now;
     if (!start_picture()) exit(1);
 }
@@ -2140,12 +2199,19 @@ static SDL_GPUSampler* tone_sampler;
 /* The light that a screen gives for each colour, in a cube of 32 by 32 by 32, as working it out takes six powers for each dot of the picture. A television
    with a tube was set to be vivid. tube: how much more light it gives in the middle shades and how much stronger colours are, black and white stay;
    how a screen without HDR darkens its own shades; how much of all this. Kept as its square root, which comes closest to what the eye sees. */
+#ifdef __ANDROID__      /* chips there need not blend whole numbers of 16 bits */
+static const SDL_GPUTextureFormat TONE_FORMAT = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+static Uint16 tone(float v) { __fp16 half = v; Uint16 bits; memcpy(&bits, &half, 2); return bits; }
+#else
+static const SDL_GPUTextureFormat TONE_FORMAT = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UNORM;
+static Uint16 tone(float v) { return (Uint16)(v * 65535 + 0.5f); }
+#endif
 static int make_tones(SDL_GPUCommandBuffer* c, const float tube[4]) {
     enum { SIDE = 32 }; static float made_for[4] = {-1}; const float K[3] = {0.299f, 0.587f, 0.114f};
     if (tones && !memcmp(made_for, tube, sizeof made_for)) return 1;
     if (!tones) {
         SDL_GPUTextureCreateInfo t = {0}; SDL_GPUSamplerCreateInfo s = {0};
-        t.type = SDL_GPU_TEXTURETYPE_3D; t.format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_UNORM; t.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER; t.width = t.height = t.layer_count_or_depth = SIDE; t.num_levels = 1;
+        t.type = SDL_GPU_TEXTURETYPE_3D; t.format = TONE_FORMAT; t.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER; t.width = t.height = t.layer_count_or_depth = SIDE; t.num_levels = 1;
         s.min_filter = s.mag_filter = SDL_GPU_FILTER_LINEAR; s.address_mode_u = s.address_mode_v = s.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
         tones = SDL_CreateGPUTexture(gpu, &t); tone_sampler = SDL_CreateGPUSampler(gpu, &s);
         if (!tones || !tone_sampler) return fail("tones");
@@ -2159,9 +2225,9 @@ static int make_tones(SDL_GPUCommandBuffer* c, const float tube[4]) {
         for (int k = 0; k < 3; k++) {
             float plain = tube[2] > 0 ? powf(v[k], tube[2]) : v[k] > 0.04045f ? powf((v[k] + 0.055f) / 1.055f, 2.4f) : v[k] / 12.92f;
             float vivid = light[k] * tube[0] / (1 + (tube[0] - 1) * most), all = tube[3] > 0 ? plain + (vivid - plain) * tube[3] : plain;
-            to[i * 4 + k] = (Uint16)(sqrtf(SDL_clamp(all, 0, 1)) * 65535 + 0.5f);
+            to[i * 4 + k] = tone(sqrtf(SDL_clamp(all, 0, 1)));
         }
-        to[i * 4 + 3] = 65535;
+        to[i * 4 + 3] = tone(1);
     }
     SDL_UnmapGPUTransferBuffer(gpu, sent);
     SDL_GPUTextureTransferInfo from = {sent, 0, SIDE, SIDE}; SDL_GPUTextureRegion where = {.texture = tones, .w = SIDE, .h = SIDE, .d = SIDE};
@@ -2332,7 +2398,7 @@ static void draw_notice(SDL_GPUCommandBuffer* c) {
     if (says) put_line(c, &notice, metering ? 28 : 16);
 }
 
-/* The buttons for playing on an iPhone's or iPad's screen. They are no part of the game's picture: they lie over it as sharp as the
+/* The buttons for playing on the screen of a phone or tablet. They are no part of the game's picture: they lie over it as sharp as the
    screen is, at the same size whatever the picture does. */
 #ifdef MKD_PHONE
 #include "touch.h"
@@ -2341,9 +2407,9 @@ static void draw_signs(SDL_GPUCommandBuffer* c, SDL_GPUTexture* to, SDL_GPUTextu
     static SDL_GPUGraphicsPipeline* made; static SDL_GPUTextureFormat made_for;
     static SDL_GPUTexture* picture; static SDL_GPUSampler* smooth; static float drawn_for;
     TouchSign s[MOST];
-    float all[3 * MOST][4] = {{0}}, dots = SDL_GetWindowPixelDensity(window);
-    int across, down, n = touch_signs(s, MOST);
-    if (n == 0 || !SDL_GetWindowSize(window, &across, &down) || across <= 0 || down <= 0) return;
+    float all[3 * MOST][4] = {{0}}, across, down, dots = touch_window(window, &across, &down);
+    int n = touch_signs(s, MOST);
+    if (n == 0 || dots <= 0) return;
     if (picture == 0 || drawn_for != dots) {
         int pw, ph;
         unsigned char* pixels = touch_picture(drawn_for = dots, &pw, &ph);

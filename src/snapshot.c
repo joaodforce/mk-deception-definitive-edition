@@ -8,8 +8,12 @@
 #ifdef _WIN32
 #include "windows_host.h"
 #else
+#ifdef __ANDROID__
+extern unsigned char game_data_from[], game_data_to[], game_bss_from[], game_bss_to[];       /* android/game.ld */
+#else
 #include <mach-o/getsect.h>
 #include <mach-o/ldsyms.h>
+#endif
 #include <sys/mman.h>
 #endif
 #include "host_data.h"
@@ -19,7 +23,7 @@
 #endif
 
 size_t game_heap_room(void);
-enum { PARTS = 3 };         /* the game's variables, on Windows in two pieces, and its memory */
+enum { PARTS = 3 };         /* the game's variables, on Windows and Android in two pieces, and its memory */
 static struct { uint64_t* kept; size_t size[PARTS], room; } all[SNAPSHOTS];
 static struct { uint64_t* from; size_t size; } part[PARTS];
 
@@ -66,6 +70,8 @@ static void find_parts(void) {
     void* at; size_t size;
 #ifdef _WIN32
     part[0].from = windows_section(".data", &part[0].size); part[1].from = windows_section(".bss", &part[1].size);     /* some linkers make one of the two */
+#elif defined(__ANDROID__)
+    part[0].from = (uint64_t*)game_data_from; part[0].size = game_data_to - game_data_from; part[1].from = (uint64_t*)game_bss_from; part[1].size = game_bss_to - game_bss_from;
 #else
     unsigned long data;
     part[0].from = (uint64_t*)getsegmentdata(&_mh_execute_header, "__DATA", &data); part[0].size = data;
@@ -73,7 +79,7 @@ static void find_parts(void) {
     game_heap(&at, &size); part[2].from = at; part[2].size = size;
 }
 
-#ifndef _WIN32
+#ifdef __APPLE__
 void* snapshot_variables(size_t* size) { unsigned long n; void* at = getsegmentdata(&_mh_execute_header, "__DATA", &n); *size = n; return at; }       /* for rewind.c */
 #endif
 

@@ -3,15 +3,16 @@ A function that is reached prints its name and stops; data starts as zeros."""
 import glob, json, os, re, subprocess, sys
 objects = sorted(glob.glob(sys.argv[1] + '/*.o'))
 objects = [o for o in objects if not o.endswith('/stubs.o')]
-windows = os.environ.get('TARGET') == 'windows'; KIT = os.environ.get('MKD_KIT') and not windows       # on Windows the builder can link, as build.sh does
+windows, android = os.environ.get('TARGET') == 'windows', os.environ.get('TARGET') == 'android'; KIT = os.environ.get('MKD_KIT') and not windows       # on Windows the builder can link, as build.sh does
 def words(v): return json.loads(v) if v.startswith('[') else v.split()
 def link(*more): return subprocess.run([*words(os.environ.get('CC', 'clang')), *objects, '-o', sys.argv[1] + '/unfinished.exe' if windows else '/dev/null', *words(os.environ['LIBS']), *more], capture_output=True, text=True, errors='replace').stderr
 if KIT: said = ''        # the builder has no system to link with; it names what the system has
+elif android: said = link('-Wl,--error-limit=0')
 elif not windows: said = link('-Wl,-undefined,error', '-fsanitize=address')
 else:
     said = link('-Wl,--error-limit=0')      # LLVM's linker; GNU's has no limit and does not know the word
     if 'symbol: ' not in said: said = link()
-missing = set(re.findall(r"undefined (?:reference to `|symbol: )([^'\n]+)", said) if windows else re.findall(r'^  "_([^"]+)", referenced from', said, re.M))
+missing = set(re.findall(r"undefined (?:reference to `|symbol: )([^'\n]+)", said) if windows or android else re.findall(r'^  "_([^"]+)", referenced from', said, re.M))
 if KIT:
     known, wanted = set(open(os.environ['MKD_KNOWN']).read().split()), set()
     for line in subprocess.run([os.environ['NM'], '-g', *objects], capture_output=True, text=True, check=True).stdout.splitlines():
@@ -32,7 +33,8 @@ if windows:
 else:
     for line in subprocess.run([os.environ.get('OBJDUMP') or 'objdump', '-r', *objects], capture_output=True, text=True).stdout.splitlines():
         p = line.split()
-        if len(p) == 3 and 'BRANCH26' in p[1]: calls.add(p[2].lstrip('_') if p[2].startswith('__') is False else p[2][1:])
+        if android and len(p) == 3 and p[1] in ('R_AARCH64_CALL26', 'R_AARCH64_JUMP26'): calls.add(p[2].split('+')[0])
+        elif len(p) == 3 and 'BRANCH26' in p[1]: calls.add(p[2].lstrip('_') if p[2].startswith('__') is False else p[2][1:])
 print('''#include <stdio.h>
 #include <stdlib.h>
 #ifdef __x86_64__

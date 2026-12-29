@@ -4,6 +4,7 @@
    they come from and are unpacked while they play.
    Everything here is the program's own and not the game's state; the audio thread runs in sound_mix(). */
 #include "host_data.h"
+#include "datafile.h"
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stdint.h>
@@ -68,6 +69,8 @@ enum { COUNTED = 64, FOREVER = 0x7FFFFFFF };
 typedef struct Account { unsigned int handles; int tick, paused; float all, ducks; struct { unsigned int handle; int track, priority, ends; } sound[COUNTED]; } Account;
 #ifdef _WIN32
 __attribute__((section(".keep"))) static Account account = {1, 0};
+#elif defined(__ANDROID__)
+__attribute__((section("mkd_keep"))) static Account account = {1, 0};
 #else
 __attribute__((section("__KEEP,__data"))) static Account account = {1, 0};
 #endif
@@ -314,10 +317,10 @@ static Bank* load(const char* name) {
     Bank* b;
     for (b = banks; b; b = b->next) if (!strcmp(b->name, name)) return b;
     snprintf(path, sizeof path, "data/sound/%s.bank", name);
-    f = SDL_LoadFile(path, &size);
+    f = data_load(path, &size);
     b = calloc(1, sizeof *b);
     snprintf(b->name, sizeof b->name, "%s", name);
-    if (f == 0 || size < 20 || memcmp(f, "BANK", 4) && memcmp(f, "BNKG", 4)) { fprintf(stderr, "no sounds in %s\n", path); SDL_free(f); }
+    if (f == 0 || size < 20 || memcmp(f, "BANK", 4) && memcmp(f, "BNKG", 4)) { fprintf(stderr, "no sounds in %s\n", path); free(f); f = 0; }
     else {
         b->wave_count = f[1]; b->sound_count = f[2]; b->command_count = f[3]; b->id_count = f[4];
         b->waves = (Wave*)(f + 5); b->sounds = (Sound*)(b->waves + f[1]); b->commands = (Command*)(b->sounds + f[2]);
@@ -369,13 +372,13 @@ void* sound_some_of(const char* name, const int* ids, int count) {
     snprintf(path, sizeof path, "data/sound/%s.bank", name);
     b = calloc(1, sizeof *b); snprintf(b->name, sizeof b->name, "%s", called);
     b->next = banks; banks = b;
-    SDL_IOStream* f = SDL_IOFromFile(path, "rb");
+    FILE* f = data_open(path);
     if (f == 0) return 0;
-    if (SDL_ReadIO(f, head, sizeof head) == sizeof head && (!memcmp(head, "BANK", 4) || !memcmp(head, "BNKG", 4))) {
+    if (fread(head, 1, sizeof head, f) == sizeof head && (!memcmp(head, "BANK", 4) || !memcmp(head, "BNKG", 4))) {
         const int gc = ((char*)head)[3] == 'G';
         const size_t tables = head[1] * sizeof(Wave) + head[2] * sizeof(Sound) + head[3] * sizeof(Command) + ((head[4] + 1) & ~1u) * 2 + (gc ? head[1] * sizeof *b->factors : 0);
         char* t = malloc(tables);
-        if (t && SDL_ReadIO(f, t, tables) == tables) {
+        if (t && fread(t, 1, tables, f) == tables) {
             b->wave_count = head[1]; b->command_count = head[3]; b->id_count = head[4];
             b->waves = (Wave*)t; b->sounds = (Sound*)(b->waves + head[1]); b->commands = (Command*)(b->sounds + head[2]); b->ids = (int16_t*)(b->commands + head[3]);
             if (gc) b->factors = (const void*)(b->ids + ((head[4] + 1) & ~1u));
@@ -389,14 +392,14 @@ void* sound_some_of(const char* name, const int* ids, int count) {
                     Wave* w = &b->waves[say_it->wave]; const uint32_t size = w->size * w->channels; uint8_t* more = realloc(data, at + size);
                     if (more == 0) continue;
                     data = more;
-                    if (SDL_SeekIO(f, (Sint64)(sizeof head + tables) + w->start, SDL_IO_SEEK_SET) < 0 || SDL_ReadIO(f, data + at, size) != size) continue;
+                    if (fseek(f, (long)(sizeof head + tables) + w->start, SEEK_SET) || fread(data + at, 1, size, f) != size) continue;
                     w->start = at; at += size; wanted[ids[i]] = (int16_t)(which + 1);
                 }
             }
             b->ids = wanted; b->data = data; b->sound_count = data ? head[2] : 0;
         } else free(t);
     }
-    SDL_CloseIO(f);
+    fclose(f);
     return b->sound_count ? b : 0;
 }
 

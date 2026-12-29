@@ -6,6 +6,8 @@
 #include <string.h>
 #ifdef _WIN32
 #include "windows_host.h"
+#elif defined(__ANDROID__)
+extern unsigned char game_data_from[], game_data_to[], game_bss_from[], game_bss_to[], __start_mkd_keep[], __stop_mkd_keep[];       /* android/game.ld, and the linker by itself */
 #else
 #include <mach-o/getsect.h>
 #include <mach-o/ldsyms.h>
@@ -28,6 +30,8 @@ size_t game_heap_room(void);
 static void find_keep(void** at, size_t* size) {
 #ifdef _WIN32
     *at = windows_section(".keep", size);
+#elif defined(__ANDROID__)
+    *at = __start_mkd_keep; *size = __stop_mkd_keep - __start_mkd_keep;
 #else
     unsigned long n; *at = getsegmentdata(&_mh_execute_header, "__KEEP", &n); *size = n;
 #endif
@@ -54,6 +58,9 @@ static void find(void) {
 #ifdef _WIN32
     at = windows_section(".data", &size); grow(&part[0], at, size); real[0] = size;
     at = windows_section(".bss", &size); if (at) grow(&part[1], at, size); real[1] = at ? size : 0;
+#elif defined(__ANDROID__)
+    size = game_data_to - game_data_from; grow(&part[0], game_data_from, size); real[0] = size;
+    size = game_bss_to - game_bss_from; grow(&part[1], game_bss_from, size); real[1] = size;
 #else
     extern void* snapshot_variables(size_t* size);
     at = snapshot_variables(&size); grow(&part[0], at, size); real[0] = size;

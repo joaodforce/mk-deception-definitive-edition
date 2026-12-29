@@ -427,7 +427,7 @@ int input_second(void) { for (int i = 0; i < DEVICES; i++) if (device[i].here &&
 int input_joins(void) {
     int with = 0;
     for (int i = 0; i < MOST_PADS; i++) if (device[i].here && device[i].player == NOBODY) with |= JOIN_PAD;
-#if defined(__APPLE__) && TARGET_OS_IPHONE
+#if (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__ANDROID__)
     if (!SDL_HasKeyboard()) return with;
 #endif
     return device[KEYBOARD].player == NOBODY ? with | JOIN_KEYS : with;

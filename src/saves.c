@@ -89,7 +89,7 @@ int bad_save_region_data_result_resolution(int* result, int device) { return 1; 
 int check_load_region_data_result(int* result, int device, int scratch, int flag) { return 1; }
 int bad_load_region_data_result_resolution(int* result, int device) { return 1; }
 
-#if defined(__APPLE__) && TARGET_OS_IOS
+#if (defined(__APPLE__) && TARGET_OS_IOS) || defined(__ANDROID__)
 #define THIS "This device"
 #else
 #define THIS "This computer"
