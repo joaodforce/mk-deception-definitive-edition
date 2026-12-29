@@ -1,0 +1,25 @@
+# Picture options
+
+These are in Game Options, Video.
+
+## Texture filter
+
+Shows the textures twice as fine, with smooth edges in place of jagged ones. It adds no detail. You can also turn it on and off in the pause menu, to compare. It is on at first, except on the Apple TV. [How it works](DECISIONS.md#texture-filter).
+
+## HDR
+
+On an HDR screen, fire, sparks, weapon trails and magic become brighter than white, and the eyes of some fighters glow. It is off at first.
+
+Turning it on opens a short setup, where you choose how bright they get. On an Apple TV it first asks how bright your television gets. To see the setup again, turn HDR off and on.
+
+## CRT Look
+
+The shades and colours of an old television. [How it works](DECISIONS.md#crt-look).
+
+## Deep Blacks
+
+The PS2 version turns black into dark grey, and so does the port. Deep Blacks leaves that out. It is off at first.
+
+## Frame Rate
+
+Shows how many pictures a second you get, how long the slowest one took and how many lines the picture has. It is in the pause menu too.
