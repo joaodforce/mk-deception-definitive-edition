@@ -108,7 +108,7 @@ static void stand(Body* b, float in, float jolt) {
     /* the hips are where they were in that game; the foot that carries him matters more */
     float up = smooth((p->hips.y - 0.45f) / 0.35f) * in, all = 0.02f, low = g_game_info.ground_height; Vec off = {0};
     for (int s = 0; s < 2; s++) {
-        Vec to = s ? p->right : p->left, is = joint(o, s ? 8 : 7); float w = up * expf(-fmaxf(0, to.y - 0.09f) / 0.05f);
+        Vec to = s ? p->right : p->left, is = joint(o, s ? 8 : 7); float w = up * powf(2.7182818f, -fmaxf(0, to.y - 0.09f) / 0.05f);
         to = placed(to); to.y = low + (to.y - low) * b->tall; off = plus(off, plus(to, is, -1), w); all += w;
     }
     o->pos.value = plus(o->pos.value, off, 1 / all);

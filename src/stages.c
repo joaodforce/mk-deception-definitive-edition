@@ -745,7 +745,7 @@ static float p_rock(void) {
     Fall* f = (Fall*)apdata;
     MkSobj* s = f ? piece(place(), f->id + 5) : 0;
     if (!shown(s)) return -1;
-    float a = f->ticks++ < 90 ? 0.05f * expf(f->ticks / -22.0f) * sinf(f->ticks * 0.3f) : 0;
+    float a = f->ticks++ < 90 ? 0.05f * powf(2.7182818f, f->ticks / -22.0f) * sinf(f->ticks * 0.3f) : 0;
     s->flags.ang_enabled = 1;
     s->ang.x = f->ang[0] + f->push[2] * a; s->ang.z = f->ang[2] - f->push[0] * a;
     return a == 0 ? -1 : 1;

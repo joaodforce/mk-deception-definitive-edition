@@ -565,7 +565,9 @@ static void online_begin(void) {
     static int begun;
     const char *host = getenv("MKD_HOST"), *to = getenv("MKD_JOIN"), *name = getenv("MKD_NAME");
     char address[NET_WAYS][16] = {{0}}, code[NET_CODE];
-    if (begun++ || (host == 0 && to == 0)) return;
+    if (begun++) return;
+    if (getenv("MKD_REPLAY")) { asked_at_start = online_again(getenv("MKD_REPLAY")); if (!asked_at_start) fprintf(stderr, "that is no match to play again\n"); return; }
+    if (host == 0 && to == 0) return;
     asked_at_start = 1;
     int only = getenv("MKD_TAILNET") && !strcmp(getenv("MKD_TAILNET"), "only");
     if (getenv("MKD_CENTER")) {       /* center.c: as if Game Center had connected the two */
@@ -744,7 +746,7 @@ int main(int argc, char** argv) {
     for (int i = 0; fighting && i < before; i++) {
         if (online_busy() || motornet_on() || getenv("MKD_PACED")) {        /* at the real speed, as there is another computer */
             static Uint64 due; if (due == 0) due = net_ns();
-            due += 16666667; while (due > net_ns() + 200000) SDL_DelayNS(100000); if (due + 100000000 < net_ns()) due = net_ns();
+            due += getenv("MKD_REPLAY") ? 0 : 16666667; while (due > net_ns() + 200000) SDL_DelayNS(100000); if (due + 100000000 < net_ns()) due = net_ns();
             if (motornet_on()) { if (i % 600 == 599) motornet_report(); goto alone; }
             if (!online_on()) { online_wait(); if (asked_at_start && !motornet_on()) { i--; continue; } if (online_on()) { i--; continue; } goto alone; }
             int made = made_pad[0] || made_keys;

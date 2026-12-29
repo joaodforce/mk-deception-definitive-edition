@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "agree.h"
+#include "diary.h"
 #include "door.h"
 #include "motornet.h"
 #include "msl.h"
@@ -21,7 +22,7 @@
 #include "stagepick.h"
 #include "monocypher/monocypher.h"
 
-enum { VERSION = 50 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
+enum { VERSION = 55 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
 enum { PLAY = 1, LEFT, DRIFTED };
 enum { FINE, OTHER_VERSION, OTHER_FILES, OTHER_TRACKS, FULL };
 
@@ -33,6 +34,8 @@ static uint8_t keys[2][ONLINE_KEYS];     /* each player's own button configurati
 static unsigned int seed;
 static char name[NET_NAME], names[2][16];       /* names: the two players', as shown in the match */
 static const char* said;
+static int again;               /* a match from the diary is played once more */
+static int in_words(void) { static int is = -1; if (is < 0) is = getenv("MKD_TELL") != 0; return is; }       /* for tests: every tick in words */
 
 static unsigned short mine[RING], theirs[RING], used[RING];     /* used: what the other's buttons were taken to be */
 static unsigned int sums[RING];
@@ -44,7 +47,7 @@ static unsigned short telling[32]; static int to_tell, told;       /* words of a
 static uint8_t secret[SECRET];
 static uint64_t their_clock, their_clock_at, sent_at, now_at;
 static float trip, lead;                /* ms there and back; ticks we are ahead */
-static struct { int backs, ticks, furthest, waits, eased, checks; } count;
+static struct { int backs, ticks, furthest, waits, eased, checks; float back_ms, back_most; } count;
 
 /* ---- numbers in a packet ---- */
 static void put32(uint8_t** p, uint32_t v) { for (int i = 0; i < 4; i++) *(*p)++ = (uint8_t)(v >> 8 * i); }
@@ -86,13 +89,16 @@ static void begin(void) {
     trip = lead = 0; their_now = 0; their_clock = 0;
     me = hosting ? 0 : 1; on = 1; searching = 0; said = 0;
     if (getenv("MKD_AGREE")) printf("online: the fatalities from Mortal Kombat 4 are %s\n", with_older ? "in" : "left out");
+    Diary d = {VERSION, mode, me, with_older, seed, {0}, {{0}}}; _Static_assert(sizeof d.rules == sizeof rules && sizeof d.keys == sizeof keys, "all of it");
+    memcpy(d.rules, &rules, sizeof rules); memcpy(d.keys, keys, sizeof keys); if (!again) diary_start(&d);
     save_shut(1);
     flow_online(mode, &rules, seed, keys);
     sound_by_ticks(1);
 }
+static int known_to(void);
 static void over(const char* why) {
     if (getenv("MKD_AGREE")) printf("online: over in tick %d, %s\n", now, why);
-    int was = on;
+    int was = on; if (was && !again && getenv("MKD_DIARY_ALWAYS")) diary_differs(now, known_to(), 0, 0, 0, count.backs);      /* for tests: keeps a match that went well */
     on = searching = 0; said = why;
     net_close(); door_close();
     if (was) { sound_by_ticks(0); flow_online_over(); save_shut(0); }
@@ -233,7 +239,7 @@ static void hear(const uint8_t packet[NET_PLAIN]) {
     int what = *p++, n = *p++, at = (int)get32(&p), has = (int)get32(&p), from = (int)get32(&p), c = (int)get32(&p);
     unsigned int sum = get32(&p); uint32_t clock = get32(&p), echo = get32(&p);
     if (what == LEFT) { over("The other player left"); return; }
-    if (what == DRIFTED) { over("The two games no longer matched"); return; }
+    if (what == DRIFTED) { diary_differs(now, known_to(), c, c >= 0 ? sums[c % RING] : 0, sum, count.backs); over("The two games no longer matched"); return; }
     if (what != PLAY || n > SENT_MOST || at < 0 || at > now + RING / 4 || from < 0 || from > last + 1 || has < has_mine || has >= planned) return;
     has_mine = has;
     their_clock = clock; their_clock_at = net_ms();
@@ -249,24 +255,27 @@ static void hear(const uint8_t packet[NET_PLAIN]) {
 }
 static int compare(void) {
     if (!check_waits || check_at > known_to() || wrong >= 0) return 1;
-    check_waits = 0; count.checks++;
+    check_waits = 0; count.checks++; if (getenv("MKD_DIARY")) printf("R %d %08x\n", check_at, sums[check_at % RING]);
     return now - check_at >= RING / 2 || sums[check_at % RING] == check;
 }
 
 /* ---- ticks ---- */
+
 static void one_tick(void) {
     int t = now % RING;
     unsigned int b[2], a[3];
     used[t] = now <= last ? theirs[t] : last >= 0 ? theirs[last % RING] : 0;
     b[me] = mine[t]; b[!me] = used[t];
     online_tick(b);
-    sound_ticked(); agree(a); sums[t] = a[0] ^ a[1] * 31;
+    sound_ticked(); agree(a); sums[t] = a[0] ^ a[1] * 31; if (!again) diary_tick(now, b, sums[t]); if (in_words()) diary_say(now, sums[t]);
     now++;
 }
+static void note_tick(void) { if (marking) rewind_mark(); }
+static void note_ticks(int on_now) { if (on_now && !marking) rewind_start(); marking = on_now; }
 static int replaying;
 int online_replays(void) { return replaying; }
 static void go_back(void) {
-    int from = wrong, to = now;
+    int from = wrong, to = now; Uint64 begun = SDL_GetTicksNS();
     if (from < 0) return;
     wrong = -1;
     if (!marking || !rewind_back(to - from)) { over("The two games no longer matched"); return; }
@@ -275,6 +284,7 @@ static void go_back(void) {
     for (now = from; now < to;) { if (now > from) rewind_mark(); one_tick(); }
     replaying = 0;
     sound_settled();
+    float ms = (SDL_GetTicksNS() - begun) / 1e6f; count.back_ms += ms; count.back_most = SDL_max(count.back_most, ms);
     count.backs++; count.ticks += to - from; count.furthest = SDL_max(count.furthest, to - from);
 }
 
@@ -295,7 +305,36 @@ void online_wait(void) {
     if (net_state() == NET_TOGETHER) { (void)heard; begin(); }
 }
 
+/* For tests: a match as the diary has it, without anybody else. */
+int online_again(const char* file) {
+    Diary d;
+    if (!diary_read(file, &d)) return 0;
+    mode = d.mode; hosting = d.me == 0; with_older = d.older; seed = d.seed; memcpy(&rules, d.rules, sizeof rules); memcpy(keys, d.keys, sizeof keys);
+    if (d.mode < 0 || d.mode >= ONLINE_MODES || !flow_rules_good(&rules)) return 0;
+    show_name(0, ""); show_name(1, ""); again = 1; begin();
+    return 1;
+}
+/* MKD_REPLAY_BACK=n: as if the other's buttons came 0 to n ticks late, now sooner and now later. MKD_REPLAY_BACK=0: never late. */
+static int step_again(void) {
+    static int far = -1, told_up_to; static unsigned int dice = 1; unsigned int b[2];
+    if (far < 0) far = getenv("MKD_REPLAY_BACK") ? SDL_clamp(atoi(getenv("MKD_REPLAY_BACK")), 0, FURTHEST) : 0;
+    if (now == 0) last = told_up_to = -1;
+    int there = diary_buttons(now, b), guess = far && there && flow_can_guess() && !flow_moving();
+    if (there) { mine[now % RING] = (unsigned short)b[me]; theirs[now % RING] = (unsigned short)b[!me]; }
+    dice = dice * 1103515245 + 12345;
+    for (int to = guess ? now - (int)(dice >> 16) % (far + 1) : there ? now : now - 1; last < to;) { last++; if (last < now && wrong < 0 && theirs[last % RING] != used[last % RING]) wrong = last; }
+    go_back();
+    for (; on && told_up_to < SDL_min(last, now - 1);) { told_up_to++; printf("R %d %08x\n", told_up_to, sums[told_up_to % RING]); }
+    if (!on) return 0;
+    if (!there) { online_report(); over("The match from the diary is over"); return 0; }
+    note_ticks(guess);
+    note_tick();
+    one_tick();
+    return 1;
+}
+
 int online_step(unsigned int buttons) {
+    if (again) return step_again();
     uint8_t packet[NET_PLAIN];
     static int eased;
     if ((buttons & ONLINE_PLACE) == ONLINE_PLACE) buttons &= ~ONLINE_PLACE;       /* no thumb does that */
@@ -305,7 +344,7 @@ int online_step(unsigned int buttons) {
     if (net_heard() > SILENCE) { over("The connection was lost"); return 0; }
     go_back();
     if (!on) return 0;
-    if (!compare()) { for (int i = 0; i < 5; i++) tell(DRIFTED); over("The two games no longer matched"); return 0; }
+    if (!compare()) { diary_differs(now, known_to(), check_at, sums[check_at % RING], check, count.backs); for (int i = 0; i < 5; i++) tell(DRIFTED); over("The two games no longer matched"); return 0; }
     if (known_to() == now - 1 && flow_online_left()) { for (int i = 0; i < 5; i++) tell(LEFT); over("The match was left"); return 0; }
 
     int guess = flow_can_guess() && !flow_moving(), line = (int)SDL_ceilf(trip / 2 / (1000 / 60.0f)), delay = guess ? DELAY : SDL_clamp(line + 1, DELAY, 14);
@@ -323,9 +362,8 @@ int online_step(unsigned int buttons) {
     if (held_back) waiting_buttons = held_back = 0;
     if (!wait || net_ms() - sent_at > 15) tell(PLAY);
     if (wait) { count.waits++; return 0; }
-    if (guess && !marking) { rewind_start(); marking = 1; }
-    if (!guess) marking = 0;
-    if (marking) rewind_mark();
+    note_ticks(guess);
+    note_tick();
     one_tick();
     return 1;
 }
@@ -363,6 +401,6 @@ void online_leave(void) {
     if (online_busy()) over("The match was left");
 }
 void online_report(void) {
-    printf("online: %d ticks, %d ms there and back; went back %d times, %.1f ticks on average, %d at most; waited %d times, eased off %d times; ahead by %.1f; compared %d times\n", now, (int)trip, count.backs, count.backs ? (float)count.ticks / count.backs : 0,
-           count.furthest, count.waits, count.eased, lead, count.checks);
+    printf("online: %d ticks, %d ms there and back; went back %d times, %.1f ticks on average, %d at most, %.1f ms on average, %.1f at most; waited %d times, eased off %d times; ahead by %.1f; compared %d times\n", now, (int)trip, count.backs, count.backs ? (float)count.ticks / count.backs : 0,
+           count.furthest, count.backs ? count.back_ms / count.backs : 0, count.back_most, count.waits, count.eased, lead, count.checks);
 }

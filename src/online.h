@@ -32,6 +32,7 @@ int online_waits_for_answer(void);  /* joining, not hosting */
 void online_quiet(void);        /* forget why the last match ended */
 const char* online_said(void);  /* why the last match ended or did not begin; 0: nothing to say */
 void online_report(void);
+int online_again(const char* file);      /* for tests: plays a match from src/diary.c */
 void online_say(const char* what);   /* motornet.c's part of online_said */
 void online_opened(void);       /* it hosts now: others are to get in */
 
