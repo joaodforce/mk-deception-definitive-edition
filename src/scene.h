@@ -336,6 +336,7 @@ void renderer_resize(float shape);                       /* width over height */
 void renderer_part(float part);                         /* so much of the lines asked for, at the same shape */
 unsigned int arena_place(void);                         /* a number for the arena that was loaded last */
 void ease_step(unsigned int place, float picture_ms, float ours_ms);
+void device_too_slow(void);         /* even so: the next start gets the plainer picture, where devices are not known by name (main.c) */
 void renderer_follow_window(void);
 int renderer_can_whole(void), renderer_is_whole(void);      /* full screen, where there is a window */
 void renderer_whole(int on);

@@ -2,7 +2,8 @@
 # Builds the app for Android: android/build.sh [install]. With "install" it goes to the device that adb knows.
 # Needs Android's SDK with its build tools, a platform and the NDK, and Java 17 or newer; see docs/ANDROID.md.
 # Run setup.py first. The app contains files from your discs, so it is only for your own devices.
-# MKD_TEST=1 makes a small app without those files, which listens to test options and takes data/ from its folder on the device (MKD_PUSH=1 sends it).
+# MKD_TEST=1 makes a small app without those files, which listens to test options and takes data/ from its folder on the device (MKD_PUSH=1 sends it);
+# MKD_WHOLE=1 as well leaves the files in.
 set -e; cd ${0:A:h}
 SDL_VERSION=3.4.22 ID=${MKD_APP_ID:-dev.joaodforce.mkdeception}
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/Library/Android/sdk}
@@ -27,7 +28,7 @@ rm -rf out/classes; mkdir out/classes; javac -nowarn --release 17 -cp $platform:
 $tools/d8 --release --min-api 29 --lib $platform --output out out/classes/**/*.class SDL3/classes.jar
 $tools/aapt2 compile --dir res -o out/res.zip; $tools/aapt2 compile --dir icon -o out/icon.zip
 $tools/aapt2 link -o out/base.apk -I $platform --manifest AndroidManifest.xml --rename-manifest-package $ID --version-code ${MKD_VERSION_CODE:-1} --version-name 1.0 ${MKD_TEST:+--debug-mode} out/res.zip out/icon.zip
-python3 pack.py out/base.apk out/MKDeception.apk ${MKD_TEST:+--without-data}
+python3 pack.py out/base.apk out/MKDeception.apk $([[ -z ${MKD_TEST:-} || -n ${MKD_WHOLE:-} ]] || echo --without-data)
 [[ -e own.keystore ]] || keytool -genkeypair -keystore own.keystore -storepass android -alias own -keyalg RSA -keysize 3072 -validity 20000 -dname "CN=MK Deception own build" 2> /dev/null
 $tools/apksigner sign --ks own.keystore --ks-pass pass:android --v1-signing-enabled false --v4-signing-enabled false --alignment-preserved true out/MKDeception.apk
 echo "built android/out/MKDeception.apk"

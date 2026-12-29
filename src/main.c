@@ -601,6 +601,13 @@ enum { MOST_LINES = 1440, FEW_LINES = 750 };      /* on an iPad; on an old iPhon
    gets fewer lines where it is late; 0 for all others. For tests, MKD_WEAK. */
 static int weak;
 int own_clock;      /* pictures are not held back for the screen (renderer.c) */
+#ifdef __ANDROID__
+static const char* slow_mark(void) {
+    static char path[1024];
+    if (*path == 0) SDL_snprintf(path, sizeof path, "%s/slow", SDL_GetAndroidInternalStoragePath());
+    return path;
+}
+#endif
 static int how_weak(void) {
     if (getenv("MKD_WEAK")) return atoi(getenv("MKD_WEAK"));
 #if defined(MKD_PHONE) && defined(__APPLE__)
@@ -613,9 +620,14 @@ static int how_weak(void) {
         return number <= kinds[i].plain ? 2 : number <= kinds[i].late;
     }
 #elif defined(__ANDROID__)
-    return 1;       /* too many kinds to list */
+    return SDL_GetPathInfo(slow_mark(), 0) ? 2 : 1;       /* too many kinds to list; a slow one is found out by playing */
 #endif
     return 0;
+}
+void device_too_slow(void) {
+#ifdef __ANDROID__
+    if (weak == 1 && !getenv("MKD_WEAK") && SDL_SaveFile(slow_mark(), "", 0)) printf("too slow: a plainer picture from the next start on\n");
+#endif
 }
 int deep_blacks;        /* asked for at the start; else the Video page says */
 float hdr_asked;        /* and for HDR, how strong */

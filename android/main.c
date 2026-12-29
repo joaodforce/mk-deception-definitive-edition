@@ -7,11 +7,13 @@
 #include <android/log.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <jni.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <unistd.h>
 
 #define PROGRAM ((void*)0x100000000)
 #define STACK ((void*)0x110000000)          /* below the game's memory, where its processes have stacks of their own: Java takes a call from below its thread's stack for an overflow */
@@ -37,7 +39,8 @@ int main(int argc, char** argv) {
     const char* folder = SDL_GetAndroidExternalStoragePath();
     if (folder) {
         char log[1024]; SDL_snprintf(log, sizeof log, "%s/log.txt", folder);
-        if (freopen(log, "w", stderr)) { setvbuf(stderr, 0, _IONBF, 0); freopen(log, "a", stdout); setvbuf(stdout, 0, _IOLBF, 0); }
+        remove(log);
+        if (freopen(log, "a", stderr)) { setvbuf(stderr, 0, _IONBF, 0); freopen(log, "a", stdout); setvbuf(stdout, 0, _IOLBF, 0); }
     }
     /* what looks like NAME=value is for the environment, and the rest are options */
     int kept = 1;
@@ -57,5 +60,8 @@ int main(int argc, char** argv) {
     int bad = pthread_create(&thread, &with, run, game);
     if (bad) return fail("The game cannot be started", strerror(bad));
     pthread_join(thread, 0);
-    return answer;
+    /* The next start needs a process of its own, as the game's memory is as it left it. */
+    JNIEnv* env = SDL_GetAndroidJNIEnv(); jobject activity = SDL_GetAndroidActivity();
+    if (env && activity) (*env)->CallVoidMethod(env, activity, (*env)->GetMethodID(env, (*env)->GetObjectClass(env, activity), "finishAndRemoveTask", "()V"));
+    _exit(answer);
 }

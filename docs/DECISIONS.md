@@ -206,6 +206,19 @@ When the app goes to the background the game stops, and a fight is paused when y
 
 The simulator's graphics report too few features for SDL, so `ios/simulator.m`, which is only in simulator builds, claims the missing ones.
 
+## Android
+
+The same program as on an iPhone, with the same touch controls, built by `android/build.sh` for 64-bit ARM and Android 10 or later.
+
+- **Memory.** The game's scripts keep addresses in 32 bits, so the program, its memory and its stack have to lie in one window of 4 GB (see [Running 32-bit code](#running-32-bit-code-on-a-64-bit-machine)). Android puts an app's libraries anywhere. So the app only starts a small program (`android/main.c`), which reserves the window and has the system load the game into it (`android_dlopen_ext`). The game runs on a thread whose stack is in the window too. Android's tagged addresses are turned off for the app, as the tag would not survive 32 bits.
+- **The discs' files** are in the app, not packed, so the game reads them where they lie (`src/android_host.c`, `src/datafile.c`). An app file can have up to 4 GB. A folder `data` in the app's own folder on the shared storage comes first. Tests use that, because then only the small program has to be sent again.
+- **Pictures** go through Vulkan. SDL asks for some features by default that many phones lack, and the game does without them on Android: nothing is cut at a distance by the shaders, and what depth clamping did is done by moving depths in the matrix (`fit_depth` in `src/renderer.c`).
+- **Smaller copies of textures** are made by ourselves on Android. SDL's own way asks for a copy 0 dots wide where a texture is not square, and Mali chips stop at that.
+- **Rhythm.** Waiting for the screen in the usual way left the graphics chip idle in between. The phone took this for having time and kept the chip slow, so an S10e showed about 40 pictures a second. Now the newest picture is always shown (mailbox), and the game moves when Android announces a refresh of the screen (`android_beat`). The same fight then runs at 60 with the full 1080 lines, at half the chip's top speed. Screens with 90 or 120 pictures a second are asked for 60.
+- Where a device is still too slow, `src/ease.c` lowers the number of lines, as on the Apple TV.
+- **No Gradle.** The app is put together by Google's own small tools and `android/pack.py`. SDL's Java part is used as it is, and `Game.java` adds little to it.
+- **Tests.** `MKD_TEST=1 android/build.sh install` makes a small app without the files, `MKD_PUSH=1` with it sends them. It takes the program's options from adb and is silent unless told otherwise: `adb shell am start -n dev.joaodforce.mkdeception/.Game --es args "'--fight SCORPION BARAKA --cpu 3 --window-test 900'"`.
+
 ## Speed
 
 - **Hidden scenery.** Parts of an arena that let nothing through are drawn by a shader that says so. Apple's graphics chips then skip whatever such a part covers. In Beetle Lair that saves about a third of the drawing. Single dots on edges come out slightly different; nothing else does.

@@ -15,11 +15,12 @@ import org.libsdl.app.SDLActivity;
 public class Game extends SDLActivity {
     @Override protected String[] getLibraries() { return new String[] {"SDL3", "main"}; }
 
-    /** Tests give the game its options here: am start -n .../.Game --es args "MKD_LATE=1 --screen 1". Only a build made for tests listens. */
+    /** Tests give the game its options here: am start -n .../.Game --es args "MKD_LATE=1 --screen 1". Only a build made for tests listens,
+        and it makes no sound unless asked to with SDL_AUDIODRIVER=aaudio. */
     @Override protected String[] getArguments() {
         String said = getIntent() == null ? null : getIntent().getStringExtra("args");
         boolean tests = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        return said == null || !tests ? new String[0] : said.trim().split("\\s+");
+        return !tests ? new String[0] : ("SDL_AUDIODRIVER=dummy " + (said == null ? "" : said)).trim().split("\\s+");
     }
 
     /** What src/pen_android.h wrote down, one step in a line, becomes a picture in pixels. */

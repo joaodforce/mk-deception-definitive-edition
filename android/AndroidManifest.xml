@@ -8,9 +8,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- tagged addresses would not survive the 32 bits that the game's scripts keep of them -->
+    <!-- the game takes the system's way back itself: it pauses, or goes a page back -->
     <application android:label="@string/name" android:icon="@mipmap/icon" android:isGame="true" android:appCategory="game" android:allowBackup="true"
         android:hasFragileUserData="true" android:extractNativeLibs="false" android:allowNativeHeapPointerTagging="false" android:hardwareAccelerated="true"
-        android:theme="@style/Game">
+        android:enableOnBackInvokedCallback="false" android:theme="@style/Game">
         <activity android:name=".Game" android:exported="true" android:launchMode="singleInstance" android:screenOrientation="sensorLandscape"
             android:alwaysRetainTaskState="true" android:preferMinimalPostProcessing="true" android:resizeableActivity="true"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density">

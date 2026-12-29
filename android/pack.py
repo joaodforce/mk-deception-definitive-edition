@@ -3,6 +3,7 @@ Nothing is packed, so the game reads the files where they lie, and everything be
 import os, sys, zipfile
 here = os.path.dirname(os.path.abspath(__file__)); data = os.path.join(os.path.dirname(here), 'data')
 begun, finished = sys.argv[1:3]
+zipfile.ZIP64_LIMIT = (1 << 32) - 2     # as far as the format goes and Android reads it; Python would stop at half of that
 
 def put(z, name, read, size, edge):
     info = zipfile.ZipInfo(name, (1981, 1, 1, 1, 1, 2)); info.external_attr = 0o644 << 16; info.file_size = size
