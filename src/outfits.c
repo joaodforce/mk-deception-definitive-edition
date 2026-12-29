@@ -1,4 +1,4 @@
-/* Deadly Alliance's outfits for the six fighters who are in both games and for those who are only in that one, and Scorpion's Monster skin, which is on Deception's own disc.
+/* Deadly Alliance's outfits for the six fighters who are in both games and for those who are only in that one, and Scorpion's Monster skin and Liu Kang's ghost, which are on Deception's own disc.
    tools/deadly_outfits.py brings the outfits into data/outfits.ssf. One is loaded over the fighter's first outfit, so whatever it lacks, such as the weapons, is still his own;
    how its loose cloth hangs, and the lightning, fire and mist about three of them, are done here as Deadly Alliance does them. */
 #include "game/plyr.h"
@@ -281,7 +281,7 @@ static const Step drahmin_2[] = {
 
 /* ---- which there are ---- */
 
-enum { RAIDEN = 23, SCORPION = 0, SUBZERO = 3, LIMEI = 9, KENSHI = 12, BORAICHO = 10, JAX = 33, QUAN_CHI = 35, KUNG_LAO, CAGE, SONYA, NITARA, SHANG, FROST, KITANA, DRAHMIN, KANO = 45, CYRAX, REPTILE, MAVADO, HSU_HAO, MONSTER = DEADLY_OUTFITS };
+enum { RAIDEN = 23, SCORPION = 0, SUBZERO = 3, LIMEI = 9, KENSHI = 12, BORAICHO = 10, JAX = 33, QUAN_CHI = 35, KUNG_LAO, CAGE, SONYA, NITARA, SHANG, FROST, KITANA, DRAHMIN, KANO = 45, CYRAX, REPTILE, MAVADO, HSU_HAO, LIU_KANG = 16, MONSTER = DEADLY_OUTFITS, GHOST, OUTFITS };
 /* face: which of the ten bones of the face it has */
 /* The Monster is Deception's own, from freak.ssf and the start of freak.mko: a fighter by himself there, who fights just as Scorpion does. */
 static const Step monster[] = {
@@ -290,7 +290,12 @@ static const Step monster[] = {
     {ROUND, 4, 0, {0.1f, 0, 0}}, {HANGS, 3}, {ROUND, 5, 0, {0.1f, 0, 0}}, {HANGS, 3}, {0}};
 static ClothInitEntry monster_cloth[3] = {{1, 0.7f, 0.03f, 0.3f, 0, 0.3f}, {2, 0.56f, 0.045f, 0.6f, 0.01f, 0.3f}, {3, 0.56f, 0.045f, 0.6f, 0.02f, 0.3f}};
 
-static const struct { int fighter, face; const Step* steps; const char* picture; } deadly[MONSTER + 1] = {
+/* The ghost of Liu Kang is a fighter by himself too, from liukang_ghost.ssf, made on the living one's bones. So he goes over the living one's outfit, the second, and has its face and its movements;
+   only the hair hangs by numbers of its own, from liukang_ghost.mko. */
+static const Step ghost[] = {{0}};
+static ClothInitEntry ghost_cloth[5] = {{1, 0.48f, 0.05f, 0.5f}, {2, 0.48f, 0.05f, 0.5f}, {3, 0.48f, 0.05f, 0.5f}, {4, 0.48f, 0.05f, 0.5f}, {5, 0.48f, 0.05f, 0.5f}};
+
+static const struct { int fighter, face; const Step* steps; const char* picture; } deadly[OUTFITS] = {
     {RAIDEN, 0x3FF, raiden_1, "RAIDEN_1"}, {RAIDEN, 0x3FF, raiden_2, "RAIDEN_2"}, {SCORPION, 0x3E1, scorpion, "SCORPION_1"}, {SCORPION, 0xC1, scorpion, "SCORPION_2"},
     {SUBZERO, 0x3FF, subzero, "SUBZERO_1"}, {SUBZERO, 0x3E0, subzero, "SUBZERO_2"}, {LIMEI, 0xFF, limei_1, "LIMEI_1"}, {LIMEI, 0xFF, limei_2, "LIMEI_2"},
     {KENSHI, 0x7F, kenshi_1, "KENSHI_1"}, {KENSHI, 0x3FF, kenshi_2, "KENSHI_2"}, {BORAICHO, 0xFF, boraicho_1, "BORAICHO_1"}, {BORAICHO, 0xFF, boraicho_2, "BORAICHO_2"},
@@ -301,16 +306,18 @@ static const struct { int fighter, face; const Step* steps; const char* picture;
     {FROST, 0xFF, frost_2, "FROST_2"}, {REPTILE, 0x3FF, reptile_1, "REPTILE_1"}, {REPTILE, 0x3FF, reptile_2, "REPTILE_2"}, {NITARA, 0x3FF, nitara_1, "NITARA_1"}, {NITARA, 0xFF, nitara_2, "NITARA_2"},
     {KUNG_LAO, 0x3FF, kunglao_1, "KUNGLAO_1"}, {KUNG_LAO, 0x3FF, kunglao_2, "KUNGLAO_2"}, {MAVADO, 0xFF, mavado_1, "MAVADO_1"}, {MAVADO, 0xFF, plain, "MAVADO_2"}, {DRAHMIN, 0x0, drahmin_1, "DRAHMIN_1"},
     {DRAHMIN, 0x0, drahmin_2, "DRAHMIN_2"},
-    {SCORPION, 0, monster, "MONSTER"}};
+    {SCORPION, 0, monster, "MONSTER"}, {LIU_KANG, 0x3FF, ghost, "GHOST"}};
 
-static int there(int monster) {      /* the files; Deadly Alliance's are made from its disc, which not everyone has */
-    static int found[2];                /* 1: yes, 2: no */
-    if (found[monster] == 0) found[monster] = disc_file(monster ? "freak.ssf" : "outfits.ssf") ? 1 : 2;
-    return found[monster] == 1;
+static int there(int which) {      /* the files; Deadly Alliance's are made from its disc, which not everyone has */
+    static int found[3];                /* 1: yes, 2: no */
+    static const char* const files[3] = {"outfits.ssf", "freak.ssf", "liukang_ghost.ssf"};
+    if (found[which] == 0) found[which] = disc_file(files[which]) ? 1 : 2;
+    return found[which] == 1;
 }
 static int deadly_fighter(int fighter) { return fighter >= JAX; }
 static int number(int fighter, int look) {      /* in the list above, or -1 */
     if (look == LOOK_MONSTER) return fighter == SCORPION && there(1) ? MONSTER : -1;
+    if (look == LOOK_GHOST) return fighter == LIU_KANG && there(2) ? GHOST : -1;
     if (look == LOOK_FIRST && deadly_fighter(fighter)) look = LOOK_DEADLY_1;     /* whoever is only in that game has no others */
     if (look != LOOK_DEADLY_1 && look != LOOK_DEADLY_2 || !there(0)) return -1;
     for (int i = 0; i < MONSTER; i += 2) if (deadly[i].fighter == deadly_usual(fighter)) return i + look - LOOK_DEADLY_1;
@@ -328,7 +335,7 @@ static PlyrInfo* who(int slot) { return slot >= TOWER_SLOT && slot < TOWER_SLOT 
 
 int outfit_look(const PlyrInfo* p) { return p->flags_14_bits.outfit ? LOOK_DEADLY_1 - 1 + p->flags_14_bits.outfit : p->flags_14_bits.alternate_costume; }
 void outfit_put_on(PlyrInfo* p, int look) {
-    p->flags_14_bits.alternate_costume = look == LOOK_SECOND;
+    p->flags_14_bits.alternate_costume = look == LOOK_SECOND || look == LOOK_GHOST;
     p->flags_14_bits.outfit = look >= LOOK_DEADLY_1 ? look - LOOK_DEADLY_1 + 1 : 0;
 }
 int outfit_open(int fighter, int look) {
@@ -362,8 +369,8 @@ void outfit_used(int player, int fighter, int look) {
 }
 const char* outfit_name(int fighter, int look) {
     if (deadly_fighter(fighter)) return look == LOOK_FIRST ? "OUTFIT 1" : "OUTFIT 2";
-    if (look <= LOOK_SECOND && number(fighter, LOOK_DEADLY_1) < 0 && number(fighter, LOOK_MONSTER) < 0) return look ? "OUTFIT 2" : "OUTFIT 1";
-    static const char* names[] = {"DECEPTION 1", "DECEPTION 2", "DEADLY ALLIANCE 1", "DEADLY ALLIANCE 2", "MONSTER"};
+    if (look <= LOOK_SECOND && number(fighter, LOOK_DEADLY_1) < 0 && number(fighter, LOOK_MONSTER) < 0 && number(fighter, LOOK_GHOST) < 0) return look ? "OUTFIT 2" : "OUTFIT 1";
+    static const char* names[] = {"DECEPTION 1", "DECEPTION 2", "DEADLY ALLIANCE 1", "DEADLY ALLIANCE 2", "MONSTER", "GHOST"};
     return names[look];
 }
 
@@ -378,7 +385,7 @@ int outfit_section(int slot) {
 
 /* What the game knows about the fighter, with what is different in the outfit. */
 FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
-    static int tags[MONSTER + 1][62];
+    static int tags[OUTFITS][62];
     static const struct { const char *face, *other; } faces[MONSTER + 1] = {{"rd_bruise", "rd_bruise"}, {"rd_bruise", "rd_bruise"}, {"sc_face", "sc_face"}, {"alt_face", "alt_face"}, {"SZ_HEAD", "SZ_HEAD"},
         {"altSZ_face", "altSZ_face"}, {"lm_face", "APLM_face"}, {"lmface_256", "APALTLM_face"}, {"HI-FACE", "HI-FACE"}, {"blindALT_face", "blindALT_face"}, {"BRC_head", "APBRC_head"}, {"AltBRC_head", "APAltBRC_head"},
         {"jx_face", "jx_face"}, {"jx_face", "jx_face"}, {"ShangTsungTexture3", "ShangTsungTexture3AP"}, {"AltSTface", "APAltSTface"},
@@ -388,7 +395,7 @@ FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
         {"kl_face", "kl_face"}, {"m_face", "m_face"}, {"m_face", "m_face"}, {"Dface", "Dface"}, {"Dface", "Dface"},
         {"altsc_head", "altsc_head"}};
     int n = d ? number_of(p) : -1, *t;
-    if (n < 0) return d;
+    if (n < 0 || n == GHOST) return d;
     t = tags[n];
     for (int i = 0; i <= 0x2D; i++) *t++ = 0x1000 + i;
     *t++ = 0x1036; *t++ = 0x1037;
@@ -489,7 +496,7 @@ int outfit_other_cloth(void) {
 
 int outfit_from_deadly(const MkObj* body) {
     const PlyrInfo* p[2] = {&g_game_info.plyr0, &g_game_info.plyr1};
-    for (int i = 0; i < 2; i++) if (body && p[i]->mirror_a == body) return number_of(p[i]) >= 0 && outfit_look(p[i]) != LOOK_MONSTER;
+    for (int i = 0; i < 2; i++) if (body && p[i]->mirror_a == body) return number_of(p[i]) >= 0 && number_of(p[i]) < MONSTER;
     return 0;
 }
 
@@ -551,6 +558,7 @@ void outfit_dress(void) {
     dressing = 1;
     ClothInitEntry* table;
     if (n == MONSTER) mks_cloth_bones_init_by_tbl(monster_cloth, 3);
+    else if (n == GHOST) mks_cloth_bones_init_by_tbl(ghost_cloth, 5);
     else if ((table = load_named_binary_block(slot, "CLOTH", &size)) && size >= 40) mks_cloth_bones_init_by_tbl(table, size / 40);
     const int* depth = load_named_binary_block(slot, "DEPTH", &size);
     for (const Step* s = deadly[n].steps; s->what; s++) {
@@ -849,10 +857,10 @@ static void paste(unsigned char* to, const RwTexture* t, int top) {
         if (edge < SOFT) d[3] = (unsigned char)(d[3] * edge / SOFT);
     }
 }
-/* The Monster has no picture on the disc. tools/stage_pictures.py takes one before black and one before white, and what differs between them is what one sees through. */
-static unsigned char* monster_picture(int* w, int* h) {
+/* The Monster and the ghost have no picture on the disc. tools/stage_pictures.py takes one of each before black and one before white, and what differs between them is what one sees through. */
+static unsigned char* taken_picture(int n, int* w, int* h) {
     int w2 = 0, h2 = 0;
-    unsigned char *p = picture_file("outfit_monster.png", w, h), *white = picture_file("outfit_monster_white.png", &w2, &h2);
+    unsigned char *p = picture_file(n == GHOST ? "outfit_ghost.png" : "outfit_monster.png", w, h), *white = picture_file(n == GHOST ? "outfit_ghost_white.png" : "outfit_monster_white.png", &w2, &h2);
     if (p == 0 || white == 0 || *w != w2 || *h != h2) { picture_room_back(p); picture_room_back(white); return 0; }
     for (int i = 0; i < *w * *h * 4; i += 4) {
         int through = (white[i] + white[i + 1] + white[i + 2] - p[i] - p[i + 1] - p[i + 2]) / 3, a = 255 - (through < 0 ? 0 : through);
@@ -864,13 +872,13 @@ static unsigned char* monster_picture(int* w, int* h) {
 }
 RwTexture* outfit_picture(int fighter, int look) {
     enum { SLOT = 0x170075 };
-    static OUTLIVES unsigned char* pixels[MONSTER + 1];
-    static OUTLIVES int w[MONSTER + 1], h[MONSTER + 1];
+    static OUTLIVES unsigned char* pixels[OUTFITS];
+    static OUTLIVES int w[OUTFITS], h[OUTFITS];
     static RwTexture* made[sizeof pixels / sizeof *pixels];         /* once each: nothing lets go of a picture here, and one may change outfits for as long as one likes */
     int n = number(fighter, look);
     if (n < 0) return 0;
     if (made[n]) return made[n];
-    if (pixels[n] == 0 && n == MONSTER) pixels[n] = monster_picture(&w[n], &h[n]);
+    if (pixels[n] == 0 && n >= MONSTER) pixels[n] = taken_picture(n, &w[n], &h[n]);
     else if (pixels[n] == 0) {
         char top[40];
         snprintf(top, sizeof top, "%s_TOP", deadly[n].picture);

@@ -692,7 +692,8 @@ One button on the character select, square or X, changes the outfit of the fight
 - **The same outfit twice:** the second player gets its other colours, as in both games.
 - **Remembered.** Each player's last choice for each fighter is kept in a small file beside the profiles, also after closing the game. It counts once the fighter is chosen. Online it is left out.
 - **The Monster** is in Deception itself: `freak.ssf`, a skin of Scorpion's that can otherwise not be chosen. It is there without the other disc. No disc has a picture of him for the character select, so `tools/stage_pictures.py` takes one with the game.
-- **Not locked.** Deadly Alliance's outfits and the Monster are there from the start. Deception's second ones still come from the Krypt.
+- **Liu Kang's ghost** is in Deception too, in both discs: `liukang_ghost.ssf`, the spirit seen in Konquest, a fighter by himself with the same moves as Liu Kang. As an outfit he goes over the second one, the living Liu Kang, whose bones, face and movements he shares; his hair hangs by the numbers in his own script. The second player's ghost is blue, which is the disc's other colour for him. On the disc he is so thin that he can hardly be seen on a bright stage, so his pictures are twice as dense, as they already were for the full model in Konquest (`turn_dense` in `src/assets.c`; `MKD_GHOST=1` shows him as on the disc). His picture for the character select is taken with the game, like the Monster's.
+- **Not locked.** Deadly Alliance's outfits, the Monster and the ghost are there from the start. Deception's second ones still come from the Krypt.
 
 ### Deadly Alliance's fighters
 

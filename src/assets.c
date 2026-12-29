@@ -129,6 +129,13 @@ static void turn_red(RwTexture* t, const unsigned char* section, const char* nam
     }
 }
 
+/* Liu Kang's ghost is on the disc only for the moments in which he shows himself, and so thin that one could hardly fight as him. How thin he is is in his pictures; as an outfit he is this much denser. */
+static void turn_dense(RwTexture* t) {
+    float by = getenv("MKD_GHOST") ? atof(getenv("MKD_GHOST")) : 2;
+    unsigned char* p = t->raster->unk04;
+    for (int n = p ? t->raster->unk0C * t->raster->unk10 : 0; n-- > 0; p += 4) { float v = p[3] * by; p[3] = v > 255 ? 255 : (unsigned char)v; }
+}
+
 RwTexture* read_texture(unsigned char* data, Member* m, int i) { return read_texture_and_alpha(data, m, i, alpha_follows(data, m, i)); }
 
 RwTexture* read_texture_and_alpha(unsigned char* data, Member* m, int i, int with_alpha) {
@@ -140,6 +147,7 @@ RwTexture* read_texture_and_alpha(unsigned char* data, Member* m, int i, int wit
         free(from); a->raster->unk04 = 0; RwTextureDestroy(a);
     }
     if (t && t->raster) turn_red(t, data, member_name(data, m, ((unsigned int*)data)[4], i));
+    if (t && t->raster && section_is_ghost(data)) turn_dense(t);
     return t;
 }
 

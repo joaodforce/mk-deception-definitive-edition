@@ -214,7 +214,7 @@ int fight_start(const char* first, const char* second, int first_look, int secon
         p->player_index = character(names[i]);
         if (p->player_index < 0) return 0;
         p->player_state = computer >> i & 1 ? 0 : 2;         /* the computer, or a person */
-        outfit_put_on(p, looks[i] >> 1);                    /* 0 to 9: outfit, then colours */
+        outfit_put_on(p, looks[i] >> 1);                    /* 0 to 11: outfit, then colours */
         p->flags_14_bits.alternate_palette = looks[i] & 1;
         p->max_life = p->life = 1.0f;
         p->pad_index = -1;

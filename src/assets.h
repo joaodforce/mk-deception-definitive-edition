@@ -26,6 +26,7 @@ RwTexture* read_texture(unsigned char* data, Member* m, int i);
 #define RED_LIGHTNING "red lightning"
 void lightning_red(int place, const unsigned char* section);     /* the lightning in this file is to be red: 0 and 1 for either player, 2 and 3 for what surrounds them, 4 for a fatality */
 void lightning_gone(const unsigned char* section);
+int section_is_ghost(const unsigned char* section);         /* Liu Kang's ghost, worn as an outfit */
 RwTexture* read_texture_and_alpha(unsigned char* data, Member* m, int i, int with_alpha);
 MkObj* add_scene_object(RpClump* clump, int type);      /* arena.c: a model the game asked for, drawn while it lives */
 MkObj* load_arena_model(const char* name, int type);

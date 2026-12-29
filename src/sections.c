@@ -118,17 +118,22 @@ static Section* add(int handle, MkFileInfo* info) {
     return put(slot, info, f, e->offset, e->size);
 }
 
-/* An outfit of Deadly Alliance's goes over the fighter's own files. */
-static MkFileInfo over[2] = {{"outfits.ssf", 0, MK_FILE_TYPE_SECTION}, {"freak.ssf", 0, MK_FILE_TYPE_SECTION}};
-static int is_outfit(const Section* s) { return s->info == &over[0] || s->info == &over[1]; }
+/* An outfit of Deadly Alliance's goes over the fighter's own files, and so do the two that are files by themselves on Deception's disc. */
+static MkFileInfo over[3] = {{"outfits.ssf", 0, MK_FILE_TYPE_SECTION}, {"freak.ssf", 0, MK_FILE_TYPE_SECTION}, {"liukang_ghost.ssf", 0, MK_FILE_TYPE_SECTION}};
+static int is_outfit(const Section* s) { return s->info >= over && s->info < over + 3; }
+int section_is_ghost(const unsigned char* data) {
+    for (int i = 0; i < 64; i++) for (const Section* s = slots[i].first; s; s = s->next) if (s->data == data) return s->info == &over[2];
+    return 0;
+}
 static int outfit_on(Slot* slot) { return slot->first && slot->count > 1 && is_outfit(nth(slot->handle, slot->count)); }
 static void put_outfit_on(int handle) {
     Slot* slot = get_slot(handle);
     int n = outfit_section(handle);
     unsigned int head[4];
-    MkFileInfo* info = &over[n >= 2 * DEADLY_OUTFITS];
+    int own = n >= 2 * DEADLY_OUTFITS;
+    MkFileInfo* info = &over[own ? n / 2 - DEADLY_OUTFITS + 1 : 0];
     File* f = n < 0 || slot->first == 0 ? 0 : disc_file(info->name);
-    if (f && disc_read(f, head, 28 + 16 * (n % (2 * DEADLY_OUTFITS)), 16)) { Section* s = put(slot, info, f, head[1], head[2]); if (s) s->outfit = n; }
+    if (f && disc_read(f, head, 28 + 16 * (own ? n % 2 : n), 16)) { Section* s = put(slot, info, f, head[1], head[2]); if (s) s->outfit = n; }
 }
 /* Deadly Alliance's lightning by itself, for a Raiden who wears clothes of this game: 0 or 1 says for which player. It comes with that game's first outfit, whose trousers his are like.
    The slot it is in, or -1 without the file. */

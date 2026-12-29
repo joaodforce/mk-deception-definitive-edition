@@ -1,11 +1,11 @@
 #ifndef MKD_OUTFITS_H
 #define MKD_OUTFITS_H
-/* A fighter's outfits: Deception's two, Deadly Alliance's two, and for Scorpion the Monster. */
+/* A fighter's outfits: Deception's two, Deadly Alliance's two, for Scorpion the Monster and for Liu Kang his ghost. */
 #ifdef __cplusplus
 extern "C" {
 #endif
 struct PlyrInfo; struct FighterRuntimeData; struct RpClump;
-enum { LOOK_FIRST, LOOK_SECOND, LOOK_DEADLY_1, LOOK_DEADLY_2, LOOK_MONSTER, LOOKS };
+enum { LOOK_FIRST, LOOK_SECOND, LOOK_DEADLY_1, LOOK_DEADLY_2, LOOK_MONSTER, LOOK_GHOST, LOOKS };
 enum { OUTFIT_NUMBERS = 0x7D00, DEADLY_OUTFITS = 42 };                        /* the sections of data/outfits.ssf are numbered from here */
 enum { IN_METRES = 0x04000000 };       /* on a material: its step in depth is Deadly Alliance's */
 int outfit_look(const struct PlyrInfo* p);
@@ -16,7 +16,7 @@ int outfit_usual(int player, int fighter);              /* the look that this pl
 void outfit_used(int player, int fighter, int look);
 struct FighterRuntimeData* outfit_data(struct FighterRuntimeData* data, const struct PlyrInfo* p);
 struct PlyrInfo* outfit_on_tower(int place);            /* who stands there on the arcade tower or the chess board (fullmodel.h) */
-int outfit_section(int slot);                           /* what goes in this slot over the fighter's own file: of data/outfits.ssf, from 2 * DEADLY_OUTFITS on of data/freak.ssf, or -1 */
+int outfit_section(int slot);                           /* what goes in this slot over the fighter's own file: of data/outfits.ssf, from 2 * DEADLY_OUTFITS on of data/freak.ssf, two further on of data/liukang_ghost.ssf, or -1 */
 void outfit_wounds(struct RpClump* clump, struct RpClump* own);
 int outfit_other_cloth(void);
 int outfit_dark_raiden(int player);
