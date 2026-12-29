@@ -9,6 +9,11 @@ Why the port is built the way it is, how the parts fit together, and what is sti
 - **Take the time to do it well.** macOS on Apple silicon comes first, then Windows. Comfort features for casual play come after the original is complete.
 - **Publish no game files.** Everything that belongs to the game comes from your own discs.
 
+## Branches
+
+- `main` holds what is released. It only changes when a new version is published.
+- `dev` is where new work goes. Start from it, and send pull requests to it.
+
 ## Why not a recompilation
 
 A static recompilation of the PS2 version already existed ([ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp)), so we tried it first. It worked: every offline mode started on an Apple M5, and a fight ran at 60 frames per second at double resolution.
