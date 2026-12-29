@@ -18,6 +18,7 @@ void online_wait(void);         /* once per picture while online_busy and not on
 int online_step(unsigned int buttons);      /* with what the player here holds; 0: no tick now, the other one is behind */
 void online_look(void);         /* once per tick while a list of who hosts on the local network is shown */
 int online_found(int i, char name[16]);     /* i below ONLINE_FOUND; 0: nobody */
+int online_found_far(int i);     /* on the Tailscale network */
 int online_join_found(int i, const char* name);
 int online_join_copied(const char* name);   /* with the invite that was copied last, in any program */
 enum { REACH_ASKING, REACH_ALL, REACH_BY_HAND, REACH_NEAR, REACH_TAILNET };
@@ -29,6 +30,14 @@ int online_invite(char code[92]);       /* NET_CODE */
 void online_end(void);          /* before the program ends */
 int online_copy_invite(void);   /* for the other to be sent; 0: not possible here */
 int online_trying(void);        /* seconds since it began to look for the host; -1: it does not */
+/* TRY WITHOUT ROUTER: the other's game answers the invite with a reply code, which the host pastes (net.h) */
+int online_can_reply(void);     /* the host's router did not open the way, and this has not been chosen yet */
+void online_by_reply(void);
+int online_wants_reply(void);   /* the one who hosts chose it, here or there */
+int online_outside(void);       /* as net_outside */
+int online_copy_reply(int again);           /* the guest's: 0 none yet, 1 copied, 2 copied and another one than before, 3 the same as before; again: copies that too */
+const char* online_paste_reply(void);       /* the host's; 0, or what is wrong with it */
+int online_knocking(void);      /* as net_knocking */
 int online_waits_for_answer(void);  /* joining, not hosting */
 void online_quiet(void);        /* forget why the last match ended */
 const char* online_said(void);  /* why the last match ended or did not begin; 0: nothing to say */

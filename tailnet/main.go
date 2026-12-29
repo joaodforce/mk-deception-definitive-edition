@@ -10,6 +10,7 @@
 // (running, this is our address), "user name", "off" (not signed in), "error why". It hears "logout".
 //
 // Packets between it and the game begin with six bytes, the other player's address and port; the rest is the game's, encrypted by it.
+// One for 255.255.255.255 goes to every device of the network that is on and could run the game: so that those who host are found.
 package main
 
 import (
@@ -28,6 +29,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"tailscale.com/client/local"
 	"tailscale.com/ipn"
 	"tailscale.com/net/netns"
 	"tailscale.com/tsnet"
@@ -94,11 +96,11 @@ func run(o options) error {
 	if err := os.MkdirAll(state, 0700); err != nil {
 		return err
 	}
-	local, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	door, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		return err
 	}
-	defer local.Close()
+	defer door.Close()
 	s := &tsnet.Server{Dir: state, Hostname: nodeName(o.name), ControlURL: o.control, Logf: o.logf, UserLogf: o.logf}
 	defer s.Close()
 	lc, err := s.LocalClient()
@@ -142,10 +144,11 @@ func run(o options) error {
 	var game netip.AddrPort // whoever on this computer spoke to us last: the game, which opens a new port for each match
 	var gameMu sync.Mutex
 	broken := make(chan error, 2)
+	others := devices{lc: lc, all: o.control != ""}
 	go func() { // game to network
 		b := make([]byte, most)
 		for {
-			n, from, err := local.ReadFromUDPAddrPort(b)
+			n, from, err := door.ReadFromUDPAddrPort(b)
 			if err != nil {
 				broken <- err
 				return
@@ -159,6 +162,10 @@ func run(o options) error {
 			to := netip.AddrPortFrom(netip.AddrFrom4([4]byte(b[:4])), binary.BigEndian.Uint16(b[4:]))
 			if n > head && inTailnet(to.Addr()) {
 				far.WriteTo(b[head:n], net.UDPAddrFromAddrPort(to))
+			} else if n > head && to.Addr() == netip.AddrFrom4([4]byte{255, 255, 255, 255}) {
+				for _, a := range others.now(ctx) {
+					far.WriteTo(b[head:n], net.UDPAddrFromAddrPort(netip.AddrPortFrom(a, gamePort)))
+				}
 			}
 		}
 	}()
@@ -181,11 +188,11 @@ func run(o options) error {
 			to := game
 			gameMu.Unlock()
 			if to.IsValid() {
-				local.WriteToUDPAddrPort(b[:head+n], to)
+				door.WriteToUDPAddrPort(b[:head+n], to)
 			}
 		}
 	}()
-	say("port %d", local.LocalAddr().(*net.UDPAddr).Port)
+	say("port %d", door.LocalAddr().(*net.UDPAddr).Port)
 	if st, err := lc.StatusWithoutPeers(ctx); err == nil && st.Self != nil {
 		if u, ok := st.User[st.Self.UserID]; ok {
 			say("user %s", u.LoginName)
@@ -200,6 +207,47 @@ func run(o options) error {
 	case err := <-broken:
 		return err
 	}
+}
+
+// devices are the others on the player's Tailscale network, looked up beside the game's packets and at most every five seconds.
+type devices struct {
+	lc    *local.Client
+	all   bool // a made-up network does not say who is on
+	mu    sync.Mutex
+	list  []netip.Addr
+	asked time.Time
+}
+
+const mostDevices = 64
+
+func (d *devices) now(ctx context.Context) []netip.Addr {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if time.Since(d.asked) > 5*time.Second {
+		d.asked = time.Now()
+		go func() {
+			st, err := d.lc.Status(ctx)
+			if err != nil {
+				return
+			}
+			var list []netip.Addr
+			for _, p := range st.Peer {
+				if !p.Online && !d.all || p.ShareeNode || p.OS == "linux" || p.OS == "android" || len(list) == mostDevices {
+					continue
+				}
+				for _, a := range p.TailscaleIPs {
+					if inTailnet(a) {
+						list = append(list, a)
+						break
+					}
+				}
+			}
+			d.mu.Lock()
+			d.list = list
+			d.mu.Unlock()
+		}()
+	}
+	return d.list
 }
 
 func inTailnet(a netip.Addr) bool { return netip.MustParsePrefix("100.64.0.0/10").Contains(a) }

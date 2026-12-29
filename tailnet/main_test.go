@@ -146,12 +146,30 @@ func TestTwoPlayers(t *testing.T) {
 		t.Fatal("nothing arrived")
 		return "", nil
 	}
+	one := send
 	for i := range 2 {
 		got, who := send(i, 1-i, "hello")
 		if from := netip.AddrFrom4([4]byte(who[:4])); got != "hello" || from != ip[i] || int(who[4])<<8|int(who[5]) != gamePort {
 			t.Fatalf("got %q from %v", got, who)
 		}
 	}
+	send = func(from, to int, text string) (string, []byte) { // to everybody
+		b := make([]byte, 600)
+		pkt := append([]byte{255, 255, 255, 255, 26004 >> 8, 26004 & 255}, text...)
+		for try := 0; try < 100; try++ {
+			game[from].Write(pkt)
+			game[to].SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+			if n, err := game[to].Read(b); err == nil {
+				return string(b[6:n]), b[:6]
+			}
+		}
+		t.Fatal("nothing arrived")
+		return "", nil
+	}
+	if got, who := send(0, 1, "I host"); got != "I host" || netip.AddrFrom4([4]byte(who[:4])) != ip[0] {
+		t.Fatalf("got %q from %v", got, who)
+	}
+	send = one
 	var took time.Duration
 	for range 200 {
 		at := time.Now()

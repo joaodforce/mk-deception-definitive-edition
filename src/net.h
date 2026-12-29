@@ -9,10 +9,21 @@ enum { NET_OFF, NET_HOSTING, NET_JOINING, NET_TOGETHER };
 int net_host(const char* name);                     /* waits for one player; 0: no port to be had */
 int net_port(void);                                 /* the one the host listens at */
 int net_invite(const char address[NET_WAYS][16], char out[NET_CODE]);   /* the code to hand over, with the addresses to try; some may be empty */
+/* When the host's router does not open the way: both send to each other at the same time, and each router takes the other's packets for answers.
+   For that the host has to know where the guest is, so the guest's game makes a reply code. */
+enum { NET_REPLY = 24 };
+void net_by_reply(void);                            /* the host: from now on the invite asks for a reply */
+int net_wants_reply(void);                          /* the host's invite, or the one that is being followed, does */
+int net_outside(void);                              /* what our own router does: 0 not known yet, 1 it can work, 2 it uses a new port for everyone, so it hardly will, -1 nobody told us */
+int net_reply(char out[NET_REPLY]);                 /* the guest's; 0: not known yet, or never will be */
+int net_take_reply(const char* code);               /* the host's; 0: this is not one, -1: it answers another invite */
+void net_away(void);                                /* now and then while the app is in the background: keeps the router's port, and begins no match */
+int net_knocking(void);                             /* seconds since the last reply was taken and nobody new has come, or -1 */
 int net_needs_tailscale(void);                      /* the host who is asked gave an address there */
 int net_join(const char* code);                     /* 0: this is not an invite */
-void net_look(void);                                /* asks the local network who is hosting; again and again while the list is shown */
+void net_look(void);                                /* asks the local network, and the player's Tailscale network, who is hosting; again and again while the list is shown */
 int net_found(int i, char name[NET_NAME]);          /* i below NET_FOUND, the same for as long as that host is there; 0: nobody */
+int net_found_far(int i);                           /* over Tailscale, not on the local network */
 int net_join_found(int i);
 int net_host_center(const char* name);              /* the same two for players whom Game Center has connected (center.h) */
 int net_join_center(void);

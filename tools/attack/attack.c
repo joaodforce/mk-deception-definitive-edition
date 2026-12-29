@@ -11,9 +11,10 @@
 #include "../../src/net.h"
 #define SIDE(x) int x##net_host(const char*), x##net_invite(const char (*)[16], char*), x##net_join(const char*), x##net_state(void), x##net_receive(uint8_t*), x##net_found(int, char*), x##net_join_found(int); void x##net_send(const uint8_t*), x##net_close(void), x##net_look(void), x##net_greeting(const uint8_t*);
 SIDE(host_) SIDE(guest_)
+void host_net_by_reply(void); int host_net_take_reply(const char*), guest_net_reply(char*), guest_net_wants_reply(void);
 typedef struct Packet { int n; uint8_t p[400]; } Packet;
 static Packet queue[2][512], seen[512];
-static int count[2], seen_count, attack, answers;
+static int by_replies, shut /* the host's router lets no hello in yet */, count[2], seen_count, attack, answers;
 static uint32_t r(uint32_t n) { return (uint32_t)SDL_rand((int)n); }
 static void push(int to, const Packet* p) { if (count[to] < 512) queue[to][count[to]++] = *p; }
 static void strangers(int to) {
@@ -24,6 +25,12 @@ static void strangers(int to) {
         if (kind == 1) for (int i = (int)r(4) + 1; i--;) p.p[r((uint32_t)p.n)] ^= (uint8_t)(1 << r(8));
         if (kind == 2) p.n = (int)r(400);
         if (kind == 3) p.p[3] = (uint8_t)r(8);
+        if (p.p[0] == 0 && p.n == 20 && r(4)) {        /* an answer to the question how we look from outside */
+            p.p[0] = 1; int n = (int)r(60);
+            for (int i = 0; i < n; i++) p.p[20 + i] = (uint8_t)(r(3) ? r(10) : r(256));
+            if (r(2)) { static const uint8_t good[] = {0, 0x20, 0, 8, 0, 1}; memcpy(p.p + 20, good, 6); n = 12; }
+            p.n = 20 + n;
+        }
     } else {
         static const int sizes[] = {64, 140, 124, 0, 1, 3, 316, 399};
         p.n = r(3) ? sizes[r(8)] : (int)r(400);
@@ -34,7 +41,8 @@ static void strangers(int to) {
 }
 ssize_t test_send(int host, const struct sockaddr* where, const void* what, size_t n) {
     Packet p = {(int)n}; memcpy(p.p, what, n);
-    seen[seen_count++ % 512] = p; push(!host, &p);
+    seen[seen_count++ % 512] = p; if (!(shut && !host && n > 100)) push(!host, &p);
+    if (n == 20 && r(2)) { Packet back = p; static const uint8_t good[] = {0, 0x20, 0, 8, 0, 1, 7, 7, 0x28, 0x1B, 0xAD, 0x4B}; back.p[0] = 1; memcpy(back.p + 20, good, 12); back.n = 32; push(host, &back); }       /* the server that tells how we look from outside */
     if (attack) for (int i = 0; i < attack; i++) strangers((int)r(2));
     return (ssize_t)n;
 }
@@ -62,10 +70,22 @@ static void match(int hard) {
     guest_net_look(); while (host_net_receive(p)) {} while (guest_net_receive(p)) {}
     for (int i = 0; guest_net_found(i, name); i++) for (const char* c = name; *c; c++) if (!(SDL_isalnum(*c) || *c == ' ' || *c == '-' || *c == '.')) { puts("a name with odd letters"); exit(1); }
     for (int i = 0; i < 300; i++) { char bad[NET_CODE + 40]; int n = (int)r(NET_CODE + 39); for (int k = 0; k < n; k++) bad[k] = r(4) && k < NET_CODE ? code[k] : (char)(1 + r(255)); bad[n] = 0; if (strcmp(bad, code) && !strstr(bad, code) && guest_net_join(bad)) { puts("a wrong invite was taken"); exit(1); } }
+    int by_reply = hard && r(2), replied = 0;       /* the same with TRY WITHOUT ROUTER, and codes that somebody made up */
+    if (by_reply) { host_net_by_reply(); if (!host_net_invite(ways, code)) { puts("no invite"); exit(1); } }
     guest_net_greeting(hello); if (!guest_net_join(code)) { puts("the invite does not work"); exit(1); }
+    if (by_reply) count[1] = 0, shut = 1;
+    if (guest_net_wants_reply() != by_reply) { puts("the invite does not say how"); exit(1); }
     attack = hard;
     for (int turn = 0; turn < 3000; turn++) {
         uint8_t out[NET_PLAIN] = {0};
+        if (shut) SDL_Delay(1);
+        if (turn == 400) shut = 0;
+        if (by_reply && turn % 10 == 0) {
+            char reply[NET_REPLY], bad[NET_REPLY + 8]; int n = (int)r(NET_REPLY + 7), known = guest_net_reply(reply);
+            for (int k = 0; k < n; k++) bad[k] = known && r(4) && k < NET_REPLY ? reply[k] : (char)(1 + r(255));
+            bad[n] = 0; host_net_take_reply(bad); if (known && host_net_state() == NET_HOSTING && host_net_take_reply(reply) < 0) { puts("a good reply was turned away"); exit(1); }
+            if (known && !replied++) by_replies++;
+        }
         if (turn % 50 == 0 && guest_net_state() == NET_JOINING) SDL_Delay(1);
         ++sent; memcpy(out, &sent, 4); for (int i = 4; i < NET_PLAIN; i++) out[i] = (uint8_t)(sent * 7 + (unsigned)i);
         if (host_net_state() == NET_TOGETHER) host_net_send(out);
@@ -86,5 +106,5 @@ int main(int argc, char** argv) {
     SDL_srand(argc > 2 ? (Uint64)atoi(argv[2]) : 1);
     match(0);
     while (SDL_GetTicks() < end) { match(1 + (int)r(6)); n++; }
-    printf("%d matches under attack, %d packets\n", n, seen_count);
+    printf("%d matches under attack, %d packets, %d with a reply\n", n, seen_count, by_replies);
 }

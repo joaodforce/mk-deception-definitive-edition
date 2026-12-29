@@ -56,11 +56,12 @@ extern int online_page_ready(void), *native_menu_mode(void), gamepad_here(void);
 extern void set_mode_of_play(int mode), push_game_state(int state), load_main_menu(void), unload_section_slot(int slot), setup_sound_banks(int which), wait_for_sound_banks_to_load(void);
 
 enum { BACK = 0x3FF, CHOSEN = 0x400, SLOT = 0x90046, MOST = 10 };
-enum { HOST, INVITED = HOST + ONLINE_MODES, NEAR, LEAVE = 100, COPY, CANCEL, TAILNET, CENTER, CENTER_BACK, HOST_RACE, START_RACE, CLOSE_ROOM, SEAT, FRIEND = SEAT + MOTOR_KARTS };
+enum { HOST, INVITED = HOST + ONLINE_MODES, NEAR, LEAVE = 100, COPY, CANCEL, TAILNET, CENTER, CENTER_BACK, HOST_RACE, START_RACE, CLOSE_ROOM, TRY_REPLY, PASTE_REPLY, COPY_REPLY, SEAT, FRIEND = SEAT + MOTOR_KARTS };
 static int does[MOST], lines, was_busy, leaving, begun;
 static OUTLIVES int connecting;
 static int friends, wants_friends;      /* the page of Game Center's lines is shown, or will be once it is on */
 static OUTLIVES int friend_mode;
+static int moved;       /* somebody chose what is lit */
 static char copied;
 static int removes;     /* the seat of whoever goes when his line is chosen once more */
 static OUTLIVES char told[128]; static OUTLIVES int told_end;      /* why the last match ended, or did not begin: stays in the box until something is chosen */
@@ -90,15 +91,22 @@ static void line(int what, const char* text, const char* help) {
     does[lines] = what; online_page_line(lines++, text, help, lit);
 }
 static void copy_once(void) {        /* as soon as the router has answered */
-    if (!TARGET_OS_TV && online_reach() != REACH_ASKING && !copied) { copied = (char)online_copy_invite(); copied_at = net_ms(); }
+    if (!TARGET_OS_TV && !copied && (online_wants_reply() ? online_outside() != 0 : online_reach() != REACH_ASKING)) { copied = (char)online_copy_invite(); copied_at = net_ms(); }
+}
+static int reply;       /* what online_copy_reply told last, except that nothing changed */
+static void ways_in(void) {        /* the host's lines about the invite */
+    copy_once();
+    if (copied) line(COPY, "COPY INVITE", "Copy the invite again");
+    if (TARGET_OS_TV || lines >= MOST - 1) return;
+    if (online_wants_reply()) { if (copied) line(PASTE_REPLY, "PASTE REPLY", "Copy the reply you were sent, then choose this line"); }
+    else if (online_can_reply()) line(TRY_REPLY, "TRY WITHOUT ROUTER", "The other player sends you a reply code, and both games open the way at once");
 }
 /* The room where up to eight meet for Motor Kombat */
 static void put_room(void) {
     static char about[MOTOR_KARTS][64], start[64]; int n = motornet_people(), hosts = motornet_hosts();
     if (hosts) {
-        copy_once();
         if (n > 1) { snprintf(start, sizeof start, "%d players are here. Up to 8 can race", n); line(START_RACE, "START RACE", start); }
-        if (copied) line(COPY, "COPY INVITE", "Copy the invite again");
+        ways_in();
         line(CLOSE_ROOM, "CLOSE ROOM", n > 1 || copied ? "Send everybody away" : "Stop waiting");
     } else line(CLOSE_ROOM, "LEAVE ROOM", motornet_busy() ? "The others are in a race. You are in the next one" : "Wait here until the host starts the race");
     for (int i = 0; i < MOTOR_KARTS; i++) {
@@ -121,20 +129,24 @@ static void put_lines(void) {
         line(CENTER_BACK, "BACK", "Other ways to play online");
     } else if (online_busy()) {
         int joining = online_waits_for_answer();
-        if (!joining) copy_once();
-        if (copied) line(COPY, "COPY INVITE", "Copy the invite again");
+        if (!joining) ways_in();
+        else if (online_wants_reply()) {
+            int now = online_copy_reply(0);
+            if (now == 1 || now == 2) { reply = now; copied_at = net_ms(); } else if (now == 0) reply = 0;
+            if (reply) line(COPY_REPLY, "COPY REPLY", "Copy the reply again");
+        }
         line(CANCEL, "CANCEL", joining ? "Stop connecting" : "Stop waiting");
     } else {
         for (int i = 0; i < ONLINE_MODES; i++) line(HOST + i, names[i], helps[i]);
         if (motor_there()) line(HOST_RACE, "HOST MOTOR KOMBAT", "Host a race for up to 8 players");
         if (!TARGET_OS_TV) line(INVITED, "JOIN WITH INVITE", "Copy the invite you were sent, then choose this line");
         char who[16], text[24];
-        for (int i = 0, n = 0; i < ONLINE_FOUND && n < (center == CENTER_NONE ? 4 : 3) - motor_there(); i++) if (online_found(i, who)) { n++; snprintf(text, sizeof text, "JOIN %s", who[0] ? who : "PLAYER"); line(NEAR + i, text, "Join this player on your network"); }
+        for (int i = 0, n = 0; i < ONLINE_FOUND && n < (center == CENTER_NONE ? 4 : 3) - motor_there(); i++) if (online_found(i, who)) { n++; snprintf(text, sizeof text, "JOIN %s", who[0] ? who : "PLAYER"); line(NEAR + i, text, online_found_far(i) ? "Join this player on your Tailscale network" : "Join this player on your network"); }
         if (center != CENTER_NONE) line(CENTER, "GAME CENTER", center == CENTER_STARTING ? "Connecting to Game Center" : center == CENTER_ASKING ? "Sign in to Game Center to invite friends"
             : center == CENTER_FAILED ? "Game Center did not work. Choose this line to try again" : "Invite a friend with an Apple device");
         int t = tailnet_state();
         if (t != TAILNET_NONE) line(TAILNET, t == TAILNET_ON ? "TAILSCALE SIGN OUT" : "TAILSCALE SIGN IN",
-            t == TAILNET_ON ? "Connected. Players on your Tailscale network can join you" : t == TAILNET_STARTING ? "Connecting to Tailscale" : t == TAILNET_ASKING ? "Sign in in your browser. Choose this line to open it again"
+            t == TAILNET_ON ? "Connected. You and players on your Tailscale network see each other here" : t == TAILNET_STARTING ? "Connecting to Tailscale" : t == TAILNET_ASKING ? "Sign in in your browser. Choose this line to open it again"
             : t == TAILNET_FAILED ? "Tailscale did not work. Choose this line to try again" : "Play over the internet without opening a port. Opens your browser");
         line(LEAVE, "MAIN MENU", "Back to the main menu");
     }
@@ -153,6 +165,9 @@ static void choose(int what) {
     if (what == CENTER) { if (center_state() == CENTER_ON) friends = 1; else { wants_friends = 1; center_start(1); } return; }
     if (what == CENTER_BACK) { friends = 0; return; }
     if (what == COPY) { if (online_copy_invite()) copied_at = net_ms(); return; }
+    if (what == TRY_REPLY) { online_by_reply(); copied = 0; moved = 0; return; }
+    if (what == COPY_REPLY) { if (online_copy_reply(1)) copied_at = net_ms(); return; }
+    if (what == PASTE_REPLY) { const char* wrong = online_paste_reply(); if (wrong) tell(wrong); return; }
     if (!gamepad_here()) { tell("A gamepad is required"); return; }
     copied = 0;
     if (what == HOST_RACE) { motornet_host(own_name()); return; }
@@ -165,7 +180,7 @@ static void choose(int what) {
 int lobby_left(void) { int l = leaving; leaving = 0; if (l) { connecting = 0; online_leave(); motornet_leave(); online_quiet(); tailnet_end(); told[0] = 0; *native_menu_mode() = 5; } return l; }
 void lobby_step(void) {
     int* at = native_menu_mode();
-    static int lit, moved;      /* moved: somebody chose what is lit */
+    static int lit;
     if (!online_page_ready()) return;
     if (!begun) { begun = 1; lines = 0; lit = *at; }
     if (!connecting) { connecting = 1; tailnet_start(0); }      /* if this computer has signed in before */
@@ -210,15 +225,32 @@ int lobby_notice(Notice* n) {
     }
     if (center_connecting() || (online_busy() && online_by_center())) return 0;
     if (room && !hosts) { n->title = "CONNECTED"; n->text = motornet_busy() ? "The others are in a race. You are in the next one" : "Wait here until the host starts the race"; return 1; }
+    if (!room && online_busy() && online_waits_for_answer() && online_wants_reply()) {
+        int bad = online_outside() == 2;
+        n->fresh = net_ms() - copied_at < 700;
+        if (reply == 0) { n->title = "PLEASE WAIT"; n->text = "Finding out how your network looks from outside"; n->fresh = 0; }
+        else { n->title = reply == 2 ? "A NEW REPLY IS COPIED" : "REPLY COPIED"; n->text = reply == 2 ? "Your network changed. Send this reply to the host and wait here" : bad ? "Send it to the host and wait here. Your network makes this hard, so it may not work" : "Send it to the host and wait here. The match begins once the host has pasted it"; }
+        return 1;
+    }
+    if (hosts && online_wants_reply() && !(room && motornet_people() > 1 && online_knocking() < 0 && told[0] == 0)) {
+        int knocking = online_knocking();
+        if (told[0]) { n->title = "NOT CONNECTED"; n->text = told; n->bad = 1; }
+        else if (knocking >= 30) { n->title = "NOT CONNECTED"; n->text = "One of the two networks does not allow this. Use Tailscale, or forward UDP port 26004 in your router"; n->bad = 1; }
+        else if (knocking >= 0) { snprintf(text, sizeof text, "Opening the way to the other player. %d of 30 seconds", knocking); n->title = "CONNECTING"; n->text = text; n->part = knocking / 30.0f; }
+        else if (!copied) { n->title = "PLEASE WAIT"; n->text = "Finding out how your network looks from outside"; }
+        else { n->title = "INVITE COPIED"; n->fresh = net_ms() - copied_at < 700; n->text = online_outside() < 0 ? "Your game could not find out its address on the internet, so this will hardly work"
+            : online_outside() == 2 ? "Send it to the other player. They send you a reply: copy it and choose PASTE REPLY. Your network makes this hard, so it may not work" : "Send it to the other player. They send you a reply: copy it and choose PASTE REPLY"; }
+        return 1;
+    }
     if (hosts) {
         int reach = online_reach();
         if (reach == REACH_ASKING) { n->title = "PLEASE WAIT"; n->text = "Asking your router to let the other player in"; return 1; }
         if (room && motornet_people() > 1) { snprintf(text, sizeof text, "%d players are here. Start the race when all have come", motornet_people()); n->title = "THE ROOM IS OPEN"; n->text = text; return 1; }
-        if (!copied) { n->title = "WAITING"; n->text = "Players on your network can see you in their list"; return 1; }
+        if (!copied) { n->title = "WAITING"; n->text = tailnet_state() == TAILNET_ON ? "Players on your own and your Tailscale network can see you in their list" : "Players on your network can see you in their list"; return 1; }
         n->title = "INVITE COPIED"; n->fresh = net_ms() - copied_at < 700; n->text = reach == REACH_ALL ? "Send it to the other player and wait here. It works over the internet"
             : reach == REACH_TAILNET ? "Send it to the other player and wait here. It works on your Tailscale network"
             : reach == REACH_NEAR ? "Send it to the other player and wait here. It works only on your own network"
-            : "Send it to the other player and wait here. Your router did not open the way: over the internet, forward UDP port 26004 first";
+            : "Send it to the other player and wait here. Your router did not open the way: over the internet, choose TRY WITHOUT ROUTER or forward UDP port 26004";
         return 1;
     }
     if (told[0] == 0) return 0;

@@ -22,7 +22,7 @@
 #include "stagepick.h"
 #include "monocypher/monocypher.h"
 
-enum { VERSION = 56 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
+enum { VERSION = 57 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, REPLY_WAIT = 600000, CHECK_EVERY = 8 };
 enum { PLAY = 1, LEFT, DRIFTED, YOU_LEFT /* the one who hears it did */ };
 enum { FINE, OTHER_VERSION, OTHER_FILES, OTHER_TRACKS, FULL };
 
@@ -193,6 +193,7 @@ void online_look(void) {
     while (net_receive(packet)) {}
 }
 int online_found(int i, char who[16]) { return net_found(i, who); }
+int online_found_far(int i) { return net_found_far(i); }
 int online_join_found(int i, const char* n) {
     said = 0; take_name(n); hosting = 0; put_greeting();
     if (net_join_found(i)) return 1;
@@ -217,6 +218,24 @@ int online_invite(char code[NET_CODE]) {
     return net_invite((const char(*)[16])ways, code);
 }
 int online_copy_invite(void) { char code[NET_CODE]; return online_invite(code) && copy_text(code); }
+int online_can_reply(void) { int d = door_state(); return net_state() == NET_HOSTING && !net_by_center() && !net_wants_reply() && (d == DOOR_NO || d == DOOR_SHARED); }
+void online_by_reply(void) { net_by_reply(); }
+int online_wants_reply(void) { return net_wants_reply(); }
+int online_outside(void) { return net_outside(); }
+int online_knocking(void) { return net_knocking(); }
+int online_copy_reply(int again) {
+    static char last[NET_REPLY]; char code[NET_REPLY];
+    if (!net_reply(code)) { if (net_outside() == 0 && net_heard() < 4000) last[0] = 0; return 0; }
+    int same = strcmp(code, last) == 0, first = last[0] == 0;
+    if ((!same || again) && !copy_text(code)) return 0;
+    memcpy(last, code, sizeof last);
+    return same ? 3 : first ? 1 : 2;
+}
+const char* online_paste_reply(void) {
+    char* text = copied_text(); int empty = text == 0 || *text == 0, ok = net_take_reply(text ? text : "");
+    SDL_free(text);
+    return ok == 1 ? 0 : ok < 0 ? "This reply answers another invite. Send the other player the new one" : empty ? "Nothing is copied. Copy the reply you were sent, then choose PASTE REPLY again" : "What you copied is not a reply. It begins with MKR";
+}
 int online_reach(void) {
     int d = door_state(), t = tailnet_state();
     if (t == TAILNET_STARTING && d != DOOR_OPEN && SDL_GetTicks() - hosted_at < 8000) return REACH_ASKING;
@@ -318,7 +337,7 @@ static const char* nobody(void) {
     if (net_needs_tailscale() && !tailnet_address(own) && !net_tailscale_address(own)) return "No answer. The host may only be reachable over Tailscale, which is off here";
     return "No answer. Is the host still waiting? Each time someone hosts, the invite is a new one";
 }
-int online_trying(void) { return net_state() == NET_JOINING ? (int)(net_heard() / 1000) : -1; }
+int online_trying(void) { return net_state() == NET_JOINING && !net_wants_reply() ? (int)(net_heard() / 1000) : -1; }
 void online_wait(void) {
     uint8_t packet[NET_PLAIN];
     static uint64_t asked;
@@ -331,6 +350,11 @@ void online_wait(void) {
     int heard = 0;
     while (net_receive(packet)) heard = 1;
     if (motornet_on()) return;      /* it was the host of a race who answered */
+    if (net_state() == NET_JOINING && net_wants_reply()) {      /* the codes travel by hand */
+        if (net_outside() < 0 && net_heard() > SILENCE) over("The host's invite needs a reply, but your game could not find out its address on the internet");
+        else if (net_heard() > REPLY_WAIT) over("No answer in 10 minutes. Ask the host for a new invite");
+        return;
+    }
     if (net_state() == NET_JOINING && net_heard() > SILENCE) { over(net_by_center() ? "The connection was lost" : nobody()); return; }
     if (net_state() == NET_HOSTING && net_by_center() && net_heard() > 2 * SILENCE) { over("The connection was lost"); return; }
     if (net_state() == NET_TOGETHER) { (void)heard; begin(); }

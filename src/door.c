@@ -27,15 +27,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "door.h"
+#include "stun.h"
 #include "miniupnpc.h"
 #include "upnpcommands.h"
 #ifdef _WIN32
-typedef SOCKET Socket;
-#define NO_SOCKET INVALID_SOCKET
 #define close closesocket
-#else
-typedef int Socket;
-#define NO_SOCKET (-1)
 #endif
 
 enum { LEASE = 3600, UPNP = 1, PMP };
@@ -150,23 +146,21 @@ static int pmp_ask(Router* r, int seconds) {
 }
 
 /* ---- STUN ---- */
-static int stun(const char* host, const char* service, char to[16]) {
-    struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_DGRAM}, *all = 0;
-    uint8_t ask[20] = {0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42}, a[512];
-    int found = 0;
-    if (getaddrinfo(host, service, &hints, &all)) return 0;
-    for (int i = 8; i < 20; i++) ask[i] = (uint8_t)SDL_rand_bits();
-    Socket s = socket(AF_INET, SOCK_DGRAM, 0);
-    if (all && s != NO_SOCKET && connect(s, all->ai_addr, (int)all->ai_addrlen) == 0) for (int again = 0; again < 2 && !found; again++) {
-        patience(s, 700);
-        if (send(s, (const char*)ask, sizeof ask, 0) != sizeof ask) break;
-        int n = (int)recv(s, (char*)a, sizeof a, 0);
-        if (n < 20 || a[0] != 1 || a[1] != 1 || memcmp(a + 4, ask + 4, 16)) continue;
-        for (int at = 20; at + 12 <= n && !found; at += 4 + ((a[at + 2] << 8 | a[at + 3]) + 3 & ~3))
-            if (a[at] == 0 && a[at + 1] == 0x20 && a[at + 3] == 8 && a[at + 5] == 1) { SDL_snprintf(to, 16, "%d.%d.%d.%d", a[at + 8] ^ 0x21, a[at + 9] ^ 0x12, a[at + 10] ^ 0xA4, a[at + 11] ^ 0x42); found = 1; }
+static int stun(char to[16]) {
+    struct sockaddr_in server[STUN_SERVERS], seen; uint8_t id[STUN_ID], p[STUN_ASK], a[512];
+    int n = 0, found = 0;
+    for (int i = 0; i < 60 && (n = stun_servers(server)) == 0 && SDL_GetAtomicInt(&wanted) == port; i++) SDL_Delay(50);
+    for (int i = 0; i < STUN_ID; i++) id[i] = (uint8_t)SDL_rand_bits();
+    stun_ask(p, id);
+    for (int i = 0; i < 2 * n && !found; i++) {
+        Socket s = socket(AF_INET, SOCK_DGRAM, 0);
+        if (s == NO_SOCKET) return 0;
+        if (connect(s, (struct sockaddr*)&server[i / 2], sizeof server[0]) == 0) {
+            patience(s, 700);
+            if (send(s, (const char*)p, sizeof p, 0) == sizeof p) found = stun_read(a, (int)recv(s, (char*)a, sizeof a, 0), id, &seen) && inet_ntop(AF_INET, &seen.sin_addr, to, 16) != 0;
+        }
+        close(s);
     }
-    if (s != NO_SOCKET) close(s);
-    freeaddrinfo(all);
     return found;
 }
 
@@ -183,7 +177,7 @@ static int find(Router* r) {
         if (SDL_GetAtomicInt(&wanted) != port) return 0;
         if (ask(r)) { set_address(r->outside); tell(port, DOOR_OPEN); return 1; }
     }
-    if (!test && SDL_GetAtomicInt(&wanted) == port && (stun("stun.l.google.com", "19302", seen) || stun("stun.cloudflare.com", "3478", seen))) set_address(seen);
+    if (!test && SDL_GetAtomicInt(&wanted) == port && stun(seen)) set_address(seen);
     tell(port, DOOR_NO);
     return 0;
 }

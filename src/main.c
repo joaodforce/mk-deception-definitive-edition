@@ -515,9 +515,19 @@ static float steady(float seconds) {
 
 /* On an Apple TV, iPhone or iPad the home screen can take over at any time, and drawing behind it is forbidden. */
 static SDL_AtomicInt away, was_away;
+extern void stay_a_while(void), stay_no_more(void);     /* stay_apple.m */
 static bool SDLCALL leaving(void* user, SDL_Event* e) {
-    if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND) { SDL_SetAtomicInt(&away, 1); SDL_SetAtomicInt(&was_away, 1); }
-    if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND) SDL_SetAtomicInt(&away, 0);
+    if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND) { SDL_SetAtomicInt(&away, 1); SDL_SetAtomicInt(&was_away, 1);
+#if defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_TVOS)
+        if (net_wants_reply()) stay_a_while();
+#endif
+    }
+    if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+        SDL_SetAtomicInt(&away, 0);
+#if defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_TVOS)
+        stay_no_more();
+#endif
+    }
     return true;
 }
 
@@ -857,7 +867,7 @@ int main(int argc, char** argv) {
                 }
                 if (e.type == SDL_EVENT_MOUSE_WHEEL) distance = SDL_clamp(distance * (1 - e.wheel.y * 0.05f), 0.8f, 12);
             }
-            if (SDL_GetAtomicInt(&away)) { SDL_WaitEventTimeout(0, 100); last = SDL_GetTicksNS(); continue; }
+            if (SDL_GetAtomicInt(&away)) { net_away(); SDL_WaitEventTimeout(0, 100); last = SDL_GetTicksNS(); continue; }
             if (SDL_SetAtomicInt(&was_away, 0) && fighting) pause_soon();      /* come back to a paused fight */
             Uint64 now = SDL_GetTicksNS(), stepped, gathered;
             float step = SDL_min(steady((now - last) / 1e9f) * 60, 4);

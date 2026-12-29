@@ -25,6 +25,14 @@
 #define net_random N(net_random)
 #define net_needs_tailscale N(net_needs_tailscale)
 #define net_ms N(net_ms)
+#define net_by_reply N(net_by_reply)
+#define net_wants_reply N(net_wants_reply)
+#define net_outside N(net_outside)
+#define net_reply N(net_reply)
+#define net_take_reply N(net_take_reply)
+#define net_knocking N(net_knocking)
+#define net_away N(net_away)
+#define net_found_far N(net_found_far)
 #define net_own_address N(net_own_address)
 #define net_tailscale_address N(net_tailscale_address)
 #define online_answer N(online_answer)
@@ -47,5 +55,5 @@ extern ssize_t test_receive(int host, void* p, size_t n, struct sockaddr* from);
 #define net_host_center N(net_host_center)
 #define net_join_center N(net_join_center)
 #define net_by_center N(net_by_center)
-#define tailnet_is(a) 0
+#define tailnet_is(a) (SDL_Swap32BE(a) >> 22 == (100 << 2 | 1))
 #include "../../src/net.c"
