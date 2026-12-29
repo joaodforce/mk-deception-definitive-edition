@@ -22,7 +22,7 @@
 #include "monocypher/monocypher.h"
 
 enum { VERSION = 52 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
-enum { PLAY = 1, LEFT, DRIFTED };
+enum { PLAY = 1, LEFT, DRIFTED, YOU_LEFT /* the one who hears it did */ };
 enum { FINE, OTHER_VERSION, OTHER_FILES, OTHER_TRACKS, FULL };
 
 static int hosting, on, mode, searching, me;
@@ -80,20 +80,31 @@ extern unsigned int older_sum(void);
 static int with_older;
 int online_leaves_older(void) { return on && !with_older; }
 
+static int ended; static uint64_t began_at; static unsigned int from_before;       /* buttons still down from the menu do nothing in the match until they were up */
 static void begin(void) {
     memset(mine, 0, sizeof mine); memset(theirs, 0, sizeof theirs); memset(&count, 0, sizeof count);
     now = 0; planned = DELAY; last = DELAY - 1; has_mine = -1; wrong = -1; marking = held_back = 0; check_at = -1; check_waits = 0; waiting_buttons = 0; waiting_place = -1; to_tell = told = 0;
     trip = lead = 0; their_now = 0; their_clock = 0;
-    me = hosting ? 0 : 1; on = 1; searching = 0; said = 0;
+    me = hosting ? 0 : 1; on = 1; searching = 0; said = 0; began_at = net_ms(); from_before = ~0u;
     if (getenv("MKD_AGREE")) printf("online: the fatalities from Mortal Kombat 4 are %s\n", with_older ? "in" : "left out");
     save_shut(1);
     flow_online(mode, &rules, seed, keys);
     sound_by_ticks(1);
 }
+/* Why it ended, in words for the player here: `who` is the other one's name */
+static const char* about(const char* before, const char* after) {
+    static char text[96];
+    const char* who = online_name(!me);
+    SDL_snprintf(text, sizeof text, "%s%s%s", before, *who ? who : "The other player", after);
+    return text;
+}
+static const char* who_left(void) { int w = flow_online_left() - 1; return w == me ? "You left the match" : w == !me ? about("", " left the match") : "The match was left"; }
+int online_ended(void) { return ended; }
+unsigned long long online_since(void) { return net_ms() - began_at; }
 static void over(const char* why) {
     if (getenv("MKD_AGREE")) printf("online: over in tick %d, %s\n", now, why);
     int was = on;
-    on = searching = 0; said = why;
+    on = searching = 0; said = why; ended = was;
     net_close(); door_close();
     if (was) { sound_by_ticks(0); flow_online_over(); save_shut(0); }
 }
@@ -187,9 +198,9 @@ static char* copied_text(void) { const char* f = getenv("MKD_CLIPBOARD"); return
 static int copy_text(const char* t) { const char* f = getenv("MKD_CLIPBOARD"); return f ? SDL_SaveFile(f, t, SDL_strlen(t)) : SDL_SetClipboardText(t); }
 int online_join_copied(const char* n) {
     char* text = copied_text();
-    int ok = online_join(text ? text : "", n);
+    int ok = online_join(text ? text : "", n), empty = text == 0 || *text == 0, part = !empty && SDL_strcasestr(text, "MKD-") != 0;
     SDL_free(text);
-    if (!ok) said = "Copy the invite you were sent first, then choose this line";
+    if (!ok) said = empty ? "Nothing is copied. Copy the invite you were sent, then choose JOIN WITH INVITE again" : part ? "Part of the invite is missing. Copy all of it" : "What you copied is not an invite";
     return ok;
 }
 int online_invite(char code[NET_CODE]) {
@@ -208,11 +219,12 @@ int online_reach(void) {
 }
 void online_end(void) { online_leave(); motornet_leave(); door_wait(); tailnet_end(); }
 int online_waits_for_answer(void) { return !hosting; }
-void online_quiet(void) { said = 0; }
+void online_quiet(void) { said = 0; ended = 0; }
 int online_on(void) { return on; }
 int online_busy(void) { return on || searching || (net_state() != NET_OFF && !motornet_on()); }
 const char* online_said(void) { return said; }
-void online_say(const char* what) { said = what; }
+void online_say(const char* what) { said = what; ended = 0; }
+void online_ended_room(void) { ended = 2; }
 void online_opened(void) { hosted_at = SDL_GetTicks(); door_open(net_port()); }
 
 /* ---- packets ---- */
@@ -232,8 +244,9 @@ static void hear(const uint8_t packet[NET_PLAIN]) {
     const uint8_t* p = packet;
     int what = *p++, n = *p++, at = (int)get32(&p), has = (int)get32(&p), from = (int)get32(&p), c = (int)get32(&p);
     unsigned int sum = get32(&p); uint32_t clock = get32(&p), echo = get32(&p);
-    if (what == LEFT) { over("The other player left"); return; }
-    if (what == DRIFTED) { over("The two games no longer matched"); return; }
+    if (what == LEFT) { over(about("", " left the match")); return; }
+    if (what == YOU_LEFT) { over("You left the match"); return; }
+    if (what == DRIFTED) { over("The two games no longer matched, so the match had to end"); return; }
     if (what != PLAY || n > SENT_MOST || at < 0 || at > now + RING / 4 || from < 0 || from > last + 1 || has < has_mine || has >= planned) return;
     has_mine = has;
     their_clock = clock; their_clock_at = net_ms();
@@ -269,7 +282,7 @@ static void go_back(void) {
     int from = wrong, to = now;
     if (from < 0) return;
     wrong = -1;
-    if (!marking || !rewind_back(to - from)) { over("The two games no longer matched"); return; }
+    if (!marking || !rewind_back(to - from)) { over("The two games no longer matched, so the match had to end"); return; }
     sound_back(); renderer_went_back();
     replaying = 1;
     for (now = from; now < to;) { if (now > from) rewind_mark(); one_tick(); }
@@ -278,6 +291,13 @@ static void go_back(void) {
     count.backs++; count.ticks += to - from; count.furthest = SDL_max(count.furthest, to - from);
 }
 
+/* An invite is good for one time of hosting, and tells neither that it is old nor which of its addresses should have worked */
+static const char* nobody(void) {
+    char own[16];
+    if (net_needs_tailscale() && !tailnet_address(own) && !net_tailscale_address(own)) return "No answer. The host may only be reachable over Tailscale, which is off here";
+    return "No answer. Is the host still waiting? Each time someone hosts, the invite is a new one";
+}
+int online_trying(void) { return net_state() == NET_JOINING ? (int)(net_heard() / 1000) : -1; }
 void online_wait(void) {
     uint8_t packet[NET_PLAIN];
     static uint64_t asked;
@@ -290,7 +310,7 @@ void online_wait(void) {
     int heard = 0;
     while (net_receive(packet)) heard = 1;
     if (motornet_on()) return;      /* it was the host of a race who answered */
-    if (net_state() == NET_JOINING && net_heard() > SILENCE) { over(net_by_center() ? "The connection was lost" : "Nobody answered at that address"); return; }
+    if (net_state() == NET_JOINING && net_heard() > SILENCE) { over(net_by_center() ? "The connection was lost" : nobody()); return; }
     if (net_state() == NET_HOSTING && net_by_center() && net_heard() > 2 * SILENCE) { over("The connection was lost"); return; }
     if (net_state() == NET_TOGETHER) { (void)heard; begin(); }
 }
@@ -299,14 +319,15 @@ int online_step(unsigned int buttons) {
     uint8_t packet[NET_PLAIN];
     static int eased;
     if ((buttons & ONLINE_PLACE) == ONLINE_PLACE) buttons &= ~ONLINE_PLACE;       /* no thumb does that */
+    from_before &= buttons; buttons &= ~from_before;
     waiting_buttons |= buttons;
     while (on && net_receive(packet)) hear(packet);
     if (!on) return 0;
-    if (net_heard() > SILENCE) { over("The connection was lost"); return 0; }
+    if (net_heard() > SILENCE) { over(about("The connection was lost. Nothing came from ", " for 10 seconds")); return 0; }
     go_back();
     if (!on) return 0;
-    if (!compare()) { for (int i = 0; i < 5; i++) tell(DRIFTED); over("The two games no longer matched"); return 0; }
-    if (known_to() == now - 1 && flow_online_left()) { for (int i = 0; i < 5; i++) tell(LEFT); over("The match was left"); return 0; }
+    if (!compare()) { for (int i = 0; i < 5; i++) tell(DRIFTED); over("The two games no longer matched, so the match had to end"); return 0; }
+    if (known_to() == now - 1 && flow_online_left()) { for (int i = 0; i < 5; i++) tell(flow_online_left() - 1 == !me ? YOU_LEFT : LEFT); over(who_left()); return 0; }
 
     int guess = flow_can_guess() && !flow_moving(), line = (int)SDL_ceilf(trip / 2 / (1000 / 60.0f)), delay = guess ? DELAY : SDL_clamp(line + 1, DELAY, 14);
     /* the one who is ahead has to guess more: let the other catch up, a tick now and then */
@@ -360,7 +381,7 @@ void online_point(int place) { waiting_place = place & 0xFFF; }
 int online_me(void) { return me; }
 void online_leave(void) {
     if (on) for (int i = 0; i < 5; i++) tell(LEFT);
-    if (online_busy()) over("The match was left");
+    if (online_busy()) over(on ? "You left the match" : 0);
 }
 void online_report(void) {
     printf("online: %d ticks, %d ms there and back; went back %d times, %.1f ticks on average, %d at most; waited %d times, eased off %d times; ahead by %.1f; compared %d times\n", now, (int)trip, count.backs, count.backs ? (float)count.ticks / count.backs : 0,

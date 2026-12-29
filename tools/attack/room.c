@@ -16,7 +16,7 @@ static uint64_t clock_ms = 1; static int here[ALL], cheats, lost, slow, uneven, 
 static uint32_t r(uint32_t n) { return (uint32_t)SDL_rand((int)n); }
 static void die(const char* why, int who) { printf("%s (program %d)\n", why, who); exit(1); }
 uint64_t net_ms(void) { return clock_ms; }
-void online_say(const char* s) { (void)s; } void online_leave(void) {} void online_opened(void) {} void door_close(void) {} int online_answer(const uint8_t* t, uint8_t* a, int w) { return 0; }
+void online_say(const char* s) { (void)s; } void online_ended_room(void) {} void online_leave(void) {} void online_opened(void) {} void door_close(void) {} int online_answer(const uint8_t* t, uint8_t* a, int w) { return 0; }
 
 /* ---- the line ---- */
 static void put(int guest, int to_host, const uint8_t* p, int size) {

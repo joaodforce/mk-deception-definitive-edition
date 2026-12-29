@@ -257,6 +257,7 @@ static int join(const struct sockaddr_in to[NET_WAYS], const uint8_t host[KEY]) 
     say_hello();
     return 1;
 }
+int net_needs_tailscale(void) { for (int i = 0; i < NET_WAYS; i++) if (ways[i].sin_port && tailnet_is(ways[i].sin_addr.s_addr)) return 1; return 0; }
 void net_greeting(const uint8_t mine[NET_HELLO]) { memcpy(greeting, mine, NET_HELLO); }
 int net_join(const char* code) {
     uint8_t b[INVITE + 1]; struct sockaddr_in to[NET_WAYS] = {0};

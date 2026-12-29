@@ -24,6 +24,7 @@
 #include "rw/rwengine.h"
 #include "assets.h"
 #include "files.h"
+#include "notice.h"
 #include "outfits.h"
 #include "deadly.h"
 #include "fullmodel.h"
@@ -897,6 +898,7 @@ static int choosing(int user) {
 /* Gives what the screen itself is still to hear. */
 unsigned int outfits_switches(unsigned int pressed, int user) {
     extern int native_may_leave(int user); extern void native_leave(void);
+    pressed = notice_before_leaving(pressed, user);
     if (pressed & pointer_usual_back() && pointer_on_fighters(user) && native_may_leave(user)) { native_leave(); return pressed & ~pointer_usual_back(); }
     if (pressed & PAD_SELECT && pointer_can_turn(user)) native_turn(user);
     if ((pressed & pointer_outfit_button()) == 0 || !pointer_on_fighters(user)) return pressed;

@@ -181,7 +181,7 @@ void look_save(int rules) {
 }
 
 /* ---- online ---- */
-static OUTLIVES int left, look_unsaved;
+static OUTLIVES int left, look_unsaved, leaver;
 
 void flow_rules(OnlineRules* r) {
     const GameSettings* s = &game_settings;
@@ -220,7 +220,7 @@ void flow_online(int mode, const OnlineRules* r, unsigned int seed, const unsign
     g_game_info.assigned_player_count = 2;
     one_player_ladder_init();
     sgenrand(seed); reload_rnd_tbl();
-    only_fights = 0; together = 1; left = 0;
+    only_fights = 0; together = 1; left = leaver = 0;
     stage_pick_fresh();
     sound_forget(); films_stop();
     begin(mode == ONLINE_PUZZLE ? p_pz_pselect : mode == ONLINE_CHESS ? p_bg_pselect : p_pselect);
@@ -239,6 +239,7 @@ void flow_online_over(void) {
     begin(p_online_page);
 }
 int flow_online_left(void) { return left; }
+void flow_leaves(int player) { if (together && !left) leaver = player + 1; }
 int flow_moving(void) { return next != 0 || rematch; }
 int flow_can_guess(void) {
     const PlyrInfo* p = g_game_info.players;
@@ -272,7 +273,7 @@ void flow_step(void) {
     }
     if (next == 0) { motor_tracks_between(); return; }
     if (together && next == p_main_menu && mode_of_play == 12) { mode_of_play = 9; next = p_bg_pselect; }      /* after a match of chess, which ends in the menu, comes the next */
-    if (together && (next == p_main_menu || next == p_attract_mode)) { left = 1; return; }
+    if (together && (next == p_main_menu || next == p_attract_mode)) { left = leaver ? leaver : 3; return; }
     MainProcEntryFn entry = there_is(next);
     keep(&k);
     if (!snapshot_restore(SNAPSHOT_CLEAN)) return;

@@ -9,6 +9,7 @@ enum { NET_OFF, NET_HOSTING, NET_JOINING, NET_TOGETHER };
 int net_host(const char* name);                     /* waits for one player; 0: no port to be had */
 int net_port(void);                                 /* the one the host listens at */
 int net_invite(const char address[NET_WAYS][16], char out[NET_CODE]);   /* the code to hand over, with the addresses to try; some may be empty */
+int net_needs_tailscale(void);                      /* the host who is asked gave an address there */
 int net_join(const char* code);                     /* 0: this is not an invite */
 void net_look(void);                                /* asks the local network who is hosting; again and again while the list is shown */
 int net_found(int i, char name[NET_NAME]);          /* i below NET_FOUND, the same for as long as that host is there; 0: nobody */

@@ -96,7 +96,7 @@ int motornet_busy(void) { return m.on && m.place == MEET_RACE && !takes_part(); 
 static void close_race(void) { t.on = 0; }
 static void end(const char* why) {
     if (getenv("MKD_MEET")) printf("meet: %s\n", why ? why : "left"), fflush(stdout);
-    m.on = 0; close_race(); net_close(); door_close(); online_say(why);
+    m.on = 0; close_race(); net_close(); door_close(); online_say(why); if (why) online_ended_room();
 }
 int motornet_host(const char* name) {
     online_leave(); motornet_leave(); online_say(0);
@@ -225,7 +225,7 @@ static void hear_guest(int seat, const uint8_t* p) {
 static void hear_host(const uint8_t* p, int size) {
     int kind = *p++;
     if (size != NET_WIDE) return;
-    if (kind == BYE) { end(*p == REMOVED ? "The host took you out of the race" : *p == DRIFTED ? "The two games no longer matched" : "The host closed the race"); return; }
+    if (kind == BYE) { end(*p == REMOVED ? "The host took you out of the race" : *p == DRIFTED ? "The two games no longer matched, so the race ended for you" : "The host closed the race"); return; }
     if (kind == ROOM) {
         int round = p[0], place = p[1], me = p[2], track = p[3], done = p[4]; const uint8_t* q = p + 5; uint32_t seed = get32(&q); int level = *q++, people = *q++; const uint8_t *karts = q, *seats = q + 2 * MOTOR_KARTS;
         if (place > MEET_RACE || me != m.me || track >= TRACKS || level > 4 || people > MOTOR_KARTS || (place == MEET_RACE && people < 1)) return;
@@ -378,7 +378,7 @@ void motornet_step(void) {
         for (int i = 1; i < SEATS; i++) if (m.seat[i].there) { if (net_peer_heard(i - 1) > SILENCE) { drop(i, LEFT); continue; } people++; ready &= m.seat[i].ready; }
         if (m.place == MEET_PICK && ready && people > 1) motornet_to(MEET_RACE);
         else if (m.place == MEET_PICK && people == 1) motornet_to(MEET_ROOM);       /* all have left */
-    } else if (net_heard() > SILENCE) { end("The connection was lost"); return; }
+    } else if (net_heard() > SILENCE) { end("The connection was lost. Nothing came from the host for 10 seconds"); return; }
     if (!m.hosting && t.on && !still_on() && !m.done) close_race();      /* the host has ended it */
     if (t.on) race_step();
     if (!m.on) return;

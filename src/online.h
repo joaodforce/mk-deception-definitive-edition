@@ -28,9 +28,13 @@ int online_reach(void);         /* who can come in while hosting: not known yet;
 int online_invite(char code[92]);       /* NET_CODE */
 void online_end(void);          /* before the program ends */
 int online_copy_invite(void);   /* for the other to be sent; 0: not possible here */
+int online_trying(void);        /* seconds since it began to look for the host; -1: it does not */
 int online_waits_for_answer(void);  /* joining, not hosting */
 void online_quiet(void);        /* forget why the last match ended */
 const char* online_said(void);  /* why the last match ended or did not begin; 0: nothing to say */
+int online_ended(void);          /* what online_said tells is about 1: a match that had begun, 2: a room for a race */
+void online_ended_room(void);
+unsigned long long online_since(void);      /* milliseconds of this match */
 void online_report(void);
 void online_say(const char* what);   /* motornet.c's part of online_said */
 void online_opened(void);       /* it hosts now: others are to get in */
@@ -45,7 +49,8 @@ int flow_rules_good(const OnlineRules* r);      /* could these have been set in 
 void flow_keys(unsigned char keys[ONLINE_KEYS]);                /* which button does what for the player here: 1 to 16 each, 0 for none */
 void flow_online(int mode, const OnlineRules* r, unsigned int seed, const unsigned char keys[2][ONLINE_KEYS]);
 void flow_online_over(void);
-int flow_online_left(void);     /* a player chose to leave for the main menu, or the like */
+int flow_online_left(void);     /* a player chose to leave for the main menu, or the like: 1 or 2, or 3 if nobody did */
+void flow_leaves(int player);   /* 0 or 1 is about to */
 int flow_moving(void);          /* the next tick begins with another screen */
 int flow_can_guess(void);       /* going back is cheap here and changes nothing outside the game: a fight, not a menu */
 /* lobby.c: the page behind MK ONLINE */
