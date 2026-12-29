@@ -1,6 +1,6 @@
 # Android
 
-You need a phone or tablet with a 64-bit ARM chip, Android 10 or later and Vulkan, about 4 GB of free space on it, and the GameCube disc of *Deception*. It has been tried on a Galaxy S10e.
+You need a phone or tablet with a 64-bit ARM chip, Android 10 or later and Vulkan, about 4 GB of free space on it, and the GameCube disc of *Deception*. It has been tried on a Galaxy S10e only. Not tried yet: how the sound, steering by tilting in *Motor Kombat* and a real controller feel in the hand.
 
 For now the app is built from source on a Mac. Do the setup in [Building from source](BUILDING.md) first, then install Google's tools and Java:
 
