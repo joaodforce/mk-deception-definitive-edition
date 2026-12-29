@@ -36,6 +36,7 @@ int online_ended(void);          /* what online_said tells is about 1: a match t
 void online_ended_room(void);
 unsigned long long online_since(void);      /* milliseconds of this match */
 void online_report(void);
+int online_again(const char* file);      /* for tests: plays a match from src/diary.c */
 void online_say(const char* what);   /* motornet.c's part of online_said */
 void online_opened(void);       /* it hosts now: others are to get in */
 

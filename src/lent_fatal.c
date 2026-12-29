@@ -316,7 +316,7 @@ static float p_brim(void) {
     b->clock += game_speed;
     /* Nightwolf stands there with his axe up for two seconds */
     const float haste = a->frame >= 44 && a->frame < LEAPS - 4 ? 2 : 1;      /* whole frames, or the camera is seen halfway through its cut */ a->step = b->his->step = haste; camera_set_speed_scalar(haste);
-    const float f = fminf(TAKEN - 0.01f, b->clock < 57 ? b->clock : 57 + 10 * (1 - expf(-(b->clock - 57) / 10)));
+    const float f = fminf(TAKEN - 0.01f, b->clock < 57 ? b->clock : 57 + 10 * (1 - powf(2.7182818f, -(b->clock - 57) / 10)));
     if (!b->held && hat && a->frame < LEAPS && f >= (b->on_head ? 30 : 38)) { hat_to(me, hat, "hat_hand_desc"); hat_glides(hat, b->on_head ? 3 : 10); hair(o, 0); b->held = 1; }
     const float in = smooth(b->clock / 8) * (a->frame < LEAPS ? 1 : 1 - smooth((a->frame - LEAPS) / 24));
     if (in > 0) {

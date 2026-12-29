@@ -16393,6 +16393,73 @@ index f0a5710e..f235a2a3 100644
  }
  
  void render_fgnd_mkobjs(void) {
+diff --git a/src/runtime/mk_particle.c b/src/runtime/mk_particle.c
+index cfece1f5..21ac66a8 100644
+--- a/src/runtime/mk_particle.c
++++ b/src/runtime/mk_particle.c
+@@ -688,6 +688,20 @@ void pfx_start_batch(void) {
+ void pfx_end_batch(void) {
+ }
+ 
++#ifdef MKD_NATIVE
++/* Snow and rain stay in a box round the camera, and some effects begin at it. The console noted the camera as it drew the effect, once per tick.
++   Here a picture can be left out, or a tick be played again without one, and then the flakes went elsewhere, met the ground at another time and
++   took other dice: online the two games drifted apart. So the tick notes it, where the last picture would have. */
++static float* noted_camera;
++static void note_camera(MkHdr* pfx) {
++    pfx_set_inverse_camera(&((MkPfx*)pfx)->vm, noted_camera);
++}
++void pfx_sees_camera(RwCamera* camera) {
++    noted_camera = (float*)RwFrameGetLTM((RwFrame*)camera->object.object.parent);
++    apply_to_mklist(note_camera, &pfx_render_list);
++}
++#endif
++
+ void hide_pfx(MkPfx* pfx, int hide) {
+     pfx->vm.disabled = hide;
+ }
+@@ -723,11 +737,20 @@ void render_pfx(MkPfx* pfx) {
+     }
+ 
+     if (pfx->vm.visible != 0) {
++#ifdef MKD_NATIVE
++        /* What a tick needs to know of the camera, pfx_sees_camera notes in the tick. A picture only borrows it */
++        PfxMatrix ticks_camera = pfx->vm.matrix;
++        PfxVec3 ticks_light = pfx->vm.light_position;
++#endif
+         pfx_set_inverse_camera(&pfx->vm, inverse_camera_matrix);
+         pfx_count_add(&pfx->vm);
+         pfx_set_renderstate(&pfx->vm);
+         particle_render(&pfx->vm);
+         pfx_reset_renderstate(&pfx->vm);
++#ifdef MKD_NATIVE
++        pfx->vm.matrix = ticks_camera;
++        pfx->vm.light_position = ticks_light;
++#endif
+         pfxmetrics_event(pfx->vm.metrics, 0x4005);
+     }
+ }
+@@ -756,11 +779,20 @@ void render_pfx_clone(PfxClone* clone) {
+     mat[3][3] = one;
+ 
+     if (pfx->vm.visible != 0) {
++#ifdef MKD_NATIVE
++        /* What a tick needs to know of the camera, pfx_sees_camera notes in the tick. A picture only borrows it */
++        PfxMatrix ticks_camera = pfx->vm.matrix;
++        PfxVec3 ticks_light = pfx->vm.light_position;
++#endif
+         pfx_set_inverse_camera(&pfx->vm, inverse_camera_matrix);
+         pfx_count_add(&pfx->vm);
+         pfx_set_renderstate(&pfx->vm);
+         particle_render(&pfx->vm);
+         pfx_reset_renderstate(&pfx->vm);
++#ifdef MKD_NATIVE
++        pfx->vm.matrix = ticks_camera;
++        pfx->vm.light_position = ticks_light;
++#endif
+         pfxmetrics_event(pfx->vm.metrics, 0x4005);
+     }
+ 
 diff --git a/src/runtime/mk_proc.c b/src/runtime/mk_proc.c
 index c4424098..748c08a5 100644
 --- a/src/runtime/mk_proc.c

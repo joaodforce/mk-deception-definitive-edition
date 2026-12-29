@@ -21,6 +21,7 @@
 #include <string.h>
 
 extern RwCamera* Camera;
+extern void pfx_sees_camera(RwCamera* camera);
 extern int puzzle_side(void);
 extern const unsigned char* motorfx_dye(const PfxVm* vm);       /* what a red effect of Motor Kombat's is to be instead */
 extern void might_draw(void), stage_draw(void);
@@ -104,6 +105,7 @@ void particle_render(PfxVm* vm) {
 void particles_tick(void) {
     mkpfx_set_environment();
     mkpfx_camera_begin();
+    if (Camera) pfx_sees_camera(Camera);
     streampool_nextframe();
 }
 
