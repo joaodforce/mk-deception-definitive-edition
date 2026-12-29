@@ -340,15 +340,54 @@ void nativefont_end_render(void) {}
 void nativefont_string_cleanup(PfxFontString* s) {}
 void pfxfont_release_delayed_vertex_buffers(void) {}
 
+/* The first page without a controller: each of its choices gets a frame around the words, where the sign of a controller's button would say nothing.
+   Gives how far to the side the words go, as the sign they were centred with is left out. */
+static void framed(float l, float t, float r, float b, const unsigned char* color, int alpha) {
+    SpriteVertex v[4]; memset(v, 0, sizeof v);
+    on_screen(&v[0], l, b); on_screen(&v[1], l, t); on_screen(&v[2], r, t); on_screen(&v[3], r, b);
+    for (int i = 0; i < 4; i++) { memcpy(v[i].color, color, 3); v[i].color[3] = (unsigned char)alpha; }
+    sprite_add(layer, 0, 5, 6, v);
+}
+typedef struct { float l, r, y; } Row;
+static float touch_choices(const PfxFontString* s, const char* letters, float left, float top) {
+    enum { MOST = 16, BESIDE = 18, HALF = 15, EDGE = 2 };
+    static const unsigned char gold[3] = {214, 170, 84}, dark[3] = {40, 22, 8};
+    const float (*m)[4] = (const float (*)[4])s->transform->elements;
+    Row rows[MOST]; int choice[MOST], n = 0, alpha = s->instance0.rgba[3]; float wide = 0;
+    for (const PfxFontInstance* i = &s->instance0; i; i = i->next) {
+        const NativeFontQuad* q = i->dl;
+        for (unsigned int k = 0; q && k < i->dl_size; k++, q++) {
+            int sign = q->letter && strchr(letters, q->letter) != 0; float y = (q->y0 + q->y1) / 2;
+            if (sign || n == 0 || (!choice[n - 1] && fabsf(y - rows[n - 1].y) > 12)) { if (n == MOST) return 0; rows[n] = (Row){1e9f, -1e9f, y}; choice[n++] = sign; }
+            if (sign || fabsf(q->x1 - q->x0) < 0.5f || q->letter == ' ') continue;
+            rows[n - 1].l = fminf(rows[n - 1].l, fminf(q->x0, q->x1)); rows[n - 1].r = fmaxf(rows[n - 1].r, fmaxf(q->x0, q->x1));
+        }
+    }
+    int last = n - 1;
+    if (n < 2 || !choice[last] || rows[0].r < rows[0].l || rows[last].r < rows[last].l) return 0;
+    float middle = (rows[0].l + rows[0].r) / 2, aside = middle - (rows[last].l + rows[last].r) / 2;
+    for (int i = 0; i < n; i++) if (choice[i]) wide = fmaxf(wide, (rows[i].r - rows[i].l) / 2 + BESIDE);
+    for (int i = 0; i < n; i++) if (choice[i]) {
+        float x = left + m[0][0] * middle + m[0][1] * rows[i].y, y = top + m[1][0] * middle + m[1][1] * rows[i].y, w = wide * hypotf(m[0][0], m[1][0]);
+        framed(x - w, y - HALF, x + w, y + HALF, gold, alpha);
+        framed(x - w + EDGE, y - HALF + EDGE, x + w - EDGE, y + HALF - EDGE, dark, alpha);
+    }
+    return aside;
+}
+
 void nativefont_string_render(PfxFontString* s, float x, float y) {
     const float (*m)[4] = (const float (*)[4])s->transform->elements;
     float left = floorf(0.5f + m[3][0] + x), top = floorf(0.5f + m[3][1] + screen_height - y);
     if (controls_hides("")) return;
     const char* letters = s->face ? letters_of(s->face) : 0;
     int playing = letters == fight_letters || !pointer_wanted();        /* a list of moves is about the fight, wherever it is shown */
+    extern int native_first_drawn(const PfxFontString* s);
+    int by_touch = letters && input_look(0) == LOOK_TOUCH && native_first_drawn(s), chosen = 0;
+    float aside = by_touch ? touch_choices(s, letters, left, top) : 0;
     for (PfxFontInstance* i = &s->instance0; i; i = i->next) {
         const NativeFontQuad* q = i->dl;
         for (unsigned int k = 0; q && k < i->dl_size; k++, q++) {
+            if (by_touch && q->letter && strchr(letters, q->letter)) { chosen = 1; continue; }
             float xs[4] = {q->x0, q->x0, q->x1, q->x1}, ys[4] = {q->y1, q->y0, q->y0, q->y1};
             float us[4] = {q->u0, q->u0, q->u1, q->u1}, vs[4] = {q->v1, q->v0, q->v0, q->v1};
             /* enlarged letters would show the edge of their neighbours in the picture: stay within this one's own texels */
@@ -357,7 +396,7 @@ void nativefont_string_render(PfxFontString* s, float x, float y) {
             box[0] = fminf(q->u0, q->u1) + iu; box[1] = fminf(q->v0, q->v1) + iv; box[2] = fmaxf(q->u0, q->u1) - iu; box[3] = fmaxf(q->v0, q->v1) - iv;
             SpriteVertex v[4];
             for (int c = 0; c < 4; c++) {
-                float px = truncf(xs[c]), py = truncf(ys[c]);
+                float px = truncf(xs[c] + (chosen ? aside : 0)), py = truncf(ys[c]);
                 float x = left + m[0][0] * px + m[0][1] * py, y = top + m[1][0] * px + m[1][1] * py;
                 on_screen(&v[c], x, y); native_drew(x, y, i->rgba[3]);
                 v[c].uv[0] = us[c]; v[c].uv[1] = vs[c];

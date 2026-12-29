@@ -69,11 +69,12 @@ static int motor_buttons(Button* b, float right, float below) {
     const float left = SDL_max(safe[0] - 23, 16);
     const bool gas = !motor_gas_itself();
     int n = 0;
-    b[n++] = (Button){SIGN_FIRE, PAD_3, right - 36, below - 120, 34};
+    if (tilts()) b[n++] = (Button){SIGN_FIRE, PAD_3, right - (gas ? 116 : 114), below - (gas ? 118 : 34), 33};       /* the lunges are above the corners on both sides */
+    else b[n++] = (Button){SIGN_FIRE, PAD_3, right - 36, below - 120, 34};
     if (gas) b[n++] = (Button){SIGN_GAS, PAD_BLOCK, right - 38, below - 38, 38};
     b[n++] = (Button){SIGN_SLIDE, PAD_STYLE, right - (gas ? 124 : 38), below - 38, 38};
     if (tilts()) {
-        b[n++] = (Button){SIGN_BUMP_RIGHT, PAD_4, right - (gas ? 110 : 116), below - (gas ? 112 : 29), LARGE};
+        b[n++] = (Button){SIGN_BUMP_RIGHT, PAD_4, right - 38, below - 112, LARGE};
         b[n++] = (Button){SIGN_BRAKE, PAD_ITEM, left + 38, below - 38, LARGE};
         b[n++] = (Button){SIGN_BUMP_LEFT, PAD_1, left + 38, below - 112, LARGE};
         b[n++] = (Button){SIGN_LOOK, PAD_2, left + 106, below - 32, SMALL};

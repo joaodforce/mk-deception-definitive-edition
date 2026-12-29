@@ -8,6 +8,7 @@
 #include "mwScreenEngine/ScreenText.h"
 #include "mwScreenEngine/ScreenUtil.h"
 #include "mwScreenEngine/ScreenMgr.h"
+#include "runtime/fonts.h"
 #include "places.h"
 extern "C" {
 #include "deadly.h"
@@ -1870,6 +1871,8 @@ extern "C" char* changed_text(const char* name) {
 
 /* The button in the line that is that far down in a text (0 to 1), or just above or below it: 1 yes, -1 no, 0 none. */
 extern "C" int native_first_profile(const char* text) { return text == first_text; }
+/* Is this what the page draws it from? By touch its two choices look like buttons (src/sprites.c). */
+extern "C" int native_first_drawn(const PfxFontString* s) { return first_says && first_says->liveObject && first_says->liveObject->stringObj && s == &first_says->liveObject->stringObj->pfx; }
 extern "C" int native_text_button(const char* text, float down) {
     if (text != first_text) return 0;
     int lines = 1, line = 0;
