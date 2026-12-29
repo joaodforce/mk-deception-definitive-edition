@@ -44,6 +44,7 @@ int motor_tracks_hides(void), motor_tracks_up(void);       /* motormenu.cpp */
 #include "scene.h"
 #include "snapshot.h"
 
+int renderer_whole_event(const SDL_Event* e);       /* renderer.c */
 static float eye_matrix[4][4];
 static int empty;
 static float alone = -1;      /* from black to white: only the first fighter, before that */
@@ -840,6 +841,7 @@ int main(int argc, char** argv) {
             SDL_Event e;
             if (window_test) { static int last_turn; if (turn_every && ticks / turn_every > last_turn) { last_turn = ticks / turn_every; filter_turn(); } pretend(made_pad, made_keys, ticks); if (ticks >= window_test) run = 0; }
             while (SDL_PollEvent(&e)) {
+                if (renderer_whole_event(&e)) continue;
                 if (!SIMULATED || e.type != SDL_EVENT_GAMEPAD_ADDED || getenv("MKD_PAD")) input_event(&e, ON_TV);
                 point(&e);
 #ifdef MKD_PHONE

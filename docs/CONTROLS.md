@@ -14,6 +14,8 @@ The game shows the buttons of what you play with: a PlayStation, Xbox or Nintend
 
 The keys are those of Mortal Kombat 9 on the PC, with its Tag key picking up weapons.
 
+Alt+Enter or F11 switches [full screen](PICTURE.md#full-screen) on and off.
+
 To change the buttons, open the controls page in the options of the main menu, or Controls in the pause menu's options. There is a page for the controller you use and one for the keyboard, and you can turn vibration off there. PlayStation controllers each keep their own buttons. Controllers that don't say which one they are share one set.
 
 The light of a PlayStation controller takes the colour of your fighter or of the realm you are in. On a DualSense you feel how hard a hit was. The controls page can turn the light off and bring back the original's rumble.

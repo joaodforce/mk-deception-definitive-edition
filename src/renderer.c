@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "host_data.h"
+#include "savefile.h"
 #include "scene.h"
 #include "rewind.h"
 #include "snapshot.h"
@@ -358,6 +359,36 @@ static const SDL_WindowFlags WHOLE_SCREEN = SDL_WINDOW_FULLSCREEN;       /* with
 #else
 static const SDL_WindowFlags WHOLE_SCREEN = 0;
 #endif
+#if defined(MKD_PHONE) || defined(SDL_PLATFORM_TVOS)
+enum { HAS_WINDOW = 0 };      /* these always have the whole screen */
+#else
+enum { HAS_WINDOW = 1 };
+#endif
+/* Full screen is always a window as large as the desktop, without a frame: SDL does that for a window that was given no
+   screen mode of its own, so the screen never changes its mode. It belongs to this computer's screen and not to a profile, so it is kept in a
+   file of its own, which is not shared with other devices, and an online match leaves it alone. */
+static int whole;
+static void whole_keep(int on) { if (whole != on) { whole = on; save_beside_write("window", &whole, sizeof whole); } }
+int renderer_can_whole(void) { return HAS_WINDOW; }
+int renderer_is_whole(void) { return whole; }
+void renderer_whole(int on) {
+    on = on != 0;
+    if (!HAS_WINDOW || !window || on == whole) return;
+    SDL_SetWindowFullscreenMode(window, 0);
+    if (SDL_SetWindowFullscreen(window, on)) whole_keep(on); else fprintf(stderr, "full screen: %s\n", SDL_GetError());
+}
+/* Alt and Enter, or F11; also when the player holds them longer. The Mac's green button and its menu do it without us, and count as well. */
+int renderer_whole_event(const SDL_Event* e) {
+    if (!HAS_WINDOW) return 0;
+#ifdef SDL_PLATFORM_MACOS
+    if (e->type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN || e->type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) whole_keep(e->type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
+#endif
+    if (e->type != SDL_EVENT_KEY_DOWN) return 0;
+    int enter = e->key.scancode == SDL_SCANCODE_RETURN || e->key.scancode == SDL_SCANCODE_KP_ENTER;
+    if (e->key.scancode != SDL_SCANCODE_F11 && !(enter && e->key.mod & SDL_KMOD_ALT)) return 0;
+    if (!e->key.repeat) renderer_whole(!whole);
+    return 1;
+}
 int renderer_start(int w, int h, int show_window) {
     SDL_GPUGraphicsPipelineCreateInfo p = {0};
     SDL_GPUVertexBufferDescription buffer = {0, sizeof(NativeVertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
@@ -380,8 +411,10 @@ int renderer_start(int w, int h, int show_window) {
     if (gpu == 0) return fail("graphics device");
     if (!SDL_GPUTextureSupportsSampleCount(gpu, SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM, smoothing)) smoothing = SDL_GPU_SAMPLECOUNT_4;       /* Apple's simulator has no 2 */
     if (show_window) {
+        size_t n = 0; int* was = HAS_WINDOW ? save_beside_read("window", &n) : 0;
+        whole = was && n == sizeof *was && *was == 1; SDL_free(was);
         window = SDL_CreateWindow("Mortal Kombat: Deception", 1280, 720,
-                                  SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (show_window == 2 ? SDL_WINDOW_HIDDEN : 0) | WHOLE_SCREEN);
+                                  SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (show_window == 2 ? SDL_WINDOW_HIDDEN : 0) | WHOLE_SCREEN | (whole ? SDL_WINDOW_FULLSCREEN : 0));
         if (window == 0 || !SDL_ClaimWindowForGPUDevice(gpu, window)) return fail("window");
     }
     depth = surface(SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, 4);
