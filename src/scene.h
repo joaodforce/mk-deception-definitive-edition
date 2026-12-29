@@ -337,6 +337,8 @@ void renderer_part(float part);                         /* so much of the lines 
 unsigned int arena_place(void);                         /* a number for the arena that was loaded last */
 void ease_step(unsigned int place, float picture_ms, float ours_ms);
 void renderer_follow_window(void);
+int renderer_can_whole(void), renderer_is_whole(void);      /* full screen, where there is a window */
+void renderer_whole(int on);
 float screen_laid_for(void);                            /* sprites.c: the shape the game placed its flat things for */
 void renderer_point(float* x, float* y);     /* from a place in the window to one in the picture, both 0 to 1 */
 int renderer_height(void);

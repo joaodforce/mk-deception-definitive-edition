@@ -495,7 +495,15 @@ These lines are not in the original:
 - The lines are copies of the Death Traps line, made when the screen is loaded (`ExtraOption` in `src/screens.cpp`), so they look, sound and light up like the others. A page has the original's eight places. With more lines than that, they move through them as the player goes up and down. The game's own small arrow, turned, shows where there is more. The water reflects the lowest three lines on the page, as in the original.
 - They are saved in places in the profile file that the original leaves at zero, and zero means the default. Older files therefore stay valid. Minigame Every is where the console kept its colour setting for red, which is 50 in every older file and also means the default. It takes only the first 8 bits there, as the Konquest options are above them.
 
-The Video page set up a television: contrast, brightness, widescreen, progressive scan and the picture's position. The port sets the picture's shape from the window, and the others did nothing, so they are gone. The page now holds four lines: Deep Blacks, off by default, which leaves out the PS2's lighter picture, [CRT Look](#crt-look), [Texture Filter](#texture-filter) and [HDR](#hdr).
+The Video page set up a television: contrast, brightness, widescreen, progressive scan and the picture's position. The port sets the picture's shape from the window, and the others did nothing, so they are gone. The page now holds four lines: Deep Blacks, off by default, which leaves out the PS2's lighter picture, [CRT Look](#crt-look), [Texture Filter](#texture-filter) and [HDR](#hdr). Frame Rate and [Full Screen](#full-screen) came later.
+
+### Full screen
+
+João wants it borderless only, never exclusive. The window is given no screen mode of its own, so SDL makes it as large as the desktop and takes its frame away. The screen's resolution stays as it is.
+
+- Alt+Enter, F11 and the Full Screen line in Video switch it (`renderer_whole` in `src/renderer.c`). On a Mac the green button does too, and the line shows what it did. An iPhone, iPad or Apple TV always has the whole screen and does not have the line.
+- It is remembered in a file of its own beside the profiles, `profiles.mkd.window`. It belongs to one computer's screen, so it is not shared with other devices, and it is known before the window is made.
+- In an online match the pause menu leaves the line out: the game goes back over ticks there and would switch it again. The keys work.
 
 ### Options in the pause menu
 

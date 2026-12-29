@@ -22,12 +22,12 @@ extern int pause_player, mode_of_play;
 
 enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC, SIDES };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
 enum { LIST = -1, MOTOR, KOMBAT, KONQUEST, AUDIO, VIDEO };       /* also their places in rows[] */
-enum { BLACKS = 13, CRT, FILTER, HDR, METER, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LESSONS, LIGHT, HAPTICS, TILT, GAS, SIDE, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
+enum { BLACKS = 13, CRT, FILTER, HDR, METER, WHOLE, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LESSONS, LIGHT, HAPTICS, TILT, GAS, SIDE, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
 static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     {"MOTOR KOMBAT", LIST, TOPIC, MOTOR}, {"KOMBAT", LIST, TOPIC, KOMBAT}, {"KONQUEST", LIST, TOPIC, KONQUEST}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
     {"BLOOD LEVEL", KOMBAT, BLOOD}, {"DARK FATALITIES", KOMBAT, RULE},
     {"GAME MUSIC", AUDIO, VOLUME, 0}, {"ENVIRONMENT", AUDIO, VOLUME, 1}, {"ANNOUNCER", AUDIO, VOLUME, 2}, {"EFFECTS", AUDIO, VOLUME, 3}, {"SPEECH", AUDIO, VOLUME, 4},
-    [BLACKS] = {"DEEP BLACKS", VIDEO, SWITCH}, [CRT] = {"CRT LOOK", VIDEO, STEPS}, [FILTER] = {"TEXTURE FILTER", VIDEO, SWITCH}, [HDR] = {"HDR", VIDEO, SWITCH}, [METER] = {"FRAME RATE", VIDEO, SWITCH},
+    [BLACKS] = {"DEEP BLACKS", VIDEO, SWITCH}, [CRT] = {"CRT LOOK", VIDEO, STEPS}, [FILTER] = {"TEXTURE FILTER", VIDEO, SWITCH}, [HDR] = {"HDR", VIDEO, SWITCH}, [METER] = {"FRAME RATE", VIDEO, SWITCH}, [WHOLE] = {"FULL SCREEN", VIDEO, SWITCH},
     [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH},
     [HERO] = {"PLAYABLE SHUJINKO", KONQUEST, SWITCH}, [FIGHTERS] = {"PLAYABLE FIGHTERS", KONQUEST, SWITCH}, [PEOPLE] = {"DETAILED PEOPLE", KONQUEST, SWITCH},
     [LAMPS] = {"WARM LAMPS", KONQUEST, SWITCH}, [SOFT] = {"SOFT PICTURE", KONQUEST, SWITCH}, [WINDOWS] = {"LIT WINDOWS", KONQUEST, SWITCH}, [AIR] = {"LEAVES AND EMBERS", KONQUEST, SWITCH}, [SHADOWS] = {"SOFT SHADOWS", KONQUEST, SWITCH}, [GRASS] = {"GRASS", KONQUEST, SWITCH}, [WAYLIGHT] = {"WAYPOINT LIGHT", KONQUEST, SWITCH}, [CHESTS] = {"GLOWING CHESTS", KONQUEST, SWITCH}, [WET] = {"WET GROUND", KONQUEST, SWITCH}, [SMOKE_ROW] = {"SMOKE", KONQUEST, SWITCH}, [LAVA] = {"LAVA GLOW", KONQUEST, SWITCH}, [BIRDS] = {"BIRDS AND CRICKETS", KONQUEST, SWITCH}, [STEP_ROW] = {"FOOTPRINTS", KONQUEST, SWITCH}, [HOMES] = {"LIVED-IN HOMES", KONQUEST, SWITCH}, [TRADER] = {"KOIN TRADER", KONQUEST, SWITCH}, [DOORS] = {"DOOR CHALLENGES", KONQUEST, SWITCH}, [LESSONS] = {"FIGHTER TRAINING", KONQUEST, SWITCH}, [LIGHT] = {"CONTROLLER LIGHT", KONQUEST, SWITCH}, [HAPTICS] = {"CONTROLLER HAPTICS", KONQUEST, SWITCH},
@@ -36,7 +36,7 @@ static int open, topic, row, first, closing, changed, repeat;       /* first: th
 static unsigned int before;
 
 /* Without blood there are no fatalities: that is for the menu before the fight. */
-static int offered(int r) { return rows[r].kind == SIDES ? practice_sides() : rows[r].in == MOTOR ? motor_running() == 2 && motor_by_touch() : rows[r].in == KONQUEST ? mode_of_play == 7 && (r != LESSONS || lessons_there()) : rows[r].kind == RULE || rows[r].kind == PAGE ? !online_on() : rows[r].kind == BLOOD ? !online_on() && game_settings.blood_level > 0 : 1; }
+static int offered(int r) { return r == WHOLE ? renderer_can_whole() && !online_on() : /* online the game goes back over ticks, and would switch it again */ rows[r].kind == SIDES ? practice_sides() : rows[r].in == MOTOR ? motor_running() == 2 && motor_by_touch() : rows[r].in == KONQUEST ? mode_of_play == 7 && (r != LESSONS || lessons_there()) : rows[r].kind == RULE || rows[r].kind == PAGE ? !online_on() : rows[r].kind == BLOOD ? !online_on() && game_settings.blood_level > 0 : 1; }
 static int there(int r) {
     if (rows[r].in != topic || rows[r].kind != TOPIC) return rows[r].in == topic && offered(r);
     for (int i = 0; i < ROWS; i++) if (rows[i].in == rows[r].id && offered(i)) return 1;
@@ -67,6 +67,7 @@ static int value(int r) {
     case HDR: return (game_settings.extras & EXTRA_HDR) != 0;
     case TILT: return (game_settings.more & MORE_TILT) != 0;
     case GAS: return !(game_settings.more & MORE_GAS_BUTTON);
+    case WHOLE: return renderer_is_whole();
     case METER: return (game_settings.more & MORE_FRAME_RATE) != 0;
     case BLACKS: return (game_settings.extras & EXTRA_DEEP_BLACKS) != 0;
     case WAYPOINTS: return !(game_settings.extras & EXTRA_NO_WAYPOINTS);
@@ -114,6 +115,7 @@ static void set(int r, int v) {
         break;
     case TILT: game_settings.more = v ? game_settings.more | MORE_TILT : game_settings.more & ~MORE_TILT; break;
     case GAS: game_settings.more = v ? game_settings.more & ~MORE_GAS_BUTTON : game_settings.more | MORE_GAS_BUTTON; break;
+    case WHOLE: renderer_whole(v); break;
     case METER: game_settings.more = v ? game_settings.more | MORE_FRAME_RATE : game_settings.more & ~MORE_FRAME_RATE; break;
     case BLACKS: game_settings.extras = v ? game_settings.extras | EXTRA_DEEP_BLACKS : game_settings.extras & ~EXTRA_DEEP_BLACKS; break;
     case SHADOWS: game_settings.more = v ? game_settings.more & ~MORE_HARD_SHADOWS : game_settings.more | MORE_HARD_SHADOWS; break;

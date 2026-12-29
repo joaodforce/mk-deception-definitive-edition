@@ -23,3 +23,7 @@ The PS2 version turns black into dark grey, and so does the port. Deep Blacks le
 ## Frame Rate
 
 Shows how many pictures a second you get, how long the slowest one took and how many lines the picture has. It is in the pause menu too.
+
+## Full Screen
+
+Fills the screen with the game, on Mac and Windows. It is off at first, and the game starts the way you left it. Alt+Enter and F11 switch it too, and on a Mac the window's green button. It is always borderless: the screen keeps its own resolution, and you can switch to other programs as usual. [How it works](DECISIONS.md#full-screen).
