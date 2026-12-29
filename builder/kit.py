@@ -125,7 +125,7 @@ def windows(a):
     run(*cc, '-O2', '-Wno-four-char-constants', 'tools/gamecube.c', '-o', out + '/bin/converter.exe', *link); run(*cc, '-O2', '-D_USE_MATH_DEFINES', 'tools/icon.c', 'src/movie_file.c', '-o', out + '/bin/icon.exe', *link)
     for f, n in (a.dtk, 'dtk.exe'), (a.mkdnet, 'mkdnet.exe'), (a.sevenzip, '7zr.exe'):
         if f: shutil.copy(f, f'{out}/bin/{n}')
-    if a.python: shutil.copytree(a.python, out + '/python')
+    if a.python: shutil.copytree(a.python, out + '/python', ignore=shutil.ignore_patterns('__pycache__'))
     our_source(out); print('== our files for windows')
     for disc in 'ps2', 'gamecube':
         own_objects('windows', disc, f'{here}/{disc}', ['-I' + os.path.abspath(a.sdl + '/include')], cc, flags)
@@ -154,7 +154,7 @@ def main():
     run('xcrun', 'clang', '-target', 'arm64-apple-macos14.0', '-O2', 'tools/icon.c', 'src/movie_file.c', '-o', bin + '/icon')
     if a.dtk: shutil.copy(a.dtk, bin + '/dtk')
     if a.mkdnet: shutil.copy(a.mkdnet, bin + '/mkdnet')
-    if a.python: shutil.copytree(a.python, OUT + '/python', symlinks=True)
+    if a.python: shutil.copytree(a.python, OUT + '/python', symlinks=True, ignore=shutil.ignore_patterns('__pycache__'))
     our_source(OUT)
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(6) as pool: lists = {(t, d): pool.submit(commands, t, d) for t in targets for d in ('ps2', 'gamecube')}

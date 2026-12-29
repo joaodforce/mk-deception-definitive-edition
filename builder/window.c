@@ -287,6 +287,7 @@ int main(int argc, char** argv) {
     SDL_SetAppMetadata("MK Deception Builder", "1.0", "local.mkdeception.builder");
     if (!SDL_Init(SDL_INIT_VIDEO)) return 1;
     CHOSEN = SDL_RegisterEvents(1);
+    SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "PYTHONDONTWRITEBYTECODE", "1", true); SDL_setenv_unsafe("PYTHONDONTWRITEBYTECODE", "1", 1);       /* nothing may be written into the signed app */
     if (own) snprintf(kit, sizeof kit, "%s/", own); else snprintf(kit, sizeof kit, "%skit/", SDL_GetBasePath());
 #ifdef SDL_PLATFORM_WINDOWS
     SDL_setenv_unsafe("PYTHONUTF8", "1", 1);
