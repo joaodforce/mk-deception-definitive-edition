@@ -9,6 +9,9 @@
 #include "game/bgnd.h"
 #include "runtime/cam_shake.h"
 #include "runtime/mk_plugins.h"
+#define random game_random         /* stdlib.h has one too */
+#include "runtime/utils.h"
+#undef random
 #include "native.h"
 #include "libmkparticle/emitter.h"
 #include "libmkparticle/behavior.h"
@@ -23,7 +26,7 @@ extern void bgnd_reset_players_animation_height(void), run_reaction_cleanup_func
 extern void bgnd_hide_sobj(unsigned int id), bgnd_unhide_sobj(unsigned int id), bgnd_launch_plyr_up_and_forward(float ground, float gravity, float up, float forward, int duration, float damping, int animation);
 extern void camera_runs(void (*what)(void)), camera_set_attacker(MkObj* o), camera_set_victim(MkObj* o), hide_atomic(RpAtomic* a), unhide_atomic(RpAtomic* a);
 extern void bgnd_current_rx_set_info(int id, float value), ck_rumble_controller(int player, int strength, int ticks);
-extern int exec_tick_ctr, randu0(int below);
+extern int exec_tick_ctr;
 extern void native_lamp_color(int lamp, float red, float green, float blue);
 extern void bgnd_level_fatality_start(int which), bgnd_level_fatality_end(void), kill_plyr_life(int player), ani_loop_more_frames(float frames);
 extern int are_death_traps_on(void), is_blood_disabled(void);
@@ -231,7 +234,7 @@ static float p_stage(void) {
 /* ---- what the lower floor lacks ---- */
 /* It has fires in the air to the north, where the stands are missing, and dark lanterns far in the east. And round its ice one looks past the edge into
    the deep, where the upper one has a frame. All that is on the disc: a stand to the south, the flames of the lanterns in the west, and that frame. */
-enum { FAR_FLAMES = 19 };
+enum { FAR_FLAMES = 19, NEAR_FLAMES = 20 };
 static int sub_named(const NativeMesh* m, const RpMaterialList* l, const char* name) {
     for (int s = 0; s < m->sub_count; s++) { const RwTexture* t = l->materials[m->subs[s].material]->texture; if (t && !strcmp(t->name, name)) return s; }
     return -1;
@@ -263,13 +266,14 @@ static const float torch[][2] = {{27.72f, 12.93f}, {28.28f, -13.05f}, {-28.18f, 
     {25.93f, 25.69f}, {25.93f, 38.79f}, {25.93f, 50.51f}, {25.93f, 60.7f}, {-26.38f, 25.69f}, {-26.38f, 38.79f}, {-26.38f, 50.51f}, {-26.38f, 60.7f}};
 static Vec from_lantern; static const float* to_torch;
 static void to_the_wall(NativeVertex* v, float x) { v->pos[0] += (to_torch[0] > 0 ? to_torch[0] - 0.15f : to_torch[0] + 0.15f) - x; v->pos[1] += -18.88f - from_lantern.y; v->pos[2] += to_torch[1] - from_lantern.z; }
+static void flicker(NativeMesh* m, unsigned int from, int which) { for (unsigned int i = from; i < m->vertex_count; i++) m->vertices[i].uv[1] += which * 0.382f - floorf(which * 0.382f); }        /* so that a row of them does not burn in step */
 static void add_flames(NativeMesh* m, const RwMatrix* w) {
     if (done(m)) return;
     unsigned int two = m->subs[0].index_count; float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
     for (unsigned int i = 0; i < two / 2; i++) for (int c = 0; c < 3; c++) { float p = m->vertices[m->indices[m->subs[0].first_index + i]].pos[c]; low[c] = fminf(low[c], p); high[c] = fmaxf(high[c], p); }
     from_lantern = (Vec){0, low[1] + w->pos.y, (low[2] + high[2]) / 2 + w->pos.z};
-    again(m, 0, two, to_the_east, w->pos.x, 1);
-    for (unsigned int i = 0; i < sizeof torch / sizeof *torch; i++) { to_torch = torch[i]; again(m, 0, two / 2, to_the_wall, (low[0] + high[0]) / 2 + w->pos.x, 0); }
+    unsigned int from = m->vertex_count; again(m, 0, two, to_the_east, w->pos.x, 1); flicker(m, from, 1);
+    for (unsigned int i = 0; i < sizeof torch / sizeof *torch; i++) { to_torch = torch[i]; from = m->vertex_count; again(m, 0, two / 2, to_the_wall, (low[0] + high[0]) / 2 + w->pos.x, 0); flicker(m, from, i + 2); }
 }
 /* To the east and the west the ice ends over the abyss. So those sides of the frame go last in its lists, and only the upper floor shows them. */
 static int over_the_abyss(const NativeMesh* m, const unsigned int* t) {
@@ -339,7 +343,21 @@ static void show_line(void) {
     draw_line();
 }
 
-static RpAtomic* look(RpAtomic* a, void* unused) {
+/* A flame moves by its picture sliding up. The disc's script starts that for eight of them, by number, and leaves out the far lanterns. For the four
+   lanterns round the ice it names 20, which a heap of snow has too, and it was the snow that slid. */
+static const float FLAME_RISES = 0.05f;       /* what the script gives the others */
+static void burns(MkObj* place, RpAtomic* a, int id) {
+    MkSobj* s = MK_ATOMIC_PLUGIN(a)->sobj;
+    if (s && (id == FAR_FLAMES || id == NEAR_FLAMES)) sobj_start_uv_scroll(place, s, 0, FLAME_RISES, 0, 0);
+}
+static void snow_lies_still(MkObj* place) {
+    UvScrollControl* last = find_uv_scroll_control_for_obj(place);
+    if (last == 0 || last->atomic == 0) return;
+    const RpMaterialList* l = &last->atomic->geometry->matList;
+    if (l->numMaterials && l->materials[0]->texture && !strcmp(l->materials[0]->texture->name, "KK_Snow")) last->rateU1 = last->rateV1 = 0;
+}
+
+static RpAtomic* look(RpAtomic* a, void* place) {
     const NativeMesh* m = native_mesh(a->geometry); int id = MK_ATOMIC_PLUGIN(a)->flags & 0xFFF; const RwMatrix* w = RwFrameGetLTM(a->object.parent);
     const RpMaterialList* l = &a->geometry->matList;
     const char* name = l->numMaterials && l->materials[0]->texture ? l->materials[0]->texture->name : "";
@@ -349,6 +367,7 @@ static RpAtomic* look(RpAtomic* a, void* unused) {
     if (!strcmp(name, "KK_FloorTrim") && id == FIRST) { k.trim = a; frame_below((NativeMesh*)m); return a; }       /* it has a piece's number, but is none */
     if (id == below[0]) { k.stand = (NativeMesh*)m; add_stands(k.stand, l); }
     if (id == FAR_FLAMES && !strcmp(name, "KK_Fire")) add_flames((NativeMesh*)m, w);
+    if (!strcmp(name, "KK_Fire")) burns(place, a, id);
     if (id < FIRST || id > LAST || m == 0) return a;
     float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
     for (unsigned int i = 0; i < m->vertex_count; i++) for (int c = 0; c < 3; c++) { const float* v = m->vertices[i].pos;
@@ -375,7 +394,8 @@ void katakombs_begin(void* const banks[4]) {
     memset(&k, 0, sizeof k);
     RpClumpForAllAtomics(place->clumps[0], becomes_line, 0);
     obj_create_sobjs(place);
-    RpClumpForAllAtomics(place->clumps[0], look, 0);
+    snow_lies_still(place);
+    RpClumpForAllAtomics(place->clumps[0], look, place);
     for (int i = 0; i < BELOW; i++) if ((k.below[i] = obj_find_sobj_by_id(place, below[i]))) k.rest[i] = *RwFrameGetLTM(k.below[i]->atomic->object.parent);
     for (int i = 0; i < 2; i++) if ((k.worm[i] = obj_find_sobj_by_id(place, WORM + i))) sobj_set_priority(k.worm[i], 0x11);       /* before the ice, which lets one see through */
     MkProc* p = _create_mkproc_generic_nostack(STAGE_PROC, 0x1C, p_stage, sizeof *data, &data);

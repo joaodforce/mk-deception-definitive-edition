@@ -672,6 +672,7 @@ Deception's discs carry one stage that its makers never finished: artwork for tw
 - **Sounds** are the discs': Sub-Zero's ice, the Beetle Lair's rumble, and for the worm the Dragon King's roar played lower with a snake's hiss.
 - **Stage selection.** It carries the marks for a way down and for a death trap.
 - **Music.** With Deadly Alliance's disc it is the Lin Kuei Temple's tune. Without it, it is the one that the stage's own table names, which the Nexus and Kuatan Palace have too. Online each side hears what it has.
+- **Every flame moves.** The disc's script sets eight flames in motion, the five upstairs and the three on the lower floor's stands. It leaves out the lower floor's far lanterns, and for the four round the ice it names a number that a heap of snow also has, so the snow slid instead. Now those flames, and the ones we added on the far walls, rise at the same speed as the others, and the snow lies still.
 - **Arcade tower.** On every other tower it takes the place of one of the first six arenas; TOWER KATAKOMBS in Game Options, Kombat, leaves it out. A random tower draws it like any other.
 - For tests: `--arena data/katakombs.ssf`, `MKD_LEVEL=1` starts below, `MKD_WORM=1` or `-1` has the worm come at once on that side and `MKD_WORM_Z` says where along it. `MKD_ROUND=16` keeps the camera going round, `MKD_LIFE=tick,first,second` sets how much life is left, and online `MKD_STAGE=51` on both sides picks it. A fight started with `--arena` has no snow; one through the menus has.
 
