@@ -19,6 +19,9 @@ def iso(files):
     places = {top: 18 + i for i, top in enumerate(tops)}; tables[''] += b''.join(row(t, places[t], 2048, 1) for t in tops if t)
     head = b'\1CD001' + bytes(150) + row('\0', places[''], 2048, 1)
     return bytes(16 * 2048) + head + bytes(4096 - len(head)) + b''.join(tables[t] + bytes(2048 - len(tables[t])) for t in tops) + body
+def raw(d, sector, skip):
+    """The same image with all that is on a disc around each 2048 bytes."""
+    return b''.join(b'\0' + b'\xff' * 10 + b'\0' + bytes(skip - 12) + d[i:i + 2048].ljust(2048, b'\0') + b'\xee' * (sector - skip - 2048) if skip > 11 else bytes(skip) + d[i:i + 2048].ljust(2048, b'\0') + b'\xee' * (sector - skip - 2048) for i in range(0, len(d), 2048))
 def cube(files, packed=False):
     dol = bytes(0x90) + struct.pack('>I', 0) + bytes(0x100 - 0x94); names = b''; rows = b''; body = b''; start = 0x4000; n = 1; tree = {}
     for f, d in files.items(): top, _, rest = f.rpartition('/'); tree.setdefault(top, []).append((rest, d))
@@ -51,6 +54,13 @@ def main():
         says('a folder above the game, in small letters', os.path.join(t, 'mine'), '[]', kind='ps2', **needs)
         says('Deadly Alliance', put('da.iso', iso({'MKDA.PAK': pak(['tymight.ssf'])})), kind='deadly-alliance')
         says('Armageddon, which has some of the others\' files', put('a.iso', iso({'MKDA.PAK': pak(['kart.ssf', 'mk_chess.ssf'])})), kind='armageddon')
+        long = dict(ps2, **{'SNDSPS2/LONG.MS2': bytes(range(256)) * 40 + b'end'})
+        for sector, skip in discs.SECTORS:
+            f = put(f'{sector}-{skip}.bin', raw(iso(long), sector, skip)); says(f'a .bin with sectors of {sector}, {skip}', f, '[]', kind='ps2', **needs)
+            d = discs.open_game(f)[1]; assert d.whole('SNDSPS2/LONG.MS2') == long['SNDSPS2/LONG.MS2'] and d.whole('MKDA.PAK') == ps2['MKDA.PAK'], f; at, _ = d.find('SNDSPS2/LONG.MS2'); assert d.read(at + 2040, 20) == long['SNDSPS2/LONG.MS2'][2040:2060], f; d.close()
+        for n, line in ('quoted.cue', 'FILE "2352-24.bin" BINARY'), ('bare.cue', '  file 2352-24.bin BINARY'): says(n, put(n, line.encode() + b'\r\n  TRACK 01 MODE2/2352\r\n'), '[]', kind='ps2', **needs)
+        says('a .cue without an image', put('no.cue', b'REM nothing'), 'names no disc image'); says('a .cue whose image is gone', put('gone.cue', b'FILE "gone.bin" BINARY'), 'there is no file')
+        assert discs.inside(['a/x.cue', 'a/x.bin']) == ['a/x.bin'] and discs.inside(['IOPRP.IMG', 'x.bin', 'Game.ISO']) == ['Game.ISO'] and discs.inside(['x.txt']) == []
         says('another PS2 game', put('other.iso', iso({'GAME.DAT': b'x'})), 'none of the games')
         says('cut short', put('short.iso', iso(ps2)[:21 * 2048 + 2]), 'A.MS2 (cut short)', kind='ps2', **needs)
         says('cut off at the start', put('shorter.iso', iso(ps2)[:20 * 2048 + 10]), 'damaged')

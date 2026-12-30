@@ -9,7 +9,9 @@ import os, re, struct, subprocess, sys, weakref
 
 TITLES = {'gamecube': 'Mortal Kombat: Deception for the GameCube', 'ps2': 'Mortal Kombat: Deception for the PS2',
           'deadly-alliance': 'Mortal Kombat: Deadly Alliance for the PS2', 'deadly-alliance-gamecube': 'Mortal Kombat: Deadly Alliance for the GameCube', 'armageddon': 'Mortal Kombat: Armageddon for the PS2'}
-IMAGES = ('.iso', '.gcm', '.ciso', '.rvz')
+IMAGES = ('.iso', '.gcm', '.ciso', '.rvz', '.bin', '.cue', '.img', '.mdf')
+# How long a sector is in an image and where its 2048 bytes of files start: only those, or all that is on the disc, as many a .bin has it
+SECTORS = (2048, 0), (2352, 24), (2352, 16), (2336, 8), (2448, 24), (2448, 16)
 # For a PS2 game: a file in its MKDA.PAK that only this one has, its main program, and how that is laid out, see layout()
 PS2_GAMES = {'ps2': ('mk_chess.ssf', 'SLUS_208.81', (0x100008, 0x100, 0x100000, 5071488)), 'deadly-alliance': ('tymight.ssf', 'SLUS_204.23', (0x100008, 0x100, 0x100000, 3186688)), 'armageddon': ('kart.ssf', 'SLUS_214.10', (0x100008, 0x100, 0x100000, 5561984))}
 GAMECUBE_PROGRAM = (256, 9696, 3043264, 3043296, 3043328, 3260576, 3827040, 3829536, 2147496192, 2147505632, 2150539200, 2150539232, 2150539264, 2150756512, 2152790080, 2152798112, 9440, 3033568, 32, 32, 217248, 566464, 2496, 13568, 2151322976, 1488780, 2147496276)
@@ -20,6 +22,26 @@ class Problem(Exception):
 def close_all():
     """Closes every game that is still open. Python would do so some time later, but Windows deletes no file that is open."""
     for d in list(Disc.every): d.close()
+
+def image(file):
+    """The image that a .cue names, or the file itself."""
+    if not file.lower().endswith('.cue') or not os.path.isfile(file): return file
+    with open(file, encoding='latin1') as f: named = re.search(r'^\s*FILE\s+(?:"([^"]+)"|(\S+))', f.read(1 << 16), re.I | re.M)
+    if not named: raise Problem(f'{os.path.basename(file)} names no disc image')
+    return os.path.join(os.path.dirname(file), named[1] or named[2])
+
+def inside(names):
+    """The disc images among the files of an archive. A .bin or .img beside an .iso is something else."""
+    for endings in ('.iso', '.gcm', '.ciso', '.rvz'), ('.bin',), ('.img', '.mdf'):
+        found = [n for n in names if n.lower().endswith(endings)]
+        if found: return found
+    return []
+
+def sectors(f):
+    """Which of SECTORS an open image has, or None if it has no ISO 9660 files."""
+    for size, skip in SECTORS:
+        f.seek(16 * size + skip + 1)
+        if f.read(5) == b'CD001': return size, skip
 
 def slashes(name): return name.replace('\\', '/').strip('/').split(';')[0].lower()
 
@@ -73,9 +95,9 @@ class Folder(Disc):
         self.files = {n[len(tops[0]):]: v for n, v in self.files.items() if n.startswith(tops[0])}; return True
 
 class Iso(Disc):
-    """An ISO 9660 image, as PS2 discs are."""
+    """An ISO 9660 image, as PS2 discs are, in sectors of any kind. Places count the bytes of files only."""
     def __init__(self, file):
-        super().__init__(os.path.basename(file)); self.f = open(file, 'rb'); d = self.read(16 * 2048, 2048)
+        super().__init__(os.path.basename(file)); self.f = open(file, 'rb'); self.sector, self.skip = sectors(self.f) or SECTORS[0]; d = self.read(16 * 2048, 2048)
         def go(at, size, path, deep):
             d = self.read(at * 2048, size); i = 0
             while i + 33 < len(d):
@@ -87,7 +109,10 @@ class Iso(Disc):
                     elif deep < 8: go(place, long, n + '/', deep + 1)
                 i += d[i]
         go(*struct.unpack_from('<I4xI', d, 156 + 2), '', 0)
-    def read(self, at, size): self.f.seek(at); return self.f.read(size)
+    def read(self, at, size):
+        if self.sector == 2048: self.f.seek(at); return self.f.read(size)
+        first, start = divmod(at, 2048); self.f.seek(first * self.sector); d = self.f.read((start + size + 2047) // 2048 * self.sector)
+        return b''.join(d[i + self.skip:i + self.skip + 2048] for i in range(0, len(d), self.sector))[start:start + size]
 
 class GameCube(Disc):
     """A GameCube image, plain or as .ciso, where empty blocks are left out. The files are under files/, as other tools take them out."""
@@ -161,7 +186,7 @@ def layout(program):
 
 def open_game(file, dtk=None):
     """-> which of the games it is, and its files. An archive has to be unpacked first."""
-    file = os.path.abspath(os.path.expanduser(file)); name = os.path.basename(file)
+    file = image(os.path.abspath(os.path.expanduser(file))); name = os.path.basename(file)
     try:
         if os.path.isdir(file):
             disc = Folder(file)
@@ -173,10 +198,10 @@ def open_game(file, dtk=None):
             else: raise Problem(f'none of the games is in the folder {name}')
             return gamecube_game(disc), disc
         if not os.path.isfile(file): raise Problem(f'there is no file {file}')
-        with open(file, 'rb') as f: head = f.read(0x20); f.seek(0x8000); more = f.read(0x20); f.seek(16 * 2048 + 1); iso = f.read(5)
+        with open(file, 'rb') as f: head = f.read(0x20); f.seek(0x8000); more = f.read(0x20); iso = sectors(f)
         if head[:3] == b'RVZ' or head[:3] == b'WIA': disc = Packed(file, dtk); return gamecube_game(disc), disc
         if (more if head[:4] == b'CISO' else head)[0x1C:0x20] == b'\xC2\x33\x9F\x3D': disc = GameCube(file); return gamecube_game(disc), disc
-        if iso == b'CD001': disc = Iso(file); return ps2_game(disc), disc
+        if iso: disc = Iso(file); return ps2_game(disc), disc
     except (struct.error, IndexError, ValueError, RecursionError): raise Problem(f'{name} is damaged or incomplete')
     except OSError as e: raise Problem(f'{name} cannot be read ({e.strerror})')
     raise Problem(f'{name} is not a disc image the builder knows')

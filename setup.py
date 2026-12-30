@@ -10,8 +10,8 @@ its Test Your Might and Test Your Sight to the main menu, fifteen stages to the 
 With the GameCube disc of Deadly Alliance beside that one, its fighters join the character select. The PS2 disc of Mortal Kombat:
 Armageddon adds Motor Kombat, its kart racing. The PlayStation disc of Mortal Kombat 4 gives two of Deadly Alliance's fighters,
 Johnny Cage and Reptile, the second fatality they had there.
-GAME is your own copy of the USA disc: a disc image (.iso, .gcm, .ciso, .rvz for the GameCube, .iso for the PS2, .bin or .cue for the
-PlayStation), an archive (.7z, .zip) with one inside, or a folder with the disc's files already taken out. Nothing is changed in any of them.
+GAME is your own copy of the USA disc: a disc image (.iso, .bin, .cue, .img, .mdf, and for the GameCube .gcm, .ciso, .rvz),
+an archive (.7z, .zip) with one inside, or a folder with the disc's files already taken out. Nothing is changed in any of them.
 
 It fetches the decompiled source at fixed versions, applies patches/, and reads the rest from your discs into
 game/, geninclude/ and data/. Git ignores those three folders: they hold parts of the game and must not be published."""
@@ -111,13 +111,13 @@ def check_tools():
     if missing: stop('missing: ' + ', '.join(missing) + ' (see README.md)')
     if subprocess.run(['pkg-config', '--exists', 'sdl3']).returncode: stop('SDL 3 is missing (see README.md)')
 
-def disc_image(file, folder, endings=discs.IMAGES):
+def disc_image(file, folder):
     """The disc image or folder itself, taken out of an archive first when there is one."""
     file = os.path.abspath(os.path.expanduser(file))
-    if os.path.isdir(file) or file.lower().endswith(endings): return file
+    if os.path.isdir(file) or file.lower().endswith(discs.IMAGES): return file
     if not os.path.isfile(file): stop('no such file: ' + file)
-    inside = [n for n in archives.names(file) if n.lower().endswith(endings)]
-    if len(inside) != 1: stop(f'expected one disc image ({", ".join(endings)}) in {file}')
+    inside = discs.inside(archives.names(file))
+    if len(inside) != 1: stop(f'expected one disc image ({", ".join(e for e in discs.IMAGES if e != ".cue")}) in {file}')
     say('unpacking ' + os.path.basename(file))
     ending = os.path.splitext(inside[0])[1].lower(); image = next(f for f in (os.path.join(folder, f'disc{n}{ending}') for n in ('', *(f'.{i}' for i in range(2, 99)))) if not os.path.exists(f))      # one before it may still be there
     archives.take(file, inside[0], image)
@@ -266,7 +266,7 @@ def main():
             unpacked_away(); image = disc_image(a.armageddon, folder); game('armageddon', image, folder).close()
             add('armageddon', 'Motor Kombat from the Armageddon disc', image)
         if a.mortal_kombat_4:
-            unpacked_away(); add('mk4', 'two finishing moves from the Mortal Kombat 4 disc', disc_image(a.mortal_kombat_4, folder, ('.cue', '.bin') if a.mortal_kombat_4.lower().endswith(('.cue', '.bin')) else ('.bin',)))
+            unpacked_away(); add('mk4', 'two finishing moves from the Mortal Kombat 4 disc', disc_image(a.mortal_kombat_4, folder))
     finally: discs.close_all(); leftovers.away(folder)
     say('making the icons from the title screen'); run(sys.executable, 'tools/icon.py')
     say('ready: now run ./build.sh')
