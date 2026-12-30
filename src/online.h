@@ -29,6 +29,7 @@ int online_reach(void);         /* who can come in while hosting: not known yet;
 int online_invite(char code[92]);       /* NET_CODE */
 void online_end(void);          /* before the program ends */
 int online_copy_invite(void);   /* for the other to be sent; 0: not possible here */
+int online_copy_text(const char* text);     /* 0: the system did not take it */
 int online_trying(void);        /* seconds since it began to look for the host; -1: it does not */
 /* TRY WITHOUT ROUTER: the other's game answers the invite with a reply code, which the host pastes (net.h) */
 int online_can_reply(void);     /* the host's router did not open the way, and this has not been chosen yet */

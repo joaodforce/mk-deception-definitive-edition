@@ -16,7 +16,7 @@ The host sends the invite from the game to the other player. The other player co
 
 You need a free [Tailscale](https://tailscale.com) account, and both players have to be on the same Tailscale network.
 
-- **Mac and Windows:** choose TAILSCALE SIGN IN in the game. You don't need to install Tailscale.
+- **Mac and Windows:** choose TAILSCALE SIGN IN in the game. You don't need to install Tailscale. If no page opens in your browser, choose TAILSCALE SIGN IN again. It copies the address of the page, and you can paste it into any browser.
 - **iPhone:** install the Tailscale app and turn it on. This also works on mobile data.
 
 The match then appears in the other player's list, as on the same network. At least one of the two has to be signed in inside the game, on a Mac or Windows. The invite works over Tailscale too.

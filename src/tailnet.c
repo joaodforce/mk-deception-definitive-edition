@@ -7,7 +7,7 @@
 #include "tailnet.h"
 
 static SDL_Process* child;
-static int state = TAILNET_NONE, door, signing_in, looked;
+static int state = TAILNET_NONE, door, signing_in, looked, refused;
 static char program[1024], address[16], page[512], text[1024];
 static size_t length;
 
@@ -73,7 +73,16 @@ void tailnet_step(void) {
     }
     if (SDL_WaitProcess(child, false, 0)) gone(state == TAILNET_FAILED ? TAILNET_FAILED : state == TAILNET_OFF ? TAILNET_OFF : TAILNET_FAILED);
 }
-void tailnet_page(void) { if (page[0] && !getenv("MKD_SAVES")) SDL_OpenURL(page); }     /* a test opens no browser */
+void tailnet_page(void) {
+    const char* test = getenv("MKD_BROWSER");
+    if (page[0] == 0) return;
+    if (test || getenv("MKD_SAVES")) refused = test && !strcmp(test, "refuses");        /* a test opens no browser */
+    else refused = !SDL_OpenURL(page);
+    if (refused) fprintf(stderr, "the browser did not open for the Tailscale sign-in: %s\n", SDL_GetError());
+    else fprintf(stderr, "the system took the Tailscale sign-in page for the browser\n");
+}
+int tailnet_page_refused(void) { return refused; }
+const char* tailnet_page_address(void) { return page; }
 void tailnet_sign_out(void) {
     if (child == 0) return;
     SDL_IOStream* to = SDL_GetProcessInput(child);

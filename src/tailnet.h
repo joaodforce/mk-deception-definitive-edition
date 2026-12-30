@@ -11,6 +11,8 @@ int tailnet_address(char out[16]);      /* ours; 0 unless it is on */
 int tailnet_door(void);                 /* the port on this computer that its packets go through; 0 unless it is on */
 int tailnet_is(uint32_t address);       /* in network order: an address of Tailscale's */
 void tailnet_page(void);                /* opens the page to sign in at again */
+int tailnet_page_refused(void);         /* the system said that it could not open a browser. It does not notice everything: a browser may take the page and show nothing */
+const char* tailnet_page_address(void); /* to copy; it lets a computer into the player's network, so it is neither shown nor logged */
 void tailnet_sign_out(void);
 void tailnet_end(void);
 #endif

@@ -146,13 +146,25 @@ static void put_lines(void) {
             : center == CENTER_FAILED ? "Game Center did not work. Choose this line to try again" : "Invite a friend with an Apple device");
         int t = tailnet_state();
         if (t != TAILNET_NONE) line(TAILNET, t == TAILNET_ON ? "TAILSCALE SIGN OUT" : "TAILSCALE SIGN IN",
-            t == TAILNET_ON ? "Connected. You and players on your Tailscale network see each other here" : t == TAILNET_STARTING ? "Connecting to Tailscale" : t == TAILNET_ASKING ? "Sign in in your browser. Choose this line to open it again"
+            t == TAILNET_ON ? "Connected. You and players on your Tailscale network see each other here" : t == TAILNET_STARTING ? "Connecting to Tailscale" : t == TAILNET_ASKING ? "Choose this line to open the page again and copy its address"
             : t == TAILNET_FAILED ? "Tailscale did not work. Choose this line to try again" : "Play over the internet without opening a port. Opens your browser");
         line(LEAVE, "MAIN MENU", "Back to the main menu");
     }
     if (lines != before) online_page_count(lines);
 }
 static void tell(const char* what) { snprintf(told, sizeof told, "%s", what); told_end = 0; }
+/* The address of Tailscale's page, for a browser that does not open. It is the player's own to use, so the screen does not show it. */
+static char page_copied[512];
+static uint64_t page_at;
+static void copy_page(void) { if (online_copy_text(tailnet_page_address())) { snprintf(page_copied, sizeof page_copied, "%s", tailnet_page_address()); page_at = net_ms(); } }
+static int page_notice(Notice* n) {
+    int have = tailnet_page_address()[0] && !strcmp(page_copied, tailnet_page_address());
+    if (tailnet_state() != TAILNET_ASKING) return 0;
+    if (have) { n->title = "ADDRESS COPIED"; n->text = "If your browser did not open, paste the address into any browser to sign in"; n->fresh = net_ms() - page_at < 700; }
+    else if (tailnet_page_refused()) { n->title = "BROWSER NOT OPENED"; n->text = "Choose TAILSCALE SIGN IN again to copy the address, and paste it into any browser"; n->bad = 1; }
+    else { n->title = "SIGN IN IN YOUR BROWSER"; n->text = "If no page opened, choose TAILSCALE SIGN IN again. It also copies the address"; }
+    return 1;
+}
 static void choose(int what) {
     told[0] = 0; online_quiet();
     if (what >= SEAT && what < SEAT + MOTOR_KARTS) { int i = what - SEAT; if (motornet_hosts() && removes == i) { motornet_remove(i); removes = 0; } else removes = i; return; }
@@ -160,7 +172,7 @@ static void choose(int what) {
     if (what == START_RACE) { motornet_to(MEET_PICK); return; }
     if (what == CLOSE_ROOM) { motornet_leave(); online_quiet(); return; }
     if (what == LEAVE) { leaving = 1; return; }
-    if (what == TAILNET) { int t = tailnet_state(); if (t == TAILNET_ON) tailnet_sign_out(); else if (t == TAILNET_ASKING) tailnet_page(); else if (t != TAILNET_STARTING) tailnet_start(1); return; }
+    if (what == TAILNET) { int t = tailnet_state(); if (t == TAILNET_ON) tailnet_sign_out(); else if (t == TAILNET_ASKING) { tailnet_page(); copy_page(); } else if (t != TAILNET_STARTING) tailnet_start(1); return; }
     if (what == CANCEL) { online_leave(); center_leave(); online_quiet(); return; }
     if (what == CENTER) { if (center_state() == CENTER_ON) friends = 1; else { wants_friends = 1; center_start(1); } return; }
     if (what == CENTER_BACK) { friends = 0; return; }
@@ -253,7 +265,7 @@ int lobby_notice(Notice* n) {
             : "Send it to the other player and wait here. Your router did not open the way: over the internet, choose TRY WITHOUT ROUTER or forward UDP port 26004";
         return 1;
     }
-    if (told[0] == 0) return 0;
+    if (told[0] == 0) return page_notice(n);
     n->title = told_end == 2 ? "YOU ARE OUT OF THE ROOM" : told_end ? "THE MATCH IS OVER" : "NOT CONNECTED"; n->text = told; n->bad = 1;
     return 1;
 }

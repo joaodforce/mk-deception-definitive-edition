@@ -1148,7 +1148,7 @@ Many routers do not open a port, and some providers put many homes behind one ad
 
 - It is a program of its own next to the game, `mkdnet` (`tailnet/main.go`, in Go), made with Tailscale's own library. It adds no network to the computer. The other machines on the player's Tailscale network reach one UDP port of it, and what arrives there goes only to the game, still encrypted by the game as well.
 - It runs only while the MK ONLINE page or a match is up, and ends with the game.
-- Signing in happens in the player's browser, on Tailscale's page. The game never sees a password. The computer's key for the network is kept in the `tailscale` folder next to the saves, and TAILSCALE SIGN OUT deletes it.
+- Signing in happens in the player's browser, on Tailscale's page. The game never sees a password. The system may say that it opened the page although no browser appears, so choosing TAILSCALE SIGN IN again copies the address too. The address is never shown or logged, because players record their screens and send their logs. The computer's key for the network is kept in the `tailscale` folder next to the saves, and TAILSCALE SIGN OUT deletes it.
 - If you also have the Tailscale app, the game uses the built-in one once you are signed in there.
 - `tailnet/test.sh` and `tools/pair_tailnet.sh` test it on a made-up Tailscale network, without an account.
 - The Apple TV does not let an app start another program, so it is not there yet.

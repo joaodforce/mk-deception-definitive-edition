@@ -199,6 +199,7 @@ int online_join_found(int i, const char* n) {
 /* For tests, MKD_CLIPBOARD=file stands for the clipboard, so that the player's own is left alone. */
 static char* copied_text(void) { const char* f = getenv("MKD_CLIPBOARD"); return f ? (char*)SDL_LoadFile(f, 0) : SDL_GetClipboardText(); }
 static int copy_text(const char* t) { const char* f = getenv("MKD_CLIPBOARD"); return f ? SDL_SaveFile(f, t, SDL_strlen(t)) : SDL_SetClipboardText(t); }
+int online_copy_text(const char* t) { return copy_text(t); }
 int online_join_copied(const char* n) {
     char* text = copied_text();
     int ok = online_join(text ? text : "", n), empty = text == 0 || *text == 0, part = !empty && SDL_strcasestr(text, "MKD-") != 0;
