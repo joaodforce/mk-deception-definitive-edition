@@ -511,7 +511,9 @@ static void near(int piece, float bias) {
 }
 static void start_lightning(int slot, int bareheaded), start_fire(int side, int slot), start_mist(int side, int slot);
 
-/* The head's own movements in place of the fighter's: the burning skull's jaw hangs open with those. */
+/* The head's own movements in place of the fighter's: the burning skull's jaw hangs open with those.
+   Reptile's stances ask for five more, which setup does not take from the disc. They are the face at rest: where a stance asks for one that is not there,
+   the last blow's grimace came back over and over. */
 void outfit_faces(PlyrPdata* p) {
     int slot = p->plyr_info->plyr_num == 0 ? 0x3000A : 0x4000A, n = outfit_section(slot), size = 0;
     char name[16];
@@ -523,6 +525,7 @@ void outfit_faces(PlyrPdata* p) {
         if (p->face_animations[i]) a->palette_index = p->face_animations[i]->palette_index;
         p->face_animations[i] = a;
     }
+    for (int i = 6; i < 11; i++) if (p->face_animations[i] == 0) p->face_animations[i] = p->face_animations[0];
 }
 
 /* Deadly Alliance's women have a much looser chest than Deception's, and it swings on after each move. It gets the settings of Deception's
