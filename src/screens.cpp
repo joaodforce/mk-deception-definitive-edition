@@ -25,7 +25,7 @@ extern "C" void __cxa_pure_virtual(void) { fprintf(stderr, "a menu part without 
 void operator delete(void* p) throw() { game_free(p); }
 
 extern "C" {
-extern "C" int renderer_can_whole(void);
+extern "C" int renderer_can_whole(void), renderer_can_vulkan(void), renderer_vulkan_later(void);
 #include "game/settings.h"
 int* native_menu_mode(void);
 }
@@ -818,7 +818,7 @@ public:
     }
 };
 enum { CRT_LOOK = 0x3725, CRT_STEPS = 0x37DE };
-static const struct { unsigned int number; const char *name, *text; } video_options[] = {{CRT_LOOK, "CRT_LOOK", "CRT LOOK"}, {0x3717, "TEXTURE_FILTER", "TEXTURE FILTER"}, {0x3724, "HDR", "HDR"}, {0x3728, "FRAME_RATE", "FRAME RATE"}, {0x3729, "FULL_SCREEN", "FULL SCREEN"}};
+static const struct { unsigned int number; const char *name, *text; } video_options[] = {{CRT_LOOK, "CRT_LOOK", "CRT LOOK"}, {0x3717, "TEXTURE_FILTER", "TEXTURE FILTER"}, {0x3724, "HDR", "HDR"}, {0x3728, "FRAME_RATE", "FRAME RATE"}, {0x3729, "FULL_SCREEN", "FULL SCREEN"}, {0x372A, "VULKAN", "VULKAN"}};
 enum { VIDEO_OPTIONS = sizeof video_options / sizeof *video_options };
 
 /* A line of our own in Game Options, Gameplay: a copy of the DEATH TRAPS line, which is ON or OFF too, put below the last
@@ -859,7 +859,7 @@ public:
             line->flags |= kObjectFlagVisible | kObjectFlagEnabled;      /* the GameCube disc has the line but does not show it */
             line->transform->translation.y = TOP;
             SEObject_t* last = line;
-            for (int i = 0; i < VIDEO_OPTIONS; i++) if (video_options[i].number != 0x3729 || renderer_can_whole()) ExtraOption(s, line, parent, &last, video_options[i].number, video_options[i].name);
+            for (int i = 0; i < VIDEO_OPTIONS; i++) if (video_options[i].number == 0x3729 ? renderer_can_whole() : video_options[i].number != 0x372A || renderer_can_vulkan()) ExtraOption(s, line, parent, &last, video_options[i].number, video_options[i].name);
             rename(line, "WIDESCREEN", "DEEP_BLACKS");
         }
     }
@@ -1887,6 +1887,7 @@ extern "C" char* extra_option_text(const char* name) {
     if (!strcmp(name, "CREATE_FIRST")) return (char*)"CREATE YOUR PROFILE";
     for (int i = 0; i < OnlinePage::MOST; i++) if (name == no_text || name == page_text[i] || name == page_help[i]) return (char*)name;
     if (!strcmp(name, "DEEP_BLACKS")) return (char*)"DEEP BLACKS";
+    if (!strcmp(name, "VULKAN") && renderer_vulkan_later()) return (char*)"VULKAN, NEXT START";
     for (int i = 0; i < VIDEO_OPTIONS; i++) if (!strcmp(name, video_options[i].name)) return (char*)video_options[i].text;
     if (!strcmp(name, "PAUSE_OPTIONS")) return (char*)"OPTIONS";
     if (!strcmp(name, "PAUSE_QUESTS")) return (char*)"QUESTS";
