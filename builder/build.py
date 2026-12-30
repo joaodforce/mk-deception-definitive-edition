@@ -48,14 +48,14 @@ class Build:
         need = 1.8 + 1.5 * ('ps2' in games) + max([both, *packed.values()])      # what is made, and the largest images while they are unpacked
         if free < need * (1 << 30): raise Trouble(f'There is not enough free space: {need:.1f} GB are needed, and {free / (1 << 30):.1f} GB are free.')
         for d in 'apple-tv', 'ios': os.makedirs(self.path(d), exist_ok=True)
-        p = subprocess.Popen([PYTHON, self.path('setup.py'), *(x for g, f in games.items() for x in ('--' + g, f))], cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', **HIDDEN); last = ''
+        p = subprocess.Popen([PYTHON, self.path('setup.py'), *(x for g, f in games.items() for x in ('--' + g, f))], cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', **HIDDEN); last = ''; at = 'reading your discs'
         for l in p.stdout:
             print(l, end='', flush=True)
-            if l.startswith('== '): print('@. ' + l[3:].strip(), flush=True)
+            if l.startswith('== '): at = l[3:].strip(); print('@. ' + at, flush=True)
             if l.strip(): last = l.strip()
         if p.wait():
             if 'No space left' in last or shutil.disk_usage(self.work).free < 50 << 20: raise Trouble('The disk is full. Make some room and press Build again.')
-            raise Trouble(last[7:] if last.startswith('setup: ') else 'The discs could not be read. The log says more.')
+            raise Trouble(last[7:] if last.startswith('setup: ') else f'It stopped at "{at}": {last[:200]}')
         with open(mark, 'w') as f: f.write(now)
 
     def objects(self, target, base):

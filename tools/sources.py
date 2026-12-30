@@ -1,5 +1,5 @@
 """Gets the decompiled source without git, for the builder: the projects as GitHub packs them, and patches/ put in."""
-import hashlib, os, re, shutil, subprocess, zipfile
+import hashlib, http.client, os, re, shutil, subprocess, time, urllib.request, zipfile
 
 class Trouble(Exception): pass
 
@@ -26,8 +26,19 @@ def patch(root, text):
         with open(file, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f: f.write('\n'.join(out))
 
 def download(address, to):
-    part = to + '.part'
-    if subprocess.run(['curl', '-fsSL', '--retry', '3', '--connect-timeout', '20', '-o', part, address]).returncode: raise Trouble('The game\'s source could not be downloaded from GitHub. Is this computer online?')
+    """With curl, or by ourselves where there is none: Proton and Wine lack the one that Windows 10 and 11 have."""
+    part = to + '.part'; failed = Trouble('The game\'s source could not be downloaded from GitHub. Is this computer online?')
+    if shutil.which('curl'):
+        if subprocess.run(['curl', '-fsSL', '--retry', '3', '--connect-timeout', '20', '-o', part, address]).returncode: raise failed
+    else:
+        for left in (3, 2, 1, 0):
+            try:
+                with urllib.request.urlopen(address, timeout=20) as a, open(part, 'wb') as b: shutil.copyfileobj(a, b, 1 << 20)
+                break
+            except (OSError, http.client.HTTPException) as e:
+                print(f'{address}: {e}', flush=True)
+                if not left: raise failed
+                time.sleep(2)
     os.replace(part, to)
 
 def fetch(root, projects, say):
