@@ -1301,6 +1301,7 @@ void arena_update(const float eye[4][4]) {
     if (Camera && sight) scene_lights->far_clip = fmaxf(sight, Camera->farPlane);     /* the Sky Temple's script looks further, up from the ground */
     turn_lamps();
     if (in_konquest) konquest_lights(); else memcpy(scene_lights->shine_dir, scene_lights->dir[0], sizeof scene_lights->shine_dir);
+    if (eye) { extern void katakombs_fires(const float at[3]); katakombs_fires(eye[3]); }
     { extern float katakombs_ice(float* height); float height, ice = katakombs_ice(&height); if (ice > 0 || scene_lights->ice > 0) { scene_lights->ice = ice; scene_lights->wet = ice > 0; scene_lights->ground = ice ? height : 0; } }
     for (int i = 0; i < count; i++) {
         SceneModel* m = &list[i];

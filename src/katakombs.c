@@ -357,6 +357,52 @@ static void snow_lies_still(MkObj* place) {
     if (l->numMaterials && l->materials[0]->texture && !strcmp(l->materials[0]->texture->name, "KK_Snow")) last->rateU1 = last->rateV1 = 0;
 }
 
+/* The disc's flames are flat and stand one way for good, so from the side one saw a thin line. As in other arenas they turn to the camera and stay
+   upright. One part can hold many flames, so each turns about its own middle. Only the picture knows about it: this runs as it is drawn.
+   In `rest` lies each point as seen from the front, about its flame's middle, and that middle in place of the normal. */
+enum { FIRES = 16 };
+static struct { RpAtomic* a; int walls; } fire[FIRES]; static int fires;        /* `walls`: from this point on they hang on a wall */
+static const float NEAR_EACH_OTHER = 1.2f, OFF_THE_WALL = 0.3f;
+static void fire_stands(NativeMesh* m) {
+    int n = (int)m->vertex_count, *of = malloc(n * sizeof *of), first[64], many = 0; float mid[64][2], axis[64][2];
+    for (int i = 0; i < n; i++) {
+        const float* p = m->vertices[i].pos; int f = 0;
+        while (f < many && hypotf(p[0] - m->vertices[first[f]].pos[0], p[2] - m->vertices[first[f]].pos[2]) + fabsf(p[1] - m->vertices[first[f]].pos[1]) * 0.1f > NEAR_EACH_OTHER) f++;
+        if (f == many) { if (many == 64) f--; else { first[many++] = i; axis[f][0] = axis[f][1] = 0; } }
+        of[i] = f;
+    }
+    for (int f = 0; f < many; f++) {
+        float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f};
+        for (int i = 0; i < n; i++) if (of[i] == f) for (int c = 0; c < 2; c++) { low[c] = fminf(low[c], m->vertices[i].pos[c * 2]); high[c] = fmaxf(high[c], m->vertices[i].pos[c * 2]); }
+        for (int c = 0; c < 2; c++) mid[f][c] = (low[c] + high[c]) / 2;
+    }
+    for (unsigned int i = 0; i + 2 < m->index_count; i += 3) {      /* where its sheets face, front or back being the same: twice the angle */
+        const float *p = m->vertices[m->indices[i]].pos, *q = m->vertices[m->indices[i + 1]].pos, *r = m->vertices[m->indices[i + 2]].pos; int f = of[m->indices[i]];
+        float x = (q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1]), z = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), l = hypotf(x, z);
+        if (l > 0) { axis[f][0] += (x * x - z * z) / l; axis[f][1] += 2 * x * z / l; }
+    }
+    m->rest = malloc(n * sizeof *m->rest); memcpy(m->rest, m->vertices, n * sizeof *m->rest);
+    for (int i = 0; i < n; i++) {
+        int f = of[i]; float turn = atan2f(axis[f][1], axis[f][0]) / 2, nx = cosf(turn), nz = sinf(turn), x = m->vertices[i].pos[0] - mid[f][0], z = m->vertices[i].pos[2] - mid[f][1];
+        m->rest[i].pos[0] = x * nz - z * nx; m->rest[i].pos[2] = x * nx + z * nz; m->rest[i].normal[0] = mid[f][0]; m->rest[i].normal[2] = mid[f][1];
+    }
+    free(of);
+}
+void katakombs_fires(const float at[3]) {
+    static int still = -1; if (still < 0) still = getenv("MKD_STILL_FIRES") != 0;      /* to compare */
+    if (!k.on || still) return;
+    for (int f = 0; f < fires; f++) {
+        NativeMesh* m = native_mesh(fire[f].a->geometry); const RwMatrix* w = RwFrameGetLTM(fire[f].a->object.parent); if (m == 0 || m->rest == 0) continue;
+        float dx = at[0] - w->pos.x, dz = at[2] - w->pos.z, ex = dx * w->right.x + dz * w->right.z, ez = dx * w->at.x + dz * w->at.z;       /* the camera as the part sees it: some stand turned */
+        for (unsigned int i = 0; i < m->vertex_count; i++) {
+            const NativeVertex* r = &m->rest[i]; float x = ex - r->normal[0], z = ez - r->normal[2], l = hypotf(x, z); if (l < 0.01f) continue;
+            float deep = r->pos[2] + ((int)i >= fire[f].walls ? OFF_THE_WALL : 0); x /= l; z /= l;
+            m->vertices[i].pos[0] = r->normal[0] + r->pos[0] * z + deep * x; m->vertices[i].pos[2] = r->normal[2] - r->pos[0] * x + deep * z;
+        }
+        m->size = 0; m->moved = 1;
+    }
+}
+
 static RpAtomic* look(RpAtomic* a, void* place) {
     const NativeMesh* m = native_mesh(a->geometry); int id = MK_ATOMIC_PLUGIN(a)->flags & 0xFFF; const RwMatrix* w = RwFrameGetLTM(a->object.parent);
     const RpMaterialList* l = &a->geometry->matList;
@@ -366,8 +412,13 @@ static RpAtomic* look(RpAtomic* a, void* place) {
     if (id == WORM || id == WORM + 1) worm_part((NativeMesh*)m, id - WORM, RwFrameGetLTM(a->object.parent)->pos.y);
     if (!strcmp(name, "KK_FloorTrim") && id == FIRST) { k.trim = a; frame_below((NativeMesh*)m); return a; }       /* it has a piece's number, but is none */
     if (id == below[0]) { k.stand = (NativeMesh*)m; add_stands(k.stand, l); }
-    if (id == FAR_FLAMES && !strcmp(name, "KK_Fire")) add_flames((NativeMesh*)m, w);
-    if (!strcmp(name, "KK_Fire")) burns(place, a, id);
+    if (!strcmp(name, "KK_Fire") && m) {
+        int walls = 1 << 30; static int far_walls;
+        if (m->rest == 0) { if (id == FAR_FLAMES) { far_walls = (int)(m->vertex_count + m->subs[0].index_count); add_flames((NativeMesh*)m, w); } free(((NativeMesh*)m)->rest); fire_stands((NativeMesh*)m); }
+        if (id == FAR_FLAMES) walls = far_walls;
+        if (fires < FIRES) { fire[fires].a = a; fire[fires++].walls = walls; }
+        burns(place, a, id);
+    }
     if (id < FIRST || id > LAST || m == 0) return a;
     float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
     for (unsigned int i = 0; i < m->vertex_count; i++) for (int c = 0; c < 3; c++) { const float* v = m->vertices[i].pos;
@@ -391,7 +442,7 @@ static void tell_walls(void) {
 }
 void katakombs_begin(void* const banks[4]) {
     Air* data = 0; MkObj* place = g_game_info.bgnd_obj;
-    memset(&k, 0, sizeof k);
+    memset(&k, 0, sizeof k); fires = 0;
     RpClumpForAllAtomics(place->clumps[0], becomes_line, 0);
     obj_create_sobjs(place);
     snow_lies_still(place);
