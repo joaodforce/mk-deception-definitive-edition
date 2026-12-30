@@ -21,9 +21,8 @@ Use the USA versions. Only the first one is required.
 
 You need a Mac with Apple silicon and macOS 14 or later, or a PC with 64-bit Windows 10 or 11.
 
-1. Download the builder from the [releases](https://github.com/joaodforce/mk-deception-definitive-edition/releases): `MK-Deception-Builder-mac.zip` or `MK-Deception-Builder-windows.zip`. Unpack the whole file.
-2. Open it. The builder isn't signed, so your computer blocks it the first time. On a Mac, go to System Settings > Privacy & Security and press Open Anyway. On Windows, press More info, then Run anyway.
-3. Choose your discs, choose what to make and press Build. The first build needs an internet connection.
+1. Download the builder from the [releases](https://github.com/joaodforce/mk-deception-definitive-edition/releases): `MK-Deception-Builder-mac.zip` or `MK-Deception-Builder-windows.zip`. Unpack the whole file and open the builder.
+2. Choose your discs, choose what to make and press Build. The first build needs an internet connection.
 
 You can also [build from the source code](docs/BUILDING.md).
 
@@ -32,7 +31,7 @@ You can also [build from the source code](docs/BUILDING.md).
 - [Controls](docs/CONTROLS.md): buttons, two players, mouse, Konquest and fatalities
 - [Playing online](docs/ONLINE.md)
 - [Picture options](docs/PICTURE.md): texture filter, HDR and old television look
-- [iPhone, iPad and Apple TV](docs/APPLE-DEVICES.md): installing, touch controls and shared saves
+- [iPhone, iPad and Apple TV](docs/APPLE-DEVICES.md): touch controls and the Apple TV remote
 - [Android](docs/ANDROID.md)
 - [Saves and settings](docs/SAVES.md): where they are and how to back them up
 - [Building from source](docs/BUILDING.md)

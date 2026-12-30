@@ -1005,7 +1005,7 @@ Profiles and options are saved when the original saves them, with one change: af
 
 ### Sharing saves
 
-A build made with `MKD_ICLOUD=1` shares profiles between a Mac and an Apple TV. It needs an app signed by a paid developer account, so it is off unless you ask for it, and everyone else's build stays as it was.
+A build made with `MKD_ICLOUD=1` shares profiles between a Mac and an Apple TV. It is off unless you ask for it, and other builds stay as they were.
 
 - **Where.** iCloud's key-value store: 1 MB for each app, kept by the system, there without a connection. Two apps share it if they have the same `MKD_APP_ID` and team. Apple documents it for App Store apps.
 - **No device overwrites another's data.** That store keeps only the last thing written under a name, so each device writes under its own name and joins what it finds under the others' (`src/savesync.c`). Joining gives the same result in any order.
@@ -1162,7 +1162,7 @@ A build made with `MKD_GAMECENTER=1` has a line GAME CENTER on the MK ONLINE pag
 - **Apple only carries the packets.** `src/center_apple.m` hands them over, and everything else is as on the local network: the same encryption, rollback and version check. The game opens no port for it. Only friends can be invited, and strangers are never matched.
 - **An accepted invitation** takes the game to the MK ONLINE page from wherever it is, and Konquest is saved first. The two are connected only once the page is there.
 - **The game signs in by itself** at the start only if Game Center has worked on this device before, so that an invitation can start the game.
-- **It works only between builds that Apple takes for the same game.** That takes a paid developer account, one app ID, that app registered in App Store Connect with Game Center ticked for each platform's version, and Multiplayer Compatibility set between the platforms. Apple offers it neither for Mac apps signed with a Developer ID nor to free accounts. So public builds leave it out, and whoever builds the game with it needs a registration of their own.
+- **It works only between builds that Apple takes for the same game.** That takes one app registered in App Store Connect, with Game Center ticked for each platform's version and Multiplayer Compatibility set between the platforms. So public builds leave it out, and whoever builds the game with it needs a registration of their own.
 - For tests, `MKD_CENTER=host` and `MKD_CENTER=guest` make two copies on one computer meet as if Apple had connected them.
 - Not tried yet with Apple's servers.
 
@@ -1233,6 +1233,6 @@ If the router does not open the port, or a reply code is wanted, the game asks a
 - GitHub makes the builders only when somebody starts it by hand or pushes a tag (`try-1` for a test, `v1.0` for a release), never on every change.
 - `builder/kit.py` puts these parts together, `builder/build.py` does the work at the player's, `builder/window.c` is the window and `builder/pack.py` makes the app. `builder/check.py` looks through the result for game files, signatures, certificates and paths of someone's home, and stops the build if it finds any.
 - With the same discs the game it makes draws a scripted fight exactly like one made with `build.sh`.
-- The builder and the iPhone and Apple TV apps it makes carry no developer's signature. Those apps have no iCloud saves, which need one, and the Apple TV app has a plain icon, because only Xcode can make one from the disc's picture.
+- The iPhone and Apple TV apps it makes have no iCloud saves, and the Apple TV app has a plain icon, because only Xcode can make one from the disc's picture.
 - **Android apps** are made on a Mac or a PC without Google's tools, which may not be passed on. What needs them is made beforehand: the app's settings and Java part, and our own files. The player's computer compiles the game, links it with LLVM's linker against empty libraries that only hold the names of Android's functions, and packs and signs the app (`tools/apk.py`, in plain Python). The key is made at the first build and kept in the builder's work folder, so a later build installs over the earlier one and keeps the profiles.
-- An app of the same name that somebody else signed is left alone: the new one is then called "MK Deception (built)".
+- An app of the same name that the builder did not make is left alone: the new one is then called "MK Deception (built)".

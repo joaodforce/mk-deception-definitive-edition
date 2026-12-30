@@ -38,7 +38,7 @@ If there is a file called `tailscale` in the folder, do not give it to anyone. I
 
 ## iCloud
 
-Apps from the builder do not use iCloud. If you [build the game yourself with shared saves](APPLE-DEVICES.md#sharing-saves-through-icloud), each device still keeps its own files in the same place, and iCloud passes the profiles on. They do not show in iCloud Drive.
+Apps from the builder do not use iCloud. Each device keeps its own profiles.
 
 ## The log
 

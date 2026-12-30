@@ -5,11 +5,11 @@ You need a phone or tablet with a 64-bit ARM chip, Android 10 or later and Vulka
 ## Install
 
 1. In the [builder](../README.md#setup), on a Mac or a PC, choose Android and press Build. It makes one file, `MK Deception for Android.apk`, of 1.4 GB with the GameCube disc alone and about 3 GB with all discs.
-2. Copy the file to the phone, by cable for example, and open it there. Android asks whether the app you opened it with may install apps. Allow it.
+2. Copy the file to the phone, by cable for example, and open it there.
 
 The app contains files from your discs, so do not share it.
 
-The builder signs the app with a key it makes on your computer, and the last page shows where that file is. Keep it. Android only takes an update signed with the same key, and removing the app removes your profiles.
+The builder also makes a key file for the app, and its last page shows where that file is. Keep it. An update only installs over the app if it was made with the same file, and removing the app removes your profiles.
 
 ## Controls
 
@@ -35,4 +35,4 @@ Turn on USB debugging in the phone's developer options, connect the phone and al
 android/build.sh install
 ```
 
-This makes `android/out/MKDeception.apk` and copies it to the phone. It is signed with its own key, `android/own.keystore`, and is a separate app from the builder's, with its own profiles.
+This makes `android/out/MKDeception.apk` and copies it to the phone. It is a separate app from the builder's, with its own profiles. Keep `android/own.keystore`: later builds need it to install over this one.

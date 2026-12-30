@@ -1,6 +1,6 @@
 # Building from source
 
-The [builder](../README.md#setup) does all of this for you. Follow this guide if you want to change the code, or to share saves through iCloud. Building by hand on Windows has not been tested yet.
+The [builder](../README.md#setup) does all of this for you. Follow this guide if you want to change the code. Building by hand on Windows has not been tested yet.
 
 ## 1. Install the tools
 
