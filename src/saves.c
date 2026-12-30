@@ -58,6 +58,20 @@ void saves_at_menu(void) {
     if (news) summarize_unlocked_items();
 }
 
+/* What the console's save does shows a message and lets the process that asks sleep meanwhile. Between ticks there is no process: this writes the profiles at once and says nothing. */
+int saves_between_ticks(void) {
+    const int status[2] = {p1_profile_status, p2_profile_status}, slot[2] = {p1_profile_slot, p2_profile_slot};
+    const PlayerProfile* mine[2] = {&p1_profile, &p2_profile};
+    PlayerProfile* kept = DEVICE_AT(0)->profiles; int some = 0;
+    for (int i = 0; i < 2; i++) for (int j = 0; j < STORAGE_MAX_SLOTS && status[i] == 1 && slot[i] >= 0; j++) {
+        PlayerProfile* p = &kept[(slot[i] + j) % STORAGE_MAX_SLOTS];       /* its own place first */
+        if (p->present && p->idChecksum == mine[i]->idChecksum) { memcpy(p, mine[i], sizeof *p); some = 1; break; }
+    }
+    if (some && !save_write(0, &DEVICE_AT(0)->settings, STORAGE_LOAD_SIZE)) return 0;
+    if (some) summarize_unlocked_items();
+    return 1;
+}
+
 int load_from_memcard2(int device, int kind, unsigned int offset, const char* s, const char* file, void* to, int size, const char* name, int length,
                        unsigned int* blocks, int* bytes, int* bad) {
     *bad = 0; *blocks = 1000; *bytes = 1 << 23;
