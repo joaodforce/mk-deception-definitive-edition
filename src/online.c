@@ -23,6 +23,7 @@
 #include "monocypher/monocypher.h"
 
 enum { VERSION = 55 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, CHECK_EVERY = 8 };
+int online_version(void) { return VERSION; }
 enum { PLAY = 1, LEFT, DRIFTED };
 enum { FINE, OTHER_VERSION, OTHER_FILES, OTHER_TRACKS, FULL };
 

@@ -139,6 +139,8 @@ All shaders are in `src/shaders/shaders.glsl`. `tools/shaders.py` turns them int
 
 On Windows, SDL picks Direct3D 12 first and Vulkan where that is missing. `SDL_GPU_DRIVER=vulkan` asks for Vulkan.
 
+Windows can take the graphics card away from a program, when its driver starts again or its memory is full. SDL then hands out no more memory and may itself stop at an address of 0, so both `src/renderer.c` and the crash handler in `src/windows_host.c` look for that error, show a message and close the game. `MKD_LOSE=300` takes the card away before picture 300, for tests with Direct3D 12. The log begins with the version (`src/version.h`, set before each release), Windows and the graphics cards.
+
 ### How it was tested
 
 We ran the same fights on a Mac and on a Windows 10 PC with a GeForce GTX 960, and compared the pictures: every arena, every fighter's finishing moves, character select, rematches, practice and the computer opponent. With Direct3D 12 they match, except for single dots on edges and in fine patterns such as lattices, where graphics cards round differently. On that PC, drawing a 1080p frame with 4x edge smoothing takes about 3 milliseconds.
