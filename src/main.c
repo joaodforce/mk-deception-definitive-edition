@@ -785,7 +785,7 @@ int main(int argc, char** argv) {
             static int clicked = -1; unsigned int clicks = made_mouse && clicked != i ? scripted_mouse(made_mouse, i) : 0; clicked = i;       /* once, however long this tick waits */
             if (!online_step(clicks | scripted(input[0], i) | (made ? input_buttons(0) | input_buttons(1) : 0))) { i--; if (!online_on()) { printf("%s\n", online_said()); if (asked_at_start && !getenv("MKD_STAY")) break; } continue; }
             if (i % 600 == 599) online_report();
-            input_feel();
+            input_feel(); if (getenv("MKD_WAV")) sound_tick(0);
             goto stepped;
         }
     alone:

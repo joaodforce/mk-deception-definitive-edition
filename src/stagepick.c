@@ -20,12 +20,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern void menu_sound(int sound);
+extern void menu_sound(int sound), snd_set_game_vol(float volume);
+extern float snd_get_game_vol(void);
 extern int native_arena(int i, RwTexture** picture);        /* game/src/game/pselect.c */
 extern const char* native_arena_name(int arena);
 extern unsigned int genlrand(void);
 
-enum { ARENAS = 23, RANDOM = ARENAS, CELLS, ACROSS = 8, SECONDS = 20, PATIENCE = 5 * 60, SHOWN = 130, HOPS = 13 };
+enum { ARENAS = 23, RANDOM = ARENAS, CELLS, ACROSS = 8, SECONDS = 20, PATIENCE = 5 * 60, SHOWN = 130, FADES = 32, HOPS = 13 };
 enum { AT_READY = 40, AT_TRAPS, AT_BACK };       /* after the cells, what a click can be on */
 enum { SHUT, PICKS, OPENS, DRAWS, SHOWS };
 
@@ -119,7 +120,8 @@ int stage_pick(void) {
     pick.arena = arena;
     menu_sound(2);
     go(SHOWS);
-    for (int i = 0; i < SHOWN; i++) rest();
+    float loud = snd_get_game_vol();
+    for (int i = 0; i < SHOWN; i++) { if (SHOWN - i <= FADES) snd_set_game_vol(loud * (SHOWN - i - 1) / FADES); rest(); }        /* the character select's music, until here */
     pick.phase = SHUT;
     return pick.arena;
 }
