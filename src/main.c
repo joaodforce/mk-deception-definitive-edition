@@ -842,7 +842,7 @@ int main(int argc, char** argv) {
     if (getenv("MKD_LIGHTS")) for (int i = 0; i < 2; i++) printf("light %g %g %g from %g %g %g, all round %g %g %g\n", lights->color[i][0], lights->color[i][1], lights->color[i][2], lights->dir[i][0], lights->dir[i][1], lights->dir[i][2], lights->ambient[0], lights->ambient[1], lights->ambient[2]);
     if (dump) return !stage_dump(dump_which, dump);
     if (!IN_APP) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");      /* a controller plays on while another window is in front; so does a test, whose hidden window never is */
-    if (!draw_from && !renderer_start(w, h, window_test && !IN_APP ? 2 : !shot && !bench)) return 1;
+    if (!draw_from && !renderer_start(w, h, window_test && !IN_APP && !getenv("MKD_SHOWN") ? 2 : !shot && !bench)) return 1;
     if (fighting) game_views(vp, lights); else if (!view) camera(vp, lights);
     if (in_arena) arena_camera(eye_matrix);
     if (frame >= 0) stage_play(2, frame, second_frame);

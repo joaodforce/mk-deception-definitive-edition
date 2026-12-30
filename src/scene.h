@@ -338,7 +338,8 @@ unsigned int arena_place(void);                         /* a number for the aren
 void ease_step(unsigned int place, float picture_ms, float ours_ms);
 void device_too_slow(void);         /* even so: the next start gets the plainer picture, where devices are not known by name (main.c) */
 void renderer_follow_window(void);
-int renderer_can_vulkan(void), renderer_vulkan(void), renderer_vulkan_later(void);      /* only on Windows: whether the game starts with Vulkan, and whether that is only from the next start on */
+int renderer_can_vulkan(void), renderer_vulkan(void);      /* only on Windows: whether the game starts with Vulkan */
+const char* renderer_vulkan_line(void);      /* the option's name, which also says when it only counts from the next start on: always the same place, with other words in it */
 void renderer_choose_vulkan(int on);      /* below 0: as the game thinks best */
 int renderer_can_whole(void), renderer_is_whole(void);      /* full screen, where there is a window */
 void renderer_whole(int on);
