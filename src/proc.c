@@ -66,7 +66,9 @@ __asm__(".text\n.p2align 4\n.globl native_switch\nnative_switch:\n"
         "addq $160, %rsp\n"
         "popq %gs:0x1478\npopq %gs:0x10\npopq %gs:0x08\n"
         "popq %r15\npopq %r14\npopq %r13\npopq %r12\npopq %rsi\npopq %rdi\npopq %rbp\npopq %rbx\nret\n"
-        ".globl native_begin\nnative_begin:\nsubq $32, %rsp\ncallq *%rbx\nud2\n");
+        /* a fault in a process is looked for up to here, the end of its stack: Windows asks nobody beyond, and the game would be gone without a word */
+        ".globl native_begin\n.seh_proc native_begin\nnative_begin:\nsubq $32, %rsp\n.seh_stackalloc 32\n.seh_endprologue\ncallq *%rbx\nud2\n"
+        ".seh_handler windows_process_stopped, @except\n.seh_endproc\n");
 void native_begin(void);
 static void* fresh_stack(unsigned char* top, void (*entry)(void)) {
     unsigned char* end = (unsigned char*)((size_t)top & ~(size_t)15);

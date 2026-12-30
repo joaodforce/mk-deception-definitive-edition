@@ -150,6 +150,8 @@ On Windows, the game uses Direct3D 12 or Vulkan (`reach_card` in `src/renderer.c
 - `SDL_GPU_DRIVER=vulkan` or `direct3d12` goes before everything and changes nothing that is kept.
 - For tests, `MKD_OLD_AMD=1` stands for such an AMD card and `MKD_WITHOUT=vulkan` or `direct3d12` for a missing one.
 
+The game's processes have stacks of their own, and Windows only asks a program's crash handler about faults it can follow to the end of the thread's own stack. So until 1.0.2 a crash in a process, such as any in a Motor Kombat race, closed the game without the `stopped by` line in `log.txt`. `native_begin` in `src/proc.c` now has a handler where each of those stacks ends. The arenas' names wait in a buffer until the game closes, so a log of 1.0 to 1.0.2 that has them is from a game that closed by itself or was closed, and not from one that crashed.
+
 Windows can take the graphics card away from a program, when its driver starts again or its memory is full. SDL then hands out no more memory and may itself stop at an address of 0, so both `src/renderer.c` and the crash handler in `src/windows_host.c` look for that error, show a message and close the game. `MKD_LOSE=300` takes the card away before picture 300, for tests with Direct3D 12. The log begins with the version (`src/version.h`, set before each release), Windows and the graphics cards.
 
 ### How it was tested
