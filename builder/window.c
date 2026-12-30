@@ -23,7 +23,7 @@ static const struct { const char *key, *name, *about; } kinds[KINDS] = {
 #ifdef SDL_PLATFORM_WINDOWS
     {"windows", "Windows game", "Ready to play"}
 #else
-    {"mac", "Mac app", "Ready to play"}, {"ios", "iPhone and iPad app", "You sign it yourself"}, {"appletv", "Apple TV app", "You sign it yourself"}
+    {"mac", "Mac app", "Ready to play"}, {"ios", "iPhone and iPad app", "An .ipa file"}, {"appletv", "Apple TV app", "An .ipa file"}
 #endif
 };
 static struct { char* file; char note[400]; int bad; } slot[DISCS];
@@ -274,7 +274,7 @@ static void finished(void) {
     if (state == DONE) {
         float y = 240; text(&title, W / 2, 190, 30, GOLD, 1, "READY");
         for (int i = 0; i < mades; i++, y += 46) { fitted(&body, 60, y + 7, 17, CREAM, 0, 560, made[i]); if (button(W - 180, y, 120, 34, "Show", 0, 1)) show(made[i]); }
-        if (wanted[1] || wanted[2]) wrapped(&body, 60, y + 14, 15, DIM, 740, 3, "The iPhone and Apple TV apps are not signed. Sign them with your own Apple account before you install them. They hold files from your discs, so keep them to yourself.");
+        if (wanted[1] || wanted[2]) wrapped(&body, 60, y + 14, 15, DIM, 740, 3, "The iPhone and Apple TV apps hold files from your discs, so keep them to yourself.");
     } else {
         char b[1100]; text(&title, W / 2, 190, 30, RED, 1, "THAT DID NOT WORK"); wrapped(&body, 90, 250, 18, CREAM, 680, 8, message); snprintf(b, sizeof b, "%slog.txt", work);
         if (button(W / 2 - 75, 470, 150, 34, "Show the log", 0, 1)) read_out(b);

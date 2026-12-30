@@ -167,7 +167,7 @@ class Build:
     def appletv(self, folder): return self.phone(folder, 'appletv', 'Apple TV', 'AppleTVOS', [3])
 
     def phone(self, folder, target, what, system, family):
-        """An unsigned .ipa, which is a zip file: the player signs it with a tool of their choice."""
+        """The app as an .ipa, which is a zip file."""
         import zipfile
         self.say(f'Compiling the game for the {what}'); game = self.program(target); here = os.path.join(KIT, 'targets', target); app = 'Payload/MKDeception.app/'
         info = self.info(target, {'MinimumOSVersion': TARGETS[target][2], 'CFBundleSupportedPlatforms': [system], 'UIDeviceFamily': family}); info['CFBundleExecutable'] = info['CFBundleName'] = 'MKDeception'; add = {}
@@ -189,7 +189,7 @@ class Build:
             for r, dirs, names in os.walk(top):
                 dirs[:] = [d for d in dirs if d not in ('Headers', '_CodeSignature')]
                 files += [(os.path.join(r, n), into + os.path.relpath(os.path.join(r, n), top)) for n in names if n != '.DS_Store']
-        ipa = os.path.join(folder, f'{NAME} for {what}, unsigned.ipa'); need = sum(os.path.getsize(f) for f, _ in files); free = shutil.disk_usage(folder).free
+        ipa = os.path.join(folder, f'{NAME} for {what}.ipa'); need = sum(os.path.getsize(f) for f, _ in files); free = shutil.disk_usage(folder).free
         if free < need + (200 << 20): raise Trouble(f'There is not enough free space for the {what} app: {need / (1 << 30):.1f} GB are needed, and {free / (1 << 30):.1f} GB are free.')
         with zipfile.ZipFile(ipa + '.part', 'w', zipfile.ZIP_STORED) as z:       # its files hardly get smaller
             for n, data in add.items(): i = zipfile.ZipInfo(app + n, (2026, 1, 1, 0, 0, 0)); i.external_attr = 0o100644 << 16; z.writestr(i, data)
