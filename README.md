@@ -34,6 +34,7 @@ You can also [build from the source code](docs/BUILDING.md).
 - [Picture options](docs/PICTURE.md): texture filter, HDR and old television look
 - [iPhone, iPad and Apple TV](docs/APPLE-DEVICES.md): installing, touch controls and shared saves
 - [Android](docs/ANDROID.md)
+- [Saves and settings](docs/SAVES.md): where they are and how to back them up
 - [Building from source](docs/BUILDING.md)
 - [Decisions](docs/DECISIONS.md): how the port works and what is missing
 
