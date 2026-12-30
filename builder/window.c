@@ -283,9 +283,10 @@ int main(int argc, char** argv) {
     static const char* const words[] = {"/System/Library/Fonts/HelveticaNeue.ttc", "/System/Library/Fonts/Helvetica.ttc", "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0};
     static const char* const heads[] = {"/System/Library/Fonts/Supplemental/Copperplate.ttc", "C:/Windows/Fonts/COPRGTB.TTF", "C:/Windows/Fonts/georgiab.ttf", "/System/Library/Fonts/HelveticaNeue.ttc", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0};
     const char *shot = 0, *home, *own = SDL_getenv("MKD_KIT_FOLDER"); int run = 1, press = 0;
-    for (int i = 1; i < argc; i++) {        /* for tests: take these files, press Build, and leave a picture of the end */
+    for (int i = 1; i < argc; i++) {        /* for tests: take these files, make these kinds too, press Build, and leave a picture of the end */
         if (!strcmp(argv[i], "--shot") && i + 1 < argc) shot = argv[++i]; else if (!strcmp(argv[i], "--build")) press = 1;
-        else if (!strcmp(argv[i], "--to") && i + 1 < argc) snprintf(folder, sizeof folder, "%s", argv[++i]); else if (!strcmp(argv[i], "--work") && i + 1 < argc) snprintf(work, sizeof work, "%s/", argv[++i]); else if (argv[i][0] != '-') take(argv[i]);
+        else if (!strcmp(argv[i], "--to") && i + 1 < argc) snprintf(folder, sizeof folder, "%s", argv[++i]); else if (!strcmp(argv[i], "--work") && i + 1 < argc) snprintf(work, sizeof work, "%s/", argv[++i]); else if (!strcmp(argv[i], "--make") && i + 1 < argc) { i++; for (int k = 0; k < KINDS; k++) if (kinds[k].key && !strcmp(kinds[k].key, argv[i])) wanted[k] = 1; }
+        else if (argv[i][0] != '-') take(argv[i]);
     }
     SDL_SetAppMetadata("MK Deception Builder", "1.0", "local.mkdeception.builder");
     if (!SDL_Init(SDL_INIT_VIDEO)) return 1;
