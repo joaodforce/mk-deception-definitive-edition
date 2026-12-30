@@ -31,6 +31,7 @@
 #include "input.h"
 #include "motormenu.h"
 #include "motornet.h"
+#include "saves.h"
 #include "scene.h"
 #include <math.h>
 #include <stdio.h>
@@ -110,10 +111,11 @@ static MainProcEntryFn together_instead(MainProcEntryFn next) {
     if (motornet_hosts()) { motornet_to(MEET_PICK); return p_motor_select; }
     motornet_quit(); return p_online_page;
 }
+static void save_koins(void) { unsaved = 0; if (aproc) save_both_profiles(2); else if (!saves_between_ticks()) fprintf(stderr, "the koins could not be saved\n"); }
 MainProcEntryFn motor_meets(void) {
     static OUTLIVES int met; int at = motor_running();
     motornet_step();
-    if (met && unsaved && at != 2) { unsaved = 0; save_both_profiles(2); }
+    if (met && unsaved && at != 2) save_koins();
     if (!motornet_on()) { if (met) { met = 0; chosen = 0; nobody_else(); if (at) return p_online_page; } return 0; }
     if (!met) { met = 1; if (picks[0] < 0) picks[0] = 8; nobody_else(); motor_begin(); }
     if (getenv("MKD_ROOM") && motornet_hosts() && motornet_place() == MEET_ROOM && motornet_people() >= atoi(getenv("MKD_ROOM"))) motornet_to(MEET_PICK);      /* for tests: as soon as so many are there */
@@ -124,7 +126,7 @@ MainProcEntryFn motor_meets(void) {
 MainProcEntryFn motor_instead(MainProcEntryFn next) {
     if (!chosen) return next;
     if (motornet_on()) return together_instead(next);
-    if (unsaved && next != p_motor_mode) { unsaved = 0; save_both_profiles(2); }
+    if (unsaved && next != p_motor_mode) save_koins();
     if (next == p_motor_select && getenv("MKD_MOTOR_RACE")) return p_motor_mode;       /* for tests: at once */
     if (next == (MainProcEntryFn)p_pselect) return p_motor_select;         /* the pause menu's PLAYER SELECT */
     if (next == (MainProcEntryFn)p_main_menu || next == p_attract_mode) { chosen = 0; nobody_else(); }
@@ -449,7 +451,7 @@ static void pay(const Race* r) {
 
 /* Online they are his once it is certain that he took them. */
 static void pay_certain(int paid[KOIN_KINDS]) {
-    for (int i = 0; i < KOIN_KINDS && g.seat[0] <= 1; i++) { int more = motornet_won(i) - paid[i]; if (more > 0) { award_koins_to_player(g.seat[0], more, i); paid[i] += more; unsaved = 1; } }
+    for (int i = 0; i < KOIN_KINDS && g.seat[0] <= 1; i++) { int more = motornet_won(i) - paid[i]; if (more > 0) { award_koins_to_player(g.seat[0], more, i); paid[i] += more; unsaved = 1; if (getenv("MKD_KOINS")) printf("koins online: %d of kind %d\n", more, i); } }
 }
 
 /* What the player here does, for a race online: nothing while he is in the pause menu, or does not see the race yet. */

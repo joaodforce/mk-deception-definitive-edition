@@ -1138,7 +1138,7 @@ The GameCube version never went online. Its code has a few traces of the PS2's o
 - **What was told stays true.** A lap, a death and the finish are shown only once they are certain. Other sounds are not repeated when the race goes back.
 - **The same race on every computer.** How long a speed up lasts hangs on the camera that follows the kart, and online everybody has a different one. So there all players' karts count as followed by the camera of a whole screen (`together` in `src/motor.h`).
 - **Coming and going.** Who joins during a race waits for the next one. The computer takes over the kart of whoever leaves or falls silent for 10 seconds. The pause menu does not stop the race. When the host leaves, the room closes for all.
-- **Whose rules.** The host picks the track and starts the race, and can send somebody away. Computer drivers fill the places that are left. Koins that you take go to your profile once it is certain that you took them.
+- **Whose rules.** The host picks the track and starts the race, and can send somebody away. Computer drivers fill the places that are left. Koins that you take go to your profile once it is certain that you took them. They are saved when the race ends for you, also when the connection breaks. That happens between ticks, where no process runs, so the console's save with its message cannot do it (up to 1.0.2 the game crashed there), and `saves_between_ticks` in `src/saves.c` writes them without one.
 - The host sends about 1.2 Mbit/s with seven others.
 - Two computers with different tracks on their disks, or without *Armageddon*'s, are told so and do not race.
 
