@@ -207,11 +207,15 @@ static void SDLCALL chosen(void* what, const char* const* files, int filter) {  
 }
 static void show(const char* file) {        /* in the Finder or Explorer */
 #ifdef SDL_PLATFORM_WINDOWS
-    char b[1100]; snprintf(b, sizeof b, "/select,%s", file); for (char* p = b + 8; *p; p++) if (*p == '/') *p = '\\'; const char* a[] = {"explorer.exe", b, 0};
+    /* Explorer wants the quotes around the file alone. SDL would put them round it all where there is a space, and then another folder opens. */
+    char b[1200]; snprintf(b, sizeof b, "explorer.exe /select,\"%s\"", file); for (char* p = b + 21; *p; p++) if (*p == '/') *p = '\\';
+    SDL_PropertiesID how = SDL_CreateProperties(); SDL_SetStringProperty(how, SDL_PROP_PROCESS_CREATE_CMDLINE_STRING, b);
+    const char* a[] = {"explorer.exe", 0}; SDL_SetPointerProperty(how, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void*)a);
+    SDL_Process* p = SDL_CreateProcessWithProperties(how); SDL_DestroyProperties(how);
 #else
-    const char* a[] = {"/usr/bin/open", "-R", file, 0};
+    const char* a[] = {"/usr/bin/open", "-R", file, 0}; SDL_Process* p = SDL_CreateProcess(a, false);
 #endif
-    SDL_Process* p = SDL_CreateProcess(a, false); if (p) SDL_DestroyProcess(p);
+    if (p) SDL_DestroyProcess(p);
 }
 static void read_out(const char* file) {        /* Wine's and Proton's Explorer cannot point at a file, so there the log itself is opened */
 #ifdef SDL_PLATFORM_WINDOWS
