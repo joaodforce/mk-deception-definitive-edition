@@ -2134,7 +2134,7 @@ static Order in_order(SceneModel** models, int count, const SceneLights* lights,
     for (int i = 0; i < count; i++) {
         SceneModel* m = models[i];
         float d = 0;
-        if (m->hidden || m->flat_shadow) continue;
+        if (m->hidden || m->flat_shadow || m->unseen >> (particles ? particles - SHARED_LISTS + 1 : 0) & 1) continue;
         if (m->faces && particles && turns < 64) {        /* it was turned to the first player */
             SceneModel* t = &turned[turns++]; *t = *m; m = t;
             for (int k = 0; k < 3; k++) { float x = m->world[k][0], z = m->world[k][2]; m->world[k][0] = x * cosf(yaw) + z * sinf(yaw); m->world[k][2] = z * cosf(yaw) - x * sinf(yaw); }

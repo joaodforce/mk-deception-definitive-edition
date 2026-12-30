@@ -63,6 +63,8 @@ typedef struct SceneModel {
     float world[4][4];
     /* scenery only: how the game asked for it to be drawn */
     int fades, scenery, hidden, put_away, two_sided, order, over_sprites, no_depth_test, no_depth_write;
+    unsigned int unseen;            /* a bit for each share of the screen that does not show it */
+    unsigned int piece;             /* scenery of Motor Kombat: 1 more than the number of the piece that it belongs to; 0: not looked up yet */
     int faces;                      /* it is turned to the camera, so once more for each share of the screen */
     int sky;                        /* the backdrop: neither fog nor the arena's light reaches it. 2: further than the camera sees, and still drawn. 3: the fog reaches it */
     float cutoff;                   /* scenery: dots fainter than this are left out */

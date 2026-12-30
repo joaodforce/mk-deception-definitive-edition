@@ -1279,6 +1279,14 @@ static void clear_view(void) {
     }
 }
 extern int motor_tracks_hides(void);       /* motormenu.cpp */
+/* A numbered piece of a track has more hanging on it, which comes and goes with it. */
+static RwObject* its_number(RwObject* o, void* found) { unsigned int n = o->type == 1 ? MK_ATOMIC_PLUGIN((RpAtomic*)o)->flags & 0xFFF : 0; if (n && n <= 32) *(unsigned int*)found = n; return o; }
+static unsigned int piece_of(const RpAtomic* a) {
+    unsigned int n = MK_ATOMIC_PLUGIN(a)->flags & 0xFFF; if (n && n <= 32) return n;
+    n = 0; for (RwFrame* f = a->object.parent; f && n == 0; f = f->object.parent) RwFrameForAllObjects(f, its_number, &n);
+    return n;
+}
+extern unsigned int motor_unseen(const MkObj* o, unsigned int piece);     /* motorgame.c */
 void arena_update(const float eye[4][4]) {
     static int listed, hide_from = -1, hide_to;
     if (count == 0) return;
@@ -1301,6 +1309,7 @@ void arena_update(const float eye[4][4]) {
         MkSobj* s = plug->sobj;
         pose_mesh(atomic);
         m->hidden = m->put_away || (atomic->object.flags & 4) == 0 || owners[i]->flags.hidden || native_replaced(owners[i]) || owners[i]->oid == 0x900D || owners[i]->oid == 0x5013;     /* one only carries the moving camera, the other is a weapon's reflection in a wet floor, which is not done yet: nothing moves it */
+        m->unseen = racing ? motor_unseen(owners[i], (m->piece ? m->piece : (m->piece = piece_of(atomic) + 1)) - 1) : 0;
         m->flat_shadow = owners[i]->oid == 0x7F00;
         if (m->flat_shadow && owners[i]->field_24) memcpy(m->feet, &owners[i]->field_24->pos, 12);
         m->sky = owners[i] == g_game_info.sky ? sky_in_haze ? 3 : 1 + in_konquest : 0;

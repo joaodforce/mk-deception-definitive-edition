@@ -60,13 +60,14 @@ extern void motorthings_load(unsigned char* file, const MotorWorld* w, const Rac
 extern void motorfx_snows(MkObj* eye), motorfx_weather(V3 eye, int roofed);
 extern void motorfx_kart(int i, const MotorKind* kind, int which, MkObj* car, const V3 wheels[2]), motorfx_step(const MotorWorld* w, const Race* r), motorfx_show(int i, const MotorWorld* w, const Race* r, const MotorKind* kind, const RwMatrix* shell);
 
-enum { NAMES_ROOM = 16, TRACK_PARTS = 0x7301, CAR = 0x7310, DRIVER = 0x7320, BONES = 24, SHADOW = 0x7330 };
+enum { NAMES_ROOM = 16, TRACK_PARTS = 0x7301, TRACK_MODELS = 4, CAR = 0x7310, DRIVER = 0x7320, BONES = 24, SHADOW = 0x7330 };
 static const char* const names[10] = {"BARAKA", "BORAICHO", "CAGE", "CYRAX", "JAX", "KITANA", "MILEENA", "RAIDEN", "SCORPION", "SUBZERO"};
 
 typedef struct Drawn { MkObj *driver, *car, *shadow; int bones, parent[BONES], tag[BONES]; V3 rest[BONES]; RwMatrix bone[BONES]; AnimPdata* clip; int icy; } Drawn;
 static struct {
     int on, over, flies, shared;       /* shared: every player has a part of the screen, once the flight over the track is done */
     unsigned char* file;
+    struct { uint32_t road, far_road, land, far_land; } shows[MOTOR_PARTS];     /* which pieces of the track are seen from each of its parts */
     MotorTrack track; MotorRules rules; MotorWorld world; Race race;
     V3 grid[MOTOR_KARTS]; float faces[MOTOR_KARTS];
     Drawn kart[MOTOR_KARTS];
@@ -150,7 +151,7 @@ static int read_track(MotorTrack* t) {
     t->gates = gates[0]; t->gate = (const MotorGate*)(gates + 4);
     t->parts = rooms[0]; rooms++;
     if (t->parts > MOTOR_PARTS) return 0;
-    for (int i = 0; i < t->parts; i++, rooms += 10) memcpy(&t->bounds[i], rooms + 1, sizeof t->bounds[i]);
+    for (int i = 0; i < t->parts; i++, rooms += 10) { memcpy(&t->bounds[i], rooms + 1, sizeof t->bounds[i]); memcpy(&g.shows[i], rooms + 6, sizeof g.shows[i]); }
     int places = *rooms++, on_grid = 0;
     for (int i = 0; i < places; i++, rooms += 8) {      /* a number, where, how far, which way */
         const float* f = (const float*)rooms;
@@ -329,6 +330,22 @@ int motor_sees(int view, const float at[3], float* x, float* y) {
     if (px < 0 || px > 1 || py < 0 || py > 1) return 0;
     *x = part[0] + px * part[2]; *y = 1 - part[1] - part[3] + py * part[3]; return 1;
 }
+/* From each part of the track the original shows the pieces near by in full, others by a simpler model, which has the outsides of caves too, and the
+   rest not at all. -> a bit for each view that does not see this piece. The part is the driver's; while the camera flies, the one that it is over. */
+unsigned int motor_unseen(const MkObj* o, unsigned int piece) {
+    int which = o == g_game_info.bgnd_obj ? 2 : o->oid == TRACK_PARTS ? 0 : o->oid == TRACK_PARTS + 2 ? 1 : o->oid == TRACK_PARTS + 3 ? 3 : -1; unsigned int unseen = 0;
+    if (which < 0 || piece - 1 >= 32 || g.track.parts == 0) return 0;
+    int flies = g.flies || !g.on;
+    for (int i = 0; i < g.race.views; i++) {
+        int part = flies ? 0 : g.race.kart[g.race.eye[i].kart].part;
+        if (flies && camera_obj) for (int k = g.track.parts - 1; k >= 0; k--) { const MotorBounds* b = &g.track.bounds[k]; const V3* at = (const V3*)&camera_obj->pos.value; if (at->x >= b->x0 && at->x <= b->x1 && at->z >= b->z0 && at->z <= b->z1) part = k; }
+        if (part < 0 || part >= g.track.parts) part = 0;
+        uint32_t seen = (&g.shows[part].road)[which]; if (which == 0 || which == 2) seen |= 1u << part;
+        if (which == 0 && flies && g.track.id == TRACK_DESERT && part == 5) seen |= 0x80;       /* the original's flight has this piece as well */
+        if (!(seen >> (piece - 1) & 1)) unseen |= 1u << i;
+    }
+    return unseen;
+}
 static void show_eye(void) { const Kart* k = &g.race.kart[g.race.eye[0].kart]; motor_look_from(0); if (camera_obj) motorfx_weather(g.race.eye[0].pos, k->part_next >= 5 && k->part_next < 9); }
 /* The camera's flight over the track before the race; any button ends it. The karts wait. */
 static int fly_to(int i) {      /* -> whether the flight goes that far */
@@ -457,8 +474,8 @@ static void before_start(Race* r) {
 }
 
 static void more_of_the_track(void) {
-    static const char* const more[] = {"ROAD", "DANGERSTRIPS"};
-    for (int i = 0; i < 2; i++) { MkObj* o = load_arena_model(more[i], TRACK_PARTS + i); if (o) o->light_flags = g_game_info.bgnd_obj->light_flags; if (i == 1) motorscene_strips(o); }
+    static const char* const more[TRACK_MODELS] = {"ROAD", "DANGERSTRIPS", "ROADLOD", "ARENALOD"};      /* the last two: pieces of the road and of the land as they are from far away */
+    for (int i = 0; i < TRACK_MODELS; i++) { MkObj* o = load_arena_model(more[i], TRACK_PARTS + i); if (o) o->light_flags = g_game_info.bgnd_obj->light_flags; if (i == 1) motorscene_strips(o); }
 }
 
 float p_motor_mode(void) {

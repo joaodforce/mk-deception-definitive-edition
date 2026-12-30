@@ -648,6 +648,7 @@ The original has a small window with one arena at a time. With up to 38 stages t
 - **What is seen and heard** only listens to the race (`motorhud.c`, `motorfx.c`, `motorsound.c`, `motordriver.c`, `motorthings.c`), and never changes it.
 - **Split screen:** two halves one above the other, as in the original. For three and four there are quarters, from tables that are on the disc though its menus never offer them. The third and the fourth join with Start where one picks a driver.
 - **One change to the original:** its list at the end could put somebody else first after a close finish. Here the winner always leads it.
+- **Far scenery:** from each part of a track the original shows the pieces near by in full, others by a simpler model, and the rest not at all. The track's file has the lists. `motor_unseen` in `src/motorgame.c` follows them for each player's own view, and what hangs on a piece goes with it. Without this, rock was missing in the distance on the Netherrealm track, and the jungle's gate stood inside a simpler copy of itself.
 
 ### Motor Kombat's screens
 
