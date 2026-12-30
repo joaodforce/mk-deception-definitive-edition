@@ -819,6 +819,13 @@ void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
 
 #include "leg_beat.h"
 #include "carry.h"
+/* What he does when he has won (0) and goes on doing (1), in one of his styles. get_animation would give those of the style he wins in, and a fatality
+   with its own camera and timing can only end in the pose it was made with: that of his first style, or of his weapon if the move brings it out */
+enum { FIRST_STYLE, WEAPON_STYLE = 2 };
+static AnimScript* winning_pose(int style, int loop) {
+    for (int i = 0; i < 3; i++) { const GlobalMoveset* m = plyr_pdata->weapon_styles[(style + i) % 3]; if (m && m->definition) return m->animation_data[30 + loop]; }
+    return 0;
+}
 #include "older_fatal.h"
 #include "ice_grenade.h"
 #include "from_inside.h"

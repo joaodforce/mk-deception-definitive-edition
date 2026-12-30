@@ -106,7 +106,7 @@ static int mask_loads(void) {
     return 1;
 }
 void mask_off(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him) {
-    extern void hide_obj(void*), arena_burns(MkObj*, float, const Vec*), xfer_camera(MkProcEntryFn, int), outfit_skull_burns(PlyrInfo*, int); extern float p_hold_camera_in_place(void); extern void* get_animation(int);
+    extern void hide_obj(void*), arena_burns(MkObj*, float, const Vec*), xfer_camera(MkProcEntryFn, int), outfit_skull_burns(PlyrInfo*, int); extern float p_hold_camera_in_place(void);
     victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0; memset(streams, 0, sizeof streams); memset(&beat, 0, sizeof beat); carry = 0;
     if (!mask_loads()) return;
     places(2.75f); xfer_player_proc(victim, player_sleep_forever); his_obj->pos_vel = plyr_obj->pos_vel = none;
@@ -141,7 +141,7 @@ void mask_off(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, Plyr
         mask.looks = 1 - smooth((f - FIRE_ENDS - 4) / 30); mask.hot = f < FIRE_ENDS ? fminf(1, mask.hot + 0.012f) : 1 - 0.9f * smooth((f - FIRE_ENDS) / 40); until(f + 1);
     }
     mask.hot = 0; mask.falls = 1; noise(SPINE); boneman_falls((Vec){way.x * 0.004f, 0, way.z * 0.004f}); shake_camera(2, 0.012f);
-    AnimScript *pose = get_animation(30), *loop = get_animation(31);
+    AnimScript *pose = winning_pose(FIRST_STYLE, 0), *loop = winning_pose(FIRST_STYLE, 1);
     until(POSES_AT - 2); carry_starts(); until(POSES_AT); f_fatality_finished = 1; goes_into(pose, 0, 26, to + side * 1.45f, 0, 0);
     while (plyr_anim_pdata->frame < plyr_anim_pdata->high_frame - 4 && beat.frame < ALL_DONE - 60) until(beat.frame + 1);
     carry_starts(); until(beat.frame + 2); goes_into(loop, 0, 20, plyr_obj->ang.y, 0, 0); until(ALL_DONE);

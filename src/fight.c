@@ -268,7 +268,7 @@ static void drop_gone_entries(void) {
 }
 
 /* One tick, a 60th of a second, in the order of the game's main loop. */
-static void trace_for_tests(void); static void motion_for_tests(void); static void finish_for_tests(void);
+static void trace_for_tests(void); static void motion_for_tests(void); static void finish_for_tests(void), style_for_tests(void);
 static void push_for_tests(void), pick_for_tests(void), hold_for_tests(void), win_for_tests(void);
 int finishing_since;     /* the tick a finishing move began, for tests */
 
@@ -313,6 +313,7 @@ void fight_step(void) {
     particles_tick();
     if (getenv("MKD_TRACE")) trace_for_tests();
     if (getenv("MKD_MOTION")) motion_for_tests();
+    if (getenv("MKD_STYLE")) style_for_tests();
     if (getenv("MKD_FINISH")) finish_for_tests();
     if (getenv("MKD_WIN")) win_for_tests();
     if (getenv("MKD_PUSH") && g_game_info.plyr1.mirror_a && mode_of_play != 9) push_for_tests();
@@ -438,6 +439,14 @@ static void finish_for_tests(void) {
     printf("finish move %d by %d\n", kind, by); finishing_since = exec_tick_ctr;
     f_fatality_was_done = 1;
     xfer_proc(p[by]->idle_proc, kind == 1 ? start_fatality : kind == 2 ? start_2nd_fatality : kind == 4 ? start_3rd_fatality : kind == 5 ? start_deadly_2nd : kind == 6 ? start_deadly_3rd : kind == 7 ? start_deadly_4th : start_suicide);
+}
+
+/* For tests: MKD_STYLE=0, 1 or 2 has the fighter on the left, or who wins with MKD_FINISH, in that one of the styles, also in Fatality training. */
+static void style_for_tests(void) {
+    static int waits; extern int f_fatality_was_done; int who = getenv("MKD_FINISH") ? atoi(getenv("MKD_FINISH")) == 1 : 0;
+    PlyrInfo* p = &g_game_info.players[who]; if (waits > 0) { waits--; return; }
+    if (p->pdata == 0 || p->mirror_a == 0 || g_game_info.flag_bits.controllers_disabled || f_fatality_was_done || p->pdata->player_slot == atoi(getenv("MKD_STYLE"))) return;
+    advance_active_moveset(p->pdata); waits = 5;
 }
 
 /* For tests: MKD_WIN=who wins every round, a second into it. */

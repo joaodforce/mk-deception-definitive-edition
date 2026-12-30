@@ -44,7 +44,7 @@ static void film(const Shot* shots, int count) {
 }
 /* The pose with which he wins in Deadly Alliance, out of whatever he does at `at`: towards a place, `off` it, as each pose turns him its own way. From then on the poses here leave him alone */
 static void wins(float at, Vec towards, float off, float last) {
-    extern void* get_animation(int); extern float p_animate(void); AnimScript *pose = get_animation(30), *loop = get_animation(31); Vec to;
+    extern float p_animate(void); AnimScript *pose = winning_pose(FIRST_STYLE, 0), *loop = winning_pose(FIRST_STYLE, 1); Vec to;
     if (pose == 0 || loop == 0) return;
     until(at - 3); carry_starts(); until(at); posing = 1; to = plus(there(placed(towards)), joint(plyr_obj, HIPS), -1); goes_into(pose, 0, 24, gxMathArcTanYX(to.x, to.z) + off * (plyr_obj->flags.bit0A_6 ? -1 : 1), 0, 0); xfer_proc(plyr_anim_proc, p_animate);
     while (plyr_anim_pdata->frame < plyr_anim_pdata->high_frame - 2 && beat.frame < last) until(beat.frame + 1);
@@ -64,7 +64,7 @@ static void ends_watches(void) {
     set_camera_position(&eye); look_at_target(&look);
 }
 void lent_wins(float turned_by) {
-    extern void* get_animation(int); extern float p_animate(void); MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance); AnimScript* loop = get_animation(31);
+    extern float p_animate(void); MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance); AnimScript* loop = winning_pose(WEAPON_STYLE, 1);
     memset(&beat, 0, sizeof beat); memset(&ends, 0, sizeof ends); posing = 0; beat.face = (Quat){0, 0, 0, 1}; beat.rate = 1; beat.poses = ends_poses; beat.watches = ends_watches;
     if (c && loop) {
         const float side = plyr_obj->flags.bit0A_6 ? -1 : 1; Vec there = joint(plyr_obj, HIPS), from = plus(c->pos.value, there, -1); from.y = 0;

@@ -102,8 +102,8 @@ static void hangs_down(MkObj* o) {
     }
 }
 void from_inside(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him) {
-    extern void* get_animation(int); extern float p_animate(void), p_hold_camera_in_place(void); extern void xfer_camera(MkProcEntryFn, int), show_player(PlyrPdata*), lent_body_returns(MkObj*), shang_laughs(void);
-    AnimScript *pose = get_animation(30), *loop = get_animation(31); MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance);
+    extern float p_animate(void), p_hold_camera_in_place(void); extern void xfer_camera(MkProcEntryFn, int), show_player(PlyrPdata*), lent_body_returns(MkObj*), shang_laughs(void);
+    AnimScript *pose = winning_pose(FIRST_STYLE, 0), *loop = winning_pose(FIRST_STYLE, 1); MkObj* c = MK_HDR_LIVE(camera_item.obj, camera_item.instance);
     victim = his_proc; victim_anim_proc = his_anim_proc; victim_anim = his_anim; victim_info = him; reacting = 0; memset(streams, 0, sizeof streams); memset(&beat, 0, sizeof beat); memset(&sees, 0, sizeof sees);
     if (c == 0 || pose == 0 || loop == 0) return;
     xfer_player_proc(victim, player_sleep_forever); xfer_proc(victim_anim_proc, p_animate); victim_anim->step = 0.3f; his_obj->pos_vel = none;
