@@ -74,6 +74,7 @@ static int width, height, asked_w, asked_h;      /* the picture's size, and the 
 
 /* The system can take the graphics card away from a program: its driver starts again, or its memory is full. Nothing can be drawn from then
    on and SDL hands out no more memory to write to, so the game says what happened and closes. */
+static int lost_before_vulkan(void);
 static void say_lost(void) {
     char why[600], text[1200]; const char* log = 0;
     SDL_strlcpy(why, SDL_GetError(), sizeof why);
@@ -81,8 +82,10 @@ static void say_lost(void) {
 #ifdef _WIN32
     log = windows_log();
 #endif
+    const int other = lost_before_vulkan();
     SDL_snprintf(text, sizeof text, "The graphics card stopped working, so the game has to close. Your last save is safe.\n\n"
-        "This can happen when the card's memory is full or when its driver starts again. Close other programs that use the graphics card, update its driver and try again.%s%s%s\n\n%s",
+        "This can happen when the card's memory is full or when its driver starts again. Close other programs that use the graphics card, update its driver and try again.%s%s%s%s\n\n%s",
+        other ? "\n\nThe next start uses Vulkan, another way to reach the card. You can change that in Game Options, Video." : "",
         log ? "\n\nIf it keeps happening, please send us the file " : "", log ? log : "", log ? " from the game's folder." : "", SDL_strstr(why, "(0x") ? SDL_strstr(why, "(0x") : why);      /* only the number: Windows writes the rest in its own language and letters */
     SDL_QuitSubSystem(SDL_INIT_AUDIO);      /* or the last sounds go on behind the message */
     if (window && !(SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN)) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mortal Kombat: Deception", text, window);
@@ -434,6 +437,82 @@ int renderer_whole_event(const SDL_Event* e) {
     if (!e->key.repeat) renderer_whole(!whole);
     return 1;
 }
+/* Windows has two ways to the graphics card, Direct3D 12 and Vulkan. SDL's own choice is Direct3D 12. A player's PC with an AMD RX 570 crashed and froze
+   with it and ran well with Vulkan, so the game takes Vulkan for AMD's cards of that kind (windows_old_amd). For all others it learns: a way that lost the card, or
+   that never got to show pictures, is left alone from the next start on. What the player chooses in Video goes before that. It is kept for this
+   computer, beside the window's. SDL_GPU_DRIVER goes before everything and changes nothing that is kept. */
+#ifdef _WIN32
+enum { DIRECT3D = 1, VULKAN, SEEN_WELL = 120 };
+static const char* const ways[] = {0, "direct3d12", "vulkan"};
+static struct { int chosen, avoid, trying; } way;        /* trying: the way of a start that has not shown SEEN_WELL pictures yet */
+static int way_kept, way_now, way_itself;
+static void way_keep(void) { if (way_kept) save_beside_write("graphics", &way, sizeof way); }
+static void way_failed(int which) { way.avoid = which; if (way.chosen == which) way.chosen = 0; way.trying = 0; way_keep(); }
+static void way_well(void) { if (way.trying) { way.trying = 0; way_keep(); } }
+static int way_wanted(void) {
+    size_t n = 0; int* was = save_beside_read("graphics", &n);
+    if (was && n == sizeof way) memcpy(&way, was, sizeof way);
+    SDL_free(was);
+    if (way.trying == DIRECT3D || way.trying == VULKAN) { fprintf(stderr, "the last start with %s showed no pictures\n", ways[way.trying]); way_failed(way.trying); }
+    way_itself = way.avoid == DIRECT3D || way.avoid == VULKAN ? DIRECT3D + VULKAN - way.avoid : getenv("MKD_OLD_AMD") || windows_old_amd() ? VULKAN : DIRECT3D;
+    return way.chosen == DIRECT3D || way.chosen == VULKAN ? way.chosen : way_itself;
+}
+int renderer_can_vulkan(void) { return way_kept; }
+static int way_next(void) { return way.chosen ? way.chosen : way_itself; }
+int renderer_vulkan(void) { return way_next() == VULKAN; }
+int renderer_vulkan_later(void) { return way_next() != way_now; }
+void renderer_choose_vulkan(int on) { if (way_kept) { way.chosen = on < 0 ? 0 : on ? VULKAN : DIRECT3D; way_keep(); } }      /* below 0: as the game thinks best */
+/* The card went away: 1 when the next start goes the other way. With Vulkan, or where the player chose, nothing changes. */
+static int lost_before_vulkan(void) { if (!way_kept || way_now != DIRECT3D || way.chosen) return 0; way_failed(DIRECT3D); return 1; }
+#else
+static int lost_before_vulkan(void) { return 0; }
+int renderer_can_vulkan(void) { return 0; }
+int renderer_vulkan(void) { return 0; }
+int renderer_vulkan_later(void) { return 0; }
+void renderer_choose_vulkan(int on) {}
+#endif
+static int make_window(int kind) {
+    window = SDL_CreateWindow("Mortal Kombat: Deception", 1280, 720,
+                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (kind == 2 ? SDL_WINDOW_HIDDEN : 0) | WHOLE_SCREEN | (whole ? SDL_WINDOW_FULLSCREEN : 0));
+    return window && SDL_ClaimWindowForGPUDevice(gpu, window);
+}
+/* The graphics card and, if asked, the window on it. On Windows the other way is taken where one is missing. */
+static int reach_card(int kind) {
+    const bool careful = getenv("MKD_GPU_DEBUG") != 0;
+#ifdef _WIN32
+    if (!getenv("SDL_GPU_DRIVER")) {
+        way_kept = kind == 1;
+        int first = way_wanted();
+        for (int i = 0; i < 2; i++) {
+            way_now = i ? DIRECT3D + VULKAN - first : first;
+            if (way_kept) { way.trying = way_now; way_keep(); }
+            if (!(getenv("MKD_WITHOUT") && !strcmp(getenv("MKD_WITHOUT"), ways[way_now])) && (gpu = SDL_CreateGPUDevice(SHADERS, careful, ways[way_now])) != 0 && (!kind || make_window(kind))) return 1;      /* MKD_WITHOUT: for tests, a way that is not there */
+            fprintf(stderr, "%s cannot be used: %s\n", ways[way_now], SDL_GetError());
+            if (window) SDL_DestroyWindow(window);
+            if (gpu) SDL_DestroyGPUDevice(gpu);
+            window = 0; gpu = 0;
+            if (way.chosen == way_now) way.chosen = 0;
+            way_itself = DIRECT3D + VULKAN - way_now;
+        }
+        way_well();
+        return fail("graphics device");
+    }
+#endif
+#ifdef __ANDROID__
+    SDL_PropertiesID needs = SDL_CreateProperties();        /* and nothing else, as every feature asked for leaves out some devices */
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, careful);
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, false);
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, false);
+    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN, false);
+    gpu = SDL_CreateGPUDeviceWithProperties(needs);
+    SDL_DestroyProperties(needs);
+#else
+    gpu = SDL_CreateGPUDevice(SHADERS, careful, 0);
+#endif
+    if (gpu == 0) return fail("graphics device");
+    return !kind || make_window(kind) || fail("window");
+}
 /* What a player's log should tell us first */
 static void say_computer(void) {
     extern int online_version(void);
@@ -465,36 +544,23 @@ int renderer_start(int w, int h, int show_window) {
     width = asked_w = w; height = asked_h = h;
     if (getenv("MKD_BAKED")) baked = atof(getenv("MKD_BAKED"));
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail("video");
-#ifdef __ANDROID__
-    SDL_PropertiesID needs = SDL_CreateProperties();        /* and nothing else, as every feature asked for leaves out some devices */
-    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
-    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, getenv("MKD_GPU_DEBUG") != 0);
-    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, false);
-    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, false);
-    SDL_SetBooleanProperty(needs, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN, false);
-    gpu = SDL_CreateGPUDeviceWithProperties(needs);
-    SDL_DestroyProperties(needs);
-#else
-    gpu = SDL_CreateGPUDevice(SHADERS, getenv("MKD_GPU_DEBUG") != 0, 0);
-#endif
-    if (gpu == 0) return fail("graphics device");
-    if (!SDL_GPUTextureSupportsSampleCount(gpu, SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM, smoothing)) smoothing = SDL_GPU_SAMPLECOUNT_4;       /* Apple's simulator has no 2 */
     if (show_window) {
         size_t n = 0; int* was = HAS_WINDOW ? save_beside_read("window", &n) : 0;
         whole = was && n == sizeof *was && *was == 1; SDL_free(was);
-        window = SDL_CreateWindow("Mortal Kombat: Deception", 1280, 720,
-                                  SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (show_window == 2 ? SDL_WINDOW_HIDDEN : 0) | WHOLE_SCREEN | (whole ? SDL_WINDOW_FULLSCREEN : 0));
-        if (window == 0 || !SDL_ClaimWindowForGPUDevice(gpu, window)) return fail("window");
+    }
+    if (!reach_card(show_window)) return 0;
 #ifdef __ANDROID__
+    if (show_window) {
         /* Waiting for the screen would leave the graphics chip idle in between, which a phone takes for having time: it stays at a low clock, and the
            pictures stay late. So the newest one is always shown, and the game's own clock (see main.c) says when there is a next one. */
         extern int own_clock;
         if (!getenv("MKD_VSYNC") && SDL_WindowSupportsGPUPresentMode(gpu, window, SDL_GPU_PRESENTMODE_MAILBOX))
             android_sixty(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, 0)),
             own_clock = SDL_SetGPUSwapchainParameters(gpu, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_MAILBOX);
-#endif
-        if (show_window == 1) say_computer();
     }
+#endif
+    if (show_window == 1) say_computer();
+    if (!SDL_GPUTextureSupportsSampleCount(gpu, SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM, smoothing)) smoothing = SDL_GPU_SAMPLECOUNT_4;       /* Apple's simulator has no 2 */
     depth = surface(SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, 4);
     if (!depth) return fail("render surfaces");
 
@@ -2522,6 +2588,9 @@ void renderer_draw(SceneModel** models, int count, SceneLights* lights, const fl
         } else SDL_DelayNS(8000000);        /* no screen to wait for */
     }
     submit(c);
+#ifdef _WIN32
+    static int shown; if (shown < SEEN_WELL && ++shown == SEEN_WELL) way_well();
+#endif
 }
 
 /* Average time from handing over a frame to the GPU finishing it. */
@@ -2576,4 +2645,9 @@ int renderer_save(const char* path) {
 
 int renderer_width(void) { return width; }
 int renderer_height(void) { return height; }
-void renderer_stop(void) { send_loaded(); SDL_WaitForGPUIdle(gpu); if (staging) SDL_ReleaseGPUTransferBuffer(gpu, staging); SDL_DestroyGPUDevice(gpu); if (window) SDL_DestroyWindow(window); SDL_Quit(); }
+void renderer_stop(void) {
+#ifdef _WIN32
+    way_well();
+#endif
+    send_loaded(); SDL_WaitForGPUIdle(gpu); if (staging) SDL_ReleaseGPUTransferBuffer(gpu, staging); SDL_DestroyGPUDevice(gpu); if (window) SDL_DestroyWindow(window); SDL_Quit();
+}

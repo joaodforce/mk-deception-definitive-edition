@@ -5,7 +5,7 @@
 #include <initguid.h>
 #include <d3dcompiler.h>
 #include <d3d12.h>
-#include <dxgi.h>
+#include <dxgi1_6.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -81,6 +81,31 @@ void windows_say(void) {
         IDXGIAdapter1_Release(one);
     }
     IDXGIFactory1_Release(all);
+}
+/* These cards work on 64 numbers at a time, and AMD's later ones also on 32, which is what Windows is asked here: a list of their names would
+   never be complete, as many laptops have one inside the processor. The card is found as SDL does it. When Windows cannot tell, it counts as one. */
+int windows_old_amd(void) {
+    typedef HRESULT (WINAPI *Make)(REFIID, void**);
+    HMODULE dxgi = LoadLibraryA("dxgi.dll"), library = LoadLibraryA("d3d12.dll"); IDXGIFactory1* all; IDXGIFactory6* sorted; IDXGIAdapter1* one = 0; ID3D12Device* device; int old = 0;
+    Make make = dxgi ? (Make)(void*)GetProcAddress(dxgi, "CreateDXGIFactory1") : 0;
+    PFN_D3D12_CREATE_DEVICE open = library ? (PFN_D3D12_CREATE_DEVICE)(void*)GetProcAddress(library, "D3D12CreateDevice") : 0;
+    if (make == 0 || open == 0 || FAILED(make(&IID_IDXGIFactory1, (void**)&all))) return 0;
+    if (SUCCEEDED(IDXGIFactory1_QueryInterface(all, &IID_IDXGIFactory6, (void**)&sorted))) {
+        if (FAILED(IDXGIFactory6_EnumAdapterByGpuPreference(sorted, 0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, &IID_IDXGIAdapter1, (void**)&one))) one = 0;
+        IDXGIFactory6_Release(sorted);
+    } else if (FAILED(IDXGIFactory1_EnumAdapters1(all, 0, &one))) one = 0;
+    DXGI_ADAPTER_DESC1 d;
+    if (one && SUCCEEDED(IDXGIAdapter1_GetDesc1(one, &d)) && (d.VendorId == 0x1002 || d.VendorId == 0x1022)) {
+        D3D12_FEATURE_DATA_D3D12_OPTIONS1 can = {0}; old = 1;
+        if (SUCCEEDED(open((IUnknown*)one, D3D_FEATURE_LEVEL_11_0, &IID_ID3D12Device, (void**)&device))) {
+            if (SUCCEEDED(ID3D12Device_CheckFeatureSupport(device, D3D12_FEATURE_D3D12_OPTIONS1, &can, sizeof can)) && can.WaveLaneCountMin && can.WaveLaneCountMin < 64) old = 0;
+            ID3D12Device_Release(device);
+        }
+        fprintf(stderr, "AMD card %04x, %u at a time\n", d.DeviceId, can.WaveLaneCountMin);
+    }
+    if (one) IDXGIAdapter1_Release(one);
+    IDXGIFactory1_Release(all);
+    return old;
 }
 void windows_lose_card(void) {
     HMODULE library = LoadLibraryA("d3d12.dll");

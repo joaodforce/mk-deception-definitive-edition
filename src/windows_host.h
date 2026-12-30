@@ -11,3 +11,5 @@ const char* windows_log(void);
 void windows_say(void);
 /* For tests: takes the graphics card away from the game, as a driver that starts again does. Only with Direct3D 12. */
 void windows_lose_card(void);
+/* 1: the graphics card the game would take is an AMD card from before the RX 5000 series. */
+int windows_old_amd(void);
