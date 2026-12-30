@@ -11658,7 +11658,7 @@ index 4f2ad904..f5b87174 100644
              scan_cards_timer = statusChanged - 1;
              if (statusChanged == 0) {
 diff --git a/src/game/projectile.c b/src/game/projectile.c
-index aa136118..194c58aa 100644
+index aa136118..b727041c 100644
 --- a/src/game/projectile.c
 +++ b/src/game/projectile.c
 @@ -59,6 +59,9 @@ static inline float projectile_length_squared(const Vec* velocity) {
@@ -11751,7 +11751,37 @@ index aa136118..194c58aa 100644
                          }
                          call_projectile_block_script(proj_pdata);
                      }
-@@ -1357,7 +1365,7 @@ void set_active_projectile_sound(
+@@ -1040,6 +1048,17 @@ static void set_default_projectile_pdata(struct ProjectilePdata* projectile) {
+     projectile->ground_height = g_game_info.ground_height;
+ }
+ 
++#ifdef MKD_NATIVE       /* Liu Kang's ghost throws balls of flame, as on the disc, where the living one's are dragons; how they fly and hit is the living one's */
++#include "game/pfxscript.h"
++extern int outfit_ghost(int player);
++extern int get_my_particle_player_bank_num(void);
++static int ghost_ball(void) { return plyr_pdata != 0 && outfit_ghost(plyr_pdata->plyr_num); }
++static RpAtomic* hide_piece(RpAtomic* atomic, void* data) {
++    hide_atomic(atomic);
++    return atomic;
++}
++#endif
++
+ MkObj* start_projectile_from_plyr_bone(
+     int bone_id, MkObj* existing_object, const char* model_name,
+     float speed, float tolerance, Vec* bone_offset) {
+@@ -1210,6 +1229,11 @@ MkObj* set_active_projectile_tracking_light(LightDef* definition) {
+     MkObj* light;
+     MkProc* process;
+ 
++#ifdef MKD_NATIVE       /* nor do they shine on the ground */
++    if (ghost_ball()) {
++        return 0;
++    }
++#endif
+     if (proj_pdata != 0) {
+         light = load_light(definition, &point_light_list, 0);
+         if (light != 0) {
+@@ -1357,7 +1381,7 @@ void set_active_projectile_sound(
      int start_sound, int flight_sound, int impact_sound) {
      if (proj_pdata != 0) {
          if (start_sound != 0) {
@@ -11760,6 +11790,27 @@ index aa136118..194c58aa 100644
          }
          if (flight_sound != 0) {
              proj_pdata->flight_sound = flight_sound;
+@@ -1458,6 +1482,20 @@ void set_active_projectile_velocity_damp(Vec* damping) {
+ }
+ 
+ void active_projectile_setup_done(void) {
++#ifdef MKD_NATIVE       /* the trail follows from the script, and Liu Kang's own puts both out at the end */
++    MkObj* object;
++    int i;
++
++    if (proj_pdata != 0 && ghost_ball()) {
++        object = proj_pdata->object;     /* the dragon stays, unseen: without a model the ball would start one tick later */
++        for (i = 0; i < object->clump_count; i++) {
++            if (object->clumps[i] != 0) {
++                RpClumpForAllAtomics(object->clumps[i], hide_piece, 0);
++            }
++        }
++        resume_effect_at_obj_bid(object, 0, fx_by_owner("projectile", get_my_particle_player_bank_num()), 2, 0);
++    }
++#endif
+     proj_pdata = 0;
+ }
+ 
 diff --git a/src/game/pselect.c b/src/game/pselect.c
 index 5afc6cb1..de8a398e 100644
 --- a/src/game/pselect.c

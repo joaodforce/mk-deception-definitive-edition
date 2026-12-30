@@ -20,6 +20,7 @@ int outfit_section(int slot);                           /* what goes in this slo
 void outfit_wounds(struct RpClump* clump, struct RpClump* own);
 int outfit_other_cloth(void);
 int outfit_dark_raiden(int player);
+int outfit_ghost(int player);                          /* his fireballs are other ones, see projectile.c */
 int outfit_lightning_slot(int whose);
 struct MkObj; int outfit_from_deadly(const struct MkObj* body);      /* whether this is a player in clothes from Deadly Alliance */
 void outfit_dress(void);

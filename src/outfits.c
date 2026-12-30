@@ -326,6 +326,7 @@ static int number(int fighter, int look) {      /* in the list above, or -1 */
 static int number_of(const PlyrInfo* p) { return number(p->player_index, outfit_look(p)); }
 /* In his own two outfits of this game Raiden is dark: his lightning is red. */
 int outfit_dark_raiden(int player) { const PlyrInfo* p = &g_game_info.players[player]; return p->player_index == RAIDEN && outfit_look(p) <= LOOK_SECOND; }
+int outfit_ghost(int player) { return number_of(&g_game_info.players[player]) == GHOST; }
 enum { TOWER_SLOT = FULL_MODEL_SLOT, ON_TOWER = FULL_MODEL_PLACES };
 static PlyrInfo on_tower[ON_TOWER];
 PlyrInfo* outfit_on_tower(int place) { return &on_tower[place]; }
