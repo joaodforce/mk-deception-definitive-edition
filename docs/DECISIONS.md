@@ -1168,7 +1168,7 @@ If the router does not open the port, or a reply code is wanted, the game asks a
 
 ## What is missing
 
-- **Windows:** `setup.py` and `build.sh` run on Windows and make the same game files as on a Mac. With Vulkan, about 1 in 50 test pictures was saved empty; we have not seen this in play, but have not found the cause either.
+- **Windows:** `setup.py` and `build.sh` run on Windows and make the same game files as on a Mac. With Vulkan, about 1 in 40 test pictures was saved empty while six to eight games ran at once on a card with 4 GB, and a second try gave the right one. With fourteen at once, about a fifth of the Vulkan runs stopped inside NVIDIA's driver, and none of those with Direct3D 12. One game takes about 0.6 GB of the card's memory, and 138 runs one at a time had no fault, so we think the card was full. Vulkan may therefore cope worse than Direct3D 12 with a card that is nearly full.
 - **Online:** played on one network, between computers and from an iPhone, and tested with a line made worse on purpose. Over the real internet, a Mac and an iPhone on mobile data have played over Tailscale, and the Mac's match appeared in the iPhone's list by itself. TRY WITHOUT ROUTER and opening the router's port were only tried on made-up routers. Not tried yet on an Apple TV. Both players need files from the same discs. Races online were driven by made-up players on Macs and Windows; no person has raced another yet.
 - **Konquest:** compared with the PS2 version side by side in one or two spots of each realm, by day. Nights, the insides of houses and the rest of the realms were not.
 - **iPad:** tested only in Apple's simulator. On the iPhone, frame rate, heat and HDR have not been measured.
