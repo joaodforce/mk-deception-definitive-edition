@@ -28,7 +28,9 @@ def patch(root, text):
 def download(address, to):
     """With curl, or by ourselves where that is missing or fails: Proton and Wine lack the one that Windows 10 and 11 have."""
     part = to + '.part'
-    if not shutil.which('curl') or subprocess.run(['curl', '-fsSL', '--retry', '3', '--connect-timeout', '20', '-o', part, address]).returncode:
+    if os.path.exists(part): os.remove(part)
+    # whether the file is there counts too: with --retry, the curl of macOS 27 reports a refused connection or a missing page as a success
+    if not shutil.which('curl') or subprocess.run(['curl', '-fsSL', '--retry', '3', '--connect-timeout', '20', '-o', part, address]).returncode or not os.path.exists(part):
         for left in (3, 2, 1, 0):
             try:
                 with urllib.request.urlopen(address, timeout=20) as a, open(part, 'wb') as b: shutil.copyfileobj(a, b, 1 << 20)
