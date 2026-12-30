@@ -213,6 +213,13 @@ static void show(const char* file) {        /* in the Finder or Explorer */
 #endif
     SDL_Process* p = SDL_CreateProcess(a, false); if (p) SDL_DestroyProcess(p);
 }
+static void read_out(const char* file) {        /* Wine's and Proton's Explorer cannot point at a file, so there the log itself is opened */
+#ifdef SDL_PLATFORM_WINDOWS
+    SDL_SharedObject* system = SDL_LoadObject("ntdll.dll"); int wine = system && SDL_LoadFunction(system, "wine_get_version") != 0; SDL_UnloadObject(system); SDL_ClearError();
+    if (wine) { const char* a[] = {"notepad.exe", file, 0}; SDL_Process* p = SDL_CreateProcess(a, false); if (p) { SDL_DestroyProcess(p); return; } }
+#endif
+    show(file);
+}
 
 /* ---- the pages ---- */
 static void ground(void) {
@@ -269,7 +276,8 @@ static void finished(void) {
         if (apple || android) wrapped(&body, 60, y + 14, 15, DIM, 740, 2, "These apps hold files from your discs, so keep them to yourself.");
     } else {
         char b[1100]; text(&title, W / 2, 190, 30, RED, 1, "THAT DID NOT WORK"); wrapped(&body, 90, 250, 18, CREAM, 680, 8, message); snprintf(b, sizeof b, "%slog.txt", work);
-        if (button(W / 2 - 75, 470, 150, 34, "Show the log", 0, 1)) show(b);
+        if (button(W / 2 - 75, 470, 150, 34, "Show the log", 0, 1)) read_out(b);
+        fitted(&body, W / 2, 516, 14, DIM, 1, 760, b);
     }
     if (button(W / 2 - 100, H - 78, 200, 50, "BACK", 1, 1)) { state = CHOOSE; message[0] = 0; }
 }

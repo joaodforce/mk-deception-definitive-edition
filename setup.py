@@ -130,7 +130,10 @@ def game(wanted, file, folder):
     disc.program = discs.check(kind, disc, *needs(kind)); say(f'found {discs.TITLES[kind]}'); return disc
 
 def fetch():
-    if KIT: import sources; return sources.fetch(ROOT, SOURCES, say)
+    if KIT:
+        import sources
+        try: return sources.fetch(ROOT, SOURCES, say)
+        except sources.Trouble as e: stop(str(e))
     for folder, address, version in SOURCES:
         here = path(folder)
         if not os.path.isdir(os.path.join(here, '.git')):
