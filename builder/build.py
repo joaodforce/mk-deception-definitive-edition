@@ -5,7 +5,7 @@
              [--armageddon GAME] [--mortal-kombat-4 GAME] --make mac=FOLDER
 
 Lines that start with "@" are for the window: "@ 3/7 text" is a step, "@! text" what went wrong, "@= file" what was made."""
-import argparse, glob, json, os, plistlib, shutil, subprocess, sys
+import argparse, glob, json, os, plistlib, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 KIT = os.path.dirname(os.path.abspath(__file__)); GAMES = 'gamecube', 'ps2', 'deadly-alliance', 'deadly-alliance-gamecube', 'armageddon', 'mortal-kombat-4'
 WINDOWS = sys.platform == 'win32'; EXE = '.exe' if WINDOWS else ''; NAME = 'MK Deception'
@@ -237,10 +237,20 @@ class Build:
         """Those the game draws itself, for the arena choice; kept with what was read from the discs."""
         r = quiet(PYTHON, self.path('tools/stage_pictures.py'), game, cwd=self.work); print(r.stdout, r.stderr[-500:])
 
+    def reach(self, folder):
+        """The place for the game, tried before the discs are read: an SD card or a drive may not be there for us."""
+        try:
+            os.makedirs(folder, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=folder): pass       # a folder, as Windows lets a player make those in C: but no files
+        except OSError as e:
+            if e.errno == 28: raise
+            raise Trouble(f'The game cannot be put into {folder}. Go back, press Change and choose another folder.')
+
     def all(self):
+        for m in self.a.make: self.reach(m.partition('=')[2])
         self.say('Preparing'); self.source(); self.say('Reading your discs'); os.environ['MKD_KIT'] = KIT; self.discs()
         for m in self.a.make:
-            what, _, folder = m.partition('='); os.makedirs(folder, exist_ok=True); print('@=', getattr(self, what)(os.path.abspath(folder)), flush=True)
+            what, _, folder = m.partition('='); self.reach(folder); print('@=', getattr(self, what)(os.path.abspath(folder)), flush=True)
 
 def look(file):
     """Which game a file is. An archive is only told by the names in it: the build opens it."""
