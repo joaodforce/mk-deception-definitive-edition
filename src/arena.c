@@ -1010,6 +1010,14 @@ static void light_place(SceneLights* lights) {
 
 static unsigned int place;
 unsigned int arena_place(void) { return place; }
+/* Where the fighters begin in the arena that is loaded: the middle between them, and the way the camera of a fight looks from. */
+int arena_middle(float at[3], float* from) {
+    if (!level || !g_game_info.bgnd_obj) return 0;
+    const float *one = level->start[0][0], *two = level->start[1][0];
+    float x = one[0] - two[0], z = one[2] - two[2]; for (int i = 0; i < 3; i += 2) at[i] = (one[i] + two[i]) / 2;
+    at[1] = level->ground; *from = x || z ? atan2f(z, -x) : 0;
+    return 1;
+}
 int arena_load(const char* path, SceneLights* lights) {
     place = 2166136261u; for (const char* p = path; *p; p++) place = (place ^ (unsigned char)*p) * 16777619u;
     unsigned char *keep = asset_file, *data = 0;

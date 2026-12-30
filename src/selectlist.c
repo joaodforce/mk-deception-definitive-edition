@@ -57,12 +57,13 @@ static void row(int right, const char* title, const List* l) {
     for (int i = 0; i < l->n; i++) { page_sign(l->line[i].sign, x + 9 * part, y, 19 * part); x += 21 * part; x += words(l->line[i].says, x, y, size * part, 225) + 9 * part; }
 }
 
+extern int stage_page_up(void);
 void select_list_draw(void) {
     const char* page = pointer_select_page();
     static char was[40]; static unsigned int did[2];
     if (getenv("MKD_INPUT")) for (int u = 1; u <= 2; u++) { unsigned int d = pointer_select_does(u); if (d != did[u - 1] || strcmp(was, page ? page : "")) fprintf(stderr, "step page %s player %d does %x\n", page ? page : "none", u, d); did[u - 1] = d; }
     snprintf(was, sizeof was, "%s", page ? page : "");
-    if (page == 0) return;
+    if (page == 0 || stage_page_up()) return;
     int narrow = (screen_width - 640) / 2 < 96;
     static const char* const titles[2] = {"PLAYER 1", "PLAYER 2"};
     for (int user = 1; user <= 2; user++) {

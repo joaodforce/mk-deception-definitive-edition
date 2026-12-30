@@ -24,7 +24,7 @@ int native_cell_open(int slot);
 void native_poly_corner(ScreenPoly* p, ScreenMatrixStack* of, int i, float* x, float* y);
 ScreenMgr* native_screens(void);
 int native_text_button(const char* text, float down);
-int motor_tracks_up(void); unsigned int motor_tracks_click(float x, float y);
+int stage_page_up(void); unsigned int stage_page_click(float x, float y); int motor_tracks_up(void); unsigned int motor_tracks_click(float x, float y);
 int native_first_profile(const char* text);
 extern int profile_code_state[2];       /* 0: no profile is chosen, 7: there is one; else its list or a message is open */
 }
@@ -494,6 +494,7 @@ extern "C" void native_pointer(ScreenMgr* mgr, int port, int user) {
     asked = true;
     if (!moved && !pressed && settle == 0 && turned_ticks == 0) return;
     if (mgr->m_eventsEnabled == 0 || mgr->GetActionStack()->IsActionBlockingEvents()) return;
+    if (stage_page_up()) { if (pressed) { hold = stage_page_click(mouse_x, mouse_y); fresh = true; } moved = pressed = false; settle = turned_ticks = 0; return; }
     if (motor_tracks_up()) { if (pressed) { hold = motor_tracks_click(mouse_x, mouse_y); fresh = true; } moved = pressed = false; settle = turned_ticks = 0; return; }       /* it has nothing to do with what the screen behind it has where */
     Chain c;
     chain_of(mgr->m_stack[mgr->m_activeCount]->GetRoot(), user, &c);
@@ -553,7 +554,7 @@ static bool leads_back(const SEObject_t* o, unsigned int bit, int depth = 0) {
     return buttons == 1 && texts == 1 && button == bit && drawn((const ScreenObject*)o->liveObject, &b) && o->liveObject->m_alpha >= 16;
 }
 static int wants_back_now(void) {
-    if (stage_pick_up() || controls_shown() || quests_up() || trader_up() || challenge_up() || lessons_up() || motor_tracks_up()) return 0;     /* our own pages have a line for it */
+    if (stage_pick_up() || controls_shown() || quests_up() || trader_up() || challenge_up() || lessons_up() || motor_tracks_up() || stage_page_up()) return 0;     /* our own pages have a line for it */
     if (pause_options_up()) return 1;
     if (!screen_open()) return flow_place() == PLACE_CHESS ? chess_goes_back() : part.left && part.how == 0;
     Chain c;
