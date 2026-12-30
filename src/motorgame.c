@@ -457,8 +457,8 @@ static void before_start(Race* r) {
 }
 
 static void more_of_the_track(void) {
-    static const char* const more[] = {"ROAD", "DANGERSTRIPS", "LAVA"};
-    for (int i = 0; i < 3; i++) { MkObj* o = load_arena_model(more[i], TRACK_PARTS + i); if (o) o->light_flags = g_game_info.bgnd_obj->light_flags; if (i == 1) motorscene_strips(o); }
+    static const char* const more[] = {"ROAD", "DANGERSTRIPS"};
+    for (int i = 0; i < 2; i++) { MkObj* o = load_arena_model(more[i], TRACK_PARTS + i); if (o) o->light_flags = g_game_info.bgnd_obj->light_flags; if (i == 1) motorscene_strips(o); }
 }
 
 float p_motor_mode(void) {
