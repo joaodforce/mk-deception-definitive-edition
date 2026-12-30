@@ -23,7 +23,7 @@ static const struct { const char *key, *name, *about; } kinds[KINDS] = {
 #ifdef SDL_PLATFORM_WINDOWS
     {"windows", "Windows game", "Ready to play"}, {"android", "Android app", "Copy it to your phone"}
 #else
-    {"mac", "Mac", "Ready to play"}, {"ios", "iPhone and iPad", "You sign it yourself"}, {"appletv", "Apple TV", "You sign it yourself"}, {"android", "Android", "Copy it to your phone"}
+    {"mac", "Mac", "Ready to play"}, {"ios", "iPhone and iPad", "An .ipa file"}, {"appletv", "Apple TV", "An .ipa file"}, {"android", "Android", "Copy it to your phone"}
 #endif
 };
 static struct { char* file; char note[400]; int bad; } slot[DISCS];
@@ -275,7 +275,6 @@ static void finished(void) {
         float y = 240; char key[1100]; text(&title, W / 2, 190, 30, GOLD, 1, "READY");
         for (int i = 0; i < mades; i++, y += 46) { fitted(&body, 60, y + 7, 17, CREAM, 0, 560, made[i]); if (button(W - 180, y, 120, 34, "Show", 0, 1)) show(made[i]); }
         int apple = 0, android = 0; for (int i = 0; i < KINDS; i++) if (kinds[i].key && wanted[i] && there[i]) { apple |= !strcmp(kinds[i].key, "ios") || !strcmp(kinds[i].key, "appletv"); android |= !strcmp(kinds[i].key, "android"); }
-        if (apple) y = wrapped(&body, 60, y + 14, 15, DIM, 740, 3, "The iPhone and Apple TV apps are not signed. Sign them with your own Apple account before you install them.");
         if (android) { y = wrapped(&body, 60, y + 14, 15, DIM, 740, 3, "Copy the Android app to your phone and open it there. A newer one from this computer goes over the old one and keeps your profiles. For that, keep this file:"); snprintf(key, sizeof key, "%sandroid-key.json", work); fitted(&body, 60, y + 2, 15, CREAM, 0, 560, key); if (button(W - 180, y - 4, 120, 30, "Show", 0, 1)) show(key); y += 24; }
         if (apple || android) wrapped(&body, 60, y + 14, 15, DIM, 740, 2, "These apps hold files from your discs, so keep them to yourself.");
     } else {
