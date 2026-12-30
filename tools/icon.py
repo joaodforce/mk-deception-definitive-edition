@@ -73,11 +73,11 @@ def for_phone(made, here):
     open(os.path.join(folder, 'icon.png'), 'wb').write(made[PHONE])
 
 ANDROID = [(k, 432, 432) for k in LAYERS]       # 108 units at the finest density; the device cuts its own shape out of them, of which the middle 72 show
+ANDROID_XML = '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@drawable/back" />\n    <foreground><inset android:inset="16.6%"><layer-list><item android:drawable="@drawable/middle" /><item android:drawable="@drawable/front" /></layer-list></inset></foreground>\n</adaptive-icon>\n'
 def for_android(made, here):
     shutil.rmtree(here, ignore_errors=True); pictures, icon = os.path.join(here, 'drawable-xxxhdpi'), os.path.join(here, 'mipmap-anydpi'); os.makedirs(pictures); os.makedirs(icon)
     for k in ANDROID: open(os.path.join(pictures, k[0] + '.png'), 'wb').write(made[k])
-    say = '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@drawable/back" />\n    <foreground><inset android:inset="16.6%"><layer-list><item android:drawable="@drawable/middle" /><item android:drawable="@drawable/front" /></layer-list></inset></foreground>\n</adaptive-icon>\n'
-    open(os.path.join(icon, 'icon.xml'), 'w').write(say)
+    open(os.path.join(icon, 'icon.xml'), 'w').write(ANDROID_XML)
 
 def main():
     data = os.path.join(ROOT, sys.argv[1] if len(sys.argv) > 1 else 'data')

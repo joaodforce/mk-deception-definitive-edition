@@ -912,7 +912,7 @@ int main(int argc, char** argv) {
                         screen_touch(touch_shown() || getenv("MKD_TOUCH"));
                         input_step(1);
                         if (clicks) input_used(ON_PHONE && input_pads() == 0 ? LOOK_TOUCH : LOOK_KEYS);
-                        if (!online_step(clicks | input_buttons(0) | input_buttons(1) | (made_remote ? scripted_remote(made_remote, ticks) : remote_buttons()))) { if (online_on()) { owed = 0; break; } continue; }
+                        if (!online_step(clicks | (window_test ? scripted(input[0], ticks) : 0) | input_buttons(0) | input_buttons(1) | (made_remote ? scripted_remote(made_remote, ticks) : remote_buttons()))) { if (online_on()) { owed = 0; break; } continue; }
                         if (sent_afresh) renderer_forget(); sent_afresh = 0;
                         input_feel();
                         ticks_done = ++ticks;

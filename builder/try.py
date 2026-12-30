@@ -22,12 +22,16 @@ with tempfile.TemporaryDirectory(prefix='a folder ') as t:
     with open(at('a.c'), 'w') as f: f.write(code)
     with open(at('b.cpp'), 'w') as f: f.write('extern "C" int four() { return 4; }\n')
     for target in sorted(os.listdir(KIT + '/targets')):
-        here = f'{KIT}/targets/{target}'; triple, plat, low = build.TARGETS[target]; base = [] if target == 'windows' else ['-target', triple, '-nostdlibinc', '-isystem', KIT + '/include']
+        here = f'{KIT}/targets/{target}'; triple, plat, low = build.TARGETS[target]; android = target == 'android'
+        base = [] if target == 'windows' else ['-target', triple, '-nostdlibinc', '-isystem', KIT + ('/include-android' if android and build.WINDOWS else '/include'), *['-fPIC'] * android]
         go(f'{target}: C', build.tool('clang'), *base, '-O1', '-c', 'a.c', '-o', 'a.o', cwd=t); go(f'{target}: C++', build.tool('clang'), '--driver-mode=g++', *base, '-fno-exceptions', '-c', 'b.cpp', '-o', 'b.o', cwd=t)
         if target == 'windows':
             with open(at('i.rc'), 'w') as f: f.write('1 RCDATA { "x" }\n')
             go('windows: the icon', build.tool('llvm-windres'), 'i.rc', 'i.o', cwd=t); sdl = here + '/SDL3'
             go('windows: link', build.tool('clang'), 'a.o', 'b.o', 'i.o', '-o', 'a.exe', *[sdl.join(x.split('SDL3-HERE')) for x in json.load(open(here + '/libs.json')) if x != '-mwindows'], cwd=t)
+        elif android:
+            go('android: link', build.tool('ld.lld'), *json.load(open(here + '/link.json')), '-o', 'a.so', 'a.o', 'b.o', here + '/gamecube/start.o', *glob.glob(here + '/system/*.so'), here + '/system/builtins.a', cwd=t)
+            sys.path.insert(0, KIT + '/source/tools'); import apk; key = apk.key_in(at('key.json')); apk.pack(here + '/base.apk', at('a.apk'), [(at('a.so'), 'lib/arm64-v8a/libmkd.so', 16384)]); apk.sign(at('a.apk'), key); tell('android: an app with a signature', b'APK Sig Block 42' in open(at('a.apk'), 'rb').read())
         else: go(f'{target}: link', build.tool('ld64.lld'), '-arch', 'arm64', '-platform_version', plat, low, open(here + '/sdk.txt').read(), '-adhoc_codesign', '-o', 'a.exe', 'a.o', 'b.o', *glob.glob(here + '/system/*.tbd'), cwd=t)
         go(f'{target}: names and code', build.tool('llvm-objdump'), '-dr', 'a.o', cwd=t)
         if target in ('mac', 'windows'): go(f'{target}: the program runs', at('a.exe'))

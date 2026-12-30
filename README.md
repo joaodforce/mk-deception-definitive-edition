@@ -1,6 +1,6 @@
 # Mortal Kombat Deception Definitive Edition
 
-An unofficial port of *Mortal Kombat: Deception* (2004) for Mac and Windows. On a Mac you can also make apps for iPhone, iPad, Apple TV and Android. It compiles the game's decompiled code for these systems and draws it with a new renderer.
+An unofficial port of *Mortal Kombat: Deception* (2004) for Mac and Windows. You can also make an app for Android, and on a Mac for iPhone, iPad and Apple TV. It compiles the game's decompiled code for these systems and draws it with a new renderer.
 
 **There are no game files here. You need your own GameCube disc of the game.** This project is not connected to or endorsed by the owners of Mortal Kombat.
 

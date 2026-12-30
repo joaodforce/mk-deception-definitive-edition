@@ -232,7 +232,7 @@ func (d *devices) now(ctx context.Context) []netip.Addr {
 			}
 			var list []netip.Addr
 			for _, p := range st.Peer {
-				if !p.Online && !d.all || p.ShareeNode || p.OS == "linux" || p.OS == "android" || len(list) == mostDevices {
+				if !p.Online && !d.all || p.ShareeNode || p.OS == "linux" || len(list) == mostDevices {
 					continue
 				}
 				for _, a := range p.TailscaleIPs {

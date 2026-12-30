@@ -5,10 +5,14 @@
 extern "C" {
 #endif
 typedef struct __sFILE FILE; typedef long long fpos_t;
+#ifdef __ANDROID__
+extern FILE *stdin, *stdout, *stderr;
+#else
 extern FILE *__stdinp, *__stdoutp, *__stderrp;
 #define stdin __stdinp
 #define stdout __stdoutp
 #define stderr __stderrp
+#endif
 #define EOF (-1)
 #define SEEK_SET 0
 #define SEEK_CUR 1

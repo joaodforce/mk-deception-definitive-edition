@@ -9,7 +9,7 @@
 #define STBTT_STATIC
 #include "../third_party/stb/stb_truetype.h"
 
-enum { W = 860, H = 750, DISCS = 6, KINDS = 3, ROW = 56 };
+enum { W = 860, H = 750, DISCS = 6, KINDS = 4, ROW = 56 };
 typedef struct { Uint8 r, g, b, a; } Color;
 static const Color GOLD = {238, 190, 92, 255}, CREAM = {243, 230, 208, 255}, DIM = {190, 160, 140, 255}, RED = {255, 128, 104, 255}, GREEN = {160, 214, 130, 255};
 static const struct { const char *key, *name, *adds; } discs[DISCS] = {
@@ -21,15 +21,15 @@ static const struct { const char *key, *name, *adds; } discs[DISCS] = {
     {"mortal-kombat-4", "Mortal Kombat 4, PlayStation", "Optional, with the fighters: two more fatalities"}};
 static const struct { const char *key, *name, *about; } kinds[KINDS] = {
 #ifdef SDL_PLATFORM_WINDOWS
-    {"windows", "Windows game", "Ready to play"}
+    {"windows", "Windows game", "Ready to play"}, {"android", "Android app", "Copy it to your phone"}
 #else
-    {"mac", "Mac app", "Ready to play"}, {"ios", "iPhone and iPad app", "You sign it yourself"}, {"appletv", "Apple TV app", "You sign it yourself"}
+    {"mac", "Mac", "Ready to play"}, {"ios", "iPhone and iPad", "You sign it yourself"}, {"appletv", "Apple TV", "You sign it yourself"}, {"android", "Android", "Copy it to your phone"}
 #endif
 };
 static struct { char* file; char note[400]; int bad; } slot[DISCS];
 static int wanted[KINDS] = {1}, there[KINDS];
 static enum { CHOOSE, WORKING, DONE, FAILED } state;
-static char folder[1024], kit[1024], work[1024], message[1200], doing[400], detail[400], made[4][1024];
+static char folder[1024], kit[1024], work[1024], message[1200], doing[400], detail[400], made[KINDS][1024];
 static int step, steps, mades, looking = -1, asked_for = 255;        /* which row the file being looked at is for; 255 when it was dropped */
 static Uint64 began;
 static SDL_Window* window;
@@ -183,7 +183,7 @@ static void heard(const char* s) {
     if (journal) { SDL_WriteIO(journal, s, strlen(s)); SDL_WriteIO(journal, "\n", 1); }
     if (!strncmp(s, "@. ", 3)) snprintf(detail, sizeof detail, "%s", s + 3);
     else if (!strncmp(s, "@! ", 3)) snprintf(message, sizeof message, "%s", s + 3);
-    else if (!strncmp(s, "@= ", 3)) { if (mades < 4) snprintf(made[mades++], sizeof made[0], "%s", s + 3); }
+    else if (!strncmp(s, "@= ", 3)) { if (mades < KINDS) snprintf(made[mades++], sizeof made[0], "%s", s + 3); }
     else if (!strncmp(s, "@ ", 2) && sscanf(s + 2, "%d/%d", &step, &steps) == 2) { const char* t = strchr(s + 2, ' '); snprintf(doing, sizeof doing, "%s", t ? t + 1 : ""); detail[0] = 0; }
 }
 static void listen(void) {
@@ -237,10 +237,10 @@ static void choose(void) {
     }
     y += 10; text(&title, 40, y, 19, GOLD, 0, "MAKE"); y += 28;
     for (int i = 0, n = 0; i < KINDS; i++) {
-        float x = 40 + n * 262;
+        float x = 40 + n * 196;
         if (!kinds[i].key || !there[i]) continue;
         n++;
-        if (over(x, y, 250, 56)) { hand = 1; if (clicked) wanted[i] = !wanted[i]; }
+        if (over(x, y, 190, 56)) { hand = 1; if (clicked) wanted[i] = !wanted[i]; }
         box(x, y + 3, 20, 20, (Color){20, 8, 9, 255}); edge(x, y + 3, 20, 20, GOLD); if (wanted[i]) box(x + 5, y + 8, 10, 10, GOLD);
         text(&body, x + 30, y + 3, 18, CREAM, 0, kinds[i].name); text(&body, x + 30, y + 27, 14, DIM, 0, kinds[i].about); any |= wanted[i];
     }
@@ -261,9 +261,12 @@ static void working(void) {
 }
 static void finished(void) {
     if (state == DONE) {
-        float y = 240; text(&title, W / 2, 190, 30, GOLD, 1, "READY");
+        float y = 240; char key[1100]; text(&title, W / 2, 190, 30, GOLD, 1, "READY");
         for (int i = 0; i < mades; i++, y += 46) { fitted(&body, 60, y + 7, 17, CREAM, 0, 560, made[i]); if (button(W - 180, y, 120, 34, "Show", 0, 1)) show(made[i]); }
-        if (wanted[1] || wanted[2]) wrapped(&body, 60, y + 14, 15, DIM, 740, 3, "The iPhone and Apple TV apps are not signed. Sign them with your own Apple account before you install them. They hold files from your discs, so keep them to yourself.");
+        int apple = 0, android = 0; for (int i = 0; i < KINDS; i++) if (kinds[i].key && wanted[i] && there[i]) { apple |= !strcmp(kinds[i].key, "ios") || !strcmp(kinds[i].key, "appletv"); android |= !strcmp(kinds[i].key, "android"); }
+        if (apple) y = wrapped(&body, 60, y + 14, 15, DIM, 740, 3, "The iPhone and Apple TV apps are not signed. Sign them with your own Apple account before you install them.");
+        if (android) { y = wrapped(&body, 60, y + 14, 15, DIM, 740, 3, "Copy the Android app to your phone and open it there. A newer one from this computer goes over the old one and keeps your profiles. For that, keep this file:"); snprintf(key, sizeof key, "%sandroid-key.json", work); fitted(&body, 60, y + 2, 15, CREAM, 0, 560, key); if (button(W - 180, y - 4, 120, 30, "Show", 0, 1)) show(key); y += 24; }
+        if (apple || android) wrapped(&body, 60, y + 14, 15, DIM, 740, 2, "These apps hold files from your discs, so keep them to yourself.");
     } else {
         char b[1100]; text(&title, W / 2, 190, 30, RED, 1, "THAT DID NOT WORK"); wrapped(&body, 90, 250, 18, CREAM, 680, 8, message); snprintf(b, sizeof b, "%slog.txt", work);
         if (button(W / 2 - 75, 470, 150, 34, "Show the log", 0, 1)) show(b);

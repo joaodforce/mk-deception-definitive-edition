@@ -12,6 +12,7 @@ env:
   PYTHON: cpython-3.14.11+20261215
   MINGW: 20261215
   SEVENZIP: '26.06'
+  NDK: 28.2.13676358       # GitHub's Macs have it, with the rest of Google's tools
 jobs:
   build:
     runs-on: macos-26
@@ -40,7 +41,7 @@ jobs:
         if: ${{ !contains(github.ref_name, 'windows') }}
         run: |
           P=$PWD/../parts
-          python3 builder/kit.py --targets mac,ios,appletv --llvm $P/llvm --lld $P/llvm/bin/ld64.lld --sdl $P/SDL3.xcframework --python $P/python --dtk $P/dtk-macos-arm64 --mkdnet mkdnet
+          python3 builder/kit.py --targets mac,ios,appletv --llvm $P/llvm --lld $P/llvm/bin/ld64.lld --sdl $P/SDL3.xcframework --python $P/python --dtk $P/dtk-macos-arm64 --mkdnet mkdnet --ndk $ANDROID_HOME/ndk/$NDK
       - name: Pack the Mac builder and look through it
         if: ${{ !contains(github.ref_name, 'windows') }}
         run: python3 builder/pack.py --sdl ../parts/SDL3.xcframework --version "${GITHUB_REF_NAME#v}"
@@ -57,7 +58,7 @@ jobs:
         run: |
           P=$PWD/../parts
           for f in kit pack; do
-            more=$([ $f = kit ] && echo --targets windows --python $P/windows/python --dtk $P/dtk-windows-x86_64.exe --mkdnet mkdnet.exe --sevenzip $P/7zr.exe || echo --windows --version "${GITHUB_REF_NAME#v}")
+            more=$([ $f = kit ] && echo --targets windows --python $P/windows/python --dtk $P/dtk-windows-x86_64.exe --mkdnet mkdnet.exe --sevenzip $P/7zr.exe --ndk $ANDROID_HOME/ndk/$NDK || echo --windows --version "${GITHUB_REF_NAME#v}")
             python3 builder/$f.py --llvm $P/llvm --lld $P/llvm/bin/ld.lld --mingw $P/mingw --sdl $P/windows/sdl $more
           done
       - uses: actions/upload-artifact@v7

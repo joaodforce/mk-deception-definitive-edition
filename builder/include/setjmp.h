@@ -1,5 +1,9 @@
 #pragma once
+#ifdef __ANDROID__
+typedef long jmp_buf[32];
+#else
 typedef int jmp_buf[48];
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -8,6 +8,7 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.net.wifi.WifiManager;
 import java.nio.ByteBuffer;
 import org.libsdl.app.SDLActivity;
 
@@ -22,6 +23,19 @@ public class Game extends SDLActivity {
         boolean tests = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         return !tests ? new String[0] : ("SDL_AUDIODRIVER=dummy " + (said == null ? "" : said)).trim().split("\\s+");
     }
+
+    /** Whoever looks for a match on the local network asks everybody at once, and many phones do not listen to that unless an app says so. */
+    private WifiManager.MulticastLock listens;
+    @Override protected void onStart() {
+        super.onStart();
+        if (listens == null) {
+            WifiManager wifi = (WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (wifi == null) return;
+            listens = wifi.createMulticastLock("MKDeception"); listens.setReferenceCounted(false);
+        }
+        listens.acquire();
+    }
+    @Override protected void onStop() { if (listens != null) listens.release(); super.onStop(); }
 
     /** What src/pen_android.h wrote down, one step in a line, becomes a picture in pixels. */
     public void drawSigns(String said, ByteBuffer pixels, int w, int h, float across, float down) {

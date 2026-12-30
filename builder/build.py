@@ -9,7 +9,7 @@ import argparse, glob, json, os, plistlib, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 KIT = os.path.dirname(os.path.abspath(__file__)); GAMES = 'gamecube', 'ps2', 'deadly-alliance', 'deadly-alliance-gamecube', 'armageddon', 'mortal-kombat-4'
 WINDOWS = sys.platform == 'win32'; EXE = '.exe' if WINDOWS else ''; NAME = 'MK Deception'
-TARGETS = {'windows': ('x86_64-w64-windows-gnu', '', ''), 'mac': ('arm64-apple-macos14.0', 'macos', '14.0'), 'ios': ('arm64-apple-ios15.0', 'ios', '15.0'), 'appletv': ('arm64-apple-tvos17.0', 'tvos', '17.0')}
+TARGETS = {'windows': ('x86_64-w64-windows-gnu', '', ''), 'mac': ('arm64-apple-macos14.0', 'macos', '14.0'), 'ios': ('arm64-apple-ios15.0', 'ios', '15.0'), 'appletv': ('arm64-apple-tvos17.0', 'tvos', '17.0'), 'android': ('aarch64-linux-android29', '', '')}
 
 class Trouble(Exception):
     """What went wrong, in words for the player."""
@@ -103,6 +103,20 @@ class Build:
             os.symlink(here, beside)
         return out + '/game'
 
+    def android_program(self):
+        """As for Apple's: the linker knows the system by names alone, here from empty libraries."""
+        base = ['--target=' + TARGETS['android'][0], '-nostdlibinc', '-isystem', KIT + ('/include-android' if WINDOWS else '/include')]; here, out = self.objects('android', base)       # Windows' own headers are in the plain one
+        def do(*c, **k):
+            r = quiet(*c, **k)
+            if r.returncode: print(r.stderr[-4000:]); raise Trouble('The Android game could not be put together. The log says more.')
+            return r.stdout
+        env = dict(os.environ, MKD_KIT=KIT, MKD_KNOWN=here + '/system/known.txt', OBJDUMP=tool('llvm-objdump'), TARGET='android')
+        with open(out + '/stubs.c', 'w') as f: f.write(do(PYTHON, self.path('stubs.py'), '.', env=env, cwd=out))       # with short names, as a command on Windows may not be long
+        do(tool('clang'), *base, '-c', '-w', '-fno-builtin', '-fPIC', out + '/stubs.c', '-o', out + '/stubs.o')
+        with open(out + '/link.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(sorted(glob.glob('*.o', root_dir=out))))
+        do(tool('ld.lld'), *json.load(open(here + '/link.json')), '-T', here + '/game.ld', '-o', 'libmkd.so', '@link.txt', *sorted(glob.glob(here + '/system/*.so')), here + '/lib/libSDL3.so', here + '/system/builtins.a', cwd=out)
+        return out + '/libmkd.so'
+
     def info(self, target, more):
         i = json.load(open(os.path.join(KIT, 'targets', target, 'info.json')))['MKDeception']
         return dict(i, CFBundleExecutable=NAME, CFBundleIdentifier='local.mkdeception', CFBundleName=NAME, CFBundlePackageType='APPL', CFBundleVersion='1', CFBundleInfoDictionaryVersion='6.0', **more)
@@ -135,7 +149,7 @@ class Build:
 
     def windows(self, folder):
         """A folder that is ready to play."""
-        self.say('Compiling the game'); game = self.windows_program(); self.pictures(game); to = os.path.join(folder, NAME); mark = 'made by the builder.txt'
+        self.say('Compiling the game'); game = self.on_desk(); to = os.path.join(folder, NAME); mark = 'made by the builder.txt'
         if os.path.exists(to) and not os.path.exists(os.path.join(to, mark)): to = os.path.join(folder, NAME + ' (built)')      # someone's own folder stays
         self.say('Putting the game together'); new = to + '.new'; shutil.rmtree(new, ignore_errors=True); os.makedirs(new)
         shutil.copy(game, os.path.join(new, NAME + '.exe')); shutil.copy(KIT + '/targets/windows/SDL3/SDL3.dll', new)
@@ -154,6 +168,19 @@ class Build:
 
     def ios(self, folder): return self.phone(folder, 'ios', 'iPhone and iPad', 'iPhoneOS', [1, 2])
     def appletv(self, folder): return self.phone(folder, 'appletv', 'Apple TV', 'AppleTVOS', [3])
+
+    def android(self, folder):
+        """An app that is ready to install, signed with the player's own key. The key is made once and stays in the work folder, as Android takes an update only with the same one."""
+        self.say('Compiling the game for Android'); game = self.android_program(); here = os.path.join(KIT, 'targets', 'android'); self.on_desk()       # its pictures of the arenas
+        self.say('Putting the Android app together'); sys.path.insert(0, self.path('tools')); import apk, icon
+        video = next(f for f in (self.path('data/movies', n + '.SFD') for n in ('TITLEW', 'TITLEN')) if os.path.exists(f)); pictures = {f'res/drawable-xxxhdpi-v4/{k[0]}.png': v for k, v in icon.draw(video, icon.ANDROID).items()}
+        more = [(here + '/classes.dex', 'classes.dex', 4), *((f, 'lib/arm64-v8a/' + os.path.basename(f), 16384) for f in (here + '/lib/libSDL3.so', here + '/lib/libmain.so', game)), *apk.files(self.path('data'), 'assets/data/')]
+        to = os.path.join(folder, f'{NAME} for Android.apk'); need = sum(os.path.getsize(f) for f, _, _ in more); free = shutil.disk_usage(folder).free
+        if need > (4 << 30) - (64 << 20): raise Trouble('The Android app would be larger than the 4 GB that Android allows. Leave out one of the optional discs.')
+        if free < need + (200 << 20): raise Trouble(f'There is not enough free space for the Android app: {need / (1 << 30):.1f} GB are needed, and {free / (1 << 30):.1f} GB are free.')
+        try: key = apk.key_in(self.path('android-key.json'))
+        except (ValueError, KeyError): raise Trouble(f'The key for the Android app cannot be read: {self.path("android-key.json")}')
+        apk.pack(here + '/base.apk', to + '.part', more, pictures); apk.sign(to + '.part', key); os.replace(to + '.part', to); return to
 
     def phone(self, folder, target, what, system, family):
         """An unsigned .ipa, which is a zip file: the player signs it with a tool of their choice."""
@@ -190,6 +217,12 @@ class Build:
     def icons(self, sizes):
         sys.path.insert(0, self.path('tools')); import icon
         video = next(f for f in (self.path('data/movies', n + '.SFD') for n in ('TITLEW', 'TITLEN')) if os.path.exists(f)); return {k[1]: v for k, v in icon.draw(video, [('title', n, n) for n in sizes]).items()}
+
+    def on_desk(self):
+        """This computer's own program, for the pictures it draws."""
+        if not WINDOWS: return self.on_mac()
+        if not self.drawer: self.drawer = self.windows_program(); self.pictures(self.drawer)
+        return self.drawer
 
     def on_mac(self):
         """The Mac's program, which draws pictures for the others."""

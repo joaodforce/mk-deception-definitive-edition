@@ -180,7 +180,7 @@ int net_own_address(char to[16]) {
     return ok;
 }
 
-int net_tailscale_address(char to[16]) {      /* 100.64.0.0/10. Mobile networks use the same addresses, so on Apple's systems it has to be a tunnel's */
+int net_tailscale_address(char to[16]) {      /* 100.64.0.0/10. Mobile networks use the same addresses, so on Apple's systems and Android it has to be a tunnel's */
     int found = 0;
 #ifdef _WIN32
     ULONG size = 32768; IP_ADAPTER_INFO* all = malloc(size);
@@ -193,6 +193,8 @@ int net_tailscale_address(char to[16]) {      /* 100.64.0.0/10. Mobile networks 
     for (struct ifaddrs* a = all; a && !found; a = a->ifa_next) if (a->ifa_addr && a->ifa_addr->sa_family == AF_INET && ntohl(((struct sockaddr_in*)a->ifa_addr)->sin_addr.s_addr) >> 22 == (100 << 2 | 1)
 #ifdef __APPLE__
         && strncmp(a->ifa_name, "utun", 4) == 0
+#elif defined(__ANDROID__)
+        && strncmp(a->ifa_name, "tun", 3) == 0
 #endif
         ) found = inet_ntop(AF_INET, &((struct sockaddr_in*)a->ifa_addr)->sin_addr, to, 16) != 0;
     freeifaddrs(all);

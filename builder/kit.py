@@ -8,7 +8,7 @@ The second makes the kit for Windows, in builder/out/kit-windows, also on a Mac:
 
 The kit holds our own files for the machine, already compiled, a compiler and a linker for the rest, and our source. It holds nothing
 from a disc and none of the decompiled game: the player's computer fetches that itself and compiles it (builder/build.py)."""
-import argparse, glob, json, os, re, shutil, subprocess, sys
+import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT)
 OUT = 'builder/out/kit'
 # name: SDK, name for the linker, target, oldest system, extra flags, frameworks beside SDL, folder in SDL3.xcframework, project
@@ -28,7 +28,7 @@ def nm(objects, tool):
         elif len(p) == 3: have.add(p[2])
     return have, want - have
 
-def from_build(what, target): return subprocess.run(['./build.sh'], env=dict(os.environ, LIST=what, TARGET=target, TVSDL='.', IOSSDL='.', WINSDL='SDL3-HERE', MKD_ICLOUD=''), capture_output=True, text=True, check=True).stdout
+def from_build(what, target): return subprocess.run(['./build.sh'], env=dict(os.environ, LIST=what, TARGET=target, TVSDL='.', IOSSDL='.', NDK='.', DROIDSDL='.', WINSDL='SDL3-HERE', MKD_ICLOUD=''), capture_output=True, text=True, check=True).stdout
 def commands(target, disc):
     """What build.sh would run for the files that need the game."""
     said = from_build(disc, target); out = []
@@ -37,6 +37,7 @@ def commands(target, disc):
         while c and not c[0].endswith(('clang', 'clang++')): c.pop(0)
         if not c: continue
         cpp = c[0].endswith('++'); c = [a for a in c[1:] if a != '-g']
+        c = [a for a in c if not a.startswith('--target=')]
         if '-target' in c: i = c.index('-target'); del c[i:i + 2]
         out.append({'c++': cpp, 'flags': c[:-2], 'file': c[-2], 'to': c[-1]})
     if len(out) < 200: sys.exit(f'only {len(out)} files to compile for {target}')
@@ -46,12 +47,12 @@ def own_objects(target, disc, to, sdl, cc=None, extra=()):
     """Our files that see the machine and not the game, as build.sh compiles them."""
     if not cc: sdk, _, triple, _, extra, _, _, _ = APPLE[target]; cc = ['xcrun', '-sdk', sdk, 'clang', '-target', triple]
     os.makedirs(to); cc = [*cc, '-c', '-O2', '-fstack-protector-strong', '-ffile-prefix-map=' + ROOT + '=.']
-    hosts = re.search(r'(?m)^HOST=\((.*?)\)', open('build.sh').read())[1].split() + ['src/snapshot.c'] + (['src/touch.c', 'src/touchart.c'] if target == 'ios' else [])
+    hosts = re.search(r'(?m)^HOST=\((.*?)\)', open('build.sh').read())[1].split() + ['src/snapshot.c'] + (['src/touch.c', 'src/touchart.c'] if target in ('ios', 'android') else []) + (['src/android_host.c', 'src/tilt_android.c'] if target == 'android' else [])
     jobs = [[*cc, 'third_party/monocypher/monocypher.c', '-o', to + '/monocypher.o']]
     for f in glob.glob('third_party/miniupnpc/src/*.c'): jobs.append([*cc, '-w', '-DMINIUPNP_STATICLIB', '-DMINIUPNPC_GET_SRC_ADDR', '-Ithird_party/miniupnpc/include', '-Ithird_party/miniupnpc/src', f, '-o', f'{to}/upnp_{os.path.basename(f)[:-2]}.o'])
     own_tell = lambda f: ['-DNO_OLDNAMES'] if target == 'windows' and re.search(r'(?m)^static \w+ tell\(', open(f).read()) else []       # Windows has a function by that name: such a file goes without its old names
     for f in hosts: jobs.append([*cc, '-ffp-contract=off', '-Wall', *own_tell(f), *sdl, *extra, '-Isrc', '-Ithird_party', '-Ithird_party/miniupnpc/include', '-DMINIUPNP_STATICLIB', f'-DMKD_{disc.upper()}=1', f, '-o', f'{to}/src_{os.path.basename(f)[:-2]}.o'])
-    for m in {'mac': ['haptics_apple'], 'ios': ['haptics_apple', 'tilt_apple'], 'appletv': ['haptics_apple', 'topshelf']}.get(target, []): jobs.append([*cc, '-fobjc-arc', *sdl, '-Isrc', f'src/{m}.m', '-o', f'{to}/src_{m}.o'])
+    for m in {'mac': ['haptics_apple'], 'ios': ['haptics_apple', 'tilt_apple', 'stay_apple'], 'appletv': ['haptics_apple', 'topshelf']}.get(target, []): jobs.append([*cc, '-fobjc-arc', *sdl, '-Isrc', f'src/{m}.m', '-o', f'{to}/src_{m}.o'])
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(os.cpu_count()) as pool: done = list(pool.map(lambda j: subprocess.run([str(x) for x in j], capture_output=True, text=True, errors='replace'), jobs))
     lost = [r for r in done if r.returncode]
@@ -99,6 +100,35 @@ def apple_tv(here):
     run('xcrun', '-sdk', 'appletvos', 'clang', '-target', 'arm64-apple-tvos17.0', '-O2', '-fobjc-arc', '-fapplication-extension', 'apple-tv/shelf/ContentProvider.m', '-framework', 'Foundation', '-framework', 'TVServices', '-framework', 'Security', '-e', '_NSExtensionMain', '-o', here + '/TopShelf')
     run('xcrun', 'swiftc', '-O', '-target', 'arm64-apple-macos14.0', '-file-prefix-map', ROOT + '=.', 'apple-tv/shelf/pictures.swift', '-o', OUT + '/bin/shelf-pictures')
 
+def android(out, a):
+    """Our part of the Android app, with Google's tools: they stay here, and nothing of them goes into the kit but the names of the system's functions
+    and LLVM's small library for what the chip cannot do itself. The app is begun here; the player's computer adds the game and the files, and signs it."""
+    print('== our files for android'); here = out + '/targets/android'; os.makedirs(here + '/system'); os.makedirs(here + '/lib')
+    ndk, = glob.glob(os.path.abspath(a.ndk) + '/toolchains/llvm/prebuilt/*'); cc = [ndk + '/bin/clang', '--target=aarch64-linux-android29']; nm_ = ndk + '/bin/llvm-nm'
+    with tempfile.TemporaryDirectory() as t:
+        pictures, icon = t + '/icon/drawable-xxxhdpi', t + '/icon/mipmap-anydpi'; os.makedirs(pictures); os.makedirs(icon); sys.path.insert(0, ROOT + '/tools'); import icon as icons
+        for k, w, h in icons.ANDROID: run('sips', '-z', w, h, 'builder/icon.png', '--out', f'{pictures}/{k}.png', stdout=subprocess.DEVNULL)       # the player's own disc has the real one
+        with open(icon + '/icon.xml', 'w') as f: f.write(icons.ANDROID_XML)
+        run('android/build.sh', 'kit', t + '/out', t + '/icon', env=dict(os.environ, MKD_APP_ID='local.mkdeception', MKD_NDK=os.path.abspath(a.ndk), MKD_TEST=''))
+        for n in 'base.apk', 'classes.dex': shutil.copy(f'{t}/out/{n}', here)
+        for n in 'libmain.so', 'libSDL3.so': shutil.copy(f'{t}/out/lib/arm64-v8a/{n}', here + '/lib')
+        shutil.copy('android/game.ld', here); flags = re.search(r'PIC=\(-fPIC\); WINFLAGS=\((.*?)\)', open('build.sh').read())[1].split(); want = set()
+        for disc in 'ps2', 'gamecube':
+            own_objects('android', disc, f'{here}/{disc}', ['-Iandroid/SDL3/include'], cc, [*flags, '-DMKD_PHONE=1']); run(*cc, '-c', '-O2', '-fPIC', 'builder/android_start.c', '-o', f'{here}/{disc}/start.o')
+            for o in glob.glob(f'{here}/{disc}/*.o'): run(ndk + '/bin/llvm-strip', '-g', o)
+            want |= nm(glob.glob(f'{here}/{disc}/*.o'), nm_)[1]
+            with open(f'{here}/{disc}.json', 'w') as f: json.dump(commands('android', disc), f)
+        builtins, = glob.glob(ndk + '/lib/clang/*/lib/linux/libclang_rt.builtins-aarch64-android.a'); shutil.copy(builtins, here + '/system/builtins.a')
+        for f in glob.glob('builder/include/**/*.h', recursive=True): s = open(f).read(); want |= set(re.findall(r'\b([a-z_]\w*)\s*\(', s)) | {'stdin', 'stdout', 'stderr'}
+        want |= set('__stack_chk_fail __errno __assert2 memcpy memmove memset memcmp __cxa_atexit __cxa_finalize sincosf sincos exp10 exp10f'.split()); names = {'atexit', '__dso_handle'}
+        for n in 'c', 'm', 'dl', 'log', 'android':
+            has = {l.split()[2].split('@')[0] for l in text(nm_, '-D', '--defined-only', f'{ndk}/sysroot/usr/lib/aarch64-linux-android/29/lib{n}.so').splitlines() if len(l.split()) == 3}; mine = sorted((want & has) - names); names |= set(mine)
+            with open(t + '/a.s', 'w') as f: f.write('.text\n' + ''.join(f'.globl {x}\n.type {x},%function\n{x}:\n' for x in mine) + 'nop\n')
+            run(*cc, '-shared', '-nostdlib', '-s', f'-Wl,-soname,lib{n}.so', t + '/a.s', '-o', f'{here}/system/lib{n}.so')
+        names |= {l.split()[2] for l in text(nm_, '-g', '--defined-only', builtins).splitlines() if len(l.split()) == 3}
+        with open(here + '/system/known.txt', 'w') as f: f.write('\n'.join(sorted(names)))
+    with open(here + '/link.json', 'w') as f: json.dump('-EL --fix-cortex-a53-843419 -z now -z relro -z defs -z max-page-size=16384 --hash-style=gnu --eh-frame-hdr --build-id -m aarch64linux -shared -s'.split(), f)
+
 def our_source(out):
     print('== our source')
     for f in text('git', 'ls-files', '-co', '--exclude-standard', 'src', 'tools', 'patches', 'compat', 'setup.py', 'stubs.py', 'LICENSE', 'NOTICE.md').splitlines():
@@ -131,11 +161,13 @@ def windows(a):
         own_objects('windows', disc, f'{here}/{disc}', ['-I' + os.path.abspath(a.sdl + '/include')], cc, flags)
         with open(f'{here}/{disc}.json', 'w') as f: json.dump(commands('windows', disc), f)
     with open(here + '/libs.json', 'w') as f: json.dump(['-LSDL3-HERE' if x.startswith('-LSDL3-HERE') else x for x in from_build('libs', 'windows').split()], f)
-    shutil.copy(a.sdl + '/bin/SDL3.dll', here + '/SDL3'); shutil.copy(a.sdl + '/lib/libSDL3.dll.a', here + '/SDL3'); print(text('du', '-sh', out).strip())
+    shutil.copy(a.sdl + '/bin/SDL3.dll', here + '/SDL3'); shutil.copy(a.sdl + '/lib/libSDL3.dll.a', here + '/SDL3')
+    if a.ndk: shutil.copytree('builder/include', out + '/include-android'); android(out, a)
+    print(text('du', '-sh', out).strip())
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for n in 'llvm', 'lld', 'sdl', 'python', 'dtk', 'mkdnet', 'mingw', 'sevenzip': p.add_argument('--' + n)
+    for n in 'llvm', 'lld', 'sdl', 'python', 'dtk', 'mkdnet', 'mingw', 'sevenzip', 'ndk': p.add_argument('--' + n)
     p.add_argument('--targets', default='mac'); a = p.parse_args(); targets = a.targets.split(',')
     if not os.path.exists('game/src'):       # on GitHub: only to know which of its files are compiled and how, none of it goes into the kit
         sys.path[:0] = [ROOT, ROOT + '/tools']; import setup, sources; sources.fetch(ROOT, setup.SOURCES, print)
@@ -173,6 +205,7 @@ def main():
         with open(here + '/sdk.txt', 'w') as f: f.write(text('xcrun', '-sdk', sdk, '--show-sdk-version').strip())
         if t == 'appletv': apple_tv(here)
         info = json.loads(text('ruby', '-ryaml', '-rjson', '-e', 'puts JSON.generate(YAML.load_file(ARGV[0]))', project)); json.dump({n: x['info']['properties'] for n, x in info['targets'].items()}, open(here + '/info.json', 'w'))
+    if a.ndk: android(OUT, a); shutil.copy(bin + '/ld64.lld', bin + '/ld.lld')      # one program that goes by its name
     print(text('du', '-sh', OUT).strip())
 
 if __name__ == '__main__': main()

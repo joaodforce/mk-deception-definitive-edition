@@ -12,17 +12,27 @@ elif not windows: said = link('-Wl,-undefined,error', '-fsanitize=address')
 else:
     said = link('-Wl,--error-limit=0')      # LLVM's linker; GNU's has no limit and does not know the word
     if 'symbol: ' not in said: said = link()
+def symbols(files):
+    """What Android's objects have and want, by the one tool that the builder has on Windows too."""
+    said = subprocess.run([os.environ['OBJDUMP'], '-t', *files], capture_output=True, text=True, check=True, errors='replace').stdout
+    return re.findall(r'(?m)^[0-9a-f]{16} (.{7}) (\S+)\s+[0-9a-f]+ +(?:\.\w+ )?(\S+)$', said)
 missing = set(re.findall(r"undefined (?:reference to `|symbol: )([^'\n]+)", said) if windows or android else re.findall(r'^  "_([^"]+)", referenced from', said, re.M))
 if KIT:
     known, wanted = set(open(os.environ['MKD_KNOWN']).read().split()), set()
-    for line in subprocess.run([os.environ['NM'], '-g', *objects], capture_output=True, text=True, check=True).stdout.splitlines():
-        p = line.split()
-        if len(p) == 2 and p[0] == 'U': wanted.add(p[1])
-        elif len(p) == 3: known.add(p[2])
-    missing = {n[1:] for n in wanted - known if not n.startswith(('_SDL_', '_objc_msgSend$', '__mh_execute_header', '___dso_handle'))}
+    if android:
+        for flags, part, name in symbols(objects):
+            if part != '*UND*': known.update([name] if flags[0] != 'l' else [])
+            elif 'w' not in flags: wanted.add(name)
+    else:
+        for line in subprocess.run([os.environ['NM'], '-g', *objects], capture_output=True, text=True, check=True).stdout.splitlines():
+            p = line.split()
+            if len(p) == 2 and p[0] == 'U': wanted.add(p[1])
+            elif len(p) == 3: known.add(p[2])
+    if android: missing = {n for n in wanted - known if not n.startswith('SDL_') and not re.match(r'game_(data|bss)_(from|to)$|__(start|stop)_', n)}         # the linker makes these, by android/game.ld
+    else: missing = {n[1:] for n in wanted - known if not n.startswith(('_SDL_', '_objc_msgSend$', '__mh_execute_header', '___dso_handle'))}
 missing = sorted(missing)
 if KIT:       # names like these are the system's, never the game's: a placeholder would only stop the game later
-    lost = [n for n in missing if n.startswith('__') and not n.startswith('___')]
+    lost = [n for n in missing if n.startswith('__') and (android or not n.startswith('___'))]
     if lost: sys.exit('the builder does not know these of the system: ' + ' '.join(lost))
 calls = set()
 if windows:
@@ -65,6 +75,7 @@ for name in missing:
 # What our own code calls has to be there: a function that got lost from it is a mistake, not a part to be ported
 own = [o for o in objects if os.path.basename(o).startswith('src_')]
 if windows: said = subprocess.run([os.environ.get('OBJDUMP') or 'objdump', '-t', *own], capture_output=True, text=True, errors='replace').stdout; wanted = set(re.findall(r'\(sec  0\).*\(scl   2\).* 0x0+ (\w+)', said))
+elif KIT and android: wanted = {name for _, part, name in symbols(own) if part == '*UND*'}
 else: said = subprocess.run([os.environ.get('NM') or 'nm', '-u', '-A', *own], capture_output=True, text=True, errors='replace').stdout; wanted = set(re.findall(r'\bU _?(\w+)', said)) | set(re.findall(r': _(\w+)$', said, re.M))
 if own and not wanted: sys.exit('what our own code calls cannot be read')
 lost = sorted(wanted & calls & set(missing))        # data stays zeros, as always
