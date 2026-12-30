@@ -597,7 +597,7 @@ Profiles and options are saved when the original saves them, with one change: af
 
 ### Sharing saves
 
-A build made with `MKD_ICLOUD=1` shares profiles between a Mac and an Apple TV. It needs an app signed by a paid developer account, so it is off unless you ask for it, and everyone else's build stays as it was.
+A build made with `MKD_ICLOUD=1` shares profiles between a Mac and an Apple TV. It is off unless you ask for it, and other builds stay as they were.
 
 - **Where.** iCloud's key-value store: 1 MB for each app, kept by the system, there without a connection. Two apps share it if they have the same `MKD_APP_ID` and team. Apple documents it for App Store apps.
 - **No device overwrites another's data.** That store keeps only the last thing written under a name, so each device writes under its own name and joins what it finds under the others' (`src/savesync.c`). Joining gives the same result in any order.
@@ -741,5 +741,5 @@ If the router does not open the port, the game asks a public STUN server (Google
 - GitHub makes the builders only when somebody starts it by hand or pushes a tag (`try-1` for a test, `v1.0` for a release), never on every change.
 - `builder/kit.py` puts these parts together, `builder/build.py` does the work at the player's, `builder/window.c` is the window and `builder/pack.py` makes the app. `builder/check.py` looks through the result for game files, signatures, certificates and paths of someone's home, and stops the build if it finds any.
 - With the same discs the game it makes draws a scripted fight exactly like one made with `build.sh`.
-- The builder and the iPhone and Apple TV apps it makes carry no developer's signature. Those apps have no iCloud saves, which need one, and the Apple TV app has a plain icon, because only Xcode can make one from the disc's picture.
-- An app of the same name that somebody else signed is left alone: the new one is then called "MK Deception (built)".
+- The iPhone and Apple TV apps it makes have no iCloud saves, and the Apple TV app has a plain icon, because only Xcode can make one from the disc's picture.
+- An app of the same name that the builder did not make is left alone: the new one is then called "MK Deception (built)".

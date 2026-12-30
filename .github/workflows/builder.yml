@@ -86,4 +86,4 @@ jobs:
       - uses: actions/download-artifact@v8
         with: {merge-multiple: true}
       - env: {GH_TOKEN: '${{ github.token }}'}
-        run: gh release create "$GITHUB_REF_NAME" --draft -R "$GITHUB_REPOSITORY" --title "MK Deception Builder ${GITHUB_REF_NAME#v}" --notes "Bring your own discs. On a Mac, the first start needs System Settings, Privacy & Security, Open Anyway. On Windows, press More info, Run anyway." *.zip
+        run: gh release create "$GITHUB_REF_NAME" --draft -R "$GITHUB_REPOSITORY" --title "MK Deception Builder ${GITHUB_REF_NAME#v}" --notes "Bring your own discs." *.zip

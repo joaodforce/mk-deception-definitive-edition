@@ -29,9 +29,9 @@ With both, everything you see and hear comes from the PS2 disc, except Goro and 
 
 ## The builder
 
-The builder makes the game for you, without a command line: choose your discs, choose what to make and press Build. On a Mac with Apple silicon it makes the Mac app and, with the PS2 disc, an iPhone and iPad app and an Apple TV app that you sign yourself. On 64-bit Windows 10 and 11 it makes a folder with the game, ready to play. It needs an internet connection the first time.
+The builder makes the game for you, without a command line: choose your discs, choose what to make and press Build. On a Mac with Apple silicon it makes the Mac app and, with the PS2 disc, an iPhone and iPad app and an Apple TV app. On 64-bit Windows 10 and 11 it makes a folder with the game, ready to play. It needs an internet connection the first time.
 
-Get `MK-Deception-Builder-mac.zip` or `MK-Deception-Builder-windows.zip` from the [releases](https://github.com/joaodforce/mk-deception-definitive-edition/releases). Apple does not know the app, so macOS stops its first start: open System Settings > Privacy & Security and press Open Anyway. Windows may do the same: press More info, then Run anyway. Unpack the whole .zip first. To set things up by hand instead, go on reading.
+Get `MK-Deception-Builder-mac.zip` or `MK-Deception-Builder-windows.zip` from the [releases](https://github.com/joaodforce/mk-deception-definitive-edition/releases). Unpack the whole .zip first. To set things up by hand instead, go on reading.
 
 ## Setup
 
@@ -105,14 +105,7 @@ On an HDR screen, HDR in Game Options, Video makes fire, sparks, weapon trails a
 
 ## Apple TV
 
-With a Mac, Xcode and an Apple developer account, you can put the game on your own Apple TV 4K. Do the setup above with both discs first, and pair the Apple TV in Xcode (Window > Devices and Simulators).
-
-```sh
-brew install xcodegen
-MKD_REGISTER=1 MKD_TEAM=ABCDE12345 apple-tv/build.sh "Living Room"
-```
-
-Use your own team's ten letters and digits, and your Apple TV's name. With a paid account the app runs for a year; then run this again. The app contains files from your discs, so do not share it. `MKD_REGISTER=1` lets Xcode register the app and your Apple TV with your developer account; leave it out after the first time.
+The app needs an Apple TV 4K. It contains files from your discs, so do not share it.
 
 Put the game in the top row of the home screen and move up from its icon: shortcuts there open Arcade, Versus, Konquest, Chess, Puzzle Kombat or the Krypt directly. Konquest asks which profile to use if none is loaded. Top Shelf in Game Options, General turns them off.
 
@@ -120,27 +113,7 @@ You need a game controller to fight. The remote works in the menus: move a finge
 
 ## iPhone and iPad
 
-This works like the Apple TV: setup with both discs, Xcode and an Apple developer account. Connect the iPhone or iPad to the Mac, unlock it and trust the Mac.
-
-```sh
-brew install xcodegen
-MKD_REGISTER=1 MKD_TEAM=ABCDE12345 ios/build.sh "Name of the iPhone"
-```
-
 Without a controller there are buttons on the screen. In the menus, tap what you want, also the profile at the bottom of the main menu to change it; a stroke up or down goes through a list. In Konquest, drag in the middle of the screen to look round, touch RUN to start or stop running, tap the compass for the map, and tap the calendar to meditate. The buttons go away while a controller is connected. It has been played on an iPhone; on an iPad only in Apple's simulator. [How the buttons work](docs/DECISIONS.md#iphone-and-ipad).
-
-## Sharing saves through iCloud
-
-With a paid Apple developer account, the Mac, the Apple TV, the iPhone and the iPad can share player profiles, with their koins, unlocks and Konquest. On the Mac this puts a signed app into the Applications folder in your home:
-
-```sh
-brew install xcodegen
-MKD_TEAM=ABCDE12345 mac-app/build.sh
-MKD_ICLOUD=1 MKD_TEAM=ABCDE12345 apple-tv/build.sh "Living Room"
-MKD_ICLOUD=1 MKD_TEAM=ABCDE12345 ios/build.sh "Name of the iPhone"
-```
-
-Play with that app from then on. It contains files from your discs, so do not share it. All devices must use the same Apple account. Options stay separate on each device. [How profiles are joined](docs/DECISIONS.md#sharing-saves).
 
 ## Controls
 
