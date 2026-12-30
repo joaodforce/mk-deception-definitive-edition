@@ -241,7 +241,7 @@ static void choose(void) {
         if (has) fitted(&body, 58, y + 28, 15, GREEN, 0, 480, last_part(slot[i].file)); else text(&body, 58, y + 28, 15, i ? DIM : RED, 0, discs[i].adds);
         if (has) { if (over(W - 86, y + 11, 28, 28)) hand = 1; cross(W - 77, y + 21, over(W - 86, y + 11, 28, 28) ? CREAM : DIM); if (clicked && over(W - 86, y + 11, 28, 28)) { SDL_free(slot[i].file); slot[i].file = 0; } }
         else {
-            static const SDL_DialogFileFilter games[] = {{"Disc images and archives", "iso;ciso;gcm;rvz;cue;bin;7z;zip"}};
+            static const SDL_DialogFileFilter games[] = {{"Disc images and archives", "iso;ciso;gcm;rvz;cue;bin;img;mdf;7z;zip"}};
             if (button(W - 278, y + 9, 108, 32, "Choose file", 0, !busy)) SDL_ShowOpenFileDialog(chosen, (void*)(intptr_t)i, window, games, 1, 0, false);
             if (button(W - 162, y + 9, 108, 32, "Folder", 0, !busy)) SDL_ShowOpenFolderDialog(chosen, (void*)(intptr_t)i, window, 0, false);
         }

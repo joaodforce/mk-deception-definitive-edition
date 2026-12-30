@@ -3,6 +3,7 @@
    mk4.py <disc image, .bin or .cue, or a folder with the disc's files>
 Writes data/mk4.moves, in the shape of src/leg_beat_moves.h, and data/sound/mk4.bank. Nothing else in the game needs that disc."""
 import hashlib, os, struct, sys
+from discs import image         # a .cue names its .bin
 from leg_beat import clips, convert
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 CLIPS = [('F0EE', 0x196), ('F0EE', 0x1BB), ('F0AA', 0x1B0), ('F0AA', 0x1AF), ('F0EE', 0x19A), ('F0EE', 0x198)]        # CAGE_TEARS to TORN_OFF in src/older_fatal.h
@@ -49,12 +50,6 @@ def bank(files):                                    # both consoles pack sounds 
         commands += [struct.pack('<8i2hi', n, 1, 0, 1, 0, 0, 0, 0, round(16383 * loud), 0, 4096), struct.pack('<8i2hi', -1, 7, 0, 0, 0, 0, size // 16 * 28 * 1000 // rate, 0, 0, 0, 0)]
     n = len(waves)
     return struct.pack('<4s4I', b'BANK', n, n, 2 * n, n) + b''.join(waves) + b''.join(struct.pack('<2I', 2 * i, 2) for i in range(n)) + b''.join(commands) + struct.pack('<%dH' % n, *range(1, n + 1)) + bytes(2 * n & 2) + data
-
-def image(path):                                    # a .cue names its .bin
-    if not path.lower().endswith('.cue'): return path
-    for line in open(path, encoding='latin1'):
-        if line.strip().upper().startswith('FILE'): return os.path.join(os.path.dirname(path), line.split('"')[1])
-    stop('the .cue file names no image')
 
 def main():
     if len(sys.argv) != 2: sys.exit(__doc__)

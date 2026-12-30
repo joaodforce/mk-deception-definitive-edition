@@ -5,7 +5,7 @@
              [--armageddon GAME] [--mortal-kombat-4 GAME] --make mac=FOLDER
 
 Lines that start with "@" are for the window: "@ 3/7 text" is a step, "@! text" what went wrong, "@= file" what was made."""
-import argparse, glob, json, os, plistlib, shutil, subprocess, sys, tempfile
+import argparse, glob, json, os, plistlib, shutil, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 KIT = os.path.dirname(os.path.abspath(__file__)); GAMES = 'gamecube', 'ps2', 'deadly-alliance', 'deadly-alliance-gamecube', 'armageddon', 'mortal-kombat-4'
 WINDOWS = sys.platform == 'win32'; EXE = '.exe' if WINDOWS else ''; NAME = 'MK Deception'
@@ -233,23 +233,26 @@ class Build:
 def look(file):
     """Which game a file is. An archive is only told by the names in it: the build opens it."""
     sys.path.insert(0, KIT + '/source/tools'); sys.path.insert(1, KIT + '/source'); os.environ['MKD_KIT'] = KIT; sys.dont_write_bytecode = True; import archives, discs, setup, mk4
-    if file.lower().endswith(('.cue', '.bin')) or os.path.isdir(os.path.join(file, 'ANI')):
-        try: disc = mk4.Folder(file) if os.path.isdir(file) else mk4.Disc(mk4.image(file)); there = disc.read('F0EE.AP0') and disc.read('FX.VB', 'SND')
-        except (SystemExit, OSError): there = None
-        if not there: raise Trouble(f'{os.path.basename(file)} is not the PlayStation disc of Mortal Kombat 4.')
+    def older():
+        try: disc = mk4.Folder(file) if os.path.isdir(file) else mk4.Disc(discs.image(file)); return disc.read('F0EE.AP0') and disc.read('FX.VB', 'SND')
+        except (SystemExit, OSError, ValueError, LookupError, struct.error, discs.Problem): return None
+    if os.path.isdir(os.path.join(file, 'ANI')):
+        if not older(): raise Trouble(f'{os.path.basename(file)} is not the PlayStation disc of Mortal Kombat 4.')
         return 'mortal-kombat-4'
     if os.path.isfile(file) and not file.lower().endswith(discs.IMAGES):
-        inside = [n for n in archives.names(file) if n.lower().endswith((*discs.IMAGES, '.bin'))]
+        inside = discs.inside(archives.names(file))
         if not inside: raise Trouble(f'{os.path.basename(file)} is not a disc image or an archive with one inside.')
-        name = (os.path.basename(file) + ' ' + inside[0]).lower(); cube = 'gamecube' in name or not inside[0].lower().endswith('.iso')
-        if inside[0].lower().endswith('.bin'): return 'mortal-kombat-4' if 'kombat 4' in name or 'mk4' in name else 'archive'
+        name = (os.path.basename(file) + ' ' + inside[0]).lower(); cube = 'gamecube' in name or inside[0].lower().endswith(('.gcm', '.ciso', '.rvz'))
+        if 'kombat 4' in name or 'mk4' in name: return 'mortal-kombat-4'
         return ('deadly-alliance-gamecube' if cube else 'deadly-alliance') if 'deadly' in name else 'armageddon' if 'armageddon' in name and not cube else ('gamecube' if cube else 'ps2') if 'deception' in name else 'archive'
     try:
         kind, disc = discs.open_game(file, setup.DTK)
         try: wanted = setup.needs(kind)
         except OSError: wanted = [], []       # some lists come out of the game's source, which is not here yet; setup looks again
         discs.check(kind, disc, *wanted); return kind
-    except discs.Problem as e: raise Trouble(str(e)[:1].upper() + str(e)[1:] + '.')
+    except discs.Problem as e:
+        if os.path.isfile(file) and older(): return 'mortal-kombat-4'
+        raise Trouble(str(e)[:1].upper() + str(e)[1:] + '.')
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8', errors='replace'); os.environ['PYTHONUTF8'] = os.environ['PYTHONDONTWRITEBYTECODE'] = '1'        # Windows would take its own old letters

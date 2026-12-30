@@ -28,7 +28,7 @@ cd mk-deception-definitive-edition
 
 ## 3. Set up your discs
 
-Each disc can be a disc image, a `.7z` or `.zip` archive with one inside, or a folder with the disc's files. If a file is missing, setup says which.
+Each disc can be a disc image (`.iso`, `.bin` with or without its `.cue`, `.img`, `.mdf`, and for the GameCube also `.gcm`, `.ciso` or `.rvz`), a `.7z` or `.zip` archive with one inside, or a folder with the disc's files. If a file is missing, setup says which.
 
 ```sh
 python3 setup.py --gamecube "path/to/game"
