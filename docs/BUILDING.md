@@ -63,7 +63,7 @@ The first of these adds the arenas, minigames, outfits and third fatalities. The
 ./scorpion
 ```
 
-On Windows you can also double-click `scorpion.exe`. If the game stops, `log.txt` next to it says why.
+On Windows you can also double-click `scorpion.exe`. If the game stops, `log.txt` next to it says why. `log-before.txt` is the log of the run before.
 
 After updating with `git pull`, do steps 3 and 4 again.
 

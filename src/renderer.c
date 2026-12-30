@@ -18,6 +18,7 @@
 #include "rewind.h"
 #include "snapshot.h"
 #include "movies.h"
+#include "version.h"
 #include "shaders/built.h"
 #ifdef _WIN32
 #include "windows_host.h"
@@ -71,7 +72,33 @@ static int width, height, asked_w, asked_h;      /* the picture's size, and the 
 #define SHADERS SDL_GPU_SHADERFORMAT_MSL
 #endif
 
-static int fail(const char* what) { fprintf(stderr, "%s: %s\n", what, SDL_GetError()); return 0; }
+/* The system can take the graphics card away from a program: its driver starts again, or its memory is full. Nothing can be drawn from then
+   on and SDL hands out no more memory to write to, so the game says what happened and closes. */
+static void say_lost(void) {
+    char why[600], text[1200]; const char* log = 0;
+    SDL_strlcpy(why, SDL_GetError(), sizeof why);
+    fprintf(stderr, "the graphics card is gone: %s\n", why); fflush(stderr);
+#ifdef _WIN32
+    log = windows_log();
+#endif
+    SDL_snprintf(text, sizeof text, "The graphics card stopped working, so the game has to close. Your last save is safe.\n\n"
+        "This can happen when the card's memory is full or when its driver starts again. Close other programs that use the graphics card, update its driver and try again.%s%s%s\n\n%s",
+        log ? "\n\nIf it keeps happening, please send us the file " : "", log ? log : "", log ? " from the game's folder." : "", SDL_strstr(why, "(0x") ? SDL_strstr(why, "(0x") : why);      /* only the number: Windows writes the rest in its own language and letters */
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);      /* or the last sounds go on behind the message */
+    if (window && !(SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN)) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mortal Kombat: Deception", text, window);
+}
+static void card_lost(void) { say_lost(); exit(1); }
+static int is_lost(void) {      /* by the last error: removed, hung, reset or a fault inside the driver */
+    static const char* const signs[] = {"887A0005", "887A0006", "887A0007", "887A0020", "VK_ERROR_DEVICE_LOST"};
+    for (size_t i = 0; i < SDL_arraysize(signs); i++) if (SDL_strcasestr(SDL_GetError(), signs[i])) return 1;
+    return 0;
+}
+/* SDL itself stops at an address of 0 when the card goes away in the middle of a picture. Then the program's last act is to say so. */
+void renderer_stopped(void) { if (is_lost()) say_lost(); }
+static int fail(const char* what) { fprintf(stderr, "%s: %s\n", what, SDL_GetError()); if (is_lost()) card_lost(); return 0; }
+static SDL_GPUCommandBuffer* commands(void) { SDL_GPUCommandBuffer* c = SDL_AcquireGPUCommandBuffer(gpu); if (c == 0) card_lost(); return c; }
+static void submit(SDL_GPUCommandBuffer* c) { if (!SDL_SubmitGPUCommandBuffer(c) && is_lost()) card_lost(); }
+static void* to_write(SDL_GPUTransferBuffer* b, bool cycle) { void* p = SDL_MapGPUTransferBuffer(gpu, b, cycle); if (p == 0) card_lost(); return p; }
 
 /* shaders/shaders.glsl has them all; tools/shaders.py writes built.h from it. */
 static SDL_GPUShader* shader(const char* name, SDL_GPUShaderStage stage, int uniforms, int samplers) {
@@ -393,7 +420,7 @@ void renderer_whole(int on) {
     on = on != 0;
     if (!HAS_WINDOW || !window || on == whole) return;
     SDL_SetWindowFullscreenMode(window, 0);
-    if (SDL_SetWindowFullscreen(window, on)) whole_keep(on); else fprintf(stderr, "full screen: %s\n", SDL_GetError());
+    if (SDL_SetWindowFullscreen(window, on)) { whole_keep(on); fprintf(stderr, "full screen %s\n", on ? "on" : "off"); } else fprintf(stderr, "full screen: %s\n", SDL_GetError());
 }
 /* Alt and Enter, or F11; also when the player holds them longer. The Mac's green button and its menu do it without us, and count as well. */
 int renderer_whole_event(const SDL_Event* e) {
@@ -406,6 +433,19 @@ int renderer_whole_event(const SDL_Event* e) {
     if (e->key.scancode != SDL_SCANCODE_F11 && !(enter && e->key.mod & SDL_KMOD_ALT)) return 0;
     if (!e->key.repeat) renderer_whole(!whole);
     return 1;
+}
+/* What a player's log should tell us first */
+static void say_computer(void) {
+    extern int online_version(void);
+    SDL_PropertiesID about = SDL_GetGPUDeviceProperties(gpu); const SDL_DisplayMode* m = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(window));
+    int across = 0, down = 0; SDL_GetWindowSizeInPixels(window, &across, &down);
+    fprintf(stderr, "Mortal Kombat: Deception, Definitive Edition %s, online version %d, on %s\n", MKD_VERSION, online_version(), SDL_GetPlatform());
+    fprintf(stderr, "graphics: %s, driver %s%s, through %s\n", SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"), SDL_HasProperty(about, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING) ? SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, "") : "",
+        SDL_GetStringProperty(about, SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING, "unknown"), SDL_GetGPUDeviceDriver(gpu));
+    if (m) fprintf(stderr, "screen: %dx%d at %.0f Hz, scale %.2f, window %dx%d%s\n", (int)(m->w * m->pixel_density), (int)(m->h * m->pixel_density), m->refresh_rate, SDL_GetWindowDisplayScale(window), across, down, whole ? ", full screen" : "");
+#ifdef _WIN32
+    windows_say();
+#endif
 }
 int renderer_start(int w, int h, int show_window) {
     SDL_GPUGraphicsPipelineCreateInfo p = {0};
@@ -453,6 +493,7 @@ int renderer_start(int w, int h, int show_window) {
             android_sixty(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, 0)),
             own_clock = SDL_SetGPUSwapchainParameters(gpu, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_MAILBOX);
 #endif
+        if (show_window == 1) say_computer();
     }
     depth = surface(SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, 4);
     if (!depth) return fail("render surfaces");
@@ -504,7 +545,7 @@ static SDL_GPUCommandBuffer* loading;
 static Uint32 staged;
 
 static void send_loaded(void) {
-    if (loading) SDL_SubmitGPUCommandBuffer(loading);
+    if (loading) submit(loading);
     loading = 0; staged = 0;
 }
 
@@ -515,9 +556,9 @@ static SDL_GPUTransferBufferLocation stage(const void* data, Uint32 size, SDL_GP
     if (staging == 0) { SDL_GPUTransferBufferCreateInfo usual = t; usual.size = STAGING; staging = SDL_CreateGPUTransferBuffer(gpu, &usual); }
     *own = size > STAGING ? SDL_CreateGPUTransferBuffer(gpu, &t) : 0;
     if (*own == 0 && staged + size > STAGING) send_loaded();
-    if (loading == 0) loading = SDL_AcquireGPUCommandBuffer(gpu);
+    if (loading == 0) loading = commands();
     at.transfer_buffer = *own ? *own : staging; at.offset = *own ? 0 : staged;
-    memcpy((char*)SDL_MapGPUTransferBuffer(gpu, at.transfer_buffer, *own == 0 && staged == 0) + at.offset, data, size);
+    memcpy((char*)to_write(at.transfer_buffer, *own == 0 && staged == 0) + at.offset, data, size);
     SDL_UnmapGPUTransferBuffer(gpu, at.transfer_buffer);
     if (*own == 0) staged += (size + 511) & ~511u;
     return at;
@@ -655,7 +696,7 @@ static SDL_GPUTexture* finer(const Known* k) {
     SDL_GPUSampler* edges = sampler_for(k->sampling);
     SDL_GPUTexture *smooth = empty_texture(k->w * 2, k->h * 2, 1), *out = empty_texture(k->w * 2, k->h * 2, levels + 1);
     if (smooth == 0 || out == 0) { fail("a finer texture"); if (smooth) SDL_ReleaseGPUTexture(gpu, smooth); if (out) SDL_ReleaseGPUTexture(gpu, out); return 0; }
-    if (loading == 0) loading = SDL_AcquireGPUCommandBuffer(gpu);
+    if (loading == 0) loading = commands();
     paint(smooth, enlarge, k->texture, edges);
     paint(out, crisp, smooth, edges);
     SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(loading);
@@ -1707,7 +1748,7 @@ static void send_sprites(SDL_GPUCommandBuffer* c, int which, const float vp[4][4
         if (sprite_vertices[which]) { SDL_ReleaseGPUBuffer(gpu, sprite_vertices[which]); SDL_ReleaseGPUTransferBuffer(gpu, sprite_upload[which]); }
         sprite_vertices[which] = SDL_CreateGPUBuffer(gpu, &b); sprite_upload[which] = SDL_CreateGPUTransferBuffer(gpu, &t);
     }
-    SpriteVertex* to_card = SDL_MapGPUTransferBuffer(gpu, sprite_upload[which], true);
+    SpriteVertex* to_card = to_write(sprite_upload[which], true);
     float at[2], by[2];
     memcpy(to_card, l->corners, size);
     if ((which == 0 || which >= SPRITE_LISTS)) for (int i = 0; i < l->batch_count; i++) {
@@ -2217,7 +2258,7 @@ static int make_tones(SDL_GPUCommandBuffer* c, const float tube[4]) {
         if (!tones || !tone_sampler) return fail("tones");
     }
     SDL_GPUTransferBufferCreateInfo b = {SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, SIDE * SIDE * SIDE * 8, 0};
-    SDL_GPUTransferBuffer* sent = SDL_CreateGPUTransferBuffer(gpu, &b); Uint16* to = sent ? SDL_MapGPUTransferBuffer(gpu, sent, false) : 0;
+    SDL_GPUTransferBuffer* sent = SDL_CreateGPUTransferBuffer(gpu, &b); Uint16* to = sent ? to_write(sent, false) : 0;
     if (!to) return fail("tones");
     for (int i = 0; i < SIDE * SIDE * SIDE; i++) {
         float v[3] = {i % SIDE / (SIDE - 1.0f), i / SIDE % SIDE / (SIDE - 1.0f), i / SIDE / SIDE / (SIDE - 1.0f)}, light[3], most = 0, grey = v[0] * K[0] + v[1] * K[1] + v[2] * K[2];
@@ -2457,8 +2498,12 @@ static void draw_signs(SDL_GPUCommandBuffer* c, SDL_GPUTexture* to, SDL_GPUTextu
 
 void renderer_draw(SceneModel** models, int count, SceneLights* lights, const float vp[4][4]) {
     extern int display_off;
+#ifdef _WIN32
+    static int drawn, lose = -1; if (lose < 0) lose = getenv("MKD_LOSE") ? atoi(getenv("MKD_LOSE")) : 0;      /* for tests: the card goes away before that picture */
+    if (lose && ++drawn == lose) windows_lose_card();
+#endif
     follow_screen();
-    SDL_GPUCommandBuffer* c = SDL_AcquireGPUCommandBuffer(gpu);
+    SDL_GPUCommandBuffer* c = commands();
     SceneLights dark;
     if (display_off) {
         dark = *lights; memset(dark.back, 0, sizeof dark.back); lights = &dark;
@@ -2476,7 +2521,7 @@ void renderer_draw(SceneModel** models, int count, SceneLights* lights, const fl
             draw_signs(c, screen, SDL_GetGPUSwapchainTextureFormat(gpu, window), w, h);
         } else SDL_DelayNS(8000000);        /* no screen to wait for */
     }
-    SDL_SubmitGPUCommandBuffer(c);
+    submit(c);
 }
 
 /* Average time from handing over a frame to the GPU finishing it. */
@@ -2485,7 +2530,7 @@ double renderer_gpu_ms(int frames, SceneModel** models, int count, SceneLights* 
     follow_screen();
     SDL_GPUTexture* shown = surface(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, 1);
     for (int i = 0; i < frames + 20; i++) {
-        SDL_GPUCommandBuffer* c = SDL_AcquireGPUCommandBuffer(gpu);
+        SDL_GPUCommandBuffer* c = commands();
         Uint64 t = SDL_GetTicksNS();
         draw_scene(c, models, count, lights, vp);
         finish(c, shown, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, width, height, hdr);
@@ -2504,7 +2549,7 @@ double renderer_gpu_ms(int frames, SceneModel** models, int count, SceneLights* 
 int renderer_save(const char* path) {
     SDL_GPUTransferBufferCreateInfo t = {SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, width * height * 4, 0};
     SDL_GPUTransferBuffer* down = SDL_CreateGPUTransferBuffer(gpu, &t);
-    SDL_GPUCommandBuffer* c = SDL_AcquireGPUCommandBuffer(gpu);
+    SDL_GPUCommandBuffer* c = commands();
     SDL_GPUTexture* finished = surface(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, 1);
     finish(c, finished, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, width, height, hdr && getenv("MKD_BRIGHT") != 0);      /* or, for tests, all the light with the brightest as white */
     SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(c);
@@ -2517,7 +2562,7 @@ int renderer_save(const char* path) {
     SDL_GPUFence* f = SDL_SubmitGPUCommandBufferAndAcquireFence(c);
     SDL_WaitForGPUFences(gpu, true, &f, 1);
     SDL_ReleaseGPUFence(gpu, f);
-    void* pixels = SDL_MapGPUTransferBuffer(gpu, down, false);
+    void* pixels = to_write(down, false);
     SDL_Surface* s = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGBA32, pixels, width * 4);
     static FILE* film;          /* for tests: MKD_FILM=file has the pictures one after another, as they are; it can be a pipe to what makes a video */
     if (film == 0 && getenv("MKD_FILM")) film = fopen(getenv("MKD_FILM"), "wb");

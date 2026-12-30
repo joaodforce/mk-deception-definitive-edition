@@ -5,3 +5,9 @@ void* windows_section(const char* name, size_t* size);
 void* windows_compile(const char* text, size_t size, const char* name, const char* model, size_t* made);
 /* What was written to since the last time this was asked, in pages of 4096 bytes; only for memory made to note it. 0: cannot tell. */
 int windows_written(void* from, size_t size, void** pages, size_t* count);
+/* The log's name if this run writes one, else 0. */
+const char* windows_log(void);
+/* Tells the log about Windows and the graphics cards. */
+void windows_say(void);
+/* For tests: takes the graphics card away from the game, as a driver that starts again does. Only with Direct3D 12. */
+void windows_lose_card(void);

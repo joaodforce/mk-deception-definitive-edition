@@ -2,7 +2,10 @@
 #ifdef _WIN32
 #define COBJMACROS
 #include <windows.h>
+#include <initguid.h>
 #include <d3dcompiler.h>
+#include <d3d12.h>
+#include <dxgi.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +43,7 @@ int windows_written(void* from, size_t size, void** pages, size_t* count) {
 }
 
 /* Says where the program stopped: addresses for addr2line, the last calls first. */
+extern void renderer_stopped(void);      /* renderer.c */
 static LONG WINAPI stopped(EXCEPTION_POINTERS* e) {
     const CONTEXT* c = e->ContextRecord;
     const DWORD64 *at = (const DWORD64*)c->Rsp, *end = (const DWORD64*)((NT_TIB*)NtCurrentTeb())->StackBase;
@@ -47,16 +51,42 @@ static LONG WINAPI stopped(EXCEPTION_POINTERS* e) {
     size_t length;
     const DWORD64 code = (DWORD64)windows_section(".text", &length);
     for (int n = 0; at < end && n < 24; at++) if (*at > code && *at < code + length) { fprintf(stderr, " %llx", *at); n++; }
-    fprintf(stderr, "\n"); fflush(stderr);
+    fprintf(stderr, ", loaded at %llx\n", (unsigned long long)GetModuleHandleA(0)); fflush(stderr);
+    static int once; if (!once++) renderer_stopped();
     return EXCEPTION_EXECUTE_HANDLER;
 }
+static int logs;
+const char* windows_log(void) { return logs ? "log.txt" : 0; }
 __attribute__((constructor)) static void watch(void) {
     SetUnhandledExceptionFilter(stopped);
     /* there is no console window; started from one, the messages go there, and otherwise to a file next to the game */
     if (_fileno(stderr) < 0 || GetStdHandle(STD_ERROR_HANDLE) == 0) {
         const char* to = AttachConsole(ATTACH_PARENT_PROCESS) ? "CONOUT$" : "log.txt";
+        logs = *to == 'l';
+        if (logs) MoveFileExA("log.txt", "log-before.txt", MOVEFILE_REPLACE_EXISTING);      /* whoever starts the game again after a crash still has that one's */
         freopen(to, "w", stderr); freopen(to, "a", stdout); setvbuf(stderr, 0, _IONBF, 0);
     }
+}
+
+void windows_say(void) {
+    typedef LONG (WINAPI *Tell)(OSVERSIONINFOW*); typedef HRESULT (WINAPI *Make)(REFIID, void**);
+    HMODULE nt = GetModuleHandleA("ntdll.dll"), dxgi = LoadLibraryA("dxgi.dll");
+    Tell tell = nt ? (Tell)(void*)GetProcAddress(nt, "RtlGetVersion") : 0; Make make = dxgi ? (Make)(void*)GetProcAddress(dxgi, "CreateDXGIFactory1") : 0;
+    OSVERSIONINFOW v = {sizeof v}; IDXGIFactory1* all; IDXGIAdapter1* one;
+    if (tell && tell(&v) == 0) fprintf(stderr, "Windows %lu.%lu.%lu\n", v.dwMajorVersion, v.dwMinorVersion, v.dwBuildNumber);
+    if (make == 0 || FAILED(make(&IID_IDXGIFactory1, (void**)&all))) return;
+    for (UINT i = 0; IDXGIFactory1_EnumAdapters1(all, i, &one) == S_OK; i++) {
+        DXGI_ADAPTER_DESC1 d;
+        if (SUCCEEDED(IDXGIAdapter1_GetDesc1(one, &d))) { char name[400] = ""; WideCharToMultiByte(CP_UTF8, 0, d.Description, -1, name, sizeof name, 0, 0); fprintf(stderr, "card %u: %s, %llu MB of its own\n", i, name, (unsigned long long)d.DedicatedVideoMemory >> 20); }
+        IDXGIAdapter1_Release(one);
+    }
+    IDXGIFactory1_Release(all);
+}
+void windows_lose_card(void) {
+    HMODULE library = LoadLibraryA("d3d12.dll");
+    PFN_D3D12_CREATE_DEVICE make = library ? (PFN_D3D12_CREATE_DEVICE)(void*)GetProcAddress(library, "D3D12CreateDevice") : 0;
+    ID3D12Device5* same;        /* Windows has only one device for each card in a program, so this is SDL's */
+    if (make && SUCCEEDED(make(0, D3D_FEATURE_LEVEL_11_0, &IID_ID3D12Device5, (void**)&same))) { fprintf(stderr, "test: the card goes away now\n"); ID3D12Device5_RemoveDevice(same); ID3D12Device5_Release(same); }
 }
 
 void* memmem(const void* in, size_t size, const void* what, size_t length) {

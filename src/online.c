@@ -24,6 +24,7 @@
 #include "monocypher/monocypher.h"
 
 enum { VERSION = 57 /* higher whenever a tick can come out differently */, DELAY = 2, FURTHEST = 7, RING = 256, SENT_MOST = 24, SILENCE = 10000, REPLY_WAIT = 600000, CHECK_EVERY = 8 };
+int online_version(void) { return VERSION; }
 enum { PLAY = 1, LEFT, DRIFTED, YOU_LEFT /* the one who hears it did */ };
 enum { FINE, OTHER_VERSION, OTHER_FILES, OTHER_TRACKS, FULL };
 
