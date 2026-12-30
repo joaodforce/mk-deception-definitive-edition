@@ -52,8 +52,15 @@ static LONG WINAPI stopped(EXCEPTION_POINTERS* e) {
     const DWORD64 code = (DWORD64)windows_section(".text", &length);
     for (int n = 0; at < end && n < 24; at++) if (*at > code && *at < code + length) { fprintf(stderr, " %llx", *at); n++; }
     fprintf(stderr, ", loaded at %llx\n", (unsigned long long)GetModuleHandleA(0)); fflush(stderr);
+    fflush(stdout);      /* what waits there would be lost, as the arenas' names */
     static int once; if (!once++) renderer_stopped();
     return EXCEPTION_EXECUTE_HANDLER;
+}
+/* The same for a fault in one of the game's processes, which have stacks of their own (proc.c). */
+EXCEPTION_DISPOSITION windows_process_stopped(EXCEPTION_RECORD* record, void* frame, CONTEXT* context, void* dispatcher) {
+    if (record->ExceptionFlags & (EXCEPTION_UNWINDING | EXCEPTION_EXIT_UNWIND)) return ExceptionContinueSearch;
+    EXCEPTION_POINTERS e = {record, context}; stopped(&e);
+    TerminateProcess(GetCurrentProcess(), record->ExceptionCode); return ExceptionContinueSearch;
 }
 static int logs;
 const char* windows_log(void) { return logs ? "log.txt" : 0; }
