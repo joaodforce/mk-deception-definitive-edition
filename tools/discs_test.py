@@ -1,6 +1,6 @@
 """Checks tools/discs.py with small made-up discs that hold no part of any game."""
 import os, struct, sys, tempfile
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import discs
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import discs, leftovers
 
 def pak(names):
     text = b''; rows = b''; body = b''
@@ -40,7 +40,7 @@ def main():
         except discs.Problem as e: k, got = None, str(e)
         assert k == kind and all(w in got for w in words), f'{what}: {got}'
         if k: d.close()
-    with tempfile.TemporaryDirectory() as t:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         def put(name, data): f = os.path.join(t, name); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'wb').write(data); return f
         ps2 = {'MKDA.PAK': pak(['mk_chess.ssf', 'scorpion.ssf']), 'SNDSPS2/A.MS2': b'sound'}
         needs = dict(loose=['SNDSPS2/A.MS2'], packed=['scorpion.ssf'])
@@ -67,6 +67,9 @@ def main():
         put('dagc/sys/main.dol', b'x'); put('dagc/files/mk5gc_release.elf', b'x'); says('Deadly Alliance for the GameCube', os.path.join(t, 'dagc'), '[]', kind='deadly-alliance-gamecube', loose=['files/mk5gc_release.elf'])
         says('not a disc', put('notes.txt', b'hello'), 'not a disc image'); says('nothing there', os.path.join(t, 'no'), 'there is no file')
         os.makedirs(os.path.join(t, 'empty')); says('an empty folder', os.path.join(t, 'empty'), 'none of the games')
+        kept = discs.open_game(good)[1]; discs.close_all(); assert leftovers.away(good, 0) and not os.path.exists(good), 'a game that is still open'       # Windows refuses if it is open
+        for n in 'old', 'older': put(f'.setup-{n}/disc.iso', b'x')
+        leftovers.tidy(t); assert not [n for n in os.listdir(t) if n.startswith('.setup-')], 'what earlier setups left'
     print(f'discs: {ran} checks passed')
 
 if __name__ == '__main__': main()

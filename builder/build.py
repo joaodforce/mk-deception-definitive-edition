@@ -17,6 +17,12 @@ def tool(name): return os.path.join(KIT, 'bin', name + EXE)
 PYTHON = sys.executable.replace('pythonw.exe', 'python.exe'); HIDDEN = {'creationflags': subprocess.CREATE_NO_WINDOW} if WINDOWS else {}       # or each program would show a black window
 def quiet(*c, **k): return subprocess.run([str(x) for x in c], capture_output=True, text=True, encoding='utf-8', errors='replace', **HIDDEN, **k)
 
+def together():
+    """On Windows, Stop ends only this program: what it started would go on reading discs. In a job, all of them end with this one."""
+    import ctypes; k = ctypes.WinDLL('kernel32'); k.CreateJobObjectW.restype = k.GetCurrentProcess.restype = ctypes.c_void_p
+    job = ctypes.c_void_p(k.CreateJobObjectW(None, None)); limits = (ctypes.c_uint32 * 36)(); limits[4] = 0x2000        # a JOBOBJECT_EXTENDED_LIMIT_INFORMATION that ends all when its last handle closes, as it does with us
+    k.SetInformationJobObject(job, 9, limits, ctypes.sizeof(limits)); k.AssignProcessToJobObject(job, ctypes.c_void_p(k.GetCurrentProcess()))
+
 class Build:
     def __init__(self, a): self.a = a; self.work = os.path.abspath(a.work); self.step = 0; self.drawer = None; self.steps = 2 + 2 * len(a.make)
     def say(self, text): self.step += 1; print(f'@ {self.step}/{self.steps} {text}', flush=True)
@@ -29,6 +35,11 @@ class Build:
             a, b = os.path.join(KIT, 'source', n), self.path(n)
             if os.path.isdir(a): shutil.rmtree(b, ignore_errors=True); shutil.copytree(a, b)
             else: shutil.copy(a, b)
+
+    def tidy(self):
+        """Large files of a build that was stopped or failed, before we look how much room there is."""
+        sys.path.insert(0, self.path('tools')); import leftovers
+        leftovers.tidy(self.work)
 
     def discs(self):
         """Runs setup, unless the same games were read by the same setup before."""
@@ -215,7 +226,7 @@ class Build:
 
     def all(self):
         for m in self.a.make: self.reach(m.partition('=')[2])
-        self.say('Preparing'); self.source(); self.say('Reading your discs'); os.environ['MKD_KIT'] = KIT; self.discs()
+        self.say('Preparing'); self.source(); self.tidy(); self.say('Reading your discs'); os.environ['MKD_KIT'] = KIT; self.discs()
         for m in self.a.make:
             what, _, folder = m.partition('='); self.reach(folder); print('@=', getattr(self, what)(os.path.abspath(folder)), flush=True)
 
@@ -248,7 +259,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--work', required=True); p.add_argument('--make', action='append', required=True)
     for g in GAMES: p.add_argument('--' + g, required=g == 'gamecube')
-    try: Build(p.parse_args()).all()
+    a = p.parse_args()
+    if WINDOWS: together()
+    try: Build(a).all()
     except Trouble as e: print('@!', e, flush=True); sys.exit(1)
     except Exception as e:
         if getattr(e, 'errno', 0) == 28: print('@! The disk is full. Make some room and press Build again.', flush=True); sys.exit(1)

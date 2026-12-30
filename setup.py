@@ -21,7 +21,7 @@ WINDOWS = sys.platform == 'win32'
 EXE = '.exe' if WINDOWS else ''
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import archives, discs
+import archives, discs, leftovers
 KIT = os.environ.get('MKD_KIT')     # set by the builder (builder/), which brings its own tools
 DTK = os.path.join(KIT, 'bin/dtk' + EXE) if KIT else os.path.join(ROOT, 'game/build/tools/dtk' + EXE)
 SOURCES = [   # folder, address, version
@@ -119,7 +119,7 @@ def disc_image(file, folder, endings=discs.IMAGES):
     inside = [n for n in archives.names(file) if n.lower().endswith(endings)]
     if len(inside) != 1: stop(f'expected one disc image ({", ".join(endings)}) in {file}')
     say('unpacking ' + os.path.basename(file))
-    image = os.path.join(folder, 'disc' + os.path.splitext(inside[0])[1].lower())
+    ending = os.path.splitext(inside[0])[1].lower(); image = next(f for f in (os.path.join(folder, f'disc{n}{ending}') for n in ('', *(f'.{i}' for i in range(2, 99)))) if not os.path.exists(f))      # one before it may still be there
     archives.take(file, inside[0], image)
     return image
 
@@ -238,17 +238,19 @@ def main():
     p.add_argument('--gamecube', required=True, metavar='GAME'); p.add_argument('--ps2', metavar='GAME'); p.add_argument('--deadly-alliance', metavar='GAME'); p.add_argument('--deadly-alliance-gamecube', metavar='GAME'); p.add_argument('--armageddon', metavar='GAME'); p.add_argument('--mortal-kombat-4', metavar='GAME')
     a = p.parse_args(); check_tools()
     if a.deadly_alliance_gamecube and not a.deadly_alliance: stop('the fighters of Deadly Alliance need its PS2 disc too: add --deadly-alliance')
-    with tempfile.TemporaryDirectory(prefix='.setup-', dir=ROOT, ignore_cleanup_errors=True) as folder:
+    leftovers.tidy(ROOT); folder = tempfile.mkdtemp(prefix='.setup-', dir=ROOT)
+    try:
         fetch()
         reader(); cube = game('gamecube', a.gamecube, folder)
         program_from_gamecube(cube); host_imports()
         def unpacked_away():        # a disc image is large; keep one at a time
+            discs.close_all()
             for f in os.listdir(folder):
-                if f.startswith('disc.'): os.remove(os.path.join(folder, f))
+                if f.startswith('disc.'): leftovers.away(os.path.join(folder, f))
         if a.ps2:
             say('reading Goro and Shao Kahn from the GameCube disc')
             bosses = os.path.join(folder, 'bosses'); convert_from_gamecube(cube, folder, BOSS_FILES, BOSS_SOUNDS, bosses)
-            cube.close(); unpacked_away()
+            unpacked_away()
             from_ps2(game('ps2', a.ps2, folder), folder, bosses)
         else: files_from_gamecube(cube, folder); cube.close()
         def add(tool, what, *images): say('reading ' + what); run(sys.executable, f'tools/{tool}.py', *images, stdout=subprocess.DEVNULL)
@@ -259,12 +261,13 @@ def main():
                 second = os.path.join(folder, 'gamecube'); os.makedirs(second, exist_ok=True)
                 other = disc_image(a.deadly_alliance_gamecube, second); game('deadly-alliance-gamecube', other, second).close()
                 add('deadly_fighters', 'the fighters from both discs of Deadly Alliance', other, image, 'geninclude', 'data')
-                if os.path.dirname(other) == second: os.remove(other)
+                if os.path.dirname(other) == second: leftovers.away(other)
         if a.armageddon:
             unpacked_away(); image = disc_image(a.armageddon, folder); game('armageddon', image, folder).close()
             add('armageddon', 'Motor Kombat from the Armageddon disc', image)
         if a.mortal_kombat_4:
             unpacked_away(); add('mk4', 'two finishing moves from the Mortal Kombat 4 disc', disc_image(a.mortal_kombat_4, folder, ('.cue', '.bin') if a.mortal_kombat_4.lower().endswith(('.cue', '.bin')) else ('.bin',)))
+    finally: discs.close_all(); leftovers.away(folder)
     say('making the icons from the title screen'); run(sys.executable, 'tools/icon.py')
     say('ready: now run ./build.sh')
 

@@ -5,7 +5,7 @@
 
 A game is known by the files in it and never by a hash, so a disc that was changed or repacked works as long as the files the
 port reads are there. Only the main program has to be laid out as on the USA disc, because tables are read from fixed places in it."""
-import os, re, struct, subprocess, sys
+import os, re, struct, subprocess, sys, weakref
 
 TITLES = {'gamecube': 'Mortal Kombat: Deception for the GameCube', 'ps2': 'Mortal Kombat: Deception for the PS2',
           'deadly-alliance': 'Mortal Kombat: Deadly Alliance for the PS2', 'deadly-alliance-gamecube': 'Mortal Kombat: Deadly Alliance for the GameCube', 'armageddon': 'Mortal Kombat: Armageddon for the PS2'}
@@ -17,11 +17,16 @@ GAMECUBE_PROGRAM = (256, 9696, 3043264, 3043296, 3043328, 3260576, 3827040, 3829
 class Problem(Exception):
     """What is wrong, in words for the player."""
 
+def close_all():
+    """Closes every game that is still open. Python would do so some time later, but Windows deletes no file that is open."""
+    for d in list(Disc.every): d.close()
+
 def slashes(name): return name.replace('\\', '/').strip('/').split(';')[0].lower()
 
 class Disc:
     """Files by name, whatever case the names are in. As in one long image, each has a place, and read() takes any part."""
-    def __init__(self, name): self.name = name; self.files = {}         # small name -> place, size
+    every = weakref.WeakSet()
+    def __init__(self, name): self.name = name; self.files = {}; Disc.every.add(self)         # small name -> place, size
     def has(self, name): return slashes(name) in self.files
     def find(self, name):
         if not self.has(name): raise Problem(f'{name} is missing from {self.name}')
