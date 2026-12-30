@@ -30,6 +30,7 @@ extern "C" int renderer_can_whole(void), renderer_can_vulkan(void);
 extern "C" const char* renderer_vulkan_line(void);
 extern "C" void renderer_choose_vulkan(int on);
 #include "game/settings.h"
+#include "version.h"
 int* native_menu_mode(void);
 }
 extern "C" ScreenMgr* native_screens(void);
@@ -1576,6 +1577,17 @@ class ListMenus : LineCopy {
         return 0;
     }
 
+    /* the game's version, small below the lines of Game Options; nothing leads to it */
+    static SEObject_t* version(SEObject_t* parent, SEObject_t* last, const SEText_t* like) {
+        SEObject_t* o = again(last, sizeof *last); SEText_t* t = again(like, sizeof *like);
+        o->events = 0; o->classInfo = 0; o->transform = again(last->transform, sizeof(SETransform)); if (topic_lines() > LINES) o->transform->translation.x += 310, o->transform->translation.y -= 2;      /* ten lines reach the bottom: beside the last one, below the help */
+        else o->transform->translation.y += 17;
+        t->string0 = (char*)"GAME_VERSION"; t->posX = 12; t->posY = 0; t->wrapW = 260; t->halign = 0; for (int k = 0; k < 3; k++) t->color[k] = 0x8C;
+        o->children = (SEElements_t*)game_alloc(sizeof(SEElements_t) + sizeof(void*)); o->children->count = 1; o->children->entries[0] = (SEBaseElement_t*)t;
+        parent->children = with(parent->children, (SEBaseElement_t*)o);
+        return o;
+    }
+
 public:
     /* FATALITY TRAINING, below PRACTICE in the same list, which hides that line behind KOMBAT (src/practice.c) */
     static void training(SEScreen_t* s) {
@@ -1610,10 +1622,13 @@ public:
         for (int i = 0; i < topic_lines(); i++) if (chosen && chosen == topics[topic_at(i)].number && (topics[topic_at(i)].topic < 0 || topics[topic_at(i)].topic == options_topic)) back = i;
         if (might_there() && sight_there()) ListMenus(s, parent, line, &tenth);
 
+        SEObject_t* number = version(parent, line[topic_lines() - 1], help);
         Event lit;
         if (tenth) lit.shows(tenth, false);
+        lit.does(VISIBLE, 2, V(PART, (size_t)number), V(FLAG, 0));
         lit.when(GAME_OPTIONS);
         for (int i = 0; i < topic_lines(); i++) { lit.says(line[i], topics[topic_at(i)].name); lit.shows(line[i], true); }
+        lit.does(VISIBLE, 2, V(PART, (size_t)number), V(FLAG, 1));
         lit.does(SET_FOCUS, 1, V(PART, (size_t)line[back]));
         lit.otherwise(); lit.put(first_line);
         lit.add(all, LIGHT_UP);
@@ -1938,6 +1953,7 @@ extern "C" char* extra_option_text(const char* name) {
     if (!strcmp(name, "PAUSE_OPTIONS")) return (char*)"OPTIONS";
     if (!strcmp(name, "PAUSE_QUESTS")) return (char*)"QUESTS";
     if (!strcmp(name, "PAUSE_SAVE")) return (char*)"SAVE";
+    if (!strcmp(name, "GAME_VERSION")) return (char*)"Version " MKD_VERSION;
     if (!strcmp(name, "QUIT_GAME")) return (char*)"QUIT GAME";
     if (!strcmp(name, "MOTOR_KOMBAT")) return (char*)"MOTOR KOMBAT";
     if (!strcmp(name, "MOTOR_JOINS")) return (char*)(motor_own_side() < 0 ? "Press START button" : "");

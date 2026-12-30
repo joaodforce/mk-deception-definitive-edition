@@ -8,6 +8,7 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
 #include "../third_party/stb/stb_truetype.h"
+#include "../src/version.h"
 
 enum { W = 860, H = 750, DISCS = 6, KINDS = 4, ROW = 56 };
 typedef struct { Uint8 r, g, b, a; } Color;
@@ -276,6 +277,7 @@ static void ground(void) {
     SDL_FColor a = {0.13f, 0.03f, 0.035f, 1}, b = {0.33f, 0.045f, 0.045f, 1}, c = {0.09f, 0.02f, 0.025f, 1}; int i[] = {0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4};
     SDL_Vertex v[6] = {{{0, 0}, a, {0, 0}}, {{W, 0}, a, {0, 0}}, {{0, 150}, b, {0, 0}}, {{W, 150}, b, {0, 0}}, {{0, H}, c, {0, 0}}, {{W, H}, c, {0, 0}}}; SDL_RenderGeometry(renderer, 0, v, 6, i, 12);
     text(&title, W / 2, 26, 40, GOLD, 1, "MK DECEPTION"); text(&title, W / 2, 68, 19, CREAM, 1, "DEFINITIVE EDITION BUILDER");
+    text(&body, W - 20, 14, 14, DIM, 2, "Version " MKD_VERSION);
 }
 static void choose(void) {
     float y = 148; int any = 0, needs = 0, gone = 0, busy = looking >= 0;
@@ -347,7 +349,7 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--to") && i + 1 < argc) snprintf(folder, sizeof folder, "%s", argv[++i]); else if (!strcmp(argv[i], "--work") && i + 1 < argc) snprintf(work, sizeof work, "%s/", argv[++i]); else if (!strcmp(argv[i], "--make") && i + 1 < argc) { i++; making = 1; for (int k = 0; k < KINDS; k++) if (kinds[k].key && !strcmp(kinds[k].key, argv[i])) wanted[k] = 1; }
         else if (argv[i][0] != '-') take(argv[i]);
     }
-    SDL_SetAppMetadata("MK Deception Builder", "1.0", "local.mkdeception.builder");
+    SDL_SetAppMetadata("MK Deception Builder", MKD_VERSION, "local.mkdeception.builder");
     if (!SDL_Init(SDL_INIT_VIDEO)) return 1;
     CHOSEN = SDL_RegisterEvents(1);
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "PYTHONDONTWRITEBYTECODE", "1", true); SDL_setenv_unsafe("PYTHONDONTWRITEBYTECODE", "1", 1);       /* nothing may be written into the signed app */

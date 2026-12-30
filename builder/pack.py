@@ -4,6 +4,7 @@ For Windows a folder in a .zip, made on a Mac too: builder/pack.py --windows --l
 Only we run this. The app has no developer's signature, so macOS asks before its first start."""
 import argparse, glob, os, plistlib, shutil, struct, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT); OUT = 'builder/out'; NAME = 'MK Deception Builder'
+sys.path.insert(0, ROOT + '/tools'); sys.dont_write_bytecode = True; import version
 def run(*c, **k): subprocess.run([str(x) for x in c], check=True, **k)
 
 def picture(n, to): run('sips', '-z', n, n, 'builder/icon.png', '--out', to, stdout=subprocess.DEVNULL)
@@ -19,7 +20,7 @@ def windows(a):
         at = 6 + 16 * len(sizes); head = struct.pack('<3H', 0, 1, len(sizes))
         for n, d in zip(sizes, made): head += struct.pack('<4B2H2I', n & 255, n & 255, 0, 0, 1, 32, len(d), at); at += len(d)
         with open(t + '/icon.ico', 'wb') as f: f.write(head + b''.join(made))
-        with open(t + '/icon.rc', 'w') as f: f.write('1 ICON "icon.ico"\n')
+        with open(t + '/icon.rc', 'w') as f: f.write(version.resource(NAME, 'icon.ico'))
         run(os.path.realpath(a.llvm) + '/bin/llvm-windres', '--no-preprocess', '--target=pe-x86-64', 'icon.rc', 'icon.o', cwd=t)
         run(*cc, '-O2', '-ffile-prefix-map=' + ROOT + '=.', '-I' + a.sdl + '/include', 'builder/window.c', t + '/icon.o', '-o', f'{top}/{NAME}.exe', '--ld-path=' + a.lld, '-nostartfiles', '-nodefaultlibs', T + '/lib/crt2.o', '-L' + a.sdl + '/lib', '-lSDL3', '-mwindows',
             '-Wl,--start-group', *('-l' + n for n in ('mingw32', 'moldname', 'mingwex', 'msvcrt', 'kernel32', 'user32', 'shell32', 'advapi32')), os.path.abspath(B), '-Wl,--end-group', '-s')
@@ -44,7 +45,7 @@ def main():
         for n in 16, 32, 128, 256, 512:
             for k, x in (n, ''), (2 * n, '@2x'): picture(k, f'{s}/icon_{n}x{n}{x}.png')
         run('iconutil', '-c', 'icns', s, '-o', c + '/Resources/icon.icns')
-    with open(c + '/Info.plist', 'wb') as f: plistlib.dump(dict(CFBundleExecutable=NAME, CFBundleIdentifier='local.mkdeception.builder', CFBundleName=NAME, CFBundlePackageType='APPL', CFBundleIconFile='icon', CFBundleShortVersionString=a.version,
+    with open(c + '/Info.plist', 'wb') as f: plistlib.dump(dict(CFBundleExecutable=NAME, CFBundleIdentifier='local.mkdeception.builder', CFBundleName=NAME, CFBundlePackageType='APPL', CFBundleIconFile='icon', CFBundleShortVersionString=version.number(),
         CFBundleVersion='1', CFBundleInfoDictionaryVersion='6.0', LSMinimumSystemVersion='14.0', NSHighResolutionCapable=True, LSApplicationCategoryType='public.app-category.utilities'), f)
     run('codesign', '-f', '-s', '-', c + '/Frameworks/SDL3.framework'); run('codesign', '-f', '-s', '-', app)
     run(sys.executable, 'builder/check.py', app); z = f'{OUT}/MK-Deception-Builder-mac.zip'

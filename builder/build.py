@@ -94,7 +94,7 @@ class Build:
         env = dict(os.environ, CC=json.dumps([clang]), LIBS=json.dumps(libs), OBJDUMP=tool('llvm-objdump'), TARGET='windows')
         with open(out + '/stubs.c', 'w') as f: f.write(do(PYTHON, self.path('stubs.py'), '.', env=env))
         do(clang, '-c', '-w', '-fno-builtin', 'stubs.c', '-o', 'stubs.o'); shutil.copy(self.path('icons', 'mkd.ico'), out)
-        with open(out + '/icon.rc', 'w') as f: f.write('1 ICON "mkd.ico"\n')
+        with open(out + '/icon.rc', 'w') as f: f.write(self.version().resource(NAME, 'mkd.ico', self.work))
         do(tool('llvm-windres'), 'icon.rc', 'icon.o'); do(clang, *sorted(glob.glob('*.o', root_dir=out)), '-o', 'game.exe', *libs); shutil.copy(sdl + '/SDL3.dll', out); return out + '/game.exe'
 
     def program(self, target):
@@ -129,9 +129,11 @@ class Build:
         do(tool('ld.lld'), *json.load(open(here + '/link.json')), '-T', here + '/game.ld', '-o', 'libmkd.so', '@link.txt', *sorted(glob.glob(here + '/system/*.so')), here + '/lib/libSDL3.so', here + '/system/builtins.a', cwd=out)
         return out + '/libmkd.so'
 
+    def version(self): sys.path.insert(0, self.path('tools')); import version; return version
+
     def info(self, target, more):
         i = json.load(open(os.path.join(KIT, 'targets', target, 'info.json')))['MKDeception']
-        return dict(i, CFBundleExecutable=NAME, CFBundleIdentifier='local.mkdeception', CFBundleName=NAME, CFBundlePackageType='APPL', CFBundleVersion='1', CFBundleInfoDictionaryVersion='6.0', **more)
+        return dict(i, CFBundleExecutable=NAME, CFBundleIdentifier='local.mkdeception', CFBundleName=NAME, CFBundlePackageType='APPL', CFBundleVersion='1', CFBundleInfoDictionaryVersion='6.0', CFBundleShortVersionString=self.version().number(self.work), **more)
 
     def data_to(self, to):
         """The game's files: on a Mac's own disk a copy takes no room."""

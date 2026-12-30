@@ -60,7 +60,7 @@ $=CC $=SAN -c -g -w -fno-builtin $PIC $OBJ/stubs.c -o $OBJ/stubs.o
 if [[ $TARGET = (appletv|ios) || -n $ICLOUD ]]; then print -l $PWD/$OBJ/*.o > $OBJ/objects.txt; exit; fi
 if [[ $TARGET = android ]]; then $=CC $OBJ/*.o -o $OUT $=LIBS; exit; fi
 [[ -e icons/mkd.ico ]] || python3 tools/icon.py $DATA       # setup.py makes the icons; a copy set up before it did gets them here
-if [[ $TARGET = windows ]]; then print '1 ICON "icons/mkd.ico"' > $OBJ/icon.rc; $=WINDRES $OBJ/icon.rc $OBJ/icon.o || exit 1; fi      # Explorer shows the first icon in a program, and SDL gives it to the window
+if [[ $TARGET = windows ]]; then python3 tools/version.py "MK Deception" icons/mkd.ico > $OBJ/icon.rc; $=WINDRES $OBJ/icon.rc $OBJ/icon.o || exit 1; fi      # Explorer shows the first icon in a program, and its version in the properties; SDL gives it to the window
 $=CC $=SAN $OBJ/*.o -o ${OUT:-scorpion} $=LIBS || exit 1
 [[ $TARGET = windows || -n $SAN ]] || python3 tools/stage_pictures.py ${OUT:-scorpion}       # of Deadly Alliance's stages, if they are there
 if [[ $TARGET = windows ]]; then       # what the program needs besides Windows goes next to it, so that it also starts with a double click
