@@ -50,14 +50,14 @@ static KonquestNpc* person(const char* name) {
 }
 
 /* ---- treasure ---- */
-enum { AFTER = 1, KENSHI, EARLY, KENSHI_CHEST = 340 };      /* when the story is over; when he is unlocked; before the kamidogu of Chaosrealm is brought back */
+enum { AFTER = 1, KENSHI, EARLY, LOST_KEY, KENSHI_CHEST = 340 };      /* when the story is over; when he is unlocked; before the kamidogu of Chaosrealm is brought back; in Adam's house, which only opens while Shujinko has the key that the boy lost (quest 2) */
 static const struct Treasure { int region, bit; float x, z; int when, weekday, day, from, to, twin; } treasure[] = {
 #include "treasure.inc"
 };
 enum { TREASURES = sizeof treasure / sizeof *treasure };
 static int has(int bit) { const char* t = getenv("MKD_QUESTS"); if (t && *t >= '2') return *t == '2' && bit % 3; /* a test; 3: nothing */ return get_u8_bit(p1_profile_konquest->inventory_bits, get_num_puis(), bit); }
 static int found(const struct Treasure* t) { return has(t->bit) || (t->twin && has(t->twin)); }
-static int gone(const struct Treasure* t) { return t->when == EARLY && !found(t) && get_konq_profile_value(0, 196); }
+static int gone(const struct Treasure* t) { return !found(t) && (t->when == EARLY && get_konq_profile_value(0, 196) || t->when == LOST_KEY && is_mini_mission_completed(2)); }
 int treasure_on(void) { return !(game_settings.extras & EXTRA_NO_TREASURE); }
 void treasure_count(int region, int* so_far, int* all) {
     *so_far = *all = 0;
@@ -77,6 +77,9 @@ static const char* side(const struct Treasure* t) {
     float wide = t->region == 1 ? 40 : 80;
     return names[t->z < -wide ? 0 : t->z > wide ? 2 : 1][t->x < -wide ? 0 : t->x > wide ? 2 : 1];
 }
+void treasure_told(void) {       /* for tests: what of the village is found */
+    printf("treasure:"); for (int i = 0; i < TREASURES; i++) if (treasure[i].region == 1) printf(" %d%s", treasure[i].bit, found(&treasure[i]) ? "+" : "-"); puts(""); fflush(stdout);
+}
 int treasure_hint(int region, int n, char* text, int room) {
     static const char* const days[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
     int over = get_konq_profile_value(0, 0);
@@ -86,6 +89,7 @@ int treasure_hint(int region, int n, char* text, int room) {
         if (t->region != region || found(t) || gone(t) || (!t->when && t->from < 0 && t->day < 0 && t->weekday < 0)) continue;
         if (t->when == AFTER && over && t->from < 0 && t->day < 0 && t->weekday < 0) continue;       /* there all the time now */
         if (n-- > 0) continue;
+        if (t->when == LOST_KEY) { snprintf(text, room, "In a locked house by the park, before its key is given back."); return 1; }
         if (t->x == 0 && t->z == 0) { snprintf(text, room, "%sSomebody here has one.", t->when == AFTER && !over ? "After the story: " : ""); return 1; }
         if (t->weekday >= 0) snprintf(on, sizeof on, "on %ss", days[t->weekday]);
         if (t->day >= 0) snprintf(on, sizeof on, "on day %d of the month", t->day + 1);
