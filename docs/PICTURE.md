@@ -27,3 +27,7 @@ Shows how many pictures a second you get, how long the slowest one took and how 
 ## Full Screen
 
 Fills the screen with the game, on Mac and Windows. It is off at first, and the game starts the way you left it. Alt+Enter and F11 switch it too, and on a Mac the window's green button. It is always borderless: the screen keeps its own resolution, and you can switch to other programs as usual. [How it works](DECISIONS.md#full-screen).
+
+## Vulkan
+
+Only on Windows. The game can reach the graphics card in two ways, Direct3D 12 and Vulkan, and picks one by itself. They look the same. If the game crashes or your PC freezes, try the other one here. It changes the next time you start the game. Reset lets the game pick again. [How it works](DECISIONS.md#shaders).

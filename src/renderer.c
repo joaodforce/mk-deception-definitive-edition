@@ -435,22 +435,23 @@ static int way_wanted(void) {
     size_t n = 0; int* was = save_beside_read("graphics", &n);
     if (was && n == sizeof way) memcpy(&way, was, sizeof way);
     SDL_free(was);
-    if (way.trying == DIRECT3D || way.trying == VULKAN) { fprintf(stderr, "the last start with %s showed no pictures\n", ways[way.trying]); way_failed(way.trying); }
-    way_itself = way.avoid == DIRECT3D || way.avoid == VULKAN ? DIRECT3D + VULKAN - way.avoid : getenv("MKD_OLD_AMD") || windows_old_amd() ? VULKAN : DIRECT3D;
-    return way.chosen == DIRECT3D || way.chosen == VULKAN ? way.chosen : way_itself;
+    if ((unsigned)way.chosen > VULKAN || (unsigned)way.avoid > VULKAN || (unsigned)way.trying > VULKAN) memset(&way, 0, sizeof way);
+    if (way.trying) { fprintf(stderr, "the last start with %s showed no pictures\n", ways[way.trying]); way_failed(way.trying); }
+    way_itself = way.avoid ? DIRECT3D + VULKAN - way.avoid : getenv("MKD_OLD_AMD") || windows_old_amd() ? VULKAN : DIRECT3D;
+    return way.chosen ? way.chosen : way_itself;
 }
 int renderer_can_vulkan(void) { return way_kept; }
 static int way_next(void) { return way.chosen ? way.chosen : way_itself; }
 int renderer_vulkan(void) { return way_next() == VULKAN; }
-int renderer_vulkan_later(void) { return way_next() != way_now; }
-void renderer_choose_vulkan(int on) { if (way_kept) { way.chosen = on < 0 ? 0 : on ? VULKAN : DIRECT3D; way_keep(); } }      /* below 0: as the game thinks best */
+void renderer_choose_vulkan(int on) { if (way_kept) { way.chosen = on < 0 ? 0 : on ? VULKAN : DIRECT3D; way_keep(); renderer_vulkan_line(); } }
+const char* renderer_vulkan_line(void) { static char line[24]; SDL_strlcpy(line, way_next() == way_now ? "VULKAN" : "VULKAN, NEXT START", sizeof line); return line; }
 /* The card went away: 1 when the next start goes the other way. With Vulkan, or where the player chose, nothing changes. */
 static int lost_before_vulkan(void) { if (!way_kept || way_now != DIRECT3D || way.chosen) return 0; way_failed(DIRECT3D); return 1; }
 #else
 static int lost_before_vulkan(void) { return 0; }
 int renderer_can_vulkan(void) { return 0; }
 int renderer_vulkan(void) { return 0; }
-int renderer_vulkan_later(void) { return 0; }
+const char* renderer_vulkan_line(void) { return "VULKAN"; }
 void renderer_choose_vulkan(int on) {}
 #endif
 static int make_window(int kind) {
@@ -463,7 +464,7 @@ static int reach_card(int kind) {
     const bool careful = getenv("MKD_GPU_DEBUG") != 0;
 #ifdef _WIN32
     if (!getenv("SDL_GPU_DRIVER")) {
-        way_kept = kind == 1;
+        way_kept = kind != 0;
         int first = way_wanted();
         for (int i = 0; i < 2; i++) {
             way_now = i ? DIRECT3D + VULKAN - first : first;
@@ -520,7 +521,7 @@ int renderer_start(int w, int h, int show_window) {
         whole = was && n == sizeof *was && *was == 1; SDL_free(was);
     }
     if (!reach_card(show_window)) return 0;
-    if (show_window == 1) say_computer();
+    if (show_window) say_computer();
     if (!SDL_GPUTextureSupportsSampleCount(gpu, SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM, smoothing)) smoothing = SDL_GPU_SAMPLECOUNT_4;       /* Apple's simulator has no 2 */
     depth = surface(SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, 4);
     if (!depth) return fail("render surfaces");

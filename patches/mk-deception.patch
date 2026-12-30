@@ -14321,7 +14321,7 @@ index 8bee04c9..ab97a521 100644
      int index;
  
 diff --git a/src/mw/mwScreenEngineGlue.cpp b/src/mw/mwScreenEngineGlue.cpp
-index 6cdebcdd..ccb6e55c 100644
+index 6cdebcdd..36e35438 100644
 --- a/src/mw/mwScreenEngineGlue.cpp
 +++ b/src/mw/mwScreenEngineGlue.cpp
 @@ -1,3 +1,4 @@
@@ -14349,7 +14349,7 @@ index 6cdebcdd..ccb6e55c 100644
 +extern "C" int renderer_is_whole(void);                          /* src/renderer.c: full screen */
 +extern "C" void renderer_whole(int on);
 +extern "C" int renderer_vulkan(void);                            /* src/renderer.c: Vulkan or Direct3D 12 on Windows */
-+extern "C" void renderer_choose_vulkan(int on);
++extern "C" void video_vulkan(int on);                            /* src/screens.cpp */
 +extern "C" int native_menu_refuses(int mode);
 +extern "C" int might_on(void), motor_on(void);
 +extern "C" MkFileInfo* motor_screen_set(const char* name);
@@ -14522,7 +14522,7 @@ index 6cdebcdd..ccb6e55c 100644
 +            game_settings.extras &= ~(EXTRA_DEEP_BLACKS | EXTRA_CRT | EXTRA_FILTER | EXTRA_HDR | EXTRA_HDR_SETUP);
 +            game_settings.more &= ~MORE_FRAME_RATE;
 +            renderer_whole(0);
-+            renderer_choose_vulkan(-1);
++            video_vulkan(-1);
 +        }
          reset_video_defaults();
          break;
@@ -14806,7 +14806,7 @@ index 6cdebcdd..ccb6e55c 100644
 +        break;
 +    case 0x372A:       /* VULKAN */
 +        if (value == 0 || value == 1) {
-+            renderer_choose_vulkan(value);
++            video_vulkan(value);
 +        }
 +        break;
 +    case 0x3729:       /* FULL SCREEN */

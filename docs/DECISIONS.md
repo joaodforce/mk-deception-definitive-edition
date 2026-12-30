@@ -137,7 +137,13 @@ The same source builds for both systems. What differs is small:
 
 All shaders are in `src/shaders/shaders.glsl`. `tools/shaders.py` turns them into Metal's language, into SPIR-V for Vulkan, and into Direct3D's language, which Windows compiles when the game starts. The result, `built.h`, is kept in the repository, so only those who change a shader need `glslang` and `spirv-cross`.
 
-On Windows, SDL picks Direct3D 12 first and Vulkan where that is missing. `SDL_GPU_DRIVER=vulkan` asks for Vulkan.
+On Windows, the game uses Direct3D 12 or Vulkan (`reach_card` in `src/renderer.c`):
+
+- Direct3D 12 is the usual one. AMD cards from before the RX 5000 series get Vulkan. A player with an RX 570 had crashes in Konquest and a frozen PC with Direct3D 12, and none with Vulkan. We have no such card, so the cause is not known. The game tells these cards by how many numbers they work on at a time (`windows_old_amd` in `src/windows_host.c`), which also finds those inside a processor.
+- Where one is missing or cannot open the window, the game takes the other. If Direct3D 12 loses the card, or a start shows no pictures, the next start uses the other one and stays with it.
+- The Vulkan line in Video goes before all that, and counts from the next start on. Reset gives the choice back to the game. It is kept for each computer in `profiles.mkd.graphics`, and hidden during online matches like Full Screen.
+- `SDL_GPU_DRIVER=vulkan` or `direct3d12` goes before everything and changes nothing that is kept.
+- For tests, `MKD_OLD_AMD=1` stands for such an AMD card and `MKD_WITHOUT=vulkan` or `direct3d12` for a missing one.
 
 Windows can take the graphics card away from a program, when its driver starts again or its memory is full. SDL then hands out no more memory and may itself stop at an address of 0, so both `src/renderer.c` and the crash handler in `src/windows_host.c` look for that error, show a message and close the game. `MKD_LOSE=300` takes the card away before picture 300, for tests with Direct3D 12. The log begins with the version (`src/version.h`, set before each release), Windows and the graphics cards.
 

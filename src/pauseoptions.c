@@ -22,16 +22,16 @@ extern int pause_player, mode_of_play;
 
 enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC, SIDES };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
 enum { LIST = -1, MOTOR, KOMBAT, KONQUEST, AUDIO, VIDEO };       /* also their places in rows[] */
-enum { BLACKS = 13, CRT, FILTER, HDR, METER, WHOLE, VULKAN, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LESSONS, LIGHT, HAPTICS, TILT, GAS, SIDE, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
+enum { BLACKS = 13, CRT, FILTER, HDR, METER, WHOLE, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LESSONS, LIGHT, HAPTICS, TILT, GAS, SIDE, VULKAN /* the last, so that the others keep the numbers of 1.0.1, which can play online with this */, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
 static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     {"MOTOR KOMBAT", LIST, TOPIC, MOTOR}, {"KOMBAT", LIST, TOPIC, KOMBAT}, {"KONQUEST", LIST, TOPIC, KONQUEST}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
     {"BLOOD LEVEL", KOMBAT, BLOOD}, {"DARK FATALITIES", KOMBAT, RULE},
     {"GAME MUSIC", AUDIO, VOLUME, 0}, {"ENVIRONMENT", AUDIO, VOLUME, 1}, {"ANNOUNCER", AUDIO, VOLUME, 2}, {"EFFECTS", AUDIO, VOLUME, 3}, {"SPEECH", AUDIO, VOLUME, 4},
-    [BLACKS] = {"DEEP BLACKS", VIDEO, SWITCH}, [CRT] = {"CRT LOOK", VIDEO, STEPS}, [FILTER] = {"TEXTURE FILTER", VIDEO, SWITCH}, [HDR] = {"HDR", VIDEO, SWITCH}, [METER] = {"FRAME RATE", VIDEO, SWITCH}, [WHOLE] = {"FULL SCREEN", VIDEO, SWITCH}, [VULKAN] = {"VULKAN", VIDEO, SWITCH},
+    [BLACKS] = {"DEEP BLACKS", VIDEO, SWITCH}, [CRT] = {"CRT LOOK", VIDEO, STEPS}, [FILTER] = {"TEXTURE FILTER", VIDEO, SWITCH}, [HDR] = {"HDR", VIDEO, SWITCH}, [METER] = {"FRAME RATE", VIDEO, SWITCH}, [WHOLE] = {"FULL SCREEN", VIDEO, SWITCH},
     [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH},
     [HERO] = {"PLAYABLE SHUJINKO", KONQUEST, SWITCH}, [FIGHTERS] = {"PLAYABLE FIGHTERS", KONQUEST, SWITCH}, [PEOPLE] = {"DETAILED PEOPLE", KONQUEST, SWITCH},
     [LAMPS] = {"WARM LAMPS", KONQUEST, SWITCH}, [SOFT] = {"SOFT PICTURE", KONQUEST, SWITCH}, [WINDOWS] = {"LIT WINDOWS", KONQUEST, SWITCH}, [AIR] = {"LEAVES AND EMBERS", KONQUEST, SWITCH}, [SHADOWS] = {"SOFT SHADOWS", KONQUEST, SWITCH}, [GRASS] = {"GRASS", KONQUEST, SWITCH}, [WAYLIGHT] = {"WAYPOINT LIGHT", KONQUEST, SWITCH}, [CHESTS] = {"GLOWING CHESTS", KONQUEST, SWITCH}, [WET] = {"WET GROUND", KONQUEST, SWITCH}, [SMOKE_ROW] = {"SMOKE", KONQUEST, SWITCH}, [LAVA] = {"LAVA GLOW", KONQUEST, SWITCH}, [BIRDS] = {"BIRDS AND CRICKETS", KONQUEST, SWITCH}, [STEP_ROW] = {"FOOTPRINTS", KONQUEST, SWITCH}, [HOMES] = {"LIVED-IN HOMES", KONQUEST, SWITCH}, [TRADER] = {"KOIN TRADER", KONQUEST, SWITCH}, [DOORS] = {"DOOR CHALLENGES", KONQUEST, SWITCH}, [LESSONS] = {"FIGHTER TRAINING", KONQUEST, SWITCH}, [LIGHT] = {"CONTROLLER LIGHT", KONQUEST, SWITCH}, [HAPTICS] = {"CONTROLLER HAPTICS", KONQUEST, SWITCH},
-    [TILT] = {"TILT TO STEER", MOTOR, SWITCH}, [GAS] = {"AUTO ACCELERATE", MOTOR, SWITCH}, [SIDE] = {"YOU CONTROL", LIST, SIDES}};       /* in practice, whom the player moves */
+    [TILT] = {"TILT TO STEER", MOTOR, SWITCH}, [GAS] = {"AUTO ACCELERATE", MOTOR, SWITCH}, [SIDE] = {"YOU CONTROL", LIST, SIDES}, [VULKAN] = {"VULKAN", VIDEO, SWITCH}};       /* in practice, whom the player moves */
 static int open, topic, row, first, closing, changed, repeat;       /* first: the line of the page that is at its top */
 static unsigned int before;
 
@@ -231,7 +231,7 @@ void pause_options_draw(void) {
         const unsigned char* c = r == row ? white : grey;
         PfxFontSlot* font = window_font(FONT_LINE);
         window_row(l + 4, right, y, y + ROW - 4, r == row);       /* as far from the next as in the menu itself */
-        window_words(font, r == VULKAN && renderer_vulkan_later() ? "VULKAN, NEXT START" : rows[r].name, l + 12, y + 18, 0, c);
+        window_words(font, r == VULKAN ? renderer_vulkan_line() : rows[r].name, l + 12, y + 18, 0, c);
         if (most(r) == 10) for (int i = 0; i < 10; i++) {
             int full = i < value(r);
             static const unsigned char lit[3] = {235, 150, 30}, set[3] = {130, 82, 18}, off[3] = {45, 40, 36};
