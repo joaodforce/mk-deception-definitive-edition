@@ -13,12 +13,14 @@
 #include "scene.h"
 #include "online.h"
 #include "stagepick.h"
+#include "stagepage.h"
 #include "window.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-extern void menu_sound(int sound), sprite_add(int which, const RwTexture* texture, int from, int to, const SpriteVertex corners[4]);
+extern void menu_sound(int sound);
 extern int native_arena(int i, RwTexture** picture);        /* game/src/game/pselect.c */
 extern const char* native_arena_name(int arena);
 extern unsigned int genlrand(void);
@@ -122,112 +124,85 @@ int stage_pick(void) {
     return pick.arena;
 }
 
-/* ---- the picture: 640 wide in the middle, and 106 more on each side, since online it is always 16:9 ---- */
-enum { CELL_W = 102, CELL_H = 57, GRID = -88, GRID_TOP = 66, PANEL = 262, PANEL_TOP = 248, PANEL_END = 452, SHOT_W = 200, SHOT_H = 100, READY_TOP = 372, READY_HIGH = 44, TRAPS_TOP = 408 };
-static const unsigned char gold[3] = {214, 164, 48}, white[3] = {235, 235, 230}, grey[3] = {140, 150, 146}, dark[3] = {70, 74, 72}, colour_of[2][3] = {{214, 52, 36}, {58, 128, 220}};
-static float panel_left(int p) { return p ? 726 - PANEL : -86; }
-static void cell_at(int i, float* l, float* t) { int row = i / ACROSS, last = row == CELLS / ACROSS ? CELLS % ACROSS : ACROSS; *l = GRID + (ACROSS - last) * CELL_W / 2.0f + i % ACROSS * CELL_W; *t = GRID_TOP + row * CELL_H; }
-
-static void flat(const RwTexture* t, float l, float top, float r, float b, const unsigned char* c, int alpha) {
-    SpriteVertex v[4];
-    memset(v, 0, sizeof v);
-    for (int i = 0; i < 4; i++) {
-        int right = i > 1, high = i == 1 || i == 2;
-        v[i].pos[0] = ((right ? r : l) + (screen_width - 640) / 2) / screen_width; v[i].pos[1] = (high ? top : b) / screen_height;
-        v[i].uv[0] = right ? 0.995f : 0.005f; v[i].uv[1] = high ? 0.005f : 0.995f;
-        memcpy(v[i].color, c, 3); v[i].color[3] = (unsigned char)alpha;
-    }
-    sprite_add(1, t, 5, 6, v);
-}
-static void edge(float l, float t, float r, float b, float wide, const unsigned char* c, int alpha) {
-    flat(0, l, t, r, t + wide, c, alpha); flat(0, l, b - wide, r, b, c, alpha);
-    flat(0, l, t + wide, l + wide, b - wide, c, alpha); flat(0, r - wide, t + wide, r, b - wide, c, alpha);
-}
-static void shot(int box, int arena, float l, float t, float r, float b, int light) {
-    static const unsigned char ground[3] = {26, 28, 30};
-    unsigned char c[3] = {(unsigned char)light, (unsigned char)light, (unsigned char)light}; RwTexture* picture = 0;
-    if (arena >= 0) for (int i = 0; i < ARENAS; i++) if (native_arena(i, 0) == arena) box = i;
-    if (box < ARENAS) native_arena(box, &picture);
-    if (picture) { flat(picture, l, t, r, b, c, 255); return; }
-    flat(0, l, t, r, b, ground, 255);
-    c[0] = (unsigned char)(gold[0] * light / 255); c[1] = (unsigned char)(gold[1] * light / 255); c[2] = (unsigned char)(gold[2] * light / 255);
-    window_words(window_font(FONT_TITLE), "?", (l + r) / 2, (t + b) / 2 + 7, 1, c);
-}
+/* ---- the picture: 640 wide in the middle, and 106 more on each side, since online it is always 16:9 ----
+   Made of the same parts as the page without another player (src/stagepage.c). But all cards are in sight at once, so that nobody loses the
+   other one's mark, and behind them is a picture: a stage read here for the one who marks it would make the two games differ. */
+enum { CARD_W = 96, CARD_H = 48, STEP_X = 102, STEP_Y = 54, GRID = -85, GRID_TOP = 270, PANEL = 212, PANEL_TOP = 66, SHOT_TOP = 88, SHOT_H = 88, LOW = 432 };
+static const unsigned char gold[3] = {226, 178, 84}, white[3] = {255, 255, 255}, grey[3] = {176, 172, 160}, dark[3] = {80, 80, 80}, dull[3] = {92, 88, 76}, black[3] = {0, 0, 0}, colour_of[2][3] = {{222, 58, 40}, {70, 140, 232}};
+static StageBox cell(int i) { float l = GRID + i % ACROSS * STEP_X, t = GRID_TOP + i / ACROSS * STEP_Y; return (StageBox){l, t, l + CARD_W, t + CARD_H}; }
+static StageBox button(int right) { return right ? (StageBox){725 - 200, LOW, 725, LOW + 38} : (StageBox){-85, LOW, -85 + 230, LOW + 38}; }
+static StageBox more(StageBox b, float by) { return (StageBox){b.l - by, b.t - by, b.r + by, b.b + by}; }
+static int card_of(int arena) { for (int i = 0; i < ARENAS; i++) if (native_arena(i, 0) == arena) return i; return RANDOM; }
+static const char* name_of(int card) { return card >= ARENAS ? "RANDOM" : native_arena_name(native_arena(card, 0)); }
 static void panel(int p) {
-    PfxFontSlot *title = window_font(FONT_TITLE), *small = &font_table[6].slot;
-    float l = panel_left(p), r = l + PANEL, middle = (l + r) / 2; char text[64];
-    int chosen = pick.phase == SHOWS ? pick.who == p || pick.same : pick.phase == DRAWS ? pick.left == p : 1, light = chosen ? 255 : 80;
-    static const unsigned char ground[3] = {10, 10, 12};
-    flat(0, l, PANEL_TOP, r, PANEL_END, ground, 170);
-    edge(l, PANEL_TOP, r, PANEL_END, pick.phase >= DRAWS && chosen ? 4 : 2, pick.phase >= DRAWS && chosen ? gold : colour_of[p], chosen ? 255 : 90);
-    window_words(title, online_name(p), middle, PANEL_TOP + 24, 1, colour_of[p]);
+    PfxFontSlot *big = window_font(FONT_TITLE), *small = stage_small_font(); char text[64];
+    float l = p ? 725 - PANEL : -85, middle = l + PANEL / 2;
+    int won = pick.phase == SHOWS && (pick.who == p || pick.same), chosen = pick.phase == SHOWS ? won : pick.phase == DRAWS ? pick.left == p : 1;
+    window_words(big, online_name(p), middle, PANEL_TOP + 14, 1, chosen ? colour_of[p] : dark);
+    StageBox b = {middle - SHOT_H, SHOT_TOP, middle + SHOT_H, SHOT_TOP + SHOT_H};
     if (picks(p)) {
-        int arena = pick.phase == SHOWS && chosen ? pick.arena : -1;
-        float x = middle - SHOT_W / 2, y = PANEL_TOP + 34;
-        shot(pick.box[p], arena, x, y, x + SHOT_W, y + SHOT_H, light);
-        if (arena < 0 && pick.box[p] < ARENAS) arena = native_arena(pick.box[p], 0);
-        window_words(title, arena < 0 ? "RANDOM" : native_arena_name(arena), middle, y + SHOT_H + 21, 1, chosen ? white : dark);
+        int card = won ? card_of(pick.arena) : pick.box[p];
+        stage_rim(b, 3, pick.phase >= DRAWS && chosen ? gold : chosen ? colour_of[p] : dull);
+        stage_card_picture(card, b, chosen ? 255 : 70);
+        stage_plate((StageBox){l, b.b + 6, l + PANEL, b.b + 38}); window_words(small, name_of(card), middle, b.b + 27, 1, chosen ? white : dark);
+        if (pick.ready[p] && pick.phase <= OPENS) { stage_piece(0, (StageBox){b.l, b.b - 24, b.r, b.b}, 0, 0, 0, 0, black, 190, 190); window_words(small, "READY", middle, b.b - 7, 1, gold); }
     }
     else {
-        snprintf(text, sizeof text, "%s picks this time", online_name(kept.picker));
-        window_words(small, text, middle, PANEL_TOP + 90, 1, grey);
+        stage_piece(0, b, 0, 0, 0, 0, black, 150, 150); stage_rim(b, 1, dull);
+        snprintf(text, sizeof text, "%s picks", online_name(kept.picker)); window_words(small, text, middle, (b.t + b.b) / 2 + 5, 1, grey);
     }
-    /* the switch of this player; only their own is theirs to press */
     snprintf(text, sizeof text, "Death traps: %s", kept.no_traps[p] ? "NO" : "YES");
-    if (pick.phase == PICKS && p == online_me() && !pick.ready[p]) edge(l + 34, TRAPS_TOP, r - 34, TRAPS_TOP + 34, 1.5f, grey, 160);
-    window_words(small, text, middle, TRAPS_TOP + 23, 1, kept.no_traps[p] ? colour_of[0] : pick.phase == PICKS && !pick.ready[p] ? white : grey);
-    if (pick.ready[p] && pick.phase <= OPENS) window_words(title, "READY", r - 44, PANEL_TOP + 24, 1, gold);
+    window_words(small, text, middle, b.b + 56, 1, kept.no_traps[p] ? colour_of[0] : grey);
 }
 void stage_pick_draw(void) {
-    static const unsigned char black[3] = {0, 0, 0}, dim[3] = {44, 44, 48}, press_me[3] = {92, 24, 16};
-    char text[96]; float l, t;
-    if (pick.phase == SHUT) return;
-    PfxFontSlot *title = window_font(FONT_TITLE), *small = &font_table[6].slot;
-    int me = online_me(), traps = !kept.no_traps[0] && !kept.no_traps[1];
+    static const unsigned char behind[3] = {150, 150, 150};
+    static int last = -1, was = -1, seen; char text[96];         /* only here, not in the game: one picture goes over into the next */
+    if (pick.phase == SHUT) { last = was = -1; return; }
+    PfxFontSlot *big = window_font(FONT_TITLE), *small = stage_small_font();
+    int me = online_me(), traps = !kept.no_traps[0] && !kept.no_traps[1], at = pick.phase == SHOWS ? card_of(pick.arena) : picks(me) ? pick.box[me] : pick.box[!me];
+    static unsigned int pictures; float drift = 0.5f + 0.5f * sinf(pictures++ * 0.004f);
+    if (at != last) { was = last < 0 ? at : last; last = at; seen = 0; }
+    if (seen < 15) seen++;
     native_menu_layer(1);
-    flat(0, -110, 0, 750, 480, black, 255);
-    /* behind it all, darkly, the stage it is about: the one drawn, or the one marked here */
-    RwTexture* behind = 0; int at = pick.phase == SHOWS ? pick.box[pick.who] : picks(me) ? pick.box[me] : pick.box[!me];
-    for (int i = 0; i < ARENAS; i++) if (pick.phase == SHOWS ? native_arena(i, 0) == pick.arena : i == at) native_arena(i, &behind);
-    if (behind) flat(behind, -110, 0, 750, 480, dim, 255);
-    window_words(title, pick.phase == SHOWS ? native_arena_name(pick.arena) : "CHOOSE A STAGE", 320, 28, 1, gold);
-    if (pick.both) snprintf(text, sizeof text, "One of the two picks is drawn"); else snprintf(text, sizeof text, "%s lost the last match and picks", online_name(kept.picker));
-    window_words(small, text, 320, 54, 1, grey);
-    for (int i = 0; i < CELLS; i++) {
-        cell_at(i, &l, &t);
-        int on = pick.phase == SHOWS ? pick.who >= 0 && pick.box[pick.who] == i : pick.phase == PICKS || (picks(0) && pick.box[0] == i) || (picks(1) && pick.box[1] == i);
-        shot(i, -1, l + 2, t + 2, l + CELL_W - 2, t + CELL_H - 2, on ? 235 : 60);
-        for (int p = 0, in = 0; p < 2; p++) if (picks(p) && pick.box[p] == i) { edge(l + in, t + in, l + CELL_W - in, t + CELL_H - in, 3, colour_of[p], pick.phase == SHOWS && pick.who != p ? 60 : 255); in += 3; }
+    stage_piece(0, (StageBox){-110, 0, 750, 480}, 0, 0, 0, 0, black, 255, 255);
+    stage_behind(was, drift, behind, 255); stage_behind(at, drift, behind, seen * 17);
+    stage_piece(0, (StageBox){-110, 0, 750, 130}, 0, 0, 0, 0, black, 200, 90); stage_piece(0, (StageBox){-110, 130, 750, 270}, 0, 0, 0, 0, black, 90, 200); stage_piece(0, (StageBox){-110, 270, 750, 480}, 0, 0, 0, 0, black, 200, 240);
+    stage_title(pick.phase == SHOWS ? native_arena_name(pick.arena) : "Select An Arena");
+    for (int k = 0; k < 2; k++) for (int i = 0; i < CELLS; i++) {
+        int one = picks(0) && pick.box[0] == i, two = picks(1) && pick.box[1] == i, on = pick.phase == SHOWS ? pick.box[pick.who] == i : one || two;
+        if ((one || two) != k) continue;        /* the marked ones over their neighbours */
+        StageBox b = cell(i);
+        if (!k) { stage_rim(b, 1, dull); stage_card_picture(i, b, pick.phase == PICKS ? 150 : 60); continue; }
+        if (one && two) stage_rim(more(b, 3), 3, pick.phase == SHOWS ? gold : colour_of[me]);
+        stage_rim(b, 3, pick.phase == SHOWS ? on ? gold : dull : one && two ? colour_of[!me] : colour_of[two]);
+        stage_card_picture(i, b, on ? 255 : 80);
+        for (int p = 0; p < 2; p++) if ((p ? two : one) && pick.phase != SHOWS) {        /* whose mark it is */
+            float x = p ? b.r - 17 : b.l; stage_piece(0, (StageBox){x, b.t, x + 17, b.t + 17}, 0, 0, 0, 0, colour_of[p], 255, 255); window_words(small, p ? "2" : "1", x + 8.5f, b.t + 14, 1, white);
+        }
     }
     panel(0); panel(1);
-    /* between them: the time, what holds for the traps, and what this player can press */
-    if (pick.phase == PICKS) {
-        snprintf(text, sizeof text, "%d", (pick.left + 59) / 60);
-        window_words(title, text, 320, PANEL_TOP + 40, 1, pick.left < 5 * 60 ? colour_of[0] : white);
-        flat(0, 220, READY_TOP, 420, READY_TOP + READY_HIGH, press_me, pick.ready[me] ? 90 : 230); edge(220, READY_TOP, 420, READY_TOP + READY_HIGH, 2, gold, pick.ready[me] ? 90 : 255);
-        window_words(title, pick.ready[me] ? "CHANGE" : "READY", 320, READY_TOP + 29, 1, white);
-    }
-    else if (pick.phase == DRAWS) window_words(title, "DRAWING...", 320, PANEL_TOP + 40, 1, white);
-    window_words(small, traps ? "Death traps are on" : "Death traps are off", 320, PANEL_TOP + 82, 1, traps ? white : colour_of[0]);
-    if (pick.phase == PICKS) window_words(small, "One NO turns them off", 320, PANEL_TOP + 102, 1, grey);
-#ifdef MKD_PS2
-    const char ok = '{', back = pointer_usual_back() == PAD_1 ? '}' : '+', switches = '=';
-#else
-    const char ok = '+', back = pointer_usual_back() == PAD_1 ? '=' : '}', switches = '{';
-#endif
-    if (pick.phase == PICKS) {
-        if (pick.ready[me]) snprintf(text, sizeof text, "%c  Change", back); else snprintf(text, sizeof text, "%c  Ready      %c  Death traps", ok, switches);
-        window_words(small, text, 320, 472, 1, white);
+    if (pick.phase == PICKS) { snprintf(text, sizeof text, "%d", (pick.left + 59) / 60); window_words(big, text, 320, 108, 1, pick.left < 5 * 60 ? colour_of[0] : white); }
+    else if (pick.phase == DRAWS) window_words(big, "DRAWING...", 320, 108, 1, white);
+    if (pick.both) snprintf(text, sizeof text, "One of the two picks is drawn"); else snprintf(text, sizeof text, "%s lost the last match and picks", online_name(kept.picker));
+    if (pick.phase == PICKS) window_words(small, text, 320, 136, 1, grey);
+    window_words(small, traps ? "Death traps are on" : "Death traps are off", 320, 164, 1, traps ? white : colour_of[0]);
+    if (pick.phase == PICKS && traps) window_words(small, "One NO turns them off", 320, 184, 1, grey);
+    stage_features(at, 242);
+    if (pick.phase == PICKS) for (int i = 0; i < 2; i++) {
+        static const char signs[] = "]>[<+={}";        /* these letters are pictures of buttons */
+        StageBox b = button(i); stage_plate(b);
+        if (i) snprintf(text, sizeof text, "%c  %s", signs[__builtin_ctz(pick.ready[me] ? pointer_usual_back() : PAD_3)], pick.ready[me] ? "CHANGE" : "READY");
+        else snprintf(text, sizeof text, "%c  DEATH TRAPS: %s", signs[__builtin_ctz(PAD_4)], kept.no_traps[me] ? "NO" : "YES");
+        window_words(small, text, (b.l + b.r) / 2, LOW + 25, 1, i || !pick.ready[me] ? white : dark);
     }
     native_menu_layer(0);
 }
+static int in(StageBox b, float x, float y, float by) { b = more(b, by); return x >= b.l && x < b.r && y >= b.t && y < b.b; }
 /* what a click of the player here is on; -1: nothing */
 int stage_pick_point(const Pointer* p) {
-    float x = p->x * screen_width - (screen_width - 640) / 2, y = p->y * 480, l, t;
+    float x = p->x * screen_width - (screen_width - 640) / 2, y = p->y * 480;
     if (p->back & 2) return AT_BACK;
     if (!(p->choose & 2) || pick.phase != PICKS) return -1;
-    for (int i = 0; i < CELLS; i++) { cell_at(i, &l, &t); if (x >= l && x < l + CELL_W && y >= t && y < t + CELL_H) return i; }
-    if (x >= 210 && x < 430 && y >= READY_TOP - 6 && y < READY_TOP + READY_HIGH + 6) return AT_READY;
-    l = panel_left(online_me());
-    return x >= l && x < l + PANEL && y >= TRAPS_TOP - 8 && y < PANEL_END ? AT_TRAPS : -1;
+    for (int i = 0; i < CELLS; i++) if (in(cell(i), x, y, 3)) return i;
+    return in(button(1), x, y, 3) ? AT_READY : in(button(0), x, y, 3) ? AT_TRAPS : -1;
 }

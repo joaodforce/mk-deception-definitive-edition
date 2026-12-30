@@ -630,6 +630,15 @@ It is the game's own code, with the PS2's numbers for pictures and sounds where 
 - **The level between fights** is kept in the profile, as in that game, one for each of the two (two bytes of the profile that Deception leaves at zero). Of two players, the one who has come further decides. That game's counter starts at -1, so its first one comes a fight later than the setting says; ours does not.
 - `might_begin()` or `sight_begin()` and the select screen are all it takes to start one, so that they can be opened from other places later.
 
+### Choosing a stage
+
+The original has a small window with one arena at a time. With up to 38 stages that is a long way, so there is a page of its own (`src/stagepage.c`):
+
+- **The marked stage itself** is behind the page, drawn live, with a camera that sways round the place where the fighters begin. It is read once it has been marked for a quarter of a second; until then its picture covers the screen. As for [Motor Kombat's tracks](#motor-kombats-screens), all is remembered before the first one is read and put back before the next.
+- **The cards** stand in two rows that roll: Deception's 22 arenas, the Katakombs and RANDOM, then Deadly Alliance's fifteen if that disc is there. The frame, the name plate and the signs for a weapon, more floors and a death trap are the original window's.
+- **The original's window** is still there and in charge, but not drawn. The page comes when it opens, takes the buttons and closes it with the choice. Chess and Puzzle Kombat keep that window.
+- **Online** (`src/stagepick.c`) the same cards stand in three rows of eight without rolling, so that each player always sees the other's mark. That is all there are, as Deadly Alliance's are not offered there. Behind them is only a picture: a stage read for the one who marks it would make the two games differ. How the choice is made did not change, so the online version number did not either.
+
 ### Motor Kombat
 
 *Armageddon*'s kart racing, as a mode of its own. It appears in the main menu once `tools/armageddon.py` has read it from that disc.

@@ -30,7 +30,7 @@ extern int native_arena(int i, RwTexture** picture), native_arena_flags(int i), 
 extern const char* native_arena_name(int arena);
 extern void pselect_set_arena(int which), menu_sound(int sound), sprite_add(int which, const RwTexture* texture, int from, int to, const SpriteVertex corners[4]);
 extern void renderer_unlink(void), renderer_put_back(void), sound_remember(int), sound_recall(int), sound_forget(void);
-extern int load_background(int arena), arena_middle(float at[3], float* from), motor_running(void), exec_tick_ctr, input_look(int);
+extern int load_background(int arena), arena_middle(float at[3], float* from), flow_together(void), exec_tick_ctr;
 extern unsigned int genlrand(void); extern unsigned long long SDL_GetTicksNS(void); extern void game_heap(void** from, size_t* size);
 extern RwCamera* Camera;
 
@@ -66,6 +66,7 @@ static void ends(int picked) { p.picked = picked; menu_sound(picked >= 0 ? 2 : 1
 static void marks(int card) { if (card != p.box) { p.box = card; menu_sound(0); } }
 void stage_page_step(unsigned int held[2]) {
     static OUTLIVES int opener;
+    if (flow_together()) return;        /* online there is another page, src/stagepick.c */
     for (int i = 0; i < 2; i++) {
         unsigned int now = held[i] & ~p.before[i];
         p.before[i] = held[i];
@@ -152,9 +153,8 @@ float p_stage_page(void) {
 }
 
 /* ---- the picture, on the menus' 640 by 480 and as far to the sides as the window goes ---- */
-typedef struct { float l, t, r, b; } Box;
 static const unsigned char white[3] = {255, 255, 255}, gold[3] = {226, 178, 84}, dull[3] = {92, 88, 76}, dark[3] = {120, 120, 120}, black[3] = {0, 0, 0}, soft[3] = {176, 172, 160};
-static void piece(const RwTexture* t, Box at, float u0, float v0, float u1, float v1, const unsigned char* c, int above, int below) {
+void stage_piece(const RwTexture* t, StageBox at, float u0, float v0, float u1, float v1, const unsigned char* c, int above, int below) {
     SpriteVertex v[4]; memset(v, 0, sizeof v);
     for (int i = 0; i < 4; i++) {
         int right = i > 1, low = i == 0 || i == 3;
@@ -163,9 +163,9 @@ static void piece(const RwTexture* t, Box at, float u0, float v0, float u1, floa
     }
     sprite_add(1, t, 5, 6, v);
 }
-static void rim(Box b, float thick, const unsigned char* c) {
-    piece(0, (Box){b.l - thick, b.t - thick, b.r + thick, b.t}, 0, 0, 0, 0, c, 255, 255); piece(0, (Box){b.l - thick, b.b, b.r + thick, b.b + thick}, 0, 0, 0, 0, c, 255, 255);
-    piece(0, (Box){b.l - thick, b.t, b.l, b.b}, 0, 0, 0, 0, c, 255, 255); piece(0, (Box){b.r, b.t, b.r + thick, b.b}, 0, 0, 0, 0, c, 255, 255);
+void stage_rim(StageBox b, float thick, const unsigned char* c) {
+    stage_piece(0, (StageBox){b.l - thick, b.t - thick, b.r + thick, b.t}, 0, 0, 0, 0, c, 255, 255); stage_piece(0, (StageBox){b.l - thick, b.b, b.r + thick, b.b + thick}, 0, 0, 0, 0, c, 255, 255);
+    stage_piece(0, (StageBox){b.l - thick, b.t, b.l, b.b}, 0, 0, 0, 0, c, 255, 255); stage_piece(0, (StageBox){b.r, b.t, b.r + thick, b.b}, 0, 0, 0, 0, c, 255, 255);
 }
 static const RwTexture* art(const char* name) { return load_named_tga_from_slot(SLOT, name); }
 #ifdef MKD_PS2
@@ -173,83 +173,93 @@ static const RwTexture* art(const char* name) { return load_named_tga_from_slot(
 #else
 #define SMALL_FONT "GC_MINIONCOND_14"
 #endif
-static PfxFontSlot* small_font(void) {        /* the letters of the select screen itself */
+PfxFontSlot* stage_small_font(void) {        /* the letters of the select screen itself */
     static PfxFontSlot f; int size = 0;
     f.face = (FontFace*)art(SMALL_FONT); f.metrics = f.face ? load_named_binary_block(SLOT, SMALL_FONT "_MET", &size) : 0;
     if (!f.face || !f.metrics) return window_font(FONT_TITLE);
     f.face->filter_flags = (f.face->filter_flags & 0xFFFF0000) | 0x3301;
     return &f;
 }
-static void plate(Box b) {        /* the arenas' name plate, whose picture is its right half */
+void stage_plate(StageBox b) {        /* the arenas' name plate, whose picture is its right half */
     const RwTexture* t = art("ARENANAME_BKGD"); float middle = (b.l + b.r) / 2; if (!t) return;
-    piece(t, (Box){middle, b.t, b.r, b.b}, 0, 0, 1, 1, white, 255, 255); piece(t, (Box){b.l, b.t, middle, b.b}, 1, 0, 0, 1, white, 255, 255);
+    stage_piece(t, (StageBox){middle, b.t, b.r, b.b}, 0, 0, 1, 1, white, 255, 255); stage_piece(t, (StageBox){b.l, b.t, middle, b.b}, 1, 0, 0, 1, white, 255, 255);
 }
-static void title(const char* text) {        /* stands in the arenas' window, whose middle is left out */
+void stage_title(const char* text) {        /* stands in the arenas' window, whose middle is left out */
     enum { WIDE = 180 }; static const float cut[2][2] = {{0, 0.2f}, {0.9f, 1}}; float at = 12; const RwTexture* t = art("ARENAPIECE2");
     for (int i = 0; t && i < 2; i++) {
         float high = (cut[i][1] - cut[i][0]) * WIDE;
-        piece(t, (Box){320, at, 320 + WIDE, at + high}, 0, cut[i][0], 1, cut[i][1], white, 255, 255); piece(t, (Box){320 - WIDE, at, 320, at + high}, 1, cut[i][0], 0, cut[i][1], white, 255, 255);
+        stage_piece(t, (StageBox){320, at, 320 + WIDE, at + high}, 0, cut[i][0], 1, cut[i][1], white, 255, 255); stage_piece(t, (StageBox){320 - WIDE, at, 320, at + high}, 1, cut[i][0], 0, cut[i][1], white, 255, 255);
         at += high;
     }
     window_words(window_font(FONT_TITLE), text, 320, 49, 1, gold);
 }
-static Box card_box(int card) {
+static StageBox card_box(int card) {
     int column, row; where(card, &column, &row);
     float l = EDGE - beyond() + column * STEP_X - p.scroll, t = CARDS_TOP + row * STEP_Y;
-    return (Box){l, t, l + CARD_W, t + CARD_H};
+    return (StageBox){l, t, l + CARD_W, t + CARD_H};
 }
-static Box button(int right) { float l = right ? 640 + beyond() - EDGE - 155 : EDGE - beyond(); return (Box){l, LOW, l + 155, LOW + 38}; }
-static void card_picture(int card, Box b, int bright) {
+static StageBox button(int right) { float l = right ? 640 + beyond() - EDGE - 155 : EDGE - beyond(); return (StageBox){l, LOW, l + 155, LOW + 38}; }
+void stage_card_picture(int card, StageBox b, int bright) {
     unsigned char c[3] = {(unsigned char)bright, (unsigned char)bright, (unsigned char)bright}; RwTexture* t = 0;
     if (card != RANDOM) native_arena(arena_at(card), &t);
-    if (t) { piece(t, b, 0.004f, 0.008f, 0.996f, 0.992f, c, 255, 255); return; }
+    if (t) { stage_piece(t, b, 0.004f, 0.008f, 0.996f, 0.992f, c, 255, 255); return; }
     static const unsigned char ground[3] = {24, 20, 16};
-    piece(0, b, 0, 0, 0, 0, ground, 255, 255);
+    stage_piece(0, b, 0, 0, 0, 0, ground, 255, 255);
     for (int i = 0; i < 3; i++) c[i] = (unsigned char)(gold[i] * bright / 255);
     window_words(window_font(FONT_TITLE), "?", (b.l + b.r) / 2, (b.t + b.b) / 2 + 7, 1, c);
 }
-static void features(int card) {      /* what there is in it, with the original's own signs */
+void stage_features(int card, float top) {      /* what there is in it, with the original's own signs */
     static const struct { int flag; const char *sign, *says; } all[] = {{4, "AXEICON", "WEAPON"}, {2, "ARROWICON", "MORE THAN ONE FLOOR"}, {1, "SKULLICON", "DEATH TRAP"}};
-    PfxFontSlot* small = small_font(); float wide = 0, x; int flags = card == RANDOM ? 0 : native_arena_flags(arena_at(card));
+    PfxFontSlot* small = stage_small_font(); float wide = 0, x; int flags = card == RANDOM ? 0 : native_arena_flags(arena_at(card));
     for (int i = 0; i < 3; i++) if (flags & all[i].flag) wide += 25 + window_width(small, all[i].says) + 18;
     x = 320 - (wide - 18) / 2;
     for (int i = 0; i < 3; i++) if (flags & all[i].flag) {
-        const RwTexture* t = art(all[i].sign); if (t) piece(t, (Box){x, NAME_LOW + 2, x + 22, NAME_LOW + 22}, 0.21f, 0.235f, 0.78f, 0.755f, white, 255, 255);
-        window_words(small, all[i].says, x + 25, NAME_LOW + 17, 0, soft); x += 25 + window_width(small, all[i].says) + 18;
+        const RwTexture* t = art(all[i].sign); if (t) stage_piece(t, (StageBox){x, top, x + 22, top + 20}, 0.21f, 0.235f, 0.78f, 0.755f, white, 255, 255);
+        window_words(small, all[i].says, x + 25, top + 15, 0, soft); x += 25 + window_width(small, all[i].says) + 18;
     }
+}
+/* its picture over the whole screen; drift, 0 to 1, moves it a little */
+void stage_behind(int card, float drift, const unsigned char* c, int alpha) {
+    if (card == RANDOM) {        /* one stage after the other, darkly */
+        enum { LASTS = 100, FADE = 30 }; static const unsigned char dim[3] = {84, 84, 84}; int n = exec_tick_ctr / LASTS, in = exec_tick_ctr % LASTS;
+        stage_behind((n * 7 + 7 * (OWN - 1)) % OWN, drift, dim, alpha); if (in < FADE) stage_behind(n * 7 % OWN, drift, dim, alpha * in / FADE); else stage_behind(n * 7 % OWN, drift, dim, alpha);
+        return;
+    }
+    StageBox all = {-beyond(), 0, 640 + beyond(), 480}; RwTexture* t = 0; if (card != RANDOM) native_arena(arena_at(card), &t);
+    float shape = (all.r - all.l) / 480, part = shape < 2 ? shape / 2 : 1, high = shape > 2 ? 2 / shape : 1, left = 0.5f - part / 2, over = 0.5f - high / 2;
+    left += (drift - 0.5f) * 2 * left * 0.9f;
+    if (t) stage_piece(t, all, left, over, left + part, over + high, c, alpha, alpha); else stage_piece(0, all, 0, 0, 0, 0, black, alpha, alpha);
 }
 void stage_page_draw(void) {
-    Box all = {-beyond(), 0, 640 + beyond(), 480}; char text[40];
+    StageBox all = {-beyond(), 0, 640 + beyond(), 480}; char text[40];
     if (p.phase == DOWN) return;
     native_menu_layer(1);
-    if (p.phase == FADES_OUT) { int left = 255 * (FADES - p.since) / FADES; if (left > 0) piece(0, all, 0, 0, 0, 0, black, left, left); native_menu_layer(0); return; }
+    if (p.phase == FADES_OUT) { int left = 255 * (FADES - p.since) / FADES; if (left > 0) stage_piece(0, all, 0, 0, 0, 0, black, left, left); native_menu_layer(0); return; }
     int cover = 255 - 255 * p.shown / SHOWS;
     if (!p.there || cover) {        /* until the stage itself is there, its picture over the whole screen */
-        RwTexture* t = 0; if (p.box != RANDOM) native_arena(arena_at(p.box), &t);
-        float shape = (all.r - all.l) / 480, part = shape < 2 ? shape / 2 : 1, high = shape > 2 ? 2 / shape : 1;
         if (!p.there) cover = 255;
-        if (t) piece(t, all, 0.5f - part / 2, 0.5f - high / 2, 0.5f + part / 2, 0.5f + high / 2, dark, cover, cover); else piece(0, all, 0, 0, 0, 0, black, cover, cover);
+        stage_behind(p.box, 0, dark, cover);
     }
-    piece(0, (Box){all.l, 0, all.r, 90}, 0, 0, 0, 0, black, 170, 0); piece(0, (Box){all.l, 225, all.r, 325}, 0, 0, 0, 0, black, 0, 190); piece(0, (Box){all.l, 325, all.r, 480}, 0, 0, 0, 0, black, 190, 235);
-    title("Select An Arena");
-    PfxFontSlot *big = window_font(FONT_TITLE), *small = small_font();
+    stage_piece(0, (StageBox){all.l, 0, all.r, 90}, 0, 0, 0, 0, black, 170, 0); stage_piece(0, (StageBox){all.l, 225, all.r, 325}, 0, 0, 0, 0, black, 0, 190); stage_piece(0, (StageBox){all.l, 325, all.r, 480}, 0, 0, 0, 0, black, 190, 235);
+    stage_title("Select An Arena");
+    PfxFontSlot *big = window_font(FONT_TITLE), *small = stage_small_font();
     const char* name = p.box == RANDOM ? "RANDOM" : native_arena_name(native_arena(arena_at(p.box), 0));
     float half = window_width(big, name) / 2 + 40; if (half < 140) half = 140;
-    plate((Box){320 - half, NAME_TOP, 320 + half, NAME_LOW}); window_words(big, name, 320, NAME_TOP + 32, 1, white);
-    features(p.box);
+    stage_plate((StageBox){320 - half, NAME_TOP, 320 + half, NAME_LOW}); window_words(big, name, 320, NAME_TOP + 32, 1, white);
+    stage_features(p.box, NAME_LOW + 2);
     for (int k = 0; k < 2; k++) for (int i = 0; i < cards(); i++) if ((i == p.box) == k) {      /* the marked one last, over its neighbours */
-        Box b = card_box(i); if (b.r < all.l - 200 || b.l > all.r + 200) continue;
+        StageBox b = card_box(i); if (b.r < all.l - 200 || b.l > all.r + 200) continue;
         if (k) { b.l -= 5; b.r += 5; b.t -= 2.5f; b.b += 2.5f; }
-        rim(b, k ? 3 : 1, k ? gold : dull); card_picture(i, b, k ? 255 : 130);
+        stage_rim(b, k ? 3 : 1, k ? gold : dull); stage_card_picture(i, b, k ? 255 : 130);
     }
     if (cards() > OWN_CARDS) for (int s = 0; s < 2; s++) {
-        Box b = card_box(s ? OWN_CARDS : 0); if (b.l > all.l - 100 && b.l < all.r) window_words(small, s ? "DEADLY ALLIANCE" : "DECEPTION", b.l, CARDS_TOP - 7, 0, gold);
+        StageBox b = card_box(s ? OWN_CARDS : 0); if (b.l > all.l - 100 && b.l < all.r) window_words(small, s ? "DEADLY ALLIANCE" : "DECEPTION", b.l, CARDS_TOP - 7, 0, gold);
     }
     const char ok = "]>[<+={}"[__builtin_ctz(PAD_3)], back = "]>[<+={}"[__builtin_ctz(pointer_usual_back())];       /* these letters are pictures of buttons */
-    for (int i = 0; i < 2; i++) { Box b = button(i); plate(b); snprintf(text, sizeof text, i ? "%c  SELECT" : "%c  BACK", i ? ok : back); window_words(small, text, (b.l + b.r) / 2, LOW + 25, 1, white); }
+    for (int i = 0; i < 2; i++) { StageBox b = button(i); stage_plate(b); snprintf(text, sizeof text, i ? "%c  SELECT" : "%c  BACK", i ? ok : back); window_words(small, text, (b.l + b.r) / 2, LOW + 25, 1, white); }
     native_menu_layer(0);
 }
-static int in(Box b, float x, float y, float more) { return x >= b.l - more && x <= b.r + more && y >= b.t - more && y <= b.b + more; }
+static int in(StageBox b, float x, float y, float more) { return x >= b.l - more && x <= b.r + more && y >= b.t - more && y <= b.b + more; }
 /* A click or tap on a card marks it, and another one there takes it. */
 unsigned int stage_page_click(float x, float y) {
     if (p.phase != PICKS) return 0;
