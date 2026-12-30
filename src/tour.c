@@ -21,6 +21,7 @@
 #include <string.h>
 
 extern MkObj* konquest_hero(void);
+extern int get_num_puis(void);
 extern void set_monk_position(float x, float y, float z, float angle);
 extern int get_konquest_game_mode(void);
 extern int exec_tick_ctr, mode_of_play;
@@ -115,6 +116,7 @@ static void collect(MkObj* hero) {
     struct KonquestTriggerDefinition* best = 0; KonquestPuiDefinition* what = 0; int id = 0;
     float least = 1e9f;
     static int turn; turn++;
+    extern void treasure_told(void); if (turn % 10 == 1) treasure_told();
     MkPtr* lists[] = {konquest_pdata->temporary_triggers, konquest_pdata->triggers};
     for (int i = 0; i < 2; i++) for (MkPtr* p = lists[i]; p; p = p->next) {
         struct KonquestTriggerStruct* t = (struct KonquestTriggerStruct*)p->hdr;
@@ -214,6 +216,41 @@ void tour_person(MkObj* o, float seen, int listed) {
     was[i].stray = stray; was[i].seen = seen; was[i].x = o->pos.value.x; was[i].z = o->pos.value.z; was[i].tick = exec_tick_ctr; was[i].in = in;
 }
 
+/* MKD_TOUR=r: the race with the runner in the village of his youth, MKD_PACE units a tick (0.25: he is left behind and out of sight; 0: he wins), then a talk with him. */
+static int race_on;
+static unsigned int foot_race(MkObj* hero, int busy) {
+    static int t, state, asked, still; t++;
+    KonquestNpc* man = 0;
+    for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) if (p->instance == p->hdr->instance && ((KonquestNpc*)p->hdr)->name && !strcmp(((KonquestNpc*)p->hdr)->name, "npc_raceman")) man = (KonquestNpc*)p->hdr;
+    if (!man) return 0;
+    static int set; if (!set++ && getenv("MKD_RACE")) {      /* 1: won and not told him yet, 2: he has been home since */
+        int on = atoi(getenv("MKD_RACE")) == 1; set_u8_bit(p1_profile_konquest->inventory_bits, get_num_puis(), 49, 1);
+        extern void set_konq_profile_value(int, int, int); set_konq_profile_value(2, 9, on); set_konq_profile_value(3, 9, on); state = 2;
+    }
+    const Vec* at = &man->data->position; float pace = getenv("MKD_PACE") ? atof(getenv("MKD_PACE")) : 0.25f, y = hero->pos.value.y;
+    int going = is_mini_mission_active(9), done = is_mini_mission_completed(9);
+    if (t % 60 == 0) printf("race %d: step %d, he is at %.1f %.1f, state %d, seen %d, ignores %d, flags %x, waits %.0f; hero %.1f %.1f; going %d done %d busy %d koin %d\n", exec_tick_ctr, state, at->x, at->z, man->state, man->model_visible, man->ignore_events, man->flags,
+        man->wait_ticks, hero->pos.value.x, hero->pos.value.z, going, done, busy, get_u8_bit(p1_profile_konquest->inventory_bits, get_num_puis(), 49)), fflush(stdout);
+    if (state == 0 && going && !busy) state = 1, race_on = 0;
+    if (state == 1) {
+        float dx = -25.17f - hero->pos.value.x, dz = -119.84f - hero->pos.value.z, l = hypotf(dx, dz);
+        if (l > 0.3f && pace > 0 && !still) set_monk_position(hero->pos.value.x + dx / l * pace, y, hero->pos.value.z + dz / l * pace, atan2f(dx, dz));
+        else if (++still > (pace > 0 ? 300 : 900)) state = 2, printf("race %d: at the end, he is at %.1f %.1f\n", exec_tick_ctr, at->x, at->z);
+        return 0;
+    }
+    if (getenv("MKD_UNSEEN")) {      /* a talk that begins with somebody who has no figure must be let go: the game would wait for ever */
+        if (t == 30) set_monk_position(at->x - 45, y, at->z, -1.5707963f);
+        if (t > 200 && t % 200 == 0 && !man->model_visible) { npc_force_state_for_npc(man, 3); printf("unseen %d: spoken to\n", exec_tick_ctr); }
+        if (t > 200 && t % 200 == 100) printf("unseen %d: state %d, game mode %d\n", exec_tick_ctr, man->state, get_konquest_game_mode());
+        return 0;
+    }
+    if (busy) return t % 24 < 4 ? PAD_3 : 0;
+    if (done && state) { static int said; if (!said++) printf("race %d: COMPLETED\n", exec_tick_ctr); return 0; }
+    int step = ++asked % 120;
+    if (step == 10) set_monk_position(at->x + 1.2f, y, at->z, -1.5707963f);
+    return step >= 70 && step < 74 ? PAD_3 : 0;
+}
+
 unsigned int tour_buttons(void) {
     static int beat, stuck, last[6] = {-1, -1, -1, -1, -1, -1};
     static char script[64];
@@ -250,6 +287,7 @@ unsigned int tour_buttons(void) {
     { extern int get_game_state(void); static int in; int is = get_game_state() == 0x14; if (is != in) printf("house %d: %s\n", exec_tick_ctr, (in = is) ? "in" : "out"); }
     if (getenv("MKD_TOUR")[0] == 'v' && now[3] == 0) return 0;       /* stands still, for MKD_OBJECTS */
     if (getenv("MKD_TOUR")[0] == 'w' && now[3] == 0) return stroll(hero);
+    if (getenv("MKD_TOUR")[0] == 'r' && (now[3] == 0 || race_on)) return foot_race(hero, now[3]);
     if (now[3] != 0) free_for = 0;
     if (now[3] != 0) return beat % 24 < 4 ? PAD_3 : 0;     /* somebody speaks */
     static int without; without = o->visible ? 0 : without + 1;     /* sometimes he has to find out by himself */
@@ -530,6 +568,12 @@ void tour_houses(void) {
         if (exec_tick_ctr < 800) return;
         if (get_konquest_game_mode() || g_game_info.flag_bits.controllers_disabled) return;
         listed = 1;
+        if (getenv("MKD_KEY")) {     /* the lost key of the village: 1 he has it, 2 he gave it back */
+            extern void set_konq_profile_value(int, int, int); int k = atoi(getenv("MKD_KEY"));
+            set_u8_bit(p1_profile_konquest->inventory_bits, get_num_puis(), 22, k == 1); set_konq_profile_value(4, 2, k == 2);
+            int found, all; extern void treasure_count(int, int*, int*); treasure_count(1, &found, &all); char text[120]; printf("treasure %d of %d\n", found, all);
+            extern int treasure_hint(int, int, char*, int); for (int q = 0; treasure_hint(1, q, text, sizeof text); q++) printf("treasure hint: %s\n", text);
+        }
         MkPtr* lists[] = {konquest_pdata->temporary_triggers, konquest_pdata->triggers};
         for (int i = 0; i < 2; i++) for (MkPtr* p = lists[i]; p; p = p->next) {
             struct KonquestTriggerStruct* k = (struct KonquestTriggerStruct*)p->hdr;
