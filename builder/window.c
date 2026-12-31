@@ -155,6 +155,52 @@ static void look_next(void) {
     snprintf(script, sizeof script, "%sbuild.py", kit); a[0] = python(); a[4] = waiting[0]; looking = asked_for; message[0] = 0;
     if (!start(a)) { snprintf(message, sizeof message, "The builder is not complete. Download it again."); SDL_free(waiting[0]); waits = 0; looking = -1; }
 }
+
+/* ---- what was chosen the last time ---- */
+/* choices.txt in the work folder, which every version of the builder uses: a line for each choice, "to FOLDER", "make KIND" or a game's key and its file. */
+static void keep_choices(void) {
+    char f[1100]; SDL_IOStream* o; snprintf(f, sizeof f, "%schoices.txt", work);
+    if (!(o = SDL_IOFromFile(f, "w"))) return;
+    SDL_IOprintf(o, "to %s\n", folder);
+    for (int i = 0; i < KINDS; i++) if (kinds[i].key && wanted[i] && there[i]) SDL_IOprintf(o, "make %s\n", kinds[i].key);
+    for (int i = 0; i < DISCS; i++) if (slot[i].file) SDL_IOprintf(o, "%s %s\n", discs[i].key, slot[i].file);
+    SDL_CloseIO(o);
+}
+static void still_there(void) { for (int i = 0; i < DISCS; i++) slot[i].bad = slot[i].file && !SDL_GetPathInfo(slot[i].file, 0); }        /* a drive may have been taken out or put in */
+static int four(const char* s) { int v = 0; for (int i = 0; i < 4; i++) { int c = s[i], d = c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : -1; if (d < 0) return -1; v = v * 16 + d; } return v; }
+/* The builders up to 1.0.3 kept no choices, but build.py notes in read.json which files it read: "gamecube": ["the file", ... */
+static void from_before(void) {
+    char f[1100], *all; snprintf(f, sizeof f, "%sread.json", work);
+    if (!(all = SDL_LoadFile(f, 0))) return;
+    for (int i = 0; i < DISCS; i++) {
+        char key[60], *o, *start, *p; int n = snprintf(key, sizeof key, "\"%s\": [\"", discs[i].key);
+        if (!(p = strstr(all, key))) continue;
+        for (p += n, o = start = SDL_malloc(strlen(p) + 1); *p && *p != '"'; p++) {
+            Uint32 c; if (*p != '\\') { *o++ = *p; continue; }
+            if (*++p != 'u') { if (!*p) break; *o++ = *p; continue; }
+            if ((int)(c = four(p + 1)) < 0) break;
+            p += 4; if (c >= 0xD800 && c < 0xDC00 && p[1] == '\\' && p[2] == 'u') { int low = four(p + 3); if (low < 0) break; c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00); p += 6; }
+            o = SDL_UCS4ToUTF8(c, o);
+        }
+        *o = 0; if (*p == '"') { SDL_free(slot[i].file); slot[i].file = start; } else SDL_free(start);
+    }
+    SDL_free(all);
+}
+/* Whoever names files on the command line has said it all, so then only the folder is remembered. Without files, --make alone keeps the games. */
+static void remember(int games, int what) {
+    char f[1100], *all, *l, *next; int any = 0, make[KINDS] = {0}; snprintf(f, sizeof f, "%schoices.txt", work);
+    if (!(all = SDL_LoadFile(f, 0))) { if (games) { from_before(); still_there(); } return; }
+    for (l = all; *l; l = next) {
+        size_t n = strcspn(l, "\r\n"); char* value; next = l + n; while (*next == '\r' || *next == '\n') next++; l[n] = 0;
+        if (!(value = strchr(l, ' ')) || !value[1]) continue;
+        *value++ = 0;
+        if (!strcmp(l, "to")) { if (!folder[0]) snprintf(folder, sizeof folder, "%s", value); }
+        else if (!strcmp(l, "make")) { for (int i = 0; i < KINDS; i++) if (kinds[i].key && !strcmp(kinds[i].key, value)) any |= make[i] = there[i]; }
+        else if (games) for (int i = 0; i < DISCS; i++) if (!strcmp(discs[i].key, l)) { SDL_free(slot[i].file); slot[i].file = SDL_strdup(value); }
+    }
+    if (what && any) for (int i = 0; i < KINDS; i++) wanted[i] = make[i];
+    SDL_free(all); still_there();
+}
 static void take(const char* file) { if (waits < 16) waiting[waits++] = SDL_strdup(file); }
 static void build(void) {
     static char script[1100], makes[KINDS][1100]; const char* a[40]; int n = 0; char log_[1100];
@@ -162,7 +208,7 @@ static void build(void) {
     static const char* const keys[DISCS] = {"--gamecube", "--ps2", "--deadly-alliance", "--deadly-alliance-gamecube", "--armageddon", "--mortal-kombat-4"};
     for (int i = 0; i < DISCS; i++) if (slot[i].file && !slot[i].bad) { a[n++] = keys[i]; a[n++] = slot[i].file; }
     for (int i = 0; i < KINDS; i++) if (wanted[i] && there[i]) { snprintf(makes[i], sizeof makes[i], "%s=%s", kinds[i].key, folder); a[n++] = "--make"; a[n++] = makes[i]; }
-    a[n] = 0; SDL_CreateDirectory(work); snprintf(log_, sizeof log_, "%slog.txt", work); if (journal) SDL_CloseIO(journal); journal = SDL_IOFromFile(log_, "w");
+    a[n] = 0; SDL_CreateDirectory(work); keep_choices(); snprintf(log_, sizeof log_, "%slog.txt", work); if (journal) SDL_CloseIO(journal); journal = SDL_IOFromFile(log_, "w");
     step = 0; steps = 4; mades = 0; doing[0] = detail[0] = message[0] = 0; began = SDL_GetTicks(); state = WORKING;
     if (!start(a)) { state = FAILED; snprintf(message, sizeof message, "The builder is not complete. Download it again."); }
 }
@@ -232,14 +278,15 @@ static void ground(void) {
     text(&title, W / 2, 26, 40, GOLD, 1, "MK DECEPTION"); text(&title, W / 2, 68, 19, CREAM, 1, "DEFINITIVE EDITION BUILDER");
 }
 static void choose(void) {
-    float y = 148; int any = 0, needs = 0, busy = looking >= 0;
+    float y = 148; int any = 0, needs = 0, gone = 0, busy = looking >= 0;
     text(&body, 40, 116, 16, DIM, 0, "Drop your games here, as disc images, archives or folders, or choose them one by one.");
     for (int i = 0; i < DISCS; i++, y += ROW) {
-        int has = slot[i].file != 0;
+        int has = slot[i].file != 0, lost = has && slot[i].bad; gone |= lost;
         box(40, y, W - 80, ROW - 6, (Color){20, 8, 9, 200}); edge(40, y, W - 80, ROW - 6, has ? (Color){238, 190, 92, 150} : (Color){238, 190, 92, 45});
         text(&body, 58, y + 6, 18, has ? GOLD : CREAM, 0, discs[i].name);
-        if (has) fitted(&body, 58, y + 28, 15, GREEN, 0, 480, last_part(slot[i].file)); else text(&body, 58, y + 28, 15, i ? DIM : RED, 0, discs[i].adds);
-        if (has) { if (over(W - 86, y + 11, 28, 28)) hand = 1; cross(W - 77, y + 21, over(W - 86, y + 11, 28, 28) ? CREAM : DIM); if (clicked && over(W - 86, y + 11, 28, 28)) { SDL_free(slot[i].file); slot[i].file = 0; } }
+        if (lost) { char b[1100]; snprintf(b, sizeof b, "Not found: %s", slot[i].file); fitted(&body, 58, y + 28, 15, RED, 0, 690, b); }
+        else if (has) fitted(&body, 58, y + 28, 15, GREEN, 0, 480, last_part(slot[i].file)); else text(&body, 58, y + 28, 15, i ? DIM : RED, 0, discs[i].adds);
+        if (has) { if (over(W - 86, y + 11, 28, 28)) hand = 1; cross(W - 77, y + 21, over(W - 86, y + 11, 28, 28) ? CREAM : DIM); if (clicked && over(W - 86, y + 11, 28, 28)) { SDL_free(slot[i].file); slot[i].file = 0; slot[i].bad = 0; } }
         else {
             static const SDL_DialogFileFilter games[] = {{"Disc images and archives", "iso;ciso;gcm;rvz;cue;bin;img;mdf;7z;zip"}};
             if (button(W - 278, y + 9, 108, 32, "Choose file", 0, !busy)) SDL_ShowOpenFileDialog(chosen, (void*)(intptr_t)i, window, games, 1, 0, false);
@@ -259,8 +306,9 @@ static void choose(void) {
     if (button(W - 162, y, 122, 32, "Change", 0, 1)) SDL_ShowOpenFolderDialog(chosen, (void*)(intptr_t)DISCS, window, folder, false);
     needs = !slot[0].file;
     if (busy) text(&body, 40, H - 58, 16, DIM, 0, "Looking at your game..."); else if (message[0]) wrapped(&body, 40, H - 72, 15, RED, 520, 3, message);
+    else if (gone) wrapped(&body, 40, H - 72, 15, RED, 520, 3, "A disc is not where it was the last time. Connect its drive, or take it out with the \xC3\x97 and choose it again.");
     else if (needs) text(&body, 40, H - 58, 16, DIM, 0, "The GameCube disc is needed to begin.");
-    if (button(W - 240, H - 78, 200, 50, "BUILD", 1, !needs && any && !busy && !waits)) build();
+    if (button(W - 240, H - 78, 200, 50, "BUILD", 1, !needs && !gone && any && !busy && !waits)) build();
 }
 static void working(void) {
     float part = steps ? (float)(step > 0 ? step - 1 : 0) / steps : 0; Uint64 s = (SDL_GetTicks() - began) / 1000; char b[80];
@@ -291,10 +339,11 @@ static void frame(void) {
 int main(int argc, char** argv) {
     static const char* const words[] = {"/System/Library/Fonts/HelveticaNeue.ttc", "/System/Library/Fonts/Helvetica.ttc", "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0};
     static const char* const heads[] = {"/System/Library/Fonts/Supplemental/Copperplate.ttc", "C:/Windows/Fonts/COPRGTB.TTF", "C:/Windows/Fonts/georgiab.ttf", "/System/Library/Fonts/HelveticaNeue.ttc", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0};
-    const char *shot = 0, *home, *own = SDL_getenv("MKD_KIT_FOLDER"); int run = 1, press = 0;
-    for (int i = 1; i < argc; i++) {        /* for tests: take these files, press Build, and leave a picture of the end */
+    const char *shot = 0, *home, *own = SDL_getenv("MKD_KIT_FOLDER"); int run = 1, press = 0, making = 0;
+    for (int i = 1; i < argc; i++) {        /* for tests: take these files, make these kinds too, press Build, and leave a picture of the end */
         if (!strcmp(argv[i], "--shot") && i + 1 < argc) shot = argv[++i]; else if (!strcmp(argv[i], "--build")) press = 1;
-        else if (!strcmp(argv[i], "--to") && i + 1 < argc) snprintf(folder, sizeof folder, "%s", argv[++i]); else if (!strcmp(argv[i], "--work") && i + 1 < argc) snprintf(work, sizeof work, "%s/", argv[++i]); else if (argv[i][0] != '-') take(argv[i]);
+        else if (!strcmp(argv[i], "--to") && i + 1 < argc) snprintf(folder, sizeof folder, "%s", argv[++i]); else if (!strcmp(argv[i], "--work") && i + 1 < argc) snprintf(work, sizeof work, "%s/", argv[++i]); else if (!strcmp(argv[i], "--make") && i + 1 < argc) { i++; making = 1; for (int k = 0; k < KINDS; k++) if (kinds[k].key && !strcmp(kinds[k].key, argv[i])) wanted[k] = 1; }
+        else if (argv[i][0] != '-') take(argv[i]);
     }
     SDL_SetAppMetadata("MK Deception Builder", "1.0", "local.mkdeception.builder");
     if (!SDL_Init(SDL_INIT_VIDEO)) return 1;
@@ -306,13 +355,14 @@ int main(int argc, char** argv) {
     if (!work[0] && SDL_getenv("LOCALAPPDATA")) snprintf(work, sizeof work, "%s/MK Deception Builder/", SDL_getenv("LOCALAPPDATA"));       /* the other place for apps may be copied over a network */
 #endif
     if (!work[0]) { char* p = SDL_GetPrefPath(0, "MK Deception Builder"); snprintf(work, sizeof work, "%s", p ? p : ""); SDL_free(p); }
+    for (int i = 0; i < KINDS; i++) if (kinds[i].key) { char f[1200]; snprintf(f, sizeof f, "%stargets/%s", kit, kinds[i].key); there[i] = SDL_GetPathInfo(f, 0); }
+    remember(!waits, !waits && !making);
     home = SDL_GetUserFolder(SDL_FOLDER_HOME);
 #ifdef SDL_PLATFORM_WINDOWS
     if (!folder[0]) snprintf(folder, sizeof folder, "%sGames", home ? home : "");
 #else
     if (!folder[0]) snprintf(folder, sizeof folder, "%sApplications", home ? home : "");
 #endif
-    for (int i = 0; i < KINDS; i++) if (kinds[i].key) { char f[1200]; snprintf(f, sizeof f, "%stargets/%s", kit, kinds[i].key); there[i] = SDL_GetPathInfo(f, 0); }
     {   /* Windows leaves it to us to be larger on a dense screen; a Mac does that itself */
         SDL_DisplayID d = SDL_GetPrimaryDisplay(); SDL_Rect room; big = SDL_max(SDL_GetDisplayContentScale(d), 1);
 #ifdef SDL_PLATFORM_MACOS
@@ -328,13 +378,14 @@ int main(int argc, char** argv) {
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_EVENT_QUIT) run = 0;
             else if (e.type == SDL_EVENT_MOUSE_MOTION) { mx = e.motion.x / big; my = e.motion.y / big; }
+            else if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) still_there();
             else if (e.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) mx = my = -1;
             else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP && e.button.button == 1) { mx = e.button.x / big; my = e.button.y / big; clicked = 1; }
             else if (e.type == SDL_EVENT_DROP_FILE && state == CHOOSE) take(e.drop.data);
             else if (e.type == CHOSEN) { if (e.user.code == DISCS) snprintf(folder, sizeof folder, "%s", (char*)e.user.data1); else if (!waits) { asked_for = e.user.code; take(e.user.data1); } SDL_free(e.user.data1); }
         }
         listen(); look_next(); frame();
-        if (press && !waits && !process && state == CHOOSE) { if (slot[0].file && !message[0]) build(); press = 0; }
+        if (press && !waits && !process && state == CHOOSE) { int all = slot[0].file != 0; for (int i = 0; i < DISCS; i++) all &= !slot[i].bad; if (all && !message[0]) build(); press = 0; }
         else if (shot && !waits && !process && !press && now > 2) {
             SDL_Surface* s; frame(); s = SDL_RenderReadPixels(renderer, 0); if (s) SDL_SavePNG(s, shot); SDL_DestroySurface(s); run = 0;
         }
