@@ -915,7 +915,7 @@ public:
 
 /* The page behind MK ONLINE (src/lobby.c): the main menu's own list, with lines that say and do something else. A line that is
    chosen only leaves its number in the menu's variable for the last choice; CHOSEN + 0 is the first line's, BACK the button's. */
-extern "C" int might_there(void), motor_there(void);
+extern "C" int might_there(void), motor_there(void), motor_film_there(void);
 extern "C" int sight_there(void);
 struct OnlinePage { enum { MOST = 12 }; SEObject_t* line[MOST]; SEText_t* text[MOST][3]; SEText_t* help; int count, shown; };
 OnlinePage page;
@@ -1067,6 +1067,33 @@ public:
     }
     /* below: the line it goes under, or 0 for the last one. Those further down must have made room for it. */
     enum { MOTOR = 11, MODE_MOTOR = 30 };
+    /* The video in the sky behind the menu. A line that has one says so to everybody, and one event picks it by the line; the others say
+       that there is none. Motor Kombat gets an event like it, with KONQUEST's as the pattern (src/movieplay.c puts the right video in). */
+    enum { TELL_ALL = 0x408, FILM = 0x23F2, NO_FILM = 0x23F3, IF_NUMBER = 0x2AF9, PLAY_FILM = 0x2329, KONQUEST = 4 };
+    static bool motor_film(SEObject_t* o) {
+        if (!holds(o)) return false;
+        for (int i = 0; o->events && i < o->events->count; i++) {
+            const SEEvent_t* e = (const SEEvent_t*)o->events->events[i];
+            for (unsigned int k = 0; e && e->id == FILM && k < e->actionCount; k++) {
+                const SEAction_t* a = &e->actions[k];
+                if (a->actionType != IF_NUMBER || a->attrs->count < 3 || a->attrs->attributes[0]->value != LINE_CHOSEN || a->attrs->attributes[2]->value != KONQUEST || a->numOfSubActions != 2 || a[0].startOfSubAction + 2 > e->actionCount) continue;
+                const SEAction_t* sub = &e->actions[a->startOfSubAction];
+                if (sub[1].actionType != PLAY_FILM) continue;
+                SEEvent_t* made = (SEEvent_t*)game_alloc(sizeof *made + 3 * sizeof(SEAction_t));
+                made->id = FILM; made->numActions = 1; made->actionCount = 3;
+                made->actions[0] = *a; made->actions[1] = sub[0]; made->actions[2] = sub[1];
+                made->actions[0].attrs = settings_of(a->attrs); made->actions[0].attrs->attributes[2]->value = MOTOR; made->actions[0].startOfSubAction = 1;
+                made->actions[1].startOfSubAction = made->actions[2].startOfSubAction = 3;
+                ScreenEventList* more = (ScreenEventList*)game_alloc(sizeof *more + (o->events->count + 1) * sizeof(void*));
+                memcpy((void*)more, (void*)o->events, sizeof *more + o->events->count * sizeof(void*));
+                more->events[more->count++] = (ScreenEvent*)made;
+                o->events = more;
+                return true;
+            }
+        }
+        for (int i = 0; o->children && i < o->children->count; i++) if (motor_film((SEObject_t*)o->children->entries[i])) return true;
+        return false;
+    }
     QuitLine(SEScreen_t* s, const char* name, const char* help, int chosen, int mode, const char* below = 0) : LineCopy(s, 0, 0, "puzzle_kombat", name) {
         SEObject_t *like = 0, *parent = s->animScenes ? list(s->objects, &like) : 0;
         if (parent == 0) return;
@@ -1080,6 +1107,7 @@ public:
         if (SEAttributes_t* a = does(added, LEAVE_FOR, 1, MODE_PUZZLE, 0)) a->attributes[0]->value = mode;
         if (SEAttributes_t* a = does(added, SET_NUMBER, 2, LINE_CHOSEN, 0)) a->attributes[1]->value = chosen;
         if (SEAttributes_t* a = does(added, SET_TEXT, 2, 0, 0)) a->attributes[1]->value = (size_t)help;
+        if (SEAttributes_t* a = does(added, TELL_ALL, 1, FILM, 0)) if (chosen != MOTOR || !motor_film_there() || !motor_film(s->objects)) a->attributes[0]->value = NO_FILM;
         added->transform->translation.y = last->transform->translation.y + BETWEEN;
         parent->children = with(parent->children, (SEBaseElement_t*)added);
         for (int i = of - 1; i > at + 1; i--) parent->children->entries[i] = parent->children->entries[i - 1];

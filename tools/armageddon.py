@@ -4,7 +4,7 @@
 Writes data/motor_*.ssf, a file for each track in the shape of Deception's arenas, and data/motor.ssf with the karts, their drivers and
 the numbers they drive by. Armageddon keeps its models and pictures as Deception does; its scripts are a version newer.
 Nothing else in the game needs that disc."""
-import math, os, struct, sys
+import math, os, re, struct, sys
 import discs
 from deadly_alliance import R, Script, section
 TRACKS = ['volcano', 'desert', 'jungle', 'linkuei', 'motortown']
@@ -98,6 +98,44 @@ def art(items, names=None):                         # models and pictures: four 
         if kind in (2, 3): x = x[4:]
         if kind in (2, 3, 4, 5, 6, 7): out.append((6 if kind == 7 else kind, name or 'TEXTURE_%d' % len(out), x))
     return out
+
+# The video in the sky behind MOTOR KOMBAT in the main menu, where Deception's four lines have theirs: four scenes from the trailer in Armageddon's Krypt. Which picture each begins at, and how many it has; src/movies.c
+# knows the lengths too. Nothing is converted: the scenes begin and end where the disc's video can be cut
+SCENES = (133, 193), (635, 118), (926, 118), (1234, 256)
+def film(x):                                        # a video's pictures alone, those scenes of them, in the same kind of file
+    video, at = [], 0
+    while at + 6 <= len(x) and x[at:at + 3] == b'\0\0\1' and x[at + 3] != 0xB9:
+        if x[at + 3] == 0xBA: at += 14 + (x[at + 13] & 7) if x[at + 4] >> 6 == 1 else 12; continue
+        end = at + 6 + struct.unpack_from('>H', x, at + 4)[0]
+        if x[at + 3] == 0xE0:
+            p = at + 6
+            if x[p] >> 6 == 2: p += 3 + x[p + 2]
+            else:
+                while x[p] == 0xFF: p += 1
+                if x[p] >> 6 == 1: p += 2
+                p += {2: 5, 3: 10}.get(x[p] >> 4, 1)
+            video.append(x[p:end])
+        at = end
+    video = b''.join(video); marks = [(m.start(), m[1][0]) for m in re.finditer(rb'\x00\x00\x01([\x00\xb3\xb7\xb8])', video)] + [(len(video), 0xB7)]
+    first = next((at for at, kind in marks if kind == 0xB8), 0); head = video[:first]; cut = []        # what is said once, before all pictures
+    if head[:4] != b'\0\0\1\xb3': return b''
+    groups = {}; n = 0                               # the number of its first picture -> its pictures, each with what stands before it
+    for (at, kind), (end, _) in zip(marks, marks[1:]):
+        if kind == 0xB8: group = groups[n] = [[video[at:end], None]]
+        elif kind == 0: group.append([video[at:end], video[at + 5] >> 3 & 7]); n += 1
+    for begin, many in SCENES:
+        if begin not in groups: return b''
+        pictures = [p for start in sorted(groups) if start >= begin for p in groups[start]]; out = [pictures[0][0], pictures[1][0]]; pictures = pictures[2:]
+        while pictures and pictures[0][1] == 3: pictures.pop(0)        # those between this scene and what came before it
+        count = 1
+        for data, kind in pictures:
+            if kind is not None and count == many: break
+            out.append(data); count += kind is not None
+        if count < many: return b''
+        cut.append(head + b''.join(out))
+    video = b''.join(cut) + b'\0\0\1\xb7'; packs = []
+    for i in range(0, len(video), 2016): part = video[i:i + 2016]; packs.append(b'\0\0\1\xba\x21\0\1\0\1\x80\1\1' + struct.pack('>4sHB', b'\0\0\1\xe0', len(part) + 1, 0x0F) + part)     # wrapped as the disc's own
+    return b''.join(packs) + b'\0\0\1\xb9'
 
 CALLS = {0x01: 1626, 0x08: 1613, 0x09: 1614, 0x0F: 1620, 0x16: 1629, 0x17: 1630, 0x18: 1631, 0x1C: 1635, 0x1D: 1636, 0x1F: 1638, 0x22: 1636, 0x23: 1641, 0x28: 1646, 0x40: 1667, 0x41: 1668, 0x43: 1669, 0x44: 1670, 0x45: 1671,
          0x46: 1672, 0x47: 1673, 0x48: 1674, 0x49: 1671, 0x4C: 1676, 0x4D: 1677, 0x4E: 1678, 0x50: 1680, 0x51: 1681, 0x57: 1686, 0x5A: 1689, 0x5C: 1691, 0x5D: 1692, 0x4B: 1675, 0x5F: 1622, 0x66: 1699, 0x0C: 1617, 0x1A: 1633, 0x1B: 1634, 0x26: 1644, 0x3F: 1666, 0x4F: 1679}      # what an effect's script may ask for, and its number in Deception's list; 0x49 is Armageddon's own, but only used where nothing moves
@@ -282,6 +320,11 @@ def main():
     heard = [(6, 'MOTOR_SOUNDS', b''.join(called)), (6, 'SCREEN_SOUNDS', words(shown_by))]
     write('motor_screens.ssf', (1, section(number, art(items + frame) + heard, 256)), *((1, section(n, art(m), 256)) for n, m in waits))
     write('motor.ssf', (1, section(1, rules, 256)), (3, section(number, clips, 16)), (1, shown), (1, things), *sections)
+    trailer = 'MOVIEPS2/KRYPT/V_MOTORK.SFD'          # a disc that was made smaller may lack it; then the line has no video
+    if iso.has(trailer):
+        x = film(iso.whole(trailer)); os.makedirs(R + 'data/movies', exist_ok=True)
+        if x: open(R + 'data/movies/MOTOR.SFD', 'wb').write(x)
+        else: print('Armageddon: the video for the main menu is not as expected and is left out')
     print('Armageddon: Motor Kombat is in')
 
 if __name__ == '__main__':

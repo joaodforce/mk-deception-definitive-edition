@@ -1027,6 +1027,7 @@ The logos, the opening, the trailer and the small moving pictures in the menus a
 
 - From the PS2 disc we use the wide versions, whatever the window's shape. The GameCube disc has only 4:3 ones.
 - The pictures follow the sound when the two come apart.
+- **Motor Kombat's** video in the main menu, among the clouds as Deception's four are, is four scenes of the trailer in Armageddon's own Krypt (`V_MOTORK.SFD`): the start, two views of Johnny Cage's car, and a duel that ends in the lava. `film` in `tools/armageddon.py` cuts them out of the player's disc without converting anything (`data/movies/MOTOR.SFD`, 16 MB). The other four carry their soft edges in the lower half of the picture; for this one `clouds` in `src/movies.c` makes them. It has to know how long each scene is, so `scenes` there and `SCENES` in the tool go together. Without the file, on a disc that lacks the trailer or a game set up before, the sky stays empty at that line. QUIT GAME, also a line of ours, used to leave the last line's video running too.
 - The GameCube's full-screen videos are MPEG-1 with finer base colours than that format allows. A note inside each file says so. Decoders that do not know it show coarse, glaring blocks.
 
 ## Controls

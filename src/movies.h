@@ -10,5 +10,6 @@ const unsigned char* film_picture(int* width, int* height, int* turn);      /* 0
 int window_film_start(int which, const char* file);     /* over and over, without sound */
 int window_film_step(int which, unsigned char* pixels, int width, int height);      /* a 60th of a second; 1 when it wrote a new picture */
 void window_film_stop(int which);
+int motor_film_there(void);                             /* Motor Kombat's, for the main menu */
 void films_stop(void);
 #endif

@@ -28,7 +28,11 @@ MoviePlayer* MovieNewModeSelect(RwRaster* raster, int width, int height) {
     m->raster = raster; m->handle = (_mwMovPlayer*)(size_t)(turn ^= 1);
     return m;
 }
-void MoviePlayModeSelect(MoviePlayer* m, const char* path) { m->state = window_film_start((int)(size_t)m->handle, path); }
+/* Motor Kombat is not in the game's list of videos: its line in the main menu asks for another line's (motor_film in screens.cpp). */
+void MoviePlayModeSelect(MoviePlayer* m, const char* path) {
+    extern int* native_menu_mode(void);
+    m->state = window_film_start((int)(size_t)m->handle, *native_menu_mode() == 11 && motor_film_there() ? "MOTOR.SFD" : path);
+}
 void MovieStop(MoviePlayer* m) { window_film_stop((int)(size_t)m->handle); m->state = 0; }
 void MovieDelete(MoviePlayer* m) { MovieStop(m); }
 int MovieIsPlaying(MoviePlayer* m) { return m->state != 0; }
