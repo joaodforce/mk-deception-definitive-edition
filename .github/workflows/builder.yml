@@ -34,6 +34,7 @@ jobs:
           ./bin/micromamba create -y -q -p $PWD/llvm --platform osx-arm64 -c conda-forge --override-channels clang=$LLVM lld=$LLVM llvm-tools=$LLVM
           gh release download -R mstorsjo/llvm-mingw $MINGW -p "llvm-mingw-$MINGW-ucrt-x86_64.zip" && unzip -q llvm-mingw-*.zip && mv llvm-mingw-*-x86_64 mingw
           gh release download -R libsdl-org/SDL release-$SDL -p SDL3-devel-$SDL-mingw.zip && unzip -q SDL3-devel-*.zip && mv SDL3-$SDL/x86_64-w64-mingw32 windows/sdl
+          brew install -q mingw-w64 ninja && "$GITHUB_WORKSPACE/builder/sdl_windows.sh" windows/sdl
           gh release download -R ip7z/7zip $SEVENZIP -p 7zr.exe
       - run: ./tailnet/build.sh mac && ./tailnet/build.sh windows
       - run: python3 tools/discs_test.py
