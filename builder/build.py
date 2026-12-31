@@ -9,6 +9,7 @@ import argparse, glob, json, os, plistlib, shutil, struct, subprocess, sys, temp
 from concurrent.futures import ThreadPoolExecutor
 KIT = os.path.dirname(os.path.abspath(__file__)); GAMES = 'gamecube', 'ps2', 'deadly-alliance', 'deadly-alliance-gamecube', 'armageddon', 'mortal-kombat-4'
 WINDOWS = sys.platform == 'win32'; EXE = '.exe' if WINDOWS else ''; NAME = 'MK Deception'
+MARK = 'made by the builder.txt'; OURS = {(NAME + '.exe').lower(), 'sdl3.dll', 'mkdnet.exe', 'data', MARK}        # all that the builder puts into the game's folder on Windows
 TARGETS = {'windows': ('x86_64-w64-windows-gnu', '', ''), 'mac': ('arm64-apple-macos14.0', 'macos', '14.0'), 'ios': ('arm64-apple-ios15.0', 'ios', '15.0'), 'appletv': ('arm64-apple-tvos17.0', 'tvos', '17.0'), 'android': ('aarch64-linux-android29', '', '')}
 
 class Trouble(Exception):
@@ -158,10 +159,20 @@ class Build:
             if r.returncode: print(r.stderr); raise Trouble('The app could not be finished. The log says more.')
         shutil.rmtree(app, ignore_errors=True); os.rename(new, app); return app
 
+    def keep(self, old, to):
+        """Moves what the builder did not put into the game's folder, such as a player's script, into the new one, and deletes the rest. What cannot be moved stays where it is."""
+        for n in os.listdir(old):
+            a, b = os.path.join(old, n), os.path.join(to, n); name, end = os.path.splitext(n); i = 1
+            if n.lower() in OURS: (shutil.rmtree if os.path.isdir(a) else os.remove)(a); continue
+            while os.path.lexists(b): i += 1; b = os.path.join(to, f'{name} ({i}){end}')
+            os.rename(a, b)
+        os.rmdir(old)
+
     def windows(self, folder):
         """A folder that is ready to play."""
-        self.say('Compiling the game'); game = self.on_desk(); to = os.path.join(folder, NAME); mark = 'made by the builder.txt'
-        if os.path.exists(to) and not os.path.exists(os.path.join(to, mark)): to = os.path.join(folder, NAME + ' (built)')      # someone's own folder stays
+        self.say('Compiling the game'); game = self.on_desk(); to = os.path.join(folder, NAME)
+        if os.path.exists(to + '.old') and not os.path.exists(to): os.rename(to + '.old', to)        # the computer went off in the middle of the last time
+        if os.path.exists(to) and not os.path.exists(os.path.join(to, MARK)): to = os.path.join(folder, NAME + ' (built)')      # someone's own folder stays
         self.say('Putting the game together'); new = to + '.new'; shutil.rmtree(new, ignore_errors=True); os.makedirs(new)
         shutil.copy(game, os.path.join(new, NAME + '.exe')); shutil.copy(KIT + '/targets/windows/SDL3/SDL3.dll', new)
         if os.path.exists(tool('mkdnet')): shutil.copy(tool('mkdnet'), new)
@@ -169,13 +180,19 @@ class Build:
             try: os.link(a, b)
             except OSError: shutil.copy2(a, b)
         shutil.copytree(self.path('data'), os.path.join(new, 'data'), copy_function=put)
-        with open(os.path.join(new, mark), 'w') as f: f.write('MK Deception Builder made this folder and replaces it when you build again. Saved games are not in here.\n')
-        old = to + '.old'; shutil.rmtree(old, ignore_errors=True)
+        with open(os.path.join(new, MARK), 'w') as f: f.write('MK Deception Builder made this folder and replaces the game and its data folder when you build again. Other files next to them stay. Saved games are not in here.\n')
+        old = to + '.old'
         try:
+            if os.path.exists(old): self.keep(old, to)       # something in it was in use the last time
             if os.path.exists(to): os.rename(to, old)
             os.rename(new, to)
-        except OSError: raise Trouble(f'{NAME} is running, or its folder is open. Close it and press Build again.')
-        shutil.rmtree(old, ignore_errors=True); return os.path.join(to, NAME + '.exe')
+        except OSError:
+            if os.path.exists(old) and not os.path.exists(to): os.rename(old, to)
+            raise Trouble(f'{NAME} is running, or its folder is open. Close it and press Build again.')
+        try:
+            if os.path.exists(old): self.keep(old, to)
+        except OSError as e: print('left for the next time:', old, e)
+        return os.path.join(to, NAME + '.exe')
 
     def ios(self, folder): return self.phone(folder, 'ios', 'iPhone and iPad', 'iPhoneOS', [1, 2])
     def appletv(self, folder): return self.phone(folder, 'appletv', 'Apple TV', 'AppleTVOS', [3])
