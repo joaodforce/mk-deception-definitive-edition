@@ -1245,7 +1245,7 @@ static void clear_view(void) {
     if (off < 0) off = getenv("MKD_CLEAR") && atoi(getenv("MKD_CLEAR")) == 0;      /* for tests */
     if (off || (ticks == 0 && !cut && listed_at == count)) { for (int i = 0; i < count; i++) if (list[i].aside > 0) see_through(&list[i]); return; }
     last = exec_tick_ctr; listed_at = count;
-    int looks = c && o[0] && o[1] && !racing && !in_might && get_camera_proc() && native_fight_camera();
+    int looks = c && o[0] && o[1] && !racing && !in_might && get_camera_proc() && native_fight_camera() && !g_game_info.flag_bits.level_transition_active;       /* whoever was knocked through a wall is behind it, and it stays as it is */
     if (looks) {
         const float at[3] = {c->pos.value.x, c->pos.value.y, c->pos.value.z};
         cut |= fabsf(at[0] - was[0]) + fabsf(at[1] - was[1]) + fabsf(at[2] - was[2]) > 1.5f; memcpy(was, at, 12); memcpy(l.eye, at, 12);
