@@ -1,5 +1,6 @@
 /* Everything there is to find: region, its bit in the inventory, place on the map (a house's door; 0, 0: somebody gives it), when it is there,
-   and in which bit the one is that takes its place if it was missed. Hours are of the day, -1 any; days count from 0, Sunday or the 1st. */
+   and in which bit the one is that takes its place if it was missed. Hours are of the day, -1 any; days count from 0, Sunday or the 1st.
+   The village's er1_chest_white_4 (bit 80, at -84, 78) is not here: it stands on the closed lawn, 43 m from where Shujinko can walk. */
 {1, 63, 67.9f, 99.7f, 0, -1, -1, -1, -1, 382},
 {1, 65, -52.4f, 132.5f, 0, -1, -1, -1, -1, 384},
 {1, 67, 33.9f, -4.4f, 0, -1, -1, -1, -1, 386},
@@ -10,7 +11,6 @@
 {1, 77, 28.1f, 34.8f, 0, -1, -1, -1, -1, 0},
 {1, 78, 86.0f, 61.8f, 0, -1, -1, -1, -1, 0},
 {1, 79, -67.5f, 14.9f, 0, -1, -1, -1, -1, 0},
-{1, 80, -84.2f, 77.8f, 0, -1, -1, -1, -1, 0},
 {1, 81, 14.1f, -32.3f, 0, -1, -1, -1, -1, 0},
 {1, 82, 98.0f, -156.9f, 0, -1, -1, -1, -1, 0},
 {1, 83, -11.0f, -131.7f, 0, -1, -1, -1, -1, 0},
