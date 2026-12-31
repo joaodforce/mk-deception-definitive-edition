@@ -933,7 +933,7 @@ static void load_arena_effects(MkObj* back) {
 /* No place at all, for menus that show a model of their own, evenly lit. */
 static float sight;     /* how far an arena is drawn */
 void arena_none(SceneLights* lights, float light) {
-    sight = 0; in_might = 0; grass_begin(); lights->lantern_count = lights->soft = lights->soft_shadows = 0; lights->evening = -1; lights->wet = lights->ice = lights->ground = lights->lava = 0;
+    sight = 0; in_might = deadly = on_globe = 0; grass_begin(); lights->lantern_count = lights->soft = lights->soft_shadows = 0; lights->evening = -1; lights->wet = lights->ice = lights->ground = lights->lava = 0;
     scene_lights = lights;
     lights->near_clip = 0.25f; lights->far_clip = 125;     /* as init_camera sets them */
     memset(lights->scenery_shine_color, 0, 16);
@@ -1097,7 +1097,7 @@ int arena_load(const char* path, SceneLights* lights) {
         for (; from <= to; from++) { bgnd_unhide_sobj(from); MkSobj* o = obj_find_sobj_by_id(back, from); if (o) { RwV3d t = {by[0], by[1], by[2]}; RwFrameTranslate(o->atomic->object.parent, &t, 2); o->pos.x += by[0]; o->pos.y += by[1]; o->pos.z += by[2]; } }
         e += used; if (*e == ',') e++;
     }
-    deadly = table->art_name && !strncmp(WIDE(table->art_name), "DA_", 3);
+    deadly = table->art_name && !strncmp(WIDE(table->art_name), "DA_", 3); on_globe = 0;
     stage_begin(WIDE(table->art_name));
     update_objects();   /* new objects settle on their first update */
     asset_file = keep;
