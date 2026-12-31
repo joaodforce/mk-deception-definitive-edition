@@ -1407,7 +1407,7 @@ void arena_update(const float eye[4][4]) {
         if (in_konquest && m->mesh->halved && owners[i]->oid == 0x1004 && g_game_info.sky && !m->sky) raise_colors(m->mesh);
         /* trees are drawn without blending; at today's resolutions the faint rim of their leaves would show as a black outline */
         m->cutoff = in_konquest && m->blend_from == 2 && m->blend_to == 1 ? 0.35f : 0;
-        m->edges = in_konquest && !m->sky && !m->no_depth_write && (m->blend_from == 0 || m->blend_from == 5) && (m->blend_to == 0 || m->blend_to == 6);
+        m->edges = (in_konquest || deadly) && !m->sky && !m->no_depth_write && (m->blend_from == 0 || m->blend_from == 5) && (m->blend_to == 0 || m->blend_to == 6) ? 1 + (deadly != 0) : 0;
         to_columns(m->world, RwFrameGetLTM(atomic->object.parent));
         MkObj* on = ridden_by(owners[i]); RpHAnimHierarchy* carries = on ? arena_skeleton(on, 0) : 0;
         if (carries) { RwMatrix there; RwMatrixMultiply(&there, &carries->pMatrixArray[0], RwFrameGetLTM(on->clumps[0]->object.parent)); to_columns(m->world, &there); }

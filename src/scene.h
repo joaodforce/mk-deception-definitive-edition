@@ -68,7 +68,7 @@ typedef struct SceneModel {
     int faces;                      /* it is turned to the camera, so once more for each share of the screen */
     int sky;                        /* the backdrop: neither fog nor the arena's light reaches it. 2: further than the camera sees, and still drawn. 3: the fog reaches it */
     float cutoff;                   /* scenery: dots fainter than this are left out */
-    int edges;                      /* scenery: soft edges of cut-out pictures hide nothing */
+    int edges;                      /* scenery: soft edges of cut-out pictures hide nothing. 2: those of thin leaves too */
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
     int turn;                       /* scenery: so many places later in the list where the distance is the same */

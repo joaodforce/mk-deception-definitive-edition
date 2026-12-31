@@ -832,6 +832,7 @@ static int shared_texture(const unsigned char* pixels, int w, int h, int samplin
     int none = 0, whole = 0;
     for (int i = 0; pixels && i < w * h; i++) { none += pixels[i * 4 + 3] < 8; whole += pixels[i * 4 + 3] > 247; }
     k->cut = none > w * h / 50 && whole > w * h / 10 && (none + whole) * 20 > w * h * 13;     /* a glow or a beam is mostly in between */
+    if (!k->cut && none > w * h / 5 && whole > w * h / 16 && (none + whole) * 20 > w * h * 11) k->cut = 2;       /* thin leaves, such as the trees of the Wu Shi Academy */
     int strong = 0; for (int i = 0; pixels && i < w * h; i++) strong += pixels[i * 4 + 3] == 255;
     k->whole = strong == w * h;
     int faint = 0, holes = 0;       /* many walls and roofs have a few dots just below full strength, which nobody sees; drawn as solid they hide what is behind them */
@@ -1488,7 +1489,7 @@ static int reflected(const NativeMesh* mesh, const float world[4][4]) {
 #define FIRM 0.8f
 static int cut_picture(const SceneModel* model, int piece) {       /* paths and grass that lie on the ground stay below people's shadows */
     const ModelBuffers* b = model->mesh->gpu; int material = model->mesh->subs[piece].material;
-    return model->edges && !b->lies[piece] && known[b->textures[material]].cut && model->materials[material].color[3] == 1;
+    return model->edges && !b->lies[piece] && known[b->textures[material]].cut && known[b->textures[material]].cut <= model->edges && model->materials[material].color[3] == 1 && (model->edges == 1 || b->full[piece]);     /* a ghost is no edge */
 }
 typedef struct Sorted { SceneModel* model; float depth; int at; } Sorted;
 static int mixes_usually(const SceneModel* m) { return (m->blend_from == 0 || m->blend_from == 5) && (m->blend_to == 0 || m->blend_to == 6) && !(m->opening[3] > 0); }

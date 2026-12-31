@@ -284,6 +284,8 @@ In Konquest, leaves, flowers, lattices and rails are flat pictures with soft edg
 
 So their firm dots, above 80%, are drawn as solid. The soft edges follow once everything solid is there, the farthest first, and do not fill in the depth. This holds for pictures that are mostly either clear or solid, so glows and light beams stay as they were. It also leaves out what lies flat on the ground, which has to stay under people's shadows.
 
+Deadly Alliance's stages and its ladder's globe get the same treatment, with one difference: the leaves of the Wu Shi Academy's trees are so thin that much of their picture is in between, so there a picture may be softer and still count. A part that is painted faint as a whole, such as the ghosts in the House of Pekara, does not count: its soft dots would come after the light beams in front of it and be hidden by them.
+
 **Parts at one distance** (`turn` in `src/arena.c`). Many see-through parts of a scene are listed at the same place, so sorting them by distance leaves their order open. Deception draws them as they are listed. Deadly Alliance puts a new part before those with the same distance, so it draws them the other way round: we read that from its program (`BTreeInsert`). The scenes were built for it. The ladder's Wu Shi Academy has a haze listed first, and drawn first it hid half of the island behind it.
 
 ## See-through clothing
