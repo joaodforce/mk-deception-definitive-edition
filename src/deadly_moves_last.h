@@ -302,7 +302,7 @@ float cyrax_spin(void) {
     plyr_anim_pdata->step = 1.1f;
     ani_to_frame_x(5);
     set_my_secondary_state(0x112);
-    random_voice(4);
+    random_voice(their_shout(4));
     force_away(-0.08f, 40, 0.8f, 8);
     ani_to_end();
     for (int turn = 0; turn < 3; turn++) {

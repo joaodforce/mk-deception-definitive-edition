@@ -397,7 +397,7 @@ static int ended(int before) { return plyr_anim_pdata->frame >= plyr_anim_pdata-
 
 static void after_failing(Side* s, int t) {
     int i = s == &m.side[1];
-    if (t == 30) random_voice(4);
+    if (t == 30) { extern int their_shout(int group); random_voice(their_shout(4)); }
     if (t == 60) {
         int which = m.said_bad ? 3 - m.said_bad : 1 + chance(2);
         m.said_bad = which; m.last = say(SND_BAD + which - 1);

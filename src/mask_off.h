@@ -130,7 +130,7 @@ void mask_off(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, Plyr
     until(BENDS - 2); carry_starts(); if (MK_HDR_LIVE(carry, carry_life)) carry->adds = head_aims; until(BENDS); goes_into(mask.breath, LUNGES, 16, to, 0, 0); xfer_proc(plyr_anim_proc, p_animate); plyr_anim_pdata->step = (float)(BREATH_LAST - LUNGES) / (FIRE_ENDS - BENDS);
     while (beat.frame < FIRE_AT) { mask.looks = smooth((beat.frame - BENDS) / 14); until(beat.frame + 1); }
     mask.looks = 1; snd_req(FIRE_BLAST); shake_camera(1, 0.01f);
-    until(CATCHES); transition_to_anim_script(victim_anim, mask.caught, 3, 0.15f); victim_anim->step = 1; xfer_proc(victim_anim_proc, p_animate); snd_req(HELLFIRE); swap_active_plyr_proc(); MslSoundHandle cry = plyr_pdata->character_id == CYRAX ? plyr_snd_req(24) : random_voice(14); swap_active_plyr_proc(); mask.hot = 0.5f;
+    until(CATCHES); transition_to_anim_script(victim_anim, mask.caught, 3, 0.15f); victim_anim->step = 1; xfer_proc(victim_anim_proc, p_animate); snd_req(HELLFIRE); swap_active_plyr_proc(); MslSoundHandle cry = plyr_pdata->character_id == CYRAX ? plyr_snd_req(20) : random_voice(14); swap_active_plyr_proc(); mask.hot = 0.5f;
     for (int state = 0, bare = 0; beat.frame < CRUMBLES; ) {
         const float f = beat.frame;
         if (state == 0 && victim_anim->frame >= victim_anim->high_frame - 1.5f) { transition_to_anim_script(victim_anim, mask.writhes, 3, 0.2f); state = 1; } else if (state && victim_anim->frame >= victim_anim->high_frame - 1.1f) victim_anim->frame = 0;

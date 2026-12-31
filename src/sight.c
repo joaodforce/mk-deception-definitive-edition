@@ -273,7 +273,7 @@ static float p_watch(void) {
 static float p_chose(void) { until_end(10); wait_on(); return stay(); }
 static float p_struck(void) {
     move_to(HIT, 3, 0.33f); plyr_anim_pdata->step = 0.7f;
-    random_voice(4);
+    { extern int their_shout(int group); random_voice(their_shout(4)); }
     until_end(5);
     move_to(FAILURE, 3, 0.05f); until_end(10);
     move_to(FAILURE + 1, 1, 0.05f);

@@ -103,10 +103,12 @@ void noise_later(int old, int ticks) {
     Later* l = 0; MkProc* p = ticks ? _create_mkproc_generic_tinystack(0xA03A, 0x27, p_noise_later, sizeof *l, &l) : 0;
     if (p && l) { l->sound = old; p->sleep_ticks = ticks; } else noise(old);
 }
-/* Deception asks for a shout by its number, one of 92 that stand in groups: the first and last of each, then what Deadly Alliance has for it. */
+/* Deception asks for a shout by its number, one of 92 that stand in groups: the first and last of each, then what Deadly Alliance has for it. The hurt ones are, in
+   Deception: 13 to 17 and 28 to 31 a light or middling blow to the head, 18 a hard one, 22 a light or middling one to the body, 25 a hard one, 32 blasted, 34 stabbed.
+   Deadly Alliance keeps light, middling and hard apart: 25, 30 and 35 for the head, 40, 45 and 50 for the body. */
 static const unsigned char shouts[][8] = {
-    {1, 5, 0, 1, 2, 3, 4, 255}, {6, 9, 15, 16, 17, 18, 255}, {10, 12, 20, 21, 22, 255}, {13, 17, 25, 26, 27, 28, 255}, {18, 21, 30, 31, 32, 33, 60, 255},
-    {22, 24, 35, 36, 37, 255}, {25, 27, 40, 41, 42, 255}, {28, 31, 25, 26, 27, 28, 255}, {32, 33, 100, 101, 255}, {34, 35, 40, 41, 42, 255},
+    {1, 5, 0, 1, 2, 3, 4, 255}, {6, 9, 15, 16, 17, 18, 255}, {10, 12, 20, 21, 22, 255}, {13, 17, 25, 26, 27, 28, 255}, {18, 21, 35, 36, 37, 255},
+    {22, 24, 40, 45, 41, 255}, {25, 27, 50, 51, 255}, {28, 31, 30, 31, 32, 33, 255}, {32, 33, 105, 106, 255}, {34, 35, 50, 51, 255},
     {36, 37, 65, 66, 75, 255}, {38, 39, 70, 71, 80, 255}, {40, 41, 85, 86, 255}, {43, 44, 90, 91, 255}, {46, 48, 95, 96, 97, 255}, {49, 50, 100, 101, 255},
     {51, 52, 105, 106, 255}, {53, 56, 110, 111, 255}, {67, 70, 100, 101, 255}, {71, 72, 115, 255},
 };
@@ -176,7 +178,7 @@ static float r_impaled_face(void) {
         return leave(10, 10, 10, 0, 0, 0);
     }
     set_my_state(0x608);
-    noise(264); random_hit(13); random_voice(4);
+    noise(264); random_hit(13); random_voice(their_shout(4));
     ejb_call(33);
     blend_to_ani(shared_ani[HOLDS_FACE], 3, 0.1f);
     set_ani_speed(0.5f); ani_to_frame_x(2);
