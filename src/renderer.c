@@ -2169,7 +2169,7 @@ static Order in_order(SceneModel** models, int count, const SceneLights* lights,
             d = vp[3][3] + m->depth_bias;
             for (int k = 0; k < 3; k++) d += vp[k][3] * m->world[3][k];
         }
-        sorted[n++] = (Sorted){m, d, i};
+        sorted[n++] = (Sorted){m, d, i + m->turn};
     }
     qsort(sorted, n, sizeof *sorted, by_order);
     o.count = n;

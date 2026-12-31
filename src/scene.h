@@ -71,6 +71,7 @@ typedef struct SceneModel {
     int edges;                      /* scenery: soft edges of cut-out pictures hide nothing */
     int blend_from, blend_to;       /* the engine's blend codes; 0 means the usual mix */
     float depth_bias;
+    int turn;                       /* scenery: so many places later in the list where the distance is the same */
     int painted;                    /* a fighter's, but with light painted on it, as scenery has */
     int grass;                      /* some of it is such ground */
     int lava;                       /* some of it is lava */

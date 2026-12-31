@@ -1329,8 +1329,10 @@ void arena_update(const float eye[4][4]) {
     if (in_konquest) konquest_lights(); else memcpy(scene_lights->shine_dir, scene_lights->dir[0], sizeof scene_lights->shine_dir);
     if (eye) { extern void katakombs_fires(const float at[3]); katakombs_fires(eye[3]); }
     { extern float katakombs_ice(float* height); float height, ice = katakombs_ice(&height); if (ice > 0 || scene_lights->ice > 0) { scene_lights->ice = ice; scene_lights->wet = ice > 0; scene_lights->ground = ice ? height : 0; } }
+    int first = 0, end = 0;         /* the parts of one object */
     for (int i = 0; i < count; i++) {
         SceneModel* m = &list[i];
+        if (i >= end) for (first = i, end = i + 1; end < count && owners[end] == owners[i]; end++);
         RpAtomic* atomic = atomics[i];
         MksobjPluginData* plug = MK_ATOMIC_PLUGIN(atomic);
         MkSobj* s = plug->sobj;
@@ -1397,6 +1399,7 @@ void arena_update(const float eye[4][4]) {
             m->order = m->fades ? 0x12 : 0x10;
         }
         m->depth_bias = s ? s->z_offset : 0;
+        m->turn = deadly && m->scenery && m->order == 0x12 ? first + end - 1 - 2 * i : 0;      /* that game draws see-through parts at one distance in the opposite order; its own put what hides others last */
         m->no_depth_write = s ? s->flags.bit09_7 : 0;
         m->no_depth_test = s ? s->flags.bit09_6 : 0;
         m->blend_from = s ? s->render_flags >> 16 : 0;

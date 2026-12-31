@@ -284,6 +284,8 @@ In Konquest, leaves, flowers, lattices and rails are flat pictures with soft edg
 
 So their firm dots, above 80%, are drawn as solid. The soft edges follow once everything solid is there, the farthest first, and do not fill in the depth. This holds for pictures that are mostly either clear or solid, so glows and light beams stay as they were. It also leaves out what lies flat on the ground, which has to stay under people's shadows.
 
+**Parts at one distance** (`turn` in `src/arena.c`). Many see-through parts of a scene are listed at the same place, so sorting them by distance leaves their order open. Deception draws them as they are listed. Deadly Alliance puts a new part before those with the same distance, so it draws them the other way round: we read that from its program (`BTreeInsert`). The scenes were built for it. The ladder's Wu Shi Academy has a haze listed first, and drawn first it hid half of the island behind it.
+
 ## See-through clothing
 
 Some capes, veils, straps and fringes are marked in the model file as see-through. They are drawn after everything solid, lowest number first, and mixed with what is behind them by the alpha in their picture. As in the original, this takes two passes: first the sides that face away from the camera, from the highest number down, then the sides that face it, from the lowest up. The lowest number is the innermost layer. Until 2026-12-26 we had the two passes the wrong way round, which tore holes in the fur on Sub-Zero's neck: its upper rows were drawn first and hid the lower ones. Pieces marked with 0x80000000, such as Liu Kang's ghost, skip the first pass, so the chest does not show through the back; that rule comes from the GameCube's code and was not compared with the PS2.
