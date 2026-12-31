@@ -372,7 +372,7 @@ static int fans_fly; static unsigned int scream;
 int he_is_silent(int group) {
     extern int f_fatality_was_done;
     if (!f_fatality_was_done) return 0;
-    if (fans_fly && !beheaded && group == 20) { swap_active_plyr_proc(); scream = plyr_pdata->character_id == CYRAX ? plyr_snd_req(24) : random_voice(14); swap_active_plyr_proc(); return scream != 0; }
+    if (fans_fly && !beheaded && group == 20) { swap_active_plyr_proc(); scream = plyr_pdata->character_id == CYRAX ? plyr_snd_req(20) : random_voice(14); swap_active_plyr_proc(); return scream != 0; }
     return beheaded || (fans_fly && group == 14);
 }
 static void let_go_by_script(MkObj* fan) {

@@ -119,9 +119,9 @@ static void noise_later(int id, int ticks) {
 }
 
 /* blood: sprays by the bits of Deception's kinds, and streams that go on until they are stopped */
-/* The shouts stand in groups, and from the sixth on the two games number those differently as well: 16 is a death scream there and a taunt in Deception.
-   Its 6 and 7, two sorts of groans, have nothing of their own in Deception. */
-int their_shout(int group) { static const signed char ours[] = {0, 1, 2, 3, 4, 5, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}; return group < 0 || group > 17 ? -1 : ours[group]; }
+/* The shouts stand in groups, and from the fourth on the two games number those differently as well: 16 is a death scream there and a taunt in Deception.
+   It has a cry for a middling blow to the head (3) and to the body (6), which Deception keeps in one group with the light one's. */
+int their_shout(int group) { static const signed char ours[] = {0, 1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}; return group < 0 || group > 17 ? -1 : ours[group]; }
 static void shout(int theirs) { random_voice(their_shout(theirs)); }
 static void he_shouts(int theirs) { random_voice_him(their_shout(theirs)); }
 /* The two games number their blood differently, so a number of Deadly Alliance's must not be used as it is. Its 1 (10 ticks) is SPRAY, its 8 (71 ticks) is LARGE

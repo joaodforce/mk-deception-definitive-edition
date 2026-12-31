@@ -89,7 +89,7 @@ class Old:
             elif name in ('_true_branch', '_true_branch_next_style') and waiting is not None: yield waiting, self.starts[a[0]] if name == '_true_branch' else a[0]; waiting = None
 
 # Groups of voices: the kinds of cry that Deception has numbered anew
-VOICE = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 5, 7: 5, 8: 6, 9: 7, 10: 8, 11: 9, 12: 10, 13: 11, 14: 12, 15: 13, 16: 14, 17: 15}
+VOICE = {0: 0, 1: 1, 2: 2, 3: 2, 4: 3, 5: 4, 6: 4, 7: 5, 8: 6, 9: 7, 10: 8, 11: 9, 12: 10, 13: 11, 14: 12, 15: 13, 16: 14, 17: 15}
 SOUND = {}                                          # sounds of fights: Deadly Alliance's numbers and Deception's
 for old, new, n in ((376, 3457, 12), (388, 3469, 3), (391, 3472, 4), (395, 3476, 2), (397, 3478, 3), (400, 3481, 4), (404, 3485, 2), (406, 3488, 4), (410, 3492, 3), (413, 3495, 6),
                     (419, 3501, 3), (422, 3504, 4), (426, 3508, 6), (432, 3514, 4), (436, 3518, 5)): SOUND.update({old + i: new + i for i in range(n)})
