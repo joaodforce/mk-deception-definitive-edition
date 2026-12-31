@@ -800,7 +800,7 @@ static void losttomb(void) {
     if ((s = piece(place(), 21))) { s->flags.angular_velocity_enabled = 1; s->ang_vel.y = 0; s->ang_vel.z = 0.001f; }
     flame(25, 0, 0.5f, 0); flame(26, 1, 0.5f, 0);
     NEARER(500, 21, 22); NEARER(200, 25, 26); NEARER(1000, 1, 2, 3, 4, 5, 6); NEARER(2000, 20); NEARER(80, 100);
-    for (int id = 50; id < 90; id += 10) for (int i = 0; i < 3; i++) { MkSobj* broken = obj_find_sobj_by_id(place(), id + i) ? piece(place(), id + i) : 0; if (broken) hide_sobj(broken); }
+    for (int id = 50; id < 90; id += 10) for (int i = 0; i < 3; i++) { MkSobj* broken = piece(place(), id + i); if (broken) hide_sobj(broken); }      /* else both lie in one place, and one shows through the other in patches */
     static const struct { int id; float far; } walls[4] = {{15, 0.75f}, {16, 0.5f}, {25, 0.75f}, {26, 0.75f}};
     g_game_info.wall_hider = 0;
     bgnd_start_wall_hider(0);
