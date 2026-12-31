@@ -35,6 +35,7 @@
 #include "input.h"
 #include "might.h"
 #include "minihud.h"
+#include "outfits.h"
 #include "scene.h"
 #include <math.h>
 #include <stdio.h>
@@ -249,6 +250,7 @@ static float p_warm_up(void) {
     unsigned int script = other ? runtime->alternate_start_script : runtime->primary_start_script;
     plyr_obj->ground_colls = other ? runtime->alternate_ground_collision : runtime->primary_ground_collision;
     if (script) { cmdscript_setup_execution(plyr_pdata->cmo, script); cmdscript_execute(plyr_pdata->cmo); }
+    outfit_dress();         /* Deadly Alliance's clothes: which layer lies in front, and what they hang against */
     do which = 1 + chance(4); while (which == m.warmed);       /* not what the other one does */
     m.warmed = which; which--;
     set_anim_script(plyr_anim_pdata, m.clip[WARM + 2 * which + 1], 0x20); plyr_anim_pdata->step = 1;

@@ -34,6 +34,7 @@
 #include "files.h"
 #include "might.h"
 #include "minihud.h"
+#include "outfits.h"
 #include "scene.h"
 #include <math.h>
 #include <stdio.h>
@@ -426,6 +427,7 @@ static float p_try(void) {      /* on the fighter's own process */
     unsigned int script = other ? runtime->alternate_start_script : runtime->primary_start_script;
     plyr_obj->ground_colls = other ? runtime->alternate_ground_collision : runtime->primary_ground_collision;
     if (script) { cmdscript_setup_execution(plyr_pdata->cmo, script); cmdscript_execute(plyr_pdata->cmo); }
+    outfit_dress();         /* Deadly Alliance's clothes: which layer lies in front, and what they hang against */
     set_anim_script(plyr_anim_pdata, m.clip[STANDING], 0x20); plyr_anim_pdata->step = 1;
     xfer_proc(plyr_anim_proc, p_animate);
     rest(1);
