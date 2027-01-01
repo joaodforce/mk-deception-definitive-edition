@@ -702,11 +702,19 @@ static void shangentrance(void) {
     air.souls = 1; start_air();
 }
 
+/* The firelight on the side walls has no number of its own to ask for it by; this numbers such parts from 900 on. */
+static RpAtomic* number_light(RpAtomic* a, void* next) {
+    MksobjPluginData* plug = MK_ATOMIC_PLUGIN(a); const RwTexture* t = a->geometry->matList.numMaterials ? a->geometry->matList.materials[0]->texture : 0;
+    if (!(plug->flags & 0xFFF) && t && !strcmp(t->name, "SP_FireGlow")) plug->flags |= (*(int*)next)++;
+    return a;
+}
 static void shang_palace(void) {
-    MkSobj* s;
+    MkSobj* s; int lights = 900;
     piece(place(), 1);
     start_sobj_uv_scroll(place(), 1, 0.004f, -0.003f, 0.004f, -0.005f);
     if ((s = piece(place(), 2))) s->flags.bit09_7 = 1;
+    for (int i = 0; i < place()->clump_count; i++) if (place()->clumps[i]) RpClumpForAllAtomics(place()->clumps[i], number_light, &lights);
+    while (lights-- > 900) if ((s = piece(place(), lights))) s->flags.bit09_7 = 1;      /* it is drawn before the windows and torches behind it and must not hide them */
     for (int i = 1; i < 3; i++) morph(place(), i, "morph_0", 9, 2);
     NEARER(1000, 2, 4, 5); NEARER(100, 50); NEARER(0, 20); NEARER(-1000, 30);
     for (int i = 3; i < 7; i++) flame(i, 0, 1, 0);
