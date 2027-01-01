@@ -144,11 +144,15 @@ void full_model_dress(int place, MkObj* object, AnimPdata* animation, FighterRun
 
     if (info->player_index == GORO) {       /* the small model has only two arms, so no pose speaks of the other two */
         AnimPdata* fold = 0;
+        int pinned = object->flags.pin_animation;
+        Vec foot = object->ground_restore_pos;
         if (create_mkproc_anim(0x5002, p_animate, &fold) != 0) {
             fold->obj = object;
             fold->obj_instance = object->hdr.instance;
             set_anim_script_frame(fold, goro_animations[PLYR_ANI_GORO_FOLD], 3, (float)(goro_animations[PLYR_ANI_GORO_FOLD]->frame_count - 1));      /* it is the movement of folding them: 3 stays at its end, 1 would begin again and again */
             set_root_and_obj_movement_weights(fold, 0.0f, 1.0f);
+            object->flags.pin_animation = pinned;       /* setting a movement lets go of the foot that holds him on his ledge */
+            object->ground_restore_pos = foot;
         }
     }
     /* Cloth can hang from the copy of a joint, made for limbs that come off. The game works out a joint's place
