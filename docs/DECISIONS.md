@@ -70,6 +70,7 @@ We compared the two sets of files. Of about 23,000 animations, 21,935 are exactl
 - Skies and some textures are a little blocky, and music is at 22 kHz instead of 32.
 - Flames and a few other glowing parts have colours where the PS2 only has shades of grey.
 - The rubble on Falling Cliffs is orange, where the PS2 has grey.
+- Hotaru, Jade and Raiden have no grunts of their own on the GameCube and use Dairou's, Li Mei's and Sub-Zero's. Raiden's crackling lightning is silent.
 
 The GameCube's code reads one row past a table when Goro strikes while turned around. We added the row the console found there.
 
@@ -309,6 +310,8 @@ Drawn weapons reflect a small picture with two bright bands. The PS2 always comp
 ## Sound
 
 `src/msl.c` follows the rules of Midway's sound library, and the game's own code decides what to play. The sounds stay in the disc's compressed format until they are played. Numbers in the C code are the GameCube's and are translated; numbers in the PS2 disc's scripts are its own. `tools/sounds.py` finds most translations by name; the arenas' music is in one bank on the GameCube and one for each arena on the PS2, so those are matched by their order. The GameCube also keeps the music of character select, Puzzle Kombat and the Dragon King's fight together in one bank that the PS2 does not have. There, each is in the bank of its own part of the game. Yin Yang Island's C code asks for its music that way: one tune by day, one in the dark. A number that the C code hands to a function that scripts call as well is translated at that call (`source_sound`), and the numbers of Puzzle Kombat's sound files are moved by `PUZZLE_BANKS_MOVED`.
+
+**Sounds chosen at random.** The game has 181 groups of them, such as Liu Kang's shout when he wins, rolling in pain, footsteps and voices in Konquest, and the tunes of Puzzle Kombat. With the PS2's files, `tools/sounds.py` makes that table; with the GameCube disc alone it is the source's own `sound_groups.c`. That file was missing from the build, so the GameCube-only version left all of these out without a word. Picking one also draws a random number, so a fight takes another course than before and online play got a new version number.
 
 ## Weapon trails
 
