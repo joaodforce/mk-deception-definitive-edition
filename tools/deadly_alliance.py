@@ -111,6 +111,7 @@ STAGES = [
          statues=[(61, 4, -4, 1, 3.76), (62, -4, -4, 1, 3.76), (63, -4, 4, 1, 3.76), (64, 4, 4, 1, 3.76)]),
     dict(file='da_portal.ssf', row=10, sounds=[(85, 0), (85, 1), (85, 2), (19, 1), (19, 8), (19, 9)], models=['BACKGROUND', 'BOLT', 'WOOD'], books=['LIGHTNING'], pictures=['VAPOR', 'SCRAPS', 'EMBER'])]
 for stage in STAGES: stage['from'] = stage['file'][3:]
+SHARED = [('da_kuatan', [(89, 0), (89, 1), (89, 2)]), ('da_fortress', [(94, 0), (94, 1), (94, 2)])]       # only the tunes of the two stages that Deception has too, for src/stages.c
 
 class Script:                                       # Deception's compiled scripts: tables whose columns have kinds
     RAW, TEXT, TABLE = 1, 4, 0x85
@@ -237,8 +238,8 @@ def main():
     write('fatalities.ssf', *deadly_fatalities.convert(sys.modules[__name__], file))
     os.makedirs(R + 'data/sound', exist_ok=True); assets = iso.read(*iso.find('SNDSPS2/MSLASSET.MS2'))
     for name, wanted in (('tymight', [(98, i) for i in range(52)] + [(1, 40), (1, 41), (66, 201)]), ('tysight', [(99, i) for i in range(14)] + [(1, 45), (1, 46), (1, 47), (1, 48), (66, 201)]),
-                         ('lightning', [(37, i) for i in range(1, 5)]), ('fatalities', deadly_fatalities.SOUNDS), *((stage['file'][:-4], stage['sounds']) for stage in (*STAGES, deadly_training.ROOM))):
-        open(R + f'data/sound/{name}.bank', 'wb').write(sounds(assets, wanted, name == 'fatalities'))
+                         ('lightning', [(37, i) for i in range(1, 5)]), ('fatalities', deadly_fatalities.SOUNDS), *SHARED, *((stage['file'][:-4], stage['sounds']) for stage in (*STAGES, deadly_training.ROOM))):
+        open(R + f'data/sound/{name}.bank', 'wb').write(sounds(assets, wanted, name == 'fatalities' or name in dict(SHARED)))
     print('Deadly Alliance: Test Your Might, Test Your Sight, fifteen stages, the outfits, the fatalities and the training are in')
 
 if __name__ == '__main__':

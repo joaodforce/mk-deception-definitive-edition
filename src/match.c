@@ -66,6 +66,7 @@ int match_again(void) {
     g_game_info.plyr0.field_44 = wins[0]; g_game_info.plyr1.field_44 = wins[1];
     sgenrand(seed); reload_rnd_tbl();
     sound_forget();
+    { extern void stage_tunes_pick(void); stage_tunes_pick(); }
     return 1;
 }
 

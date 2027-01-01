@@ -698,6 +698,7 @@ The same disc adds fifteen stages to the arena choice, after Deception's own: Ho
 - **A second texture layer** lies over many walls and floors, mostly shadows and reflections. It is drawn as that game does, in all of them. What the ice mirrors is drawn before the ice.
 - **The weather on the Nethership** is that game's: rain three times in four, and otherwise waves that break over the side.
 - **Music** is the stage's own: its tune during the rounds, one for the finishing move and one for the end.
+- **Stages in both games.** Kuatan Palace and Quan Chi's Fortress are not added a second time, but with that game's disc each match there has Deception's music or Deadly Alliance's, as chance has it, and a rematch picks again. The finishing move and the end go with it. The pick only looks at the fight's own chance and takes nothing from it, so online play stays in step and both players hear the same when both have the disc. The two Portals are different places that are both in the arena choice, so each keeps its own. `MKD_TUNE=0` or `1` settles it for tests.
 - **Where the fighters start** is that game's: the same side in every stage. They stand as far apart as in Deception's arenas.
 - **Pictures for the arena choice** are not on that disc in a form we use. `tools/stage_pictures.py` takes them with the game itself at the end of a build.
 - **Only by choice.** The arcade ladder, unless [Random Tower](#the-arcade-tower) is on, and random arenas keep to Deception's, and the stages are not offered online, as the other player may not have the disc.

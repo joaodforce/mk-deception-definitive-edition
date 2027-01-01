@@ -570,7 +570,7 @@ void stage_draw(void) {
 /* ---- sounds: a stage's bank has the tune, the one while the loser may be finished, the one at the end, and then what else is heard there ---- */
 enum { TUNE, TUNE_FINISH, TUNE_END, SURROUNDINGS, SURROUNDINGS_0 = SURROUNDINGS, SURROUNDINGS_1 };
 enum { WIND = 100, JUKEBOX = 200 };
-static void* tunes;        /* the Lin Kuei Temple's, for the Katakombs */
+static void* tunes;        /* Deadly Alliance's for one of Deception's stages: the Lin Kuei Temple's in the Katakombs, and those of stages in both games */
 static unsigned int play_tune(int part) {
     if (tunes == 0) return 0;
     sound_of_setting(0, 0.55f);
@@ -1569,6 +1569,31 @@ static void music_of_katakombs(void) {
     if (disc_file("da_icepalace.ssf") == 0 || (tunes = sound_bank("da_icepalace.msb")) == 0) return;
     id[0] = id[1] = 0x7DA0000 | JUKEBOX; id[3] = id[0] + 1; id[4] = id[0] + 2;      /* id[2] is what is heard around */
 }
+/* Kuatan Palace and Quan Chi's Fortress are in both games. With Deadly Alliance's disc each fight there has that game's tunes or Deception's, as chance has it; again for a rematch.
+   The fight's own chance is only looked at, so online it goes on as it would, and both players hear the same one if both have the disc. */
+static const struct { const char *art, *tunes; } in_both[] = {{"kuatanpalace.sec", "da_kuatan"}, {"fortress.sec", "da_fortress"}};
+static int own_tunes[5], two_games;      /* Deception's numbers, and whether there is a choice */
+void stage_tunes_pick(void) {
+    extern char* getenv(const char*);
+    if (!two_games || tunes == 0) return;
+    int* id = &g_game_info.section->music_id_round_0_1; const char* test = getenv("MKD_TUNE");       /* for tests: 0 Deception's, 1 the other's */
+    const unsigned int seen = mt[mti % 624]; const int theirs = test ? *test == '1' : (seen ^ seen >> 15) * 2654435769u >> 31;
+    memcpy(id, own_tunes, sizeof own_tunes);
+    if (theirs) { id[0] = id[1] = 0x7DA0000 | JUKEBOX; id[3] = id[0] + 1; id[4] = id[0] + 2; }
+    if (getenv("MKD_SOUNDS")) printf("tunes of %s\n", theirs ? "Deadly Alliance" : "Deception");
+}
+static void tunes_of_both(const char* art) {
+    extern int data_there(const char* path);
+    for (int i = 0; i < 2; i++) if (!strcmp(in_both[i].art, art)) {
+        char file[40];
+        snprintf(file, sizeof file, "data/sound/%s.bank", in_both[i].tunes);
+        if (!data_there(file)) return;
+        snprintf(file, sizeof file, "%s.msb", in_both[i].tunes);
+        tunes = sound_bank(file); two_games = tunes != 0;
+        memcpy(own_tunes, &g_game_info.section->music_id_round_0_1, sizeof own_tunes);
+        stage_tunes_pick();
+    }
+}
 static void katakombs(void) {
     bank = sound_bank("bg_sky_temple.msb"); music_of_katakombs();
     g_game_info.section->secondary_music_id = 0x7DA0000 | WIND;
@@ -1722,9 +1747,10 @@ int stage_hides_walls(void) { return hides_walls; }      /* so that the start of
 void stage_begin(const char* art) {
 
     extern int objects_update_themselves;
-    memset(&air, 0, sizeof air); bank = tunes = 0; sky_in_haze = painted_ground = hides_walls = 0; katakombs_ends();
+    memset(&air, 0, sizeof air); bank = tunes = 0; two_games = 0; sky_in_haze = painted_ground = hides_walls = 0; katakombs_ends();
     if (!objects_update_themselves) return;     /* only looked at */
     if (art && !strcmp(art, KATAKOMBS_ART)) { katakombs(); return; }
+    if (art) tunes_of_both(art);
     for (int i = 0; art && i <= STAGES; i++) if (!strcmp(stages[i].art, art)) {
         char file[40];
         dice = mt[mti];         /* so that the weather is another each time. Only looked at: the fight's own chance stays as it was, and online both see the same */
