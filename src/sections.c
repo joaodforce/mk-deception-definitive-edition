@@ -13,6 +13,7 @@
 #include "files.h"
 #include "outfits.h"
 #include "deadly.h"
+#include "scene.h"
 #include "game/game_info.h"
 #include "rw/rwstream.h"
 #include "rw/batextur.h"
@@ -369,11 +370,24 @@ void add_art_section_by_name_async_language(int handle, const char* name) { add_
 
 /* The game's own effects are not drawn yet; the picture tables are kept so its code can go through the motions. */
 /* The GameCube's lightning in the portal's sky is on plain blue, without any alpha: only what is not blue is lightning. */
-static void clear_blue(RwTexture* t) {
+static int clear_blue(RwTexture* t) {
     unsigned char* p = t->raster ? t->raster->unk04 : 0; int count = p ? t->raster->unk0C * t->raster->unk10 : 0, blue = 0;
-    for (int i = 0; i < count; i++) { if (p[i * 4 + 3] != 255) return; blue += p[i * 4] < 40 && p[i * 4 + 1] < 40 && p[i * 4 + 2] > 190; }
-    if (blue * 3 < count || count == 0) return;
+    for (int i = 0; i < count; i++) { if (p[i * 4 + 3] != 255) return 1; blue += p[i * 4] < 40 && p[i * 4 + 1] < 40 && p[i * 4 + 2] > 190; }
+    if (blue * 3 < count || count == 0) return 0;
     for (int i = 0; i < count; i++) { int light = p[i * 4] > p[i * 4 + 1] ? p[i * 4] : p[i * 4 + 1]; p[i * 4 + 3] = light < 24 ? 0 : (light - 24) * 255 / 231; }
+    return 1;
+}
+/* Some of the GameCube's moving pictures, such as the clouds of the Sky Temple, have no alpha: that of the picture they take the place of stays in use.
+   Here the alpha is part of the picture, so a frame gets it when it is first shown. */
+#define NO_ALPHA "without alpha"
+void frame_keeps_alpha(RwTexture* t, const RwTexture* before) {
+    if (!t || !before || t == before || strcmp(t->mask, NO_ALPHA) || !t->raster || !before->raster) return;
+    int w = t->raster->unk0C, h = t->raster->unk10, bw = before->raster->unk0C, bh = before->raster->unk10;
+    unsigned char *to = t->raster->unk04; const unsigned char* from = before->raster->unk04;
+    if (!to || !from) return;
+    t->mask[0] = 0;
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) to[(y * w + x) * 4 + 3] = from[((y * bh / h) * bw + x * bw / w) * 4 + 3];
+    renderer_changed(to);
 }
 static AniTextureControl* wiff(Section* s, int i) {
     AniTextureControl* c;
@@ -389,7 +403,7 @@ static AniTextureControl* wiff(Section* s, int i) {
         RwTexture* t = first < s->count ? s->textures[first] : 0;
         if (t == 0 && first < s->count) {
             t = s->textures[first] = read_texture_and_alpha(s->data, s->members, first, from_gamecube(s) && head[2]);
-            if (t && from_gamecube(s) && !head[2]) clear_blue(t);
+            if (t && from_gamecube(s) && !head[2] && !clear_blue(t) && t->mask[0] == 0) strcpy(t->mask, NO_ALPHA);
         }
         first++;
         if (t == 0) { destroy_ani_texture_control(c); return 0; }

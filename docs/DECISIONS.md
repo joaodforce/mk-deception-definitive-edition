@@ -63,7 +63,7 @@ The GameCube disc is enough to play. If you add the PS2 disc, its files take ove
 
 `setup.py` leaves a marker in `data/`, and `build.sh` then builds for that disc. The two discs number their files, sounds and script functions differently, so one program cannot simply take files from both.
 
-`tools/gamecube.c` turns the numbers in the GameCube's files around once, at setup, because that console stores them the other way round. Textures and model corners keep the GameCube's layout and are unpacked while loading (`src/gctexture.c`, `src/gcmesh.c`). `tools/gamecube_sounds.py` rearranges the sound banks; the sounds stay in the GameCube's own compression.
+`tools/gamecube.c` turns the numbers in the GameCube's files around once, at setup, because that console stores them the other way round. Textures and model corners keep the GameCube's layout and are unpacked while loading (`src/gctexture.c`, `src/gcmesh.c`). Alpha is often a second picture, which is joined with the first. Moving pictures without one, such as the clouds of the Sky Temple, keep the alpha of the picture they replace, as on the console (`frame_keeps_alpha` in `src/sections.c`). `tools/gamecube_sounds.py` rearranges the sound banks; the sounds stay in the GameCube's own compression.
 
 We compared the two sets of files. Of about 23,000 animations, 21,935 are exactly the same. All 13,138 sound commands in the banks we could match are the same, and the 6,151 waves we could match rise and fall together. All arenas and fighters were compared side by side and look nearly the same. These differences belong to the disc:
 

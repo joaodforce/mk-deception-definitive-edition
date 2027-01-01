@@ -15872,10 +15872,25 @@ index 52789cbf..dc9adf56 100644
      }
      if (obj->pfx.face == NULL) {
 diff --git a/src/runtime/image.c b/src/runtime/image.c
-index a3c5b48b..6872db3e 100644
+index a3c5b48b..b8c317fb 100644
 --- a/src/runtime/image.c
 +++ b/src/runtime/image.c
-@@ -632,9 +632,21 @@ static void start_2d_render(void) {
+@@ -166,6 +166,14 @@ AniTextureControl* append_texture_by_name_to_atomic_material_id(int slot, char*
+     return atc;
+ }
+ 
++#ifdef MKD_NATIVE
++extern void frame_keeps_alpha(RwTexture* frame, const RwTexture* before);     /* src/sections.c */
++static void set_frame(RpMaterial* material, RwTexture* texture, int use_matfx) {
++    if (use_matfx == 0) frame_keeps_alpha(texture, material->texture);
++    material_set_texture_pointer(material, texture, use_matfx);
++}
++#define material_set_texture_pointer set_frame
++#endif
+ static void set_atc_materials_to_current_texture(AniTextureControl* atc) {
+     AtcFlagBits* fbits;
+     int i;
+@@ -632,9 +640,21 @@ static void start_2d_render(void) {
      pfx2d_begin_render();
  }
  
@@ -15897,7 +15912,7 @@ index a3c5b48b..6872db3e 100644
          && obj->pfx2d != 0) {
          if (obj->blend != 0) {
              set_render_state(0xa, (obj->blend >> 16));
-@@ -678,6 +690,10 @@ void render_2d_objs(int layer) {
+@@ -678,6 +698,10 @@ void render_2d_objs(int layer) {
                  }
                  if (screen) {
                      if (layer == obj->flag_bits.bit2) {
