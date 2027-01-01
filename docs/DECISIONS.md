@@ -693,6 +693,7 @@ The same disc adds fifteen stages to the arena choice, after Deception's own: Ho
 - **Its torchlight** needed a lamp that shines from one spot, which Deception's scenery does not have. The renderer now gives scenery one such lamp.
 - **People and things with bones** in the scenery, such as the drummers, stand in the scenery's lamps. Those with their light painted on them, such as the tornado and the Dragonfly's wings, keep it.
 - **The Acid Bath's statues** spit at whoever stands before them, and it costs life.
+- **The Acid Bath's mist** is a curtain before the hills, drawn ahead of the trees behind it. It fills in no depth; otherwise it cuts off their trunks and they float in the sky.
 - **No lamp for some parts.** Scenery whose models say so takes no lamps and no light all round, such as the sky and hills of the Palace Grounds and the trees of Wu Shi Academy. The ground of the Sarna Ruins and the Dragonfly takes none either, as that game's program turns them off there.
 - **Fog** also colours what lies behind everything, and the Dragonfly's sky fades into it.
 - **The pace of moving things** is that game's, which moves most of them every other tick: the small drummers and the rowers play at half the speed their animations suggest. The big drummer's beats follow the tune.

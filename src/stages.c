@@ -943,6 +943,8 @@ static void acidbath(void) {
     NEARER(1000, 1, 10); NEARER(500, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 26); NEARER(125, 2, 3, 30, 31); NEARER(60, 6);
     MkSobj* trees = piece(place(), 21);
     if (trees) { MK_ATOMIC_PLUGIN(trees->atomic)->flags |= 0x80000000; trees->priority = 0x12; }      /* see-through, like the others */
+    MkSobj* mist = piece(place(), 10);
+    if (mist) mist->flags.bit09_7 = 1;      /* it is drawn before the trees behind it and must not hide them */
     flame(2, 0, 0.5f, 0); flame(3, 2, 0.45f, 0.05f);
     initialize_background_danger_zones();
     for (int i = 0; i < 4; i++) danger(40 + i, i < 2 ? 1.5f : 1.6f);
