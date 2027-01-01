@@ -290,6 +290,7 @@ void renderer_unlink(void);          /* before snapshot_take() in a fight: no mo
 void renderer_put_back(void);        /* after snapshot_restore() of that: only what is different now is sent again */
 void renderer_went_back(void);       /* after rewind_back(): what may be another picture or model now is sent again */
 void renderer_changed(const unsigned char* pixels);     /* a picture that was drawn before is not as it was */
+void renderer_picture_gone(const void* pixels);          /* before its memory is given back */
 int renderer_save(const char* path);
 void renderer_light(void);           /* before the start: edges and slanted ground less smooth, for an old iPhone */
 void renderer_filter(int on);           /* the textures twice as fine, or as they are; at any time */

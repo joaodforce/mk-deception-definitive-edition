@@ -967,17 +967,20 @@ void renderer_forget(void) {
 
 static void dropped(ModelBuffers* b) { b->stale = 1; if (b->of->gpu == b) ((NativeMesh*)b->of)->gpu = 0; }
 
-static void drop_pictures(int (*touched)(const void* from, size_t size)) {
-    for (int i = 0; i < known_count; i++) if (known[i].pixels > GONE && touched(known[i].pixels, (size_t)known[i].w * known[i].h * 4)) {
-        for (int k = 0; k < sent_count; k++) for (int m = 0; m < sent[k]->materials; m++) {
-            if (sent[k]->pictures[m] == known[i].pixels) sent[k]->pictures[m] = GONE;
-            if (sent[k]->shadows[m] == i) dropped(sent[k]);
-        }
-        if (known[i].texture) SDL_ReleaseGPUTexture(gpu, known[i].texture);
-        if (known[i].finer) SDL_ReleaseGPUTexture(gpu, known[i].finer);
-        known[i] = (Known){.pixels = GONE}; pictures_gone++;
+static void drop_picture(int i) {
+    for (int k = 0; k < sent_count; k++) for (int m = 0; m < sent[k]->materials; m++) {
+        if (sent[k]->pictures[m] == known[i].pixels) sent[k]->pictures[m] = GONE;
+        if (sent[k]->shadows[m] == i) dropped(sent[k]);
     }
+    if (known[i].texture) SDL_ReleaseGPUTexture(gpu, known[i].texture);
+    if (known[i].finer) SDL_ReleaseGPUTexture(gpu, known[i].finer);
+    known[i] = (Known){.pixels = GONE}; pictures_gone++;
 }
+static void drop_pictures(int (*touched)(const void* from, size_t size)) {
+    for (int i = 0; i < known_count; i++) if (known[i].pixels > GONE && touched(known[i].pixels, (size_t)known[i].w * known[i].h * 4)) drop_picture(i);
+}
+/* A picture's memory is about to be given back. The next picture may get the same address, and would be drawn as this one. */
+void renderer_picture_gone(const void* pixels) { for (int i = 0; i < known_count; i++) if (pixels && known[i].pixels == pixels) { drop_picture(i); return; } }
 
 /* Online play goes back a few ticks, dozens of times a minute, so only what stood where the memory changed is sent again. */
 void renderer_went_back(void) {
