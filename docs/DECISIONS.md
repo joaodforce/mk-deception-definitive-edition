@@ -317,6 +317,8 @@ Drawn weapons reflect a small picture with two bright bands. The PS2 always comp
 
 The PS2 shows a trail's picture at full strength from its first moment to its last. The script fades the trail in and out, but the PS2's trail models take neither light nor material colour, so the fade changes nothing there. Only the GameCube's models fade, which left our trails at a third of their strength. The picture is multiplied by its own alpha and then added to the scene; without the alpha the flames of Scorpion's sword come out too red and too bright. Checked with the material in the PS2 version's memory and with its pictures of the same swings.
 
+A trail's model is a fan of strips that all lie on each other until its bones spread them out. The GameCube's models come as strips of triangles, and those with two corners in the same place used to be left out when unpacking, which took away nearly all of every trail. Now only triangles with the same corner twice are left out (`same_corner` in `src/gcmesh.c`).
+
 ## Lightning on the Sky Temple
 
 Each stroke lights up the whole place. The arena's script turns its lamps up (`bgnd_light_set_color`) and swaps the floor's second layer for one with the pillars' shadows. Our lamps are not RenderWare's, so the call has to be passed on to them (`native_lamp_color` in `src/arena.c`), and a second layer is looked up every tick like the first. The floor then reaches the PS2's brightness, about twice the usual. The bolts and the flames in the bowls already had the PS2's colours.

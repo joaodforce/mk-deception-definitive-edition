@@ -13,9 +13,13 @@ static float real(Bytes p) { uint32_t v = four(p); float f; memcpy(&f, &v, 4); r
 enum { PLACE = 9, NORMAL = 10, COLOR = 11, UV = 13, UV2 = 14 };
 typedef struct Column { unsigned kind, stride, wide; Bytes at; } Column;
 
-static void triangle(NativeMesh* m, int a, int b, int c) {
-    const NativeVertex* v = m->vertices;
-    if (!memcmp(v[a].pos, v[b].pos, 12) || !memcmp(v[b].pos, v[c].pos, 12) || !memcmp(v[a].pos, v[c].pos, 12)) return;
+/* A strip turns corners with triangles that have one corner twice. Two corners that only lie in the same place are no such thing: at rest all
+   of a weapon's trail lies on itself, and its bones spread it out. Which bones those are is often read only after the model, with its skin. */
+static int same_corner(const NativeMesh* m, const unsigned* places, int a, int b) {
+    return places[a] == places[b] && m->vertices[a].bone[0] == m->vertices[b].bone[0];
+}
+static void triangle(NativeMesh* m, const unsigned* places, int a, int b, int c) {
+    if (same_corner(m, places, a, b) || same_corner(m, places, b, c) || same_corner(m, places, a, c)) return;
     m->indices[m->index_count++] = a; m->indices[m->index_count++] = b; m->indices[m->index_count++] = c;
 }
 
@@ -100,10 +104,10 @@ int gc_decode_mesh(NativeMesh* m, Bytes head, unsigned head_size, Bytes data, un
                 m->vertex_count++;
             }
             for (int k = 2; k < n; k++) {
-                if (shape == 0x98) { if (k & 1) triangle(m, first + k - 1, first + k - 2, first + k); else triangle(m, first + k - 2, first + k - 1, first + k); }
-                else if (shape == 0xA0) triangle(m, first, first + k - 1, first + k);
-                else if (shape == 0x90) { if (k % 3 == 2) triangle(m, first + k - 2, first + k - 1, first + k); }
-                else if (shape == 0x80) { if (k % 4 == 3) { triangle(m, first + k - 3, first + k - 2, first + k - 1); triangle(m, first + k - 3, first + k - 1, first + k); } }
+                if (shape == 0x98) { if (k & 1) triangle(m, *places, first + k - 1, first + k - 2, first + k); else triangle(m, *places, first + k - 2, first + k - 1, first + k); }
+                else if (shape == 0xA0) triangle(m, *places, first, first + k - 1, first + k);
+                else if (shape == 0x90) { if (k % 3 == 2) triangle(m, *places, first + k - 2, first + k - 1, first + k); }
+                else if (shape == 0x80) { if (k % 4 == 3) { triangle(m, *places, first + k - 3, first + k - 2, first + k - 1); triangle(m, *places, first + k - 3, first + k - 1, first + k); } }
                 else return 0;
             }
         }
