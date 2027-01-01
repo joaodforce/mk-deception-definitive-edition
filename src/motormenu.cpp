@@ -415,8 +415,8 @@ static ScreenObj* meter_up(void) {
     }
     ScreenObj *icon = load_named_2d_pfxobj(METER, WAITS, "LOADING_IMAGE", 0, 2), *meter = load_named_2d_pfxobj(METER, WAITS, "LOADING_METER", 0, 3);
     if (icon == 0 || meter == 0) return 0;
-    icon->x = (screen_width - 640) / 2 + 380; icon->y = 115;
-    meter->flag_bits.scaled = 1; meter->scale_x = 0; meter->x = icon->x + 57; meter->y = icon->y + 24;
+    icon->flag_bits.scaled = meter->flag_bits.scaled = 1; icon->scale_x = icon->scale_y = meter->scale_y = scale; meter->scale_x = 0;
+    icon->x = 380 * scale; icon->y = 240 - (240 - 115) * scale; meter->x = icon->x + 57 * scale; meter->y = icon->y + 24 * scale;
     return meter;
 }
 
@@ -437,7 +437,7 @@ static void wait_for_track(void) {
     load_screen(waits[m.track], SLOT, 0, 1);
     ScreenObj* meter = meter_up();
     fade_from_black(8, 0);
-    for (int i = 0; i < LASTS; i++) { m.read = i * 100 / (LASTS - 10); if (m.read > 100) m.read = 100; if (meter) meter->scale_x = ACROSS * m.read / 100 / 2; rest(); }
+    for (int i = 0; i < LASTS; i++) { m.read = i * 100 / (LASTS - 10); if (m.read > 100) m.read = 100; if (meter) meter->scale_x = ACROSS * m.read / 100 / 2 * motor_band_scale(); rest(); }
     fade_to_black(8, 1);
     delete_screen_obj_oid(WAITS);
     screen_manager.Dispose(0);

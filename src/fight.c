@@ -134,8 +134,9 @@ int chess_goes_back(void) {
 }
 int konquest_display(void) { return konquest_pdata != 0 && konquest_pdata->hud_visible; }
 int touch_layout(void) {
-    extern int get_game_state(void);
+    extern int get_game_state(void), is_load_meter_active(void);
     int state = get_game_state();
+    if (is_load_meter_active()) return TOUCH_WATCH;       /* nothing to press on a loading picture */
     if (flow_place() == PLACE_CHESS) return TOUCH_CHESS;
     if (talk(state)) return TOUCH_TALK;
     if (pointer_wanted() && (flow_place() != PLACE_MENU || state != 7 || fight_paused())) return TOUCH_MENU;      /* a fight from the command line has no place */

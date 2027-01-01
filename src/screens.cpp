@@ -46,7 +46,7 @@ extern "C" int motor_own_side(void);       /* motormenu.cpp: online, the side of
 extern "C" PfxFontSlot* motor_font(int which) { SEText_t* t = motor_text[which]; return t && t->liveObject ? t->liveObject->font : 0; }
 
 extern "C" int screen_width;
-extern "C" float motor_band_scale(void) { return screen_width > 640 ? screen_width / 704.0f : 1; }       /* as LOADING_SCALE in game.c */
+extern "C" float motor_band_scale(void) { return screen_width > 704 ? screen_width / 704.0f : 1; }       /* as loading_scale in game.c; here the screen is never wider than 16:9 */
 extern "C" RwTexture* load_named_tga_from_slot(int slot, const char* name);
 extern "C" void motor_dress(int slot) {      /* once the select screen's pictures are there */
     for (int i = 0; i < motor_dresses; i++) if (ScreenPoly* p = motor_dressed[i].picture->liveObject) if (RwTexture* t = load_named_tga_from_slot(slot, motor_dressed[i].name)) p->SetTexture(t);

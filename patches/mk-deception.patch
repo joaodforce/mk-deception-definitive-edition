@@ -1,5 +1,5 @@
 diff --git a/include/dolphin/os.h b/include/dolphin/os.h
-index b093f56..8565ca1 100644
+index b093f569..8565ca19 100644
 --- a/include/dolphin/os.h
 +++ b/include/dolphin/os.h
 @@ -107,7 +107,7 @@ typedef struct OSBootInfo {
@@ -21,7 +21,7 @@ index b093f56..8565ca1 100644
  u32 OSGetProgressiveMode(void);
  void OSSetProgressiveMode(u32 on);
 diff --git a/include/dolphin/types.h b/include/dolphin/types.h
-index d32b4bb..ef0a971 100644
+index d32b4bb3..ef0a9713 100644
 --- a/include/dolphin/types.h
 +++ b/include/dolphin/types.h
 @@ -5,19 +5,29 @@ typedef signed char s8;
@@ -57,7 +57,7 @@ index d32b4bb..ef0a971 100644
  
  #endif
 diff --git a/include/game/ai.h b/include/game/ai.h
-index 777d657..1079040 100644
+index 777d6572..1079040f 100644
 --- a/include/game/ai.h
 +++ b/include/game/ai.h
 @@ -57,6 +57,7 @@ void drone_ai_reset_ai_cmd();
@@ -69,7 +69,7 @@ index 777d657..1079040 100644
  int can_big_boss_make_special_vo_call(unsigned int cooldown_ticks);
  extern float give_some_distance(void);
 diff --git a/include/game/konquest.h b/include/game/konquest.h
-index 6ab5b9c..5fb23ae 100644
+index 6ab5b9ce..5fb23ae6 100644
 --- a/include/game/konquest.h
 +++ b/include/game/konquest.h
 @@ -1,10 +1,13 @@
@@ -98,7 +98,7 @@ index 6ab5b9c..5fb23ae 100644
      int name_id;
      int desc_id;
 diff --git a/include/game/konquest_missions.h b/include/game/konquest_missions.h
-index e038b85..859c312 100644
+index e038b856..859c3125 100644
 --- a/include/game/konquest_missions.h
 +++ b/include/game/konquest_missions.h
 @@ -116,6 +116,10 @@ void trial_register_combo(int player, int hit_count, PlyrPdata* pdata, float dam
@@ -113,7 +113,7 @@ index e038b85..859c312 100644
  #ifdef __cplusplus
  }
 diff --git a/include/game/konquest_npc.h b/include/game/konquest_npc.h
-index a4464b5..9d150ab 100644
+index a4464b5d..9d150ab4 100644
 --- a/include/game/konquest_npc.h
 +++ b/include/game/konquest_npc.h
 @@ -56,11 +56,11 @@ struct KonquestNpcEventDefinition {
@@ -153,7 +153,7 @@ index a4464b5..9d150ab 100644
  
 diff --git a/include/game/konquest_ref.h b/include/game/konquest_ref.h
 new file mode 100644
-index 0000000..94c1f50
+index 00000000..94c1f50f
 --- /dev/null
 +++ b/include/game/konquest_ref.h
 @@ -0,0 +1,12 @@
@@ -170,7 +170,7 @@ index 0000000..94c1f50
 +#endif
 +#endif
 diff --git a/include/game/konquest_region.h b/include/game/konquest_region.h
-index ba36235..7904186 100644
+index ba362359..79041862 100644
 --- a/include/game/konquest_region.h
 +++ b/include/game/konquest_region.h
 @@ -23,7 +23,7 @@ struct KonquestEnumerationEntry {
@@ -247,7 +247,7 @@ index ba36235..7904186 100644
  
  struct KonquestColorRow {
 diff --git a/include/game/konquest_save.h b/include/game/konquest_save.h
-index 6cd7747..a103f83 100644
+index 6cd77475..a103f830 100644
 --- a/include/game/konquest_save.h
 +++ b/include/game/konquest_save.h
 @@ -11,6 +11,9 @@ struct KonquestProfileSave {
@@ -271,7 +271,7 @@ index 6cd7747..a103f83 100644
      int last_character_trained_with;
      unsigned char trained_characters[0x1C2];
 diff --git a/include/game/konquest_time.h b/include/game/konquest_time.h
-index 8e2bcdf..8daee12 100644
+index 8e2bcdfb..8daee125 100644
 --- a/include/game/konquest_time.h
 +++ b/include/game/konquest_time.h
 @@ -2,6 +2,7 @@
@@ -292,7 +292,7 @@ index 8e2bcdf..8daee12 100644
  } KonquestTimedEvent;
  
 diff --git a/include/game/konquest_trigger.h b/include/game/konquest_trigger.h
-index 7e59b87..439e5b3 100644
+index 7e59b872..439e5b3a 100644
 --- a/include/game/konquest_trigger.h
 +++ b/include/game/konquest_trigger.h
 @@ -21,8 +21,8 @@ struct KonquestTriggerDefinition {
@@ -307,7 +307,7 @@ index 7e59b87..439e5b3 100644
  };
  
 diff --git a/include/game/krypt.h b/include/game/krypt.h
-index 747d44e..453d2d6 100644
+index 747d44eb..453d2d6b 100644
 --- a/include/game/krypt.h
 +++ b/include/game/krypt.h
 @@ -27,8 +27,12 @@ typedef struct CoffinEntry {
@@ -324,7 +324,7 @@ index 747d44e..453d2d6 100644
  #ifdef VERSION_SLUS_208_81
  #define KONTENT_ITEM_COUNT 0x1B5
 diff --git a/include/game/menu.h b/include/game/menu.h
-index c27a363..2d421d6 100644
+index c27a3632..2d421d62 100644
 --- a/include/game/menu.h
 +++ b/include/game/menu.h
 @@ -17,6 +17,10 @@ struct PauseMenuPdata {
@@ -339,7 +339,7 @@ index c27a363..2d421d6 100644
  extern int need_to_reload_systemart;
  const char* get_pause_menu_name(void);
 diff --git a/include/game/mk_chess.h b/include/game/mk_chess.h
-index 2aed507..e6dd579 100644
+index 2aed507b..e6dd5790 100644
 --- a/include/game/mk_chess.h
 +++ b/include/game/mk_chess.h
 @@ -43,10 +43,7 @@ typedef struct ChessClassDefinition {
@@ -364,7 +364,7 @@ index 2aed507..e6dd579 100644
      unsigned int field_08;
      int sound_variant;
 diff --git a/include/game/plyr_globals.h b/include/game/plyr_globals.h
-index 39660c6..6b45004 100644
+index 39660c60..6b45004e 100644
 --- a/include/game/plyr_globals.h
 +++ b/include/game/plyr_globals.h
 @@ -17,7 +17,13 @@ struct MkObj;
@@ -383,7 +383,7 @@ index 39660c6..6b45004 100644
  extern struct MkObj* plyr_obj;
  extern struct MkObj* his_obj;
 diff --git a/include/game/pwrbar.h b/include/game/pwrbar.h
-index bec1c03..992af57 100644
+index bec1c03f..992af572 100644
 --- a/include/game/pwrbar.h
 +++ b/include/game/pwrbar.h
 @@ -12,6 +12,7 @@ int check_for_red_light(PlyrInfo* player);
@@ -395,7 +395,7 @@ index bec1c03..992af57 100644
  float p_move_pbars_off_screen(void);
  int adjust_p2_life(float amount);
 diff --git a/include/game/settings.h b/include/game/settings.h
-index c2fcc30..1b2b231 100644
+index c2fcc30e..1b2b231f 100644
 --- a/include/game/settings.h
 +++ b/include/game/settings.h
 @@ -20,9 +20,9 @@ typedef struct GameSettings {
@@ -439,7 +439,7 @@ index c2fcc30..1b2b231 100644
  void reset_default_gameplay_settings(void);
  void reset_default_audio_settings(void);
 diff --git a/include/game/storage_types.h b/include/game/storage_types.h
-index 7c983e2..c0eebae 100644
+index 7c983e20..c0eebaee 100644
 --- a/include/game/storage_types.h
 +++ b/include/game/storage_types.h
 @@ -19,6 +19,14 @@
@@ -458,7 +458,7 @@ index 7c983e2..c0eebae 100644
  
  #define STORAGE_BLOCKS_REQUIRED 0x3A
 diff --git a/include/libmkparticle/behavior.h b/include/libmkparticle/behavior.h
-index 8bc1868..0353de2 100644
+index 8bc18683..0353de29 100644
 --- a/include/libmkparticle/behavior.h
 +++ b/include/libmkparticle/behavior.h
 @@ -82,11 +82,11 @@ typedef struct PfxBehavior {
@@ -476,7 +476,7 @@ index 8bc1868..0353de2 100644
      unsigned int age_field;
      int has_age_field;
 diff --git a/include/libmkparticle/fields.h b/include/libmkparticle/fields.h
-index 028980a..8349e6f 100644
+index 028980a6..8349e6f7 100644
 --- a/include/libmkparticle/fields.h
 +++ b/include/libmkparticle/fields.h
 @@ -32,7 +32,7 @@ RETAIL_LAYOUT_CHECK(PfxFieldDescriptionSizeCheck,
@@ -489,7 +489,7 @@ index 028980a..8349e6f 100644
  extern const int _num_render_fields;
  
 diff --git a/include/libmkparticle/gc_font.h b/include/libmkparticle/gc_font.h
-index c4ea0d7..0ad0737 100644
+index c4ea0d74..0ad07370 100644
 --- a/include/libmkparticle/gc_font.h
 +++ b/include/libmkparticle/gc_font.h
 @@ -12,6 +12,9 @@ typedef struct NativeFontQuad {
@@ -503,7 +503,7 @@ index c4ea0d7..0ad0737 100644
  
  int nativefont_system_init(void);
 diff --git a/include/libmkparticle/pfx2d.h b/include/libmkparticle/pfx2d.h
-index 30ea9dc..cc61198 100644
+index 30ea9dc6..a1f8e21f 100644
 --- a/include/libmkparticle/pfx2d.h
 +++ b/include/libmkparticle/pfx2d.h
 @@ -50,7 +50,13 @@ typedef struct Pfx2dObj {
@@ -512,7 +512,7 @@ index 30ea9dc..cc61198 100644
      RwTexture* alpha_texture;
 +#ifdef MKD_NATIVE
 +    int native_keep;            /* that many columns keep their width when the picture is drawn wider, the rest stretches. 0: all stretches */
-+    int native_more;            /* 1, 2: the picture goes on past its left, right side, in a mirror */
++    int native_more;            /* 1, 2: the picture goes on past its left, right side, in a mirror; 8: it was placed for this very screen and is not moved or widened */
 +    char padB8[0x8];
 +#else
      char padB8[0x10];
@@ -521,7 +521,7 @@ index 30ea9dc..cc61198 100644
      int pool_index;
  } Pfx2dObj;
 diff --git a/include/math.h b/include/math.h
-index 9da116b..db27ab6 100644
+index 9da116b1..db27ab66 100644
 --- a/include/math.h
 +++ b/include/math.h
 @@ -1,29 +1 @@
@@ -556,7 +556,7 @@ index 9da116b..db27ab6 100644
 -#endif
 +#include_next <math.h>
 diff --git a/include/math/mk_float_limits.h b/include/math/mk_float_limits.h
-index cb969d1..dbdd00d 100644
+index cb969d15..dbdd00da 100644
 --- a/include/math/mk_float_limits.h
 +++ b/include/math/mk_float_limits.h
 @@ -1,7 +1,9 @@
@@ -571,7 +571,7 @@ index cb969d1..dbdd00d 100644
  #define MK_FLT_MAX (__float_max[0])
  #endif
 diff --git a/include/math/mk_math.h b/include/math/mk_math.h
-index 5811681..a6d9579 100644
+index 58116813..a6d95792 100644
 --- a/include/math/mk_math.h
 +++ b/include/math/mk_math.h
 @@ -7,7 +7,11 @@
@@ -587,7 +587,7 @@ index 5811681..a6d9579 100644
  extern Vec Xaxis;
  extern Vec Yaxis;
 diff --git a/include/math/mk_math_types.h b/include/math/mk_math_types.h
-index ce161fb..d9d23fd 100644
+index ce161fbd..d9d23fdc 100644
 --- a/include/math/mk_math_types.h
 +++ b/include/math/mk_math_types.h
 @@ -3,7 +3,11 @@
@@ -603,7 +603,7 @@ index ce161fb..d9d23fd 100644
  struct _MKV3D {
      float x;
 diff --git a/include/movie/MkMovies.h b/include/movie/MkMovies.h
-index ee097e9..178406d 100644
+index ee097e92..178406d6 100644
 --- a/include/movie/MkMovies.h
 +++ b/include/movie/MkMovies.h
 @@ -20,6 +20,7 @@ extern "C" {
@@ -615,7 +615,7 @@ index ee097e9..178406d 100644
  void mkMovieTexStop(int index);
  void mkMovieTexPlay(int index, const char* name, int unused1, int unused2, int unused3,
 diff --git a/include/mw/mwMemNewDelete.h b/include/mw/mwMemNewDelete.h
-index 1c6b134..ed6bdcd 100644
+index 1c6b134b..ed6bdcd3 100644
 --- a/include/mw/mwMemNewDelete.h
 +++ b/include/mw/mwMemNewDelete.h
 @@ -3,8 +3,10 @@
@@ -630,7 +630,7 @@ index 1c6b134..ed6bdcd 100644
                     const char* file, const char* function,
                     unsigned int line);
 diff --git a/include/mwScreenEngine/Screen.h b/include/mwScreenEngine/Screen.h
-index 011316e..5b1e327 100644
+index 011316e0..5b1e3279 100644
 --- a/include/mwScreenEngine/Screen.h
 +++ b/include/mwScreenEngine/Screen.h
 @@ -18,7 +18,7 @@ struct SEAnimEffects_t {
@@ -652,7 +652,7 @@ index 011316e..5b1e327 100644
  struct SEAnimBlock_t {
      int count;
 diff --git a/include/mwScreenEngine/ScreenNode.h b/include/mwScreenEngine/ScreenNode.h
-index b73f087..2d1530f 100644
+index b73f0871..2d1530fe 100644
 --- a/include/mwScreenEngine/ScreenNode.h
 +++ b/include/mwScreenEngine/ScreenNode.h
 @@ -30,5 +30,10 @@ public:
@@ -667,7 +667,7 @@ index b73f087..2d1530f 100644
  };
  #endif
 diff --git a/include/mwScreenEngine/ScreenObject.h b/include/mwScreenEngine/ScreenObject.h
-index 9ad705f..4624625 100644
+index 9ad705f0..4624625f 100644
 --- a/include/mwScreenEngine/ScreenObject.h
 +++ b/include/mwScreenEngine/ScreenObject.h
 @@ -45,7 +45,11 @@ struct SEBaseElement_t {
@@ -683,7 +683,7 @@ index 9ad705f..4624625 100644
  
  struct SEAttributes_t {
 diff --git a/include/runtime/light.h b/include/runtime/light.h
-index 4ec02ed..1f8228a 100644
+index 4ec02eda..1f8228ac 100644
 --- a/include/runtime/light.h
 +++ b/include/runtime/light.h
 @@ -23,11 +23,20 @@ struct LightDefDirectional {
@@ -708,7 +708,7 @@ index 4ec02ed..1f8228a 100644
  struct LightDefSpot {
      LightDef def;
 diff --git a/include/runtime/limb.h b/include/runtime/limb.h
-index 1c41b1b..d095ade 100644
+index 1c41b1b4..d095ade9 100644
 --- a/include/runtime/limb.h
 +++ b/include/runtime/limb.h
 @@ -2,9 +2,11 @@
@@ -725,7 +725,7 @@ index 1c41b1b..d095ade 100644
      MkPtr* proc_list;
      MkHdrLatch bone_procs[15];
 diff --git a/include/runtime/mk_cmdscript.h b/include/runtime/mk_cmdscript.h
-index 2a2cd64..42d07f3 100644
+index 2a2cd64b..42d07f3b 100644
 --- a/include/runtime/mk_cmdscript.h
 +++ b/include/runtime/mk_cmdscript.h
 @@ -7,7 +7,11 @@ typedef struct MkFileInfo MkFileInfo;
@@ -741,7 +741,7 @@ index 2a2cd64..42d07f3 100644
      int data_index;
      unsigned int row_count;
 diff --git a/include/runtime/mk_fileinfo.h b/include/runtime/mk_fileinfo.h
-index 1850902..b02f1f3 100644
+index 18509026..b02f1f37 100644
 --- a/include/runtime/mk_fileinfo.h
 +++ b/include/runtime/mk_fileinfo.h
 @@ -54,143 +54,143 @@ void restore_previous_ssf(void);
@@ -1034,7 +1034,7 @@ index 1850902..b02f1f3 100644
  
  extern MkFileInfo sec_konquest_common_art;
 diff --git a/include/runtime/mk_fileinfo_sections.h b/include/runtime/mk_fileinfo_sections.h
-index 2d982ee..2887008 100644
+index 2d982eef..28870080 100644
 --- a/include/runtime/mk_fileinfo_sections.h
 +++ b/include/runtime/mk_fileinfo_sections.h
 @@ -3,6 +3,17 @@
@@ -1056,7 +1056,7 @@ index 2d982ee..2887008 100644
  extern "C" {
  #endif
 diff --git a/include/runtime/mk_proc.h b/include/runtime/mk_proc.h
-index 666ab98..5442878 100644
+index 666ab984..5442878c 100644
 --- a/include/runtime/mk_proc.h
 +++ b/include/runtime/mk_proc.h
 @@ -162,6 +162,10 @@ struct MkProc {
@@ -1071,7 +1071,7 @@ index 666ab98..5442878 100644
  extern MkHdr* apdata;
  extern MkProc* aproc_nodestroy;
 diff --git a/include/runtime/plyr_info.h b/include/runtime/plyr_info.h
-index 73f8432..0839753 100644
+index 73f8432c..08397537 100644
 --- a/include/runtime/plyr_info.h
 +++ b/include/runtime/plyr_info.h
 @@ -104,7 +104,12 @@ typedef struct GlobalPlayerEntry {
@@ -1088,7 +1088,7 @@ index 73f8432..0839753 100644
  
  typedef struct PlyrInfo {
 diff --git a/include/runtime/plyr_pdata.h b/include/runtime/plyr_pdata.h
-index ffad672..b493e60 100644
+index ffad6728..b493e608 100644
 --- a/include/runtime/plyr_pdata.h
 +++ b/include/runtime/plyr_pdata.h
 @@ -299,6 +299,9 @@ typedef struct PlyrPdata {
@@ -1102,7 +1102,7 @@ index ffad672..b493e60 100644
  
  RETAIL_LAYOUT_CHECK(PlyrPdataSizeCheck, sizeof(PlyrPdata) == PLYR_PDATA_SIZE);
 diff --git a/include/runtime/sound.h b/include/runtime/sound.h
-index 6959a5e..2c9dacb 100644
+index 6959a5e6..2c9dacbf 100644
 --- a/include/runtime/sound.h
 +++ b/include/runtime/sound.h
 @@ -38,6 +38,14 @@ void stop_tunes(void);
@@ -1121,7 +1121,7 @@ index 6959a5e..2c9dacb 100644
  int init_sounds(void);
  void setup_sound_banks(int load_mode);
 diff --git a/include/runtime/sound_data.h b/include/runtime/sound_data.h
-index 26a015c..3f266ef 100644
+index 26a015c7..3f266ef7 100644
 --- a/include/runtime/sound_data.h
 +++ b/include/runtime/sound_data.h
 @@ -22,9 +22,15 @@ typedef struct RandomSoundRequest {
@@ -1141,7 +1141,7 @@ index 26a015c..3f266ef 100644
  
  #endif
 diff --git a/src/game/acb.c b/src/game/acb.c
-index e0c8d4d..b1132a4 100644
+index e0c8d4de..b1132a47 100644
 --- a/src/game/acb.c
 +++ b/src/game/acb.c
 @@ -26,7 +26,18 @@
@@ -1267,7 +1267,7 @@ index e0c8d4d..b1132a4 100644
      movelist_change_move(0);
  }
 diff --git a/src/game/ai.c b/src/game/ai.c
-index 9359200..284046c 100644
+index 9359200e..284046c7 100644
 --- a/src/game/ai.c
 +++ b/src/game/ai.c
 @@ -38,6 +38,9 @@
@@ -1416,7 +1416,7 @@ index 9359200..284046c 100644
      case 1:
          return 0;
 diff --git a/src/game/attract.c b/src/game/attract.c
-index 65238fe..4819a72 100644
+index 65238fe0..4819a721 100644
 --- a/src/game/attract.c
 +++ b/src/game/attract.c
 @@ -1,3 +1,4 @@
@@ -1528,7 +1528,7 @@ index 65238fe..4819a72 100644
          destroy_fade_box();
          turn_camera_off();
 diff --git a/src/game/bgnd.c b/src/game/bgnd.c
-index d4916c0..00f9e6a 100644
+index d4916c05..00f9e6a0 100644
 --- a/src/game/bgnd.c
 +++ b/src/game/bgnd.c
 @@ -1,4 +1,8 @@
@@ -1745,7 +1745,7 @@ index d4916c0..00f9e6a 100644
          return 1;
      }
 diff --git a/src/game/bgnd_jmt.c b/src/game/bgnd_jmt.c
-index 44c023f..6a1111d 100644
+index 44c023f4..6a1111db 100644
 --- a/src/game/bgnd_jmt.c
 +++ b/src/game/bgnd_jmt.c
 @@ -110,7 +110,7 @@ struct RopeControllerData {
@@ -1767,7 +1767,7 @@ index 44c023f..6a1111d 100644
              mk_insert(&rope->hdr, &rope_proc->pdata_list);
              rope_controller_init(rope, model);
 diff --git a/src/game/bgnd_mab.c b/src/game/bgnd_mab.c
-index f847d3c..2fa2f7e 100644
+index f847d3c8..2fa2f7ef 100644
 --- a/src/game/bgnd_mab.c
 +++ b/src/game/bgnd_mab.c
 @@ -151,7 +151,11 @@ struct FenceSection {
@@ -1908,7 +1908,7 @@ index f847d3c..2fa2f7e 100644
          if (fish != 0) {
              pdata->fish = fish;
 diff --git a/src/game/blood.c b/src/game/blood.c
-index d63ded9..f3c03a4 100644
+index d63ded98..f3c03a49 100644
 --- a/src/game/blood.c
 +++ b/src/game/blood.c
 @@ -40,11 +40,16 @@
@@ -1960,7 +1960,7 @@ index d63ded9..f3c03a4 100644
      bld_path_build_edges(model, 0, source_paths[0], &std_bp_parms);
      bld_path_build_edges(model, 1, source_paths[1], &std_bp_parms);
 diff --git a/src/game/cloth.c b/src/game/cloth.c
-index c586c3e..1db38d4 100644
+index c586c3ec..1db38d45 100644
 --- a/src/game/cloth.c
 +++ b/src/game/cloth.c
 @@ -1,3 +1,6 @@
@@ -2176,7 +2176,7 @@ index c586c3e..1db38d4 100644
          plyr_obj, bone_index_0, weight_0, bone_index_1, weight_1,
          bone_index_2, weight_2, bone_index_3, weight_3);
 diff --git a/src/game/collision.c b/src/game/collision.c
-index 1b4d642..0313dfb 100644
+index 1b4d642f..0313dfb5 100644
 --- a/src/game/collision.c
 +++ b/src/game/collision.c
 @@ -48,7 +48,11 @@ struct CollisionNodeDef {
@@ -2246,7 +2246,7 @@ index 1b4d642..0313dfb 100644
      return allocate_collision_obj();
  }
 diff --git a/src/game/controller.c b/src/game/controller.c
-index dcd8311..a15166b 100644
+index dcd8311d..a15166b0 100644
 --- a/src/game/controller.c
 +++ b/src/game/controller.c
 @@ -1,3 +1,4 @@
@@ -2322,7 +2322,7 @@ index dcd8311..a15166b 100644
          if (p1_rumble_on == 0) {
              return;
 diff --git a/src/game/ejb.c b/src/game/ejb.c
-index b822ab9..8997b35 100644
+index b822ab90..8997b35e 100644
 --- a/src/game/ejb.c
 +++ b/src/game/ejb.c
 @@ -39,6 +39,9 @@
@@ -2629,7 +2629,7 @@ index b822ab9..8997b35 100644
              0x900F, 0x1F, p_konquest_register_bleeding, 0, 0);
      }
 diff --git a/src/game/ending.c b/src/game/ending.c
-index 89a1a42..57afaab 100644
+index 89a1a42c..57afaab5 100644
 --- a/src/game/ending.c
 +++ b/src/game/ending.c
 @@ -1,3 +1,4 @@
@@ -2736,7 +2736,7 @@ index 89a1a42..57afaab 100644
      } else {
          screen_x = -0x40;
 diff --git a/src/game/fatality.c b/src/game/fatality.c
-index 2526bd8..9e6df95 100644
+index 2526bd84..9e6df95a 100644
 --- a/src/game/fatality.c
 +++ b/src/game/fatality.c
 @@ -1,5 +1,9 @@
@@ -3274,7 +3274,7 @@ index 2526bd8..9e6df95 100644
      if (model != 0) {
          subobject = obj_create_sobjs_by_id(model, 1);
 diff --git a/src/game/fx.c b/src/game/fx.c
-index 5bdcea3..9095acb 100644
+index 5bdcea38..9095acbc 100644
 --- a/src/game/fx.c
 +++ b/src/game/fx.c
 @@ -33,7 +33,8 @@
@@ -3338,7 +3338,7 @@ index 5bdcea3..9095acb 100644
      int winner;
  
 diff --git a/src/game/game.c b/src/game/game.c
-index 92b1c36..5fd4ea4 100644
+index 92b1c369..55bbc2e4 100644
 --- a/src/game/game.c
 +++ b/src/game/game.c
 @@ -1,3 +1,5 @@
@@ -3548,7 +3548,7 @@ index 92b1c36..5fd4ea4 100644
          if (timer != 0) {
              game_timer_item.object = timer;
              game_timer_item.instance = timer->instance;
-@@ -1838,6 +1913,28 @@ static struct LoadingScreenEntry* get_loading_table(void) {
+@@ -1838,6 +1913,39 @@ static struct LoadingScreenEntry* get_loading_table(void) {
      }
  }
  
@@ -3563,21 +3563,32 @@ index 92b1c36..5fd4ea4 100644
 +        aproc->vtbl->sleep();
 +    }
 +}
-+/* The pictures are 704 wide. On a wider screen they grow around their middle. */
-+#define LOADING_SCALE (screen_width > 640 ? screen_width / 704.0f : 1.0f)
-+static void loading_picture(ScreenObj* o, int from_left) {
-+    if (o == 0 || screen_width <= 640) return;
++void native_loading_wait(void) { loading_until(1.0f); }     /* for Puzzle Kombat */
++/* The picture, its sign and its bar lie as on the console's 640 by 480 screen. A wider screen shows them larger, all by the same measure:
++   the picture from edge to edge, in the middle, and never higher than the screen. */
++static struct { int wide, empty, sign_x, sign_y; } loading_at = {704, 32, 380, 115};     /* the picture, its empty columns on the left, and where the sign is */
++static float loading_scale(void) {
++    float s = (float)screen_width / loading_at.wide;
++    return screen_width <= 640 || s < 1 ? 1 : s > 1.7f ? 1.7f : s;
++}
++static float loading_x(float x) {
++    return screen_width <= 640 ? x : (screen_width - loading_at.wide * loading_scale()) / 2 + x * loading_scale();
++}
++static float loading_y(float y) { return 240 - (240 - y) * loading_scale(); }
++static void loading_part(ScreenObj* o, float x, float y) {
++    if (o == 0) return;
 +    o->flag_bits.scaled = 1;
-+    o->scale_x = o->scale_y = LOADING_SCALE;
-+    o->x = (from_left - 32) * LOADING_SCALE;       /* their first 32 are empty */
-+    o->y = 240 - (240 - o->y) * LOADING_SCALE;
++    o->scale_x = o->scale_y = loading_scale();
++    o->x = loading_x(x);
++    o->y = loading_y(y);
++    o->pfx2d->native_more = 8;
 +}
 +#define is_widescreen_mode() 1
 +#endif
  static float p_load_screen(void) {
      ScreenObj* last_image;
      struct LoadScreenPdata* pdata;
-@@ -1847,6 +1944,30 @@ static float p_load_screen(void) {
+@@ -1847,6 +1955,30 @@ static float p_load_screen(void) {
      pdata = (struct LoadScreenPdata*)apdata;
      meter = MK_LIVE(pdata->meter, pdata->meter_instance);
  
@@ -3608,7 +3619,7 @@ index 92b1c36..5fd4ea4 100644
      if (meter == 0) {
          ScreenObj* image;
          ScreenObj* line;
-@@ -1868,7 +1989,11 @@ static float p_load_screen(void) {
+@@ -1868,7 +2000,11 @@ static float p_load_screen(void) {
              image->x = -50;
              image->y = -50;
              image->flag_bits.scaled = 1;
@@ -3620,27 +3631,27 @@ index 92b1c36..5fd4ea4 100644
              image->scale_y = 40.0f;
          }
  
-@@ -1891,6 +2016,9 @@ static float p_load_screen(void) {
+@@ -1891,6 +2027,9 @@ static float p_load_screen(void) {
              pdata->section_slot, 0x2058,
              pdata->table[pdata->image_index].left_image, 0,
              x, 0x70, 0x34);
 +#ifdef MKD_NATIVE
-+        loading_picture(last_image, 0);
++        loading_part(last_image, -loading_at.empty, 0x70);
 +#endif
          if (last_image != 0) {
              mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
              if ((int)pdata->table[pdata->image_index].right_image != -1) {
-@@ -1898,6 +2026,9 @@ static float p_load_screen(void) {
+@@ -1898,6 +2037,9 @@ static float p_load_screen(void) {
                      pdata->section_slot, 0x2058,
                      pdata->table[pdata->image_index].right_image, 0,
                      x + 0x200, 0x70, 0x34);
 +#ifdef MKD_NATIVE
-+                loading_picture(last_image, 0x200);
++                loading_part(last_image, 0x200 - loading_at.empty, 0x70);
 +#endif
                  if (last_image != 0) {
                      mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
                  }
-@@ -1908,7 +2039,7 @@ static float p_load_screen(void) {
+@@ -1908,7 +2050,7 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3649,7 +3660,7 @@ index 92b1c36..5fd4ea4 100644
                  line->scale_y = 1.0f;
                  line->x = 0;
                  line->y = last_image->y - 3;
-@@ -1919,10 +2050,10 @@ static float p_load_screen(void) {
+@@ -1919,10 +2061,14 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3657,24 +3668,37 @@ index 92b1c36..5fd4ea4 100644
 +                line->scale_x = screen_width;
                  line->scale_y = 1.0f;
                  line->x = 0;
--                line->y = last_image->y + 0x101;
-+                line->y = last_image->y + 0x101 * LOADING_SCALE;
++                #ifdef MKD_NATIVE
++                line->y = last_image->y + 0x101 * loading_scale();
++#else
+                 line->y = last_image->y + 0x101;
++#endif
              }
          }
  
-@@ -1943,7 +2074,11 @@ static float p_load_screen(void) {
+@@ -1939,11 +2085,21 @@ static float p_load_screen(void) {
+             meter->flag_bits.scaled = 1;
+             meter->x = loading_icon->x + 0x39;
+             meter->y = loading_icon->y + 0x18;
++#ifdef MKD_NATIVE
++            loading_part(loading_icon, loading_at.sign_x, loading_at.sign_y);
++            loading_part(meter, loading_at.sign_x + 0x39, loading_at.sign_y + 0x18);
++            meter->scale_x = 0;
++#endif
+         }
      } else {
          if (g_game_info.flag_bits.load_complete) {
-             meter->scale_x = 91.0f;
 +#ifdef MKD_NATIVE
++            meter->scale_x = 91.0f * loading_scale();
 +            _mkproc_sleep_ticks = 9.0f;     /* over the first pass, which the console did not show */
 +#else
+             meter->scale_x = 91.0f;
              _mkproc_sleep_ticks = 6.0f;
 +#endif
              aproc->vtbl->sleep();
              delete_screen_obj_oid(0x2058);
              unload_section_slot(pdata->section_slot);
-@@ -1951,7 +2086,11 @@ static float p_load_screen(void) {
+@@ -1951,17 +2107,27 @@ static float p_load_screen(void) {
              return -1.0f;
          }
  
@@ -3686,7 +3710,13 @@ index 92b1c36..5fd4ea4 100644
  
          if (progress > 1.0f) {
              progress = 1.0f;
-@@ -1962,6 +2101,9 @@ static float p_load_screen(void) {
+         }
+         progress = 183.0f * progress;
+         meter->scale_x = (int)(progress / 2.0f);
++#ifdef MKD_NATIVE
++        meter->scale_x *= loading_scale();
++#endif
+     }
      return 1.0f;
  }
  
@@ -3696,7 +3726,7 @@ index 92b1c36..5fd4ea4 100644
  int is_load_meter_active(void) {
      return g_game_info.flag_bits.high_res_path;
  }
-@@ -1998,6 +2140,11 @@ static int get_loading_image_offset(void) {
+@@ -1998,6 +2164,11 @@ static int get_loading_image_offset(void) {
          break;
      }
  
@@ -3708,7 +3738,7 @@ index 92b1c36..5fd4ea4 100644
      if (table[*image_index].left_image == 0xFFFFFFFFu) {
          *image_index = 0;
      }
-@@ -2019,6 +2166,9 @@ void display_load_meter(int section_slot) {
+@@ -2019,6 +2190,9 @@ void display_load_meter(int section_slot) {
          return;
      }
  
@@ -3718,7 +3748,7 @@ index 92b1c36..5fd4ea4 100644
      pdata->meter = 0;
      pdata->meter_instance = 0;
      pdata->image_index = get_loading_image_offset();
-@@ -2101,9 +2251,17 @@ int ck_fatality_available(void) {
+@@ -2101,9 +2275,17 @@ int ck_fatality_available(void) {
          if (fatality->primary_script == 0) {
              return 0;
          }
@@ -3736,7 +3766,7 @@ index 92b1c36..5fd4ea4 100644
      if (mode_of_play == 8) {
          return 0;
      }
-@@ -2145,7 +2303,7 @@ static float p_say_finish_him(void) {
+@@ -2145,7 +2327,7 @@ static float p_say_finish_him(void) {
              first->x = -((float)combined_width * first->scale_x -
                           (float)(screen_width / 2));
              first->y = -((float)(first->pfx2d->tex_h / 2) *
@@ -3745,7 +3775,7 @@ index 92b1c36..5fd4ea4 100644
              second->scale_x = scale;
              second->scale_y = scale;
              second->x = (float)first->pfx2d->tex_w * first->scale_x +
-@@ -2236,6 +2394,9 @@ static void ck_do_fatality(void) {
+@@ -2236,6 +2418,9 @@ static void ck_do_fatality(void) {
                  break;
              }
              _mkproc_sleep_ticks = 1.0f;
@@ -3755,7 +3785,7 @@ index 92b1c36..5fd4ea4 100644
              timeout--;
              aproc->vtbl->sleep();
          }
-@@ -2285,6 +2446,19 @@ static void ck_do_fatality(void) {
+@@ -2285,6 +2470,19 @@ static void ck_do_fatality(void) {
          }
          ending_ticks = plyr_ending_timings[timeout].defeated;
          break;
@@ -3775,7 +3805,7 @@ index 92b1c36..5fd4ea4 100644
      default:
          ending_ticks = 0.0f;
          break;
-@@ -2484,6 +2658,9 @@ float p_game_loop(void) {
+@@ -2484,6 +2682,9 @@ float p_game_loop(void) {
  
      if (round_over() != 0) {
          game_loop_count++;
@@ -3785,7 +3815,7 @@ index 92b1c36..5fd4ea4 100644
          game_save_loop_count++;
          force_bgnd_num = -1;
  
-@@ -2517,12 +2694,18 @@ float p_game_loop(void) {
+@@ -2517,12 +2718,18 @@ float p_game_loop(void) {
              break;
          }
  
@@ -3805,7 +3835,7 @@ index 92b1c36..5fd4ea4 100644
                      fade_to_black(12, 1);
                      save_both_profiles(2);
                      game_save_loop_count = 0;
-@@ -2553,7 +2736,7 @@ float p_game_loop(void) {
+@@ -2553,7 +2760,7 @@ float p_game_loop(void) {
              }
              gamelogic_jump(0, p_attract_mode);
          }
@@ -3814,7 +3844,7 @@ index 92b1c36..5fd4ea4 100644
              fade_to_black(12, 1);
              save_both_profiles(2);
              game_save_loop_count = 0;
-@@ -2619,27 +2802,36 @@ float p_gamelogic(void) {
+@@ -2619,27 +2826,36 @@ float p_gamelogic(void) {
      }
  
      g_game_info.pselect.round_number = 1;
@@ -3854,7 +3884,7 @@ index 92b1c36..5fd4ea4 100644
      _mkproc_sleep_ticks = 6.0f;
      g_game_info.flag_bits.load_complete = 1;
      aproc->vtbl->sleep();
-@@ -2648,6 +2840,12 @@ float p_gamelogic(void) {
+@@ -2648,6 +2864,12 @@ float p_gamelogic(void) {
      aproc->vtbl->sleep();
      end_first_pass_render();
      turn_camera_off();
@@ -3868,7 +3898,7 @@ index 92b1c36..5fd4ea4 100644
  
      if (!g_game_info.feature_flags.powerbars_locked) {
 diff --git a/src/game/jab.c b/src/game/jab.c
-index 63bd00e..8562db9 100644
+index 63bd00ed..8562db96 100644
 --- a/src/game/jab.c
 +++ b/src/game/jab.c
 @@ -2177,6 +2177,14 @@ void initialize_clone_lights(LightDef** definitions) {
@@ -3887,7 +3917,7 @@ index 63bd00e..8562db9 100644
          if (definitions[0] != 0) {
              light = load_light(definitions[0], &clone_light_list, 0);
 diff --git a/src/game/jdn.c b/src/game/jdn.c
-index 2e581f8..6c9ce06 100644
+index 2e581f81..6c9ce06d 100644
 --- a/src/game/jdn.c
 +++ b/src/game/jdn.c
 @@ -17,11 +17,11 @@
@@ -3905,7 +3935,7 @@ index 2e581f8..6c9ce06 100644
  #endif
  
 diff --git a/src/game/konquest.c b/src/game/konquest.c
-index b1024b7..e40af10 100644
+index b1024b7f..e40af10d 100644
 --- a/src/game/konquest.c
 +++ b/src/game/konquest.c
 @@ -1,3 +1,8 @@
@@ -5888,7 +5918,7 @@ index b1024b7..e40af10 100644
 +}
 +#endif
 diff --git a/src/game/konquest_interior.c b/src/game/konquest_interior.c
-index 1a9625c..84982dd 100644
+index 1a9625cc..84982dda 100644
 --- a/src/game/konquest_interior.c
 +++ b/src/game/konquest_interior.c
 @@ -22,7 +22,7 @@
@@ -6287,7 +6317,7 @@ index 1a9625c..84982dd 100644
              }
          }
 diff --git a/src/game/konquest_items.c b/src/game/konquest_items.c
-index 6179fb6..ef63288 100644
+index 6179fb63..ef632888 100644
 --- a/src/game/konquest_items.c
 +++ b/src/game/konquest_items.c
 @@ -89,8 +89,8 @@ RwTexture* get_konq_profile_value_item_tga_alpha(int index) {
@@ -6313,7 +6343,7 @@ index 6179fb6..ef63288 100644
      return result;
  }
 diff --git a/src/game/konquest_missions.c b/src/game/konquest_missions.c
-index e5af6c5..2ee24a4 100644
+index e5af6c5e..2ee24a41 100644
 --- a/src/game/konquest_missions.c
 +++ b/src/game/konquest_missions.c
 @@ -1,9 +1,18 @@
@@ -6950,7 +6980,7 @@ index e5af6c5..2ee24a4 100644
      _mkproc_sleep_ticks = 15.0f;
      aproc->vtbl->sleep();
 diff --git a/src/game/konquest_nav.c b/src/game/konquest_nav.c
-index 600e0ba..5bf01a4 100644
+index 600e0ba5..5bf01a4b 100644
 --- a/src/game/konquest_nav.c
 +++ b/src/game/konquest_nav.c
 @@ -38,8 +38,15 @@ struct NavPortalList {
@@ -6988,7 +7018,7 @@ index 600e0ba..5bf01a4 100644
          if (is_point_in_this_area(area, position)) {
              return areaIndex;
 diff --git a/src/game/konquest_npc.c b/src/game/konquest_npc.c
-index 8f00a25..29b981f 100644
+index 8f00a25e..29b981f7 100644
 --- a/src/game/konquest_npc.c
 +++ b/src/game/konquest_npc.c
 @@ -55,6 +55,11 @@
@@ -7585,7 +7615,7 @@ index 8f00a25..29b981f 100644
 +}
 +#endif
 diff --git a/src/game/konquest_save.c b/src/game/konquest_save.c
-index faabf05..2cd6255 100644
+index faabf050..2cd6255c 100644
 --- a/src/game/konquest_save.c
 +++ b/src/game/konquest_save.c
 @@ -1,3 +1,4 @@
@@ -7636,7 +7666,7 @@ index faabf05..2cd6255 100644
      return 1;
  }
 diff --git a/src/game/krypt.c b/src/game/krypt.c
-index 2ba832a..ee03f99 100644
+index 2ba832a1..ee03f99d 100644
 --- a/src/game/krypt.c
 +++ b/src/game/krypt.c
 @@ -1,4 +1,9 @@
@@ -8001,7 +8031,7 @@ index 2ba832a..ee03f99 100644
          text = put_bio_text(entry->unlock_or_movie, entry->kontent_type != 0xD);
          if (text != 0) {
 diff --git a/src/game/ladder.c b/src/game/ladder.c
-index d047b14..7b2407c 100644
+index d047b141..7b2407c8 100644
 --- a/src/game/ladder.c
 +++ b/src/game/ladder.c
 @@ -1,3 +1,6 @@
@@ -8442,7 +8472,7 @@ index d047b14..7b2407c 100644
  }
  
 diff --git a/src/game/memcard.c b/src/game/memcard.c
-index dcf701a..c8b0857 100644
+index dcf701a0..c8b08579 100644
 --- a/src/game/memcard.c
 +++ b/src/game/memcard.c
 @@ -1,3 +1,4 @@
@@ -8492,7 +8522,7 @@ index dcf701a..c8b0857 100644
 +OUTLIVES StorageDevice storage_status[STORAGE_MAX_DEVICES];
 +OUTLIVES ProfileUnlockSummary gp_data;
 diff --git a/src/game/menu.c b/src/game/menu.c
-index c3c33b3..7c9bde1 100644
+index c3c33b3b..7c9bde1b 100644
 --- a/src/game/menu.c
 +++ b/src/game/menu.c
 @@ -1,3 +1,4 @@
@@ -8847,7 +8877,7 @@ index c3c33b3..7c9bde1 100644
                  gamelogic_jump(0, p_attract_mode);
                  break;
 diff --git a/src/game/minigames.c b/src/game/minigames.c
-index 08d8129..15115a4 100644
+index 08d8129e..6c246ce5 100644
 --- a/src/game/minigames.c
 +++ b/src/game/minigames.c
 @@ -48,21 +48,45 @@
@@ -9244,7 +9274,17 @@ index 08d8129..15115a4 100644
  
      set_process_as_scriptable(aproc);
      b_game_timer_off = 1;
-@@ -8224,6 +8362,11 @@ float p_puzzle_fighter(void) {
+@@ -8196,6 +8334,9 @@ float p_puzzle_fighter(void) {
+     }
+ 
+     display_load_meter(get_pause_menu_ssh());
++#ifdef MKD_NATIVE
++    native_loading_wait();      /* before the two fighters are there: what follows takes three ticks here, and the picture only flashed up */
++#endif
+     g_game_info.field_08 = 1;
+     UpdateShadowCameraLightSource(&g_game_info.misc->shadow_cam_light.x);
+     ShadowStrength = g_game_info.misc->shadow_strength;
+@@ -8224,6 +8365,11 @@ float p_puzzle_fighter(void) {
  
      start_plyrs();
      bleed_startup();
@@ -9256,7 +9296,7 @@ index 08d8129..15115a4 100644
      minigame_puzzlefighter_setup();
      setup_sound_banks(5);
      load_art_section_language(
-@@ -8235,6 +8378,11 @@ float p_puzzle_fighter(void) {
+@@ -8235,6 +8381,11 @@ float p_puzzle_fighter(void) {
          pz_super_move_table[g_game_info.plyr1.pdata->runtime_data->puzzle_supermove_index]
              .art_section);
      load_art_section(0x70038, &sec_pz_plyr_art);
@@ -9268,7 +9308,7 @@ index 08d8129..15115a4 100644
      pz_event.type = 1;
      pz_fighter_event(&pz_event);
      g_game_info.flag_bits.load_complete = 1;
-@@ -8293,3 +8441,9 @@ void minigame_set_bgnd_y_value(int player1_y, int player2_y) {
+@@ -8293,3 +8444,9 @@ void minigame_set_bgnd_y_value(int player1_y, int player2_y) {
      puzzle_ctrl->supermove_fade_objects[0]->y = player1_y;
      puzzle_ctrl->supermove_fade_objects[1]->y = player2_y;
  }
@@ -9279,7 +9319,7 @@ index 08d8129..15115a4 100644
 +}
 +#endif
 diff --git a/src/game/mk_chess.c b/src/game/mk_chess.c
-index 6d5eb8d..5a42f3b 100644
+index 6d5eb8d6..5a42f3be 100644
 --- a/src/game/mk_chess.c
 +++ b/src/game/mk_chess.c
 @@ -54,6 +54,18 @@
@@ -10389,7 +10429,7 @@ index 6d5eb8d..5a42f3b 100644
          Vec beam_position;
          gxVectCopy(&beam_position, &cell->position); beam_position.y = 0.0f;
 diff --git a/src/game/moves.c b/src/game/moves.c
-index 678b5d2..f1078a1 100644
+index 678b5d20..f1078a1e 100644
 --- a/src/game/moves.c
 +++ b/src/game/moves.c
 @@ -151,6 +151,9 @@ static float do_my_2nd_fatality_remote(void);
@@ -10731,7 +10771,7 @@ index 678b5d2..f1078a1 100644
 +}
 +#endif
 diff --git a/src/game/ncs.c b/src/game/ncs.c
-index 60f7c4e..e60e3d3 100644
+index 60f7c4e1..e60e3d30 100644
 --- a/src/game/ncs.c
 +++ b/src/game/ncs.c
 @@ -1,3 +1,10 @@
@@ -11105,7 +11145,7 @@ index 60f7c4e..e60e3d3 100644
                  plyr_aux_weapon_grab(player, weapon);
              }
 diff --git a/src/game/nis.c b/src/game/nis.c
-index f354ceb..7b37436 100644
+index f354ceb7..7b374369 100644
 --- a/src/game/nis.c
 +++ b/src/game/nis.c
 @@ -35,10 +35,27 @@
@@ -11137,7 +11177,7 @@ index f354ceb..7b37436 100644
  #define NIS_WAIT_OVERRIDE_ACTIVE 0
  #endif
 diff --git a/src/game/pfxscript.c b/src/game/pfxscript.c
-index 053332c..8ff9f36 100644
+index 053332cb..8ff9f368 100644
 --- a/src/game/pfxscript.c
 +++ b/src/game/pfxscript.c
 @@ -25,6 +25,15 @@
@@ -11291,7 +11331,7 @@ index 053332c..8ff9f36 100644
          memcpy(resolved, &cached_info, sizeof(cached_info));
          return;
 diff --git a/src/game/plyr.c b/src/game/plyr.c
-index 1198fd7..3611f8c 100644
+index 1198fd7d..3611f8c5 100644
 --- a/src/game/plyr.c
 +++ b/src/game/plyr.c
 @@ -1,3 +1,9 @@
@@ -11476,7 +11516,7 @@ index 1198fd7..3611f8c 100644
      if (weapon != 0) {
          plyr_aux_weapon_grab(plyr_pdata, weapon);
 diff --git a/src/game/plyrprofile.c b/src/game/plyrprofile.c
-index 4f2ad90..f5b8717 100644
+index 4f2ad904..f5b87174 100644
 --- a/src/game/plyrprofile.c
 +++ b/src/game/plyrprofile.c
 @@ -1,3 +1,4 @@
@@ -11723,7 +11763,7 @@ index 4f2ad90..f5b8717 100644
              scan_cards_timer = statusChanged - 1;
              if (statusChanged == 0) {
 diff --git a/src/game/projectile.c b/src/game/projectile.c
-index aa13611..b727041 100644
+index aa136118..b727041c 100644
 --- a/src/game/projectile.c
 +++ b/src/game/projectile.c
 @@ -59,6 +59,9 @@ static inline float projectile_length_squared(const Vec* velocity) {
@@ -11877,7 +11917,7 @@ index aa13611..b727041 100644
  }
  
 diff --git a/src/game/pselect.c b/src/game/pselect.c
-index 5afc6cb..de8a398 100644
+index 5afc6cb1..de8a398e 100644
 --- a/src/game/pselect.c
 +++ b/src/game/pselect.c
 @@ -1,3 +1,7 @@
@@ -13004,7 +13044,7 @@ index 5afc6cb..de8a398 100644
 +#endif
  }
 diff --git a/src/game/pwrbar.c b/src/game/pwrbar.c
-index 4e3da41..02e5fdb 100644
+index 4e3da413..02e5fdb6 100644
 --- a/src/game/pwrbar.c
 +++ b/src/game/pwrbar.c
 @@ -28,6 +28,12 @@ struct PbarFadePdata {
@@ -13418,7 +13458,7 @@ index 4e3da41..02e5fdb 100644
              object->flag_bits.hidden = 0;
              p2_bar_icon_item.object = object;
 diff --git a/src/game/pz_fatality.c b/src/game/pz_fatality.c
-index e7b84a1..3bad9b9 100644
+index e7b84a10..3bad9b91 100644
 --- a/src/game/pz_fatality.c
 +++ b/src/game/pz_fatality.c
 @@ -4812,6 +4812,13 @@ static void pz_fighter_burn_entering_fatality(
@@ -13462,7 +13502,7 @@ index e7b84a1..3bad9b9 100644
  }
  
 diff --git a/src/game/pz_moves.c b/src/game/pz_moves.c
-index 973c45d..0c842a5 100644
+index 973c45d4..0c842a53 100644
 --- a/src/game/pz_moves.c
 +++ b/src/game/pz_moves.c
 @@ -637,7 +637,7 @@ static float r_pz_fighter_feet3_swept_out(void) {
@@ -13475,7 +13515,7 @@ index 973c45d..0c842a5 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
 diff --git a/src/game/reactions.c b/src/game/reactions.c
-index 8375705..2cfcb24 100644
+index 8375705a..2cfcb247 100644
 --- a/src/game/reactions.c
 +++ b/src/game/reactions.c
 @@ -66,6 +66,11 @@ static float p_image_fader(void);
@@ -13701,7 +13741,7 @@ index 8375705..2cfcb24 100644
      stop_me();
      set_my_state(0x4204);
 diff --git a/src/game/settings.c b/src/game/settings.c
-index c388376..765474c 100644
+index c388376f..765474cf 100644
 --- a/src/game/settings.c
 +++ b/src/game/settings.c
 @@ -1,3 +1,4 @@
@@ -14048,7 +14088,7 @@ index c388376..765474c 100644
          return 0;
      }
 diff --git a/src/game/sound.c b/src/game/sound.c
-index 2a642cd..e6d95f0 100644
+index 2a642cdf..e6d95f09 100644
 --- a/src/game/sound.c
 +++ b/src/game/sound.c
 @@ -65,12 +65,36 @@ typedef struct SoundBankLoadMode {
@@ -14297,7 +14337,7 @@ index 2a642cd..e6d95f0 100644
      if (msi == 0) {
          return 0;
 diff --git a/src/game/weapon.c b/src/game/weapon.c
-index 67eb113..ab58f90 100644
+index 67eb1132..ab58f908 100644
 --- a/src/game/weapon.c
 +++ b/src/game/weapon.c
 @@ -217,6 +217,17 @@ void mks_start_goro_xtra_weapons(void) {
@@ -14392,7 +14432,7 @@ index 67eb113..ab58f90 100644
          impale_victim(victim, second_weapon,
                        second_weapon->weapon_definition->impale_data);
 diff --git a/src/libmkparticle/fields.c b/src/libmkparticle/fields.c
-index 3bace0f..1faf7e1 100644
+index 3bace0f7..1faf7e11 100644
 --- a/src/libmkparticle/fields.c
 +++ b/src/libmkparticle/fields.c
 @@ -17,13 +17,14 @@ PfxFieldDefinition properties[] = {
@@ -14412,7 +14452,7 @@ index 3bace0f..1faf7e1 100644
  
  PfxFieldDefinition parametric_fields[4] = {
 diff --git a/src/libmkparticle/particle.c b/src/libmkparticle/particle.c
-index 46afd88..00a157c 100644
+index 46afd886..00a157c4 100644
 --- a/src/libmkparticle/particle.c
 +++ b/src/libmkparticle/particle.c
 @@ -635,6 +635,19 @@ void pfx_run(PfxVm* pfx, float frame_time) {
@@ -14436,7 +14476,7 @@ index 46afd88..00a157c 100644
      total_particles = 0;
      pfxmetrics_event(pfx->metrics, 0x1003);
 diff --git a/src/libmkparticle/pfxfont.c b/src/libmkparticle/pfxfont.c
-index c17057f..ef1d2cf 100644
+index c17057fc..ef1d2cf6 100644
 --- a/src/libmkparticle/pfxfont.c
 +++ b/src/libmkparticle/pfxfont.c
 @@ -309,6 +309,9 @@ void pfxfont_string_set(PfxFontString* ctx, PfxFontSlot* font, const char* text,
@@ -14450,7 +14490,7 @@ index c17057f..ef1d2cf 100644
                      pen_x += g->advance;
                      pen_x += font->metrics->letter_spacing;
 diff --git a/src/libmkparticle/vm_update.c b/src/libmkparticle/vm_update.c
-index 93d2453..d2b1297 100644
+index 93d2453b..d2b1297a 100644
 --- a/src/libmkparticle/vm_update.c
 +++ b/src/libmkparticle/vm_update.c
 @@ -439,7 +439,7 @@ static void do_lerp_color(float frame_time, int count,
@@ -14463,7 +14503,7 @@ index 93d2453..d2b1297 100644
          } else {
              float inverse_fraction;
 diff --git a/src/movie/MkMovies.cpp b/src/movie/MkMovies.cpp
-index 8bee04c..ab97a52 100644
+index 8bee04c9..ab97a521 100644
 --- a/src/movie/MkMovies.cpp
 +++ b/src/movie/MkMovies.cpp
 @@ -50,6 +50,9 @@ void mkMovieTexShutdown(int index) {
@@ -14492,7 +14532,7 @@ index 8bee04c..ab97a52 100644
      int index;
  
 diff --git a/src/mw/mwScreenEngineGlue.cpp b/src/mw/mwScreenEngineGlue.cpp
-index 6cdebcd..c913a24 100644
+index 6cdebcdd..c913a247 100644
 --- a/src/mw/mwScreenEngineGlue.cpp
 +++ b/src/mw/mwScreenEngineGlue.cpp
 @@ -1,3 +1,4 @@
@@ -15200,7 +15240,7 @@ index 6cdebcd..c913a24 100644
      }
      return kSleepOne;
 diff --git a/src/mwScreenEngine/ScreenInstancer.cpp b/src/mwScreenEngine/ScreenInstancer.cpp
-index 6a44186..5071987 100644
+index 6a441865..50719877 100644
 --- a/src/mwScreenEngine/ScreenInstancer.cpp
 +++ b/src/mwScreenEngine/ScreenInstancer.cpp
 @@ -234,6 +234,7 @@ int ScreenInstancer::CreateElements(ScreenMgr* mgr, Screen* screen, ScreenObject
@@ -15217,7 +15257,7 @@ index 6a44186..5071987 100644
  }
 +#endif
 diff --git a/src/mwScreenEngine/ScreenMiscAction.cpp b/src/mwScreenEngine/ScreenMiscAction.cpp
-index 9f8fce0..b007f44 100644
+index 9f8fce05..b007f44b 100644
 --- a/src/mwScreenEngine/ScreenMiscAction.cpp
 +++ b/src/mwScreenEngine/ScreenMiscAction.cpp
 @@ -9,6 +9,10 @@
@@ -15244,7 +15284,7 @@ index 9f8fce0..b007f44 100644
              mgr->BroadcastEvent(eventId, 0, m_flags);
              stack.EndLocal();
 diff --git a/src/mwScreenEngine/ScreenNode.cpp b/src/mwScreenEngine/ScreenNode.cpp
-index 02d924a..3a5d936 100644
+index 02d924a7..3a5d9365 100644
 --- a/src/mwScreenEngine/ScreenNode.cpp
 +++ b/src/mwScreenEngine/ScreenNode.cpp
 @@ -5,6 +5,10 @@
@@ -15259,7 +15299,7 @@ index 02d924a..3a5d936 100644
  
  ScreenNode::~ScreenNode() {}
 diff --git a/src/mwScreenEngine/ScreenObject.cpp b/src/mwScreenEngine/ScreenObject.cpp
-index 283bb38..7211947 100644
+index 283bb386..7211947d 100644
 --- a/src/mwScreenEngine/ScreenObject.cpp
 +++ b/src/mwScreenEngine/ScreenObject.cpp
 @@ -9,6 +9,10 @@
@@ -15317,7 +15357,7 @@ index 283bb38..7211947 100644
          obj->FireEvent(mgr, SE_EVT_FOCUS_GAIN, index, 0);
      }
 diff --git a/src/platform/gcmcardmsg.c b/src/platform/gcmcardmsg.c
-index da9d738..50c8650 100644
+index da9d738d..50c86508 100644
 --- a/src/platform/gcmcardmsg.c
 +++ b/src/platform/gcmcardmsg.c
 @@ -29,9 +29,22 @@
@@ -15416,7 +15456,7 @@ index da9d738..50c8650 100644
          return;
      }
 diff --git a/src/platform/io.c b/src/platform/io.c
-index 968307d..5353da1 100644
+index 968307d6..5353da1c 100644
 --- a/src/platform/io.c
 +++ b/src/platform/io.c
 @@ -1,5 +1,12 @@
@@ -15558,7 +15598,7 @@ index 968307d..5353da1 100644
                       !is_special_move_available(plyr_pdata, 0x4244)))
                      goto next_sequence;
 diff --git a/src/runtime/cam.c b/src/runtime/cam.c
-index 4c9cb06..1192492 100644
+index 4c9cb066..1192492d 100644
 --- a/src/runtime/cam.c
 +++ b/src/runtime/cam.c
 @@ -526,6 +526,14 @@ static RwCamera* CameraCreate(int width, int height, int zbuffer) {
@@ -15778,7 +15818,7 @@ index 4c9cb06..1192492 100644
 +}
 +#endif
 diff --git a/src/runtime/fonts.c b/src/runtime/fonts.c
-index 52789cb..dc9adf5 100644
+index 52789cbf..dc9adf56 100644
 --- a/src/runtime/fonts.c
 +++ b/src/runtime/fonts.c
 @@ -11,6 +11,12 @@
@@ -15832,7 +15872,7 @@ index 52789cb..dc9adf5 100644
      }
      if (obj->pfx.face == NULL) {
 diff --git a/src/runtime/image.c b/src/runtime/image.c
-index a3c5b48..6872db3 100644
+index a3c5b48b..6872db3e 100644
 --- a/src/runtime/image.c
 +++ b/src/runtime/image.c
 @@ -632,9 +632,21 @@ static void start_2d_render(void) {
@@ -15869,7 +15909,7 @@ index a3c5b48..6872db3 100644
                          render_screen_obj(obj);
                          end_2d_render();
 diff --git a/src/runtime/mk_anim.c b/src/runtime/mk_anim.c
-index 4c30020..c3c8953 100644
+index 4c300202..c3c89532 100644
 --- a/src/runtime/mk_anim.c
 +++ b/src/runtime/mk_anim.c
 @@ -595,6 +595,22 @@ struct MorphState* obj_start_morph(
@@ -15949,7 +15989,7 @@ index 4c30020..c3c8953 100644
                  first_root = i;
              }
 diff --git a/src/runtime/mk_cmdscript.c b/src/runtime/mk_cmdscript.c
-index 65b3a80..1037c6f 100644
+index 65b3a807..1037c6f6 100644
 --- a/src/runtime/mk_cmdscript.c
 +++ b/src/runtime/mk_cmdscript.c
 @@ -1,3 +1,4 @@
@@ -16302,7 +16342,7 @@ index 65b3a80..1037c6f 100644
 +}
 +#endif
 diff --git a/src/runtime/mk_obj.c b/src/runtime/mk_obj.c
-index f0a5710..f235a2a 100644
+index f0a5710e..f235a2a3 100644
 --- a/src/runtime/mk_obj.c
 +++ b/src/runtime/mk_obj.c
 @@ -1,3 +1,6 @@
@@ -16561,7 +16601,7 @@ index f0a5710..f235a2a 100644
  
  void render_fgnd_mkobjs(void) {
 diff --git a/src/runtime/mk_particle.c b/src/runtime/mk_particle.c
-index cfece1f..21ac66a 100644
+index cfece1f5..21ac66a8 100644
 --- a/src/runtime/mk_particle.c
 +++ b/src/runtime/mk_particle.c
 @@ -688,6 +688,20 @@ void pfx_start_batch(void) {
@@ -16628,7 +16668,7 @@ index cfece1f..21ac66a 100644
      }
  
 diff --git a/src/runtime/mk_proc.c b/src/runtime/mk_proc.c
-index c442409..748c08a 100644
+index c4424098..748c08a5 100644
 --- a/src/runtime/mk_proc.c
 +++ b/src/runtime/mk_proc.c
 @@ -8,11 +8,21 @@
@@ -16715,7 +16755,7 @@ index c442409..748c08a 100644
  }
  
 diff --git a/src/runtime/mk_struct.c b/src/runtime/mk_struct.c
-index 7f00a1e..a6c9936 100644
+index 7f00a1e8..a6c99368 100644
 --- a/src/runtime/mk_struct.c
 +++ b/src/runtime/mk_struct.c
 @@ -37,6 +37,9 @@ static void discard_mkptr(MkPtr* ptr) {
@@ -16740,7 +16780,7 @@ index 7f00a1e..a6c9936 100644
      g_game_info.feature_flags_word = 0;
      atm_reset_current_page(0);
 diff --git a/src/runtime/script_functions.c b/src/runtime/script_functions.c
-index f4c1588..975d1a3 100644
+index f4c15883..975d1a39 100644
 --- a/src/runtime/script_functions.c
 +++ b/src/runtime/script_functions.c
 @@ -1,3 +1,6 @@
@@ -16959,7 +16999,7 @@ index f4c1588..975d1a3 100644
  
  static void _npc_enable_event(void) {
 diff --git a/src/runtime/utils.c b/src/runtime/utils.c
-index 0990f54..dc6a330 100644
+index 0990f54e..dc6a330d 100644
 --- a/src/runtime/utils.c
 +++ b/src/runtime/utils.c
 @@ -343,7 +343,11 @@ void get_clean_system(void) {

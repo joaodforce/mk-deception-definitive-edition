@@ -245,7 +245,8 @@ void native2d_draw(Pfx2dObj* o) {
         v[i].uv[1] = (0.5f + (h - 1) * (1 - o->verts[i].v)) / h;
         v[i].color[0] = o->verts[i].r; v[i].color[1] = o->verts[i].g; v[i].color[2] = o->verts[i].b; v[i].color[3] = o->verts[i].a;
     }
-    if (menu_side) {        /* what dims the whole screen dims all of the wider one */
+    if (o->native_more & 8) for (int i = 0; i < 4; i++) v[i].pos[0] -= (float)menu_side / screen_width;       /* placed for this very screen, as the loading pictures: it stays as it is */
+    else if (menu_side) {        /* what dims the whole screen dims all of the wider one */
         float least = 1, most = 0;
         for (int i = 0; i < 4; i++) { least = fminf(least, v[i].pos[0]); most = fmaxf(most, v[i].pos[0]); }
         float side = (menu_side + 1.0f) / screen_width;
