@@ -381,11 +381,12 @@ static int clear_blue(RwTexture* t) {
    Here the alpha is part of the picture, so a frame gets it when it is first shown. */
 #define NO_ALPHA "without alpha"
 void frame_keeps_alpha(RwTexture* t, const RwTexture* before) {
-    if (!t || !before || t == before || strcmp(t->mask, NO_ALPHA) || !t->raster || !before->raster) return;
+    char* marked = t ? strstr(t->mask, NO_ALPHA) : 0;
+    if (!marked || !before || t == before || !t->raster || !before->raster) return;
     int w = t->raster->unk0C, h = t->raster->unk10, bw = before->raster->unk0C, bh = before->raster->unk10;
     unsigned char *to = t->raster->unk04; const unsigned char* from = before->raster->unk04;
     if (!to || !from) return;
-    t->mask[0] = 0;
+    *marked = 0;
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) to[(y * w + x) * 4 + 3] = from[((y * bh / h) * bw + x * bw / w) * 4 + 3];
     renderer_changed(to);
 }
@@ -403,7 +404,7 @@ static AniTextureControl* wiff(Section* s, int i) {
         RwTexture* t = first < s->count ? s->textures[first] : 0;
         if (t == 0 && first < s->count) {
             t = s->textures[first] = read_texture_and_alpha(s->data, s->members, first, from_gamecube(s) && head[2]);
-            if (t && from_gamecube(s) && !head[2] && !clear_blue(t) && t->mask[0] == 0) strcpy(t->mask, NO_ALPHA);
+            if (t && from_gamecube(s) && !head[2] && !clear_blue(t) && (t->mask[0] == 0 || !strcmp(t->mask, RED_LIGHTNING))) strcat(t->mask, NO_ALPHA);      /* the dark Raiden's are marked as red already */
         }
         first++;
         if (t == 0) { destroy_ani_texture_control(c); return 0; }
