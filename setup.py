@@ -255,9 +255,9 @@ def main():
         if a.ps2:
             say('reading Goro and Shao Kahn from the GameCube disc')
             bosses = os.path.join(folder, 'bosses'); convert_from_gamecube(cube, folder, BOSS_FILES + [f for f in WORD_FILES if f not in BOSS_FILES], BOSS_SOUNDS, bosses)
-            other_languages(bosses)
             unpacked_away()
-            from_ps2(game('ps2', a.ps2, folder), folder, bosses)
+            from_ps2(game('ps2', a.ps2, folder), folder, bosses)      # this makes data/
+            other_languages(bosses)
         else: files_from_gamecube(cube, folder); cube.close(); other_languages(path('data'))
         def add(tool, what, *images): say('reading ' + what); run(sys.executable, f'tools/{tool}.py', *images, stdout=subprocess.DEVNULL)
         if a.deadly_alliance:
