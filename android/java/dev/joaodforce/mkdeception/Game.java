@@ -47,7 +47,7 @@ public class Game extends SDLActivity {
         text.setTextAlign(Paint.Align.CENTER); text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         Path path = new Path();
         for (String step : said.split("\n")) {
-            String[] p = step.split(" ", 6);
+            String[] p = step.split(" ", 7);
             float[] v = new float[4];
             for (int i = 0; i < 4 && i + 1 < p.length; i++) v[i] = Float.parseFloat(p[i + 1]);
             switch (p[0].charAt(0)) {
@@ -64,9 +64,12 @@ public class Game extends SDLActivity {
             case 'b': c.drawPath(path, fill); c.drawPath(path, line); path.reset(); break;
             case 'T': {
                 Rect tall = new Rect();
-                text.setTextSize(v[2]); text.getTextBounds("H", 0, 1, tall);
+                text.setTextSize(v[2]);
+                float wide = text.measureText(p[6]), room = Float.parseFloat(p[5]);
+                if (wide > room) text.setTextSize(v[2] * room / wide);
+                text.getTextBounds("H", 0, 1, tall);
                 text.setColor(color(new float[] {v[3], v[3], v[3], 1}));
-                c.drawText(p[5], v[0], down - v[1] + tall.height() / 2f, text);
+                c.drawText(p[6], v[0], down - v[1] + tall.height() / 2f, text);
                 break;
             }
             }

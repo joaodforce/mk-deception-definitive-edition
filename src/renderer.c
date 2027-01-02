@@ -2537,16 +2537,18 @@ static void draw_notice(SDL_GPUCommandBuffer* c) {
    screen is, at the same size whatever the picture does. */
 #ifdef MKD_PHONE
 #include "touch.h"
+#include "words.h"
 static void draw_signs(SDL_GPUCommandBuffer* c, SDL_GPUTexture* to, SDL_GPUTextureFormat format, Uint32 w, Uint32 h) {
     enum { MOST = 24 };
     static SDL_GPUGraphicsPipeline* made; static SDL_GPUTextureFormat made_for;
-    static SDL_GPUTexture* picture; static SDL_GPUSampler* smooth; static float drawn_for;
+    static SDL_GPUTexture* picture; static SDL_GPUSampler* smooth; static float drawn_for; static int drawn_in;
     TouchSign s[MOST];
     float all[3 * MOST][4] = {{0}}, across, down, dots = touch_window(window, &across, &down);
     int n = touch_signs(s, MOST);
     if (n == 0 || dots <= 0) return;
-    if (picture == 0 || drawn_for != dots) {
+    if (picture == 0 || drawn_for != dots || drawn_in != game_language()) {
         int pw, ph;
+        drawn_in = game_language();
         unsigned char* pixels = touch_picture(drawn_for = dots, &pw, &ph);
         if (pixels == 0) return;
         if (picture) SDL_ReleaseGPUTexture(gpu, picture);

@@ -1142,10 +1142,13 @@ The original has nothing like them. Both only press the buttons a controller has
 
 - The GameCube disc holds most of the game's text in Spanish, German, French and Italian as well: Konquest, the Krypt, biographies, endings, chess and the tutorials. `tools/words.py` reads them from the player's own disc during setup and writes `data/words.bin`. Nothing of it is in the repository. The PS2 disc has most of these texts too, but not the Krypt's, so the GameCube's are used with both.
 - The menus are only in English on both discs, and our own settings were never on a disc. Those translations are ours, in `languages/`, one file per language. Where the original's text is long, the file names it by a number worked out from its wording, so that the text itself is not repeated there.
-- A language is offered in Options, General only if it has a file in `languages/`. French is the first. Changing it takes effect at once.
+- A language is offered in Options, General only if it has a file in `languages/`. Changing it takes effect at once.
+- Portuguese (Brazil) was never on a disc, so all of it is ours, the original's texts included: about 6,300. In `languages/portuguese.txt` those stand behind the number of their wording only. As in the English game, words with a hard C are written with a K where that reads well.
 - Texts are looked up by their English wording at the moment they are drawn. The game itself goes on working with the English ones, so two players with different languages can play each other online.
 - Names of fighters, realms, arenas, styles and moves stay as they are, as on the disc. Voices are only in English: no disc has others.
-- Some of the original's fonts lack accented letters. Those are put together from the plain letter and the font's own punctuation.
+- Some of the original's fonts lack accented letters. Those are put together from the plain letter and the font's own punctuation (`src/words_game.c`).
+- Biographies that are longer than the English ones get smaller letters, or they would run over the buttons and off the screen.
+- Words on the touch buttons may need to be shorter there than in the menus. `TOUCH:WORD` in a language file is for the button alone, and a word that is still too wide gets smaller letters.
 - Deadly Alliance's endings and lessons stay in English: its disc has no other language.
 - Words that are pictures, such as the weekday in Konquest and the buttons in the Krypt, are still in English.
 

@@ -16111,15 +16111,16 @@ index 4c9cb066..1192492d 100644
 +}
 +#endif
 diff --git a/src/runtime/fonts.c b/src/runtime/fonts.c
-index 52789cbf..d41e94be 100644
+index 52789cbf..521cfab8 100644
 --- a/src/runtime/fonts.c
 +++ b/src/runtime/fonts.c
-@@ -11,6 +11,13 @@
+@@ -11,6 +11,14 @@
  
  static void delayed_free(void* mem);
  
 +#ifdef MKD_NATIVE
 +extern const char* native_words(const char* text);
++extern void native_text_fits(PfxFontString* s, PfxFontSlot* font, const char* text, float wide, int halign);
 +extern int game_language(void);
 +#else
 +#define native_words(text) (text)
@@ -16128,7 +16129,7 @@ index 52789cbf..d41e94be 100644
  static const float kZeroHeight = 0.0f;
  
  static int oid_to_kill;
-@@ -129,6 +136,7 @@ StringObj* create_wrapped_string(int oid, PfxFontSlot* font, const char* text, i
+@@ -129,6 +137,7 @@ StringObj* create_wrapped_string(int oid, PfxFontSlot* font, const char* text, i
      if (text == NULL) {
          text = "";
      }
@@ -16136,7 +16137,17 @@ index 52789cbf..d41e94be 100644
      if (font == NULL || font->face == NULL || font->metrics == NULL) {
          return NULL;
      }
-@@ -208,6 +216,7 @@ void update_string_obj(StringObj* obj, int font, const char* text) {
+@@ -136,6 +145,9 @@ StringObj* create_wrapped_string(int oid, PfxFontSlot* font, const char* text, i
+     obj->text = text;
+     pfxfont_string_init(&obj->pfx);
+     pfxfont_string_set(&obj->pfx, font, text, wrap_w, halign);
++#ifdef MKD_NATIVE
++    if (oid == 0x9017) native_text_fits(&obj->pfx, font, text, wrap_w, halign);
++#endif
+     obj->wrap_w = wrap_w;
+     obj->y_off = y_off;
+     obj->x = x;
+@@ -208,6 +220,7 @@ void update_string_obj(StringObj* obj, int font, const char* text) {
      if (text == NULL) {
          text = "";
      }
@@ -16144,7 +16155,7 @@ index 52789cbf..d41e94be 100644
      obj->text = text;
      pfxfont_string_set(&obj->pfx, &font_table[font].slot, text, obj->wrap_w,
                         obj->halign);
-@@ -221,6 +230,7 @@ void update_string_obj_pfx(StringObj* obj, PfxFontSlot* font, const char* text)
+@@ -221,6 +234,7 @@ void update_string_obj_pfx(StringObj* obj, PfxFontSlot* font, const char* text)
      if (text == NULL) {
          text = "";
      }
@@ -16152,7 +16163,7 @@ index 52789cbf..d41e94be 100644
      obj->text = text;
      pfxfont_string_set(&obj->pfx, font, text, obj->wrap_w, obj->halign);
      obj->text_w = obj->pfx.width;
-@@ -328,7 +338,12 @@ void render_string_obj(StringObj* obj) {
+@@ -328,7 +342,12 @@ void render_string_obj(StringObj* obj) {
      if (bits->hidden) {
          return;
      }
@@ -16165,7 +16176,7 @@ index 52789cbf..d41e94be 100644
          return;
      }
      if (obj->pfx.face == NULL) {
-@@ -356,6 +371,9 @@ char* get_string(int id) {
+@@ -356,6 +375,9 @@ char* get_string(int id) {
      int lang;
      size = string_tbl_size;
      lang = get_language_setting();

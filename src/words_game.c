@@ -60,14 +60,27 @@ int native_letter_marks(const FontMetrics* m, unsigned char c, float x, float y,
         float from = x + g->advance - h->off_x, top = y - h->off_y;
         return (int)(put(m, q, accents[i].mark, from, top, from + h->box_w, top + h->box_h, 0) - to);
     }
+    /* Some fonts have a dark edge, which is in the letters' boxes. It stays as wide as it is, or it would leave nothing of a small mark. */
+    float dot = m->glyphs['.' - 0x20].box_w, edge = dot > em * 0.35f ? (dot - em * 0.2f) / 2 : 0;
     float high = em * 0.34f, wide = em * 0.17f, lift = t - high * 0.62f, lean = high * 0.55f;
     switch (accents[i].kind) {
     case ACUTE: q = put(m, q, '\'', mid - wide / 2, lift, mid + wide / 2, lift + high, lean); break;
     case GRAVE: q = put(m, q, '\'', mid - wide / 2, lift, mid + wide / 2, lift + high, -lean); break;
-    case HAT: q = put(m, q, '\'', mid - wide, lift, mid, lift + high, lean); q = put(m, q, '\'', mid, lift, mid + wide, lift + high, -lean); break;
+    case HAT: {     /* two strokes that lean against each other */
+        float foot = em * 0.15f + edge * 0.5f, half = em * 0.08f, top = lift + high * 0.15f;
+        q = put(m, q, '\'', mid - foot - half, top, mid - foot + half, lift + high, foot * 0.8f); q = put(m, q, '\'', mid + foot - half, top, mid + foot + half, lift + high, -foot * 0.8f);
+        if (edge > 0 && q - to == 2) { const GlyphMetrics* a = &m->glyphs['\'' - 0x20]; to[1].x0 += edge; to[1].u0 += edge / a->box_w * (a->u1 - a->u0); }      /* its dark edge would hide the first */
+        break;
+    }
     case WAVE: {        /* a ~, or two short strokes, the second a little lower */
-        const GlyphMetrics *w = &m->glyphs['~' - 0x20], *d = &m->glyphs['-' - 0x20]; float h = d->box_h * 0.8f, half = em * 0.3f; if (h > em * 0.2f) h = em * 0.2f;
+        const GlyphMetrics *w = &m->glyphs['~' - 0x20], *d = &m->glyphs['-' - 0x20]; float h = (d->box_h - 2 * edge) * 0.8f, half = em * 0.3f; if (h > em * 0.2f) h = em * 0.2f;
         if (there(m, '~')) { float size = em * 0.62f / w->box_w, tall = w->box_h * size; q = put(m, q, '~', mid - em * 0.31f, t - tall * 1.25f, mid + em * 0.31f, t - tall * 0.25f, 0); break; }
+        if (edge > 0) {     /* the two touch without the dark edge between them */
+            float cut = edge * 1.5f / d->box_w * (d->u1 - d->u0);
+            q = put(m, q, '-', mid - half, t - h * 1.3f, mid - edge, t - h * 0.3f, 0); q = put(m, q, '-', mid + edge, t - h, mid + half, t, 0);
+            if (q - to == 2) { to[0].u1 -= cut; to[1].u0 += cut; }
+            break;
+        }
         q = put(m, q, '-', mid - half, t - h * 1.5f, mid + half * 0.15f, t - h * 0.5f, 0); q = put(m, q, '-', mid - half * 0.15f, t - h * 1.1f, mid + half, t - h * 0.1f, 0); break;
     }
     case DOTS: case RING: {
@@ -77,5 +90,28 @@ int native_letter_marks(const FontMetrics* m, unsigned char c, float x, float y,
     }
     case TAIL: { const GlyphMetrics* p = &m->glyphs[',' - 0x20]; q = put(m, q, ',', mid - p->box_w / 2, b - p->box_h * 0.35f, mid + p->box_w / 2, b + p->box_h * 0.65f, 0); break; }
     }
+    if (edge > 0 && (accents[i].kind <= HAT || accents[i].kind == WAVE)) for (NativeFontQuad* e = to; e < q; e++) {
+        e->lean *= (e->y1 - e->y0 + 2 * edge) / (e->y1 - e->y0);
+        e->x0 -= edge; e->x1 += edge; e->y0 -= edge; e->y1 += edge;
+    }
     return (int)(q - to);
+}
+
+/* The biographies are longer in other languages, up to 28 lines where 19 fit. A text that is too tall gets smaller letters, and with them longer lines. */
+void native_text_fits(PfxFontString* s, PfxFontSlot* font, const char* text, float wide, int halign) {
+    enum { TALLEST = 330, SMALLEST = 14 };      /* twentieths */
+    int small = 20;
+    if (game_language() == ENGLISH) return;
+    while (s->height * small > TALLEST * 20 && small > SMALLEST) {
+        small--;
+        pfxfont_string_cleanup(s); pfxfont_string_init(s);
+        pfxfont_string_set(s, font, text, wide * 20 / small, halign);
+    }
+    if (small == 20) return;
+    float by = small / 20.0f;
+    for (PfxFontInstance* i = &s->instance0; i; i = i->next) for (unsigned k = 0; i->dl && k < i->dl_size; k++) {
+        NativeFontQuad* q = (NativeFontQuad*)i->dl + k;
+        q->x0 *= by; q->x1 *= by; q->y0 *= by; q->y1 *= by; q->lean *= by;
+    }
+    s->height *= by; s->width *= by;
 }

@@ -83,12 +83,17 @@ def ours(language):
         out[key] = b
     return out
 def make(folder, to):
-    words, _ = from_disc(folder); tables = []
+    words, english = from_disc(folder); tables = []
     for language, n in NUMBER.items():
         own = ours(language); table = {}
         if not own: continue        # without the menus it is not offered
         for e, t in words.get(n, {}).items():
             table[mark(e)] = t
+        for e in english:
+            if mark(e) in own: table[mark(e)] = own[mark(e)]
+        for e in english:
+            t = table.get(mark(e))
+            if not t: continue
             if b':' in e: table.setdefault(mark(e.replace(b':', b'\n', 1)), t.replace(b':', b'\n', 1))      # show_description in krypt.c does this
             if e != e.translate(TO_PS2): table.setdefault(mark(e.translate(TO_PS2)), t.translate(TO_PS2))
         table.update(own); tables.append((n, table))

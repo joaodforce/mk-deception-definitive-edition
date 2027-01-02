@@ -340,7 +340,7 @@ On the map => Sur la carte
 ACTIVE => EN COURS
 ACTIVE, IN THE VILLAGE OF HIS YOUTH => EN COURS, DANS LE VILLAGE DE SA JEUNESSE
 LEFT BEHIND IN YOUTH => LAISSEES DANS SA JEUNESSE
-FINISHED => TERMINEES
+FINISHED => TERMINE
 Asked by %s => Demandé par %s
 somebody => quelqu'un
 TREASURE IN THE VILLAGE => TRESORS DU VILLAGE
@@ -528,6 +528,18 @@ the old fisherman => le vieux pêcheur
 the racing man => l'homme des kourses
 two who argue about oni => deux personnes qui se disputent à propos des onis
 
+// ---- the buttons for playing on the screen, where a word has to fit its button ----
+TOUCH => TACTILE
+DIFFICULTY:  #% => DIFFICULTE :  #%
+# HITS => # COUPS
+#% DAMAGE => #% DE DEGATS
+TOUCH:THROW => SAISIE
+TOUCH:PICK => PRENDRE
+TOUCH:UP => ARME
+TOUCH:SELECT => CHOISIR
+TOUCH:LOOK => VUE
+TOUCH:BACK => ARRIERE
+
 // ---- texts of the original game ----
 PORTRAIT MODE => MODE PORTRAIT
 TOUCH D-PAD => CROIX TACTILE
@@ -578,8 +590,8 @@ VIEW => VOIR
 ARENAS => ARENES
 ENDINGS => FINS
 MOVIES => FILMS
-SHOW INFO => AFFICHER LES INFOS
-HIDE INFO => MASQUER LES INFOS
+SHOW INFO => INFOS
+HIDE INFO => FERMER
 AGREE => ACCEPTER
 DISAGREE => REFUSER
 #2add607ff732ace8 => Les kombats classiques de Mortal Kombat

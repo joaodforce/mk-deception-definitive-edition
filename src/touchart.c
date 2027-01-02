@@ -6,9 +6,11 @@
 #include <CoreText/CoreText.h>
 #endif
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include "host_data.h"
 #include "touch.h"
+#include "words.h"
 
 enum { ACROSS = 6, CELL = 152 };        /* points; the stick is the largest */
 static const float radius[SIGNS] = {[SIGN_STICK] = 72, [SIGN_KNOB] = 32, [SIGN_1] = 29, [SIGN_2] = 29, [SIGN_3] = 29, [SIGN_4] = 29, [SIGN_BLOCK] = 33, [SIGN_STYLE] = 26,
@@ -22,23 +24,41 @@ void touch_part(int sign, int pressed, float part[4]) {
     part[0] = (x - r) / (ACROSS * CELL); part[1] = (y - r) / (DOWN * CELL); part[2] = 2 * r / (ACROSS * CELL); part[3] = 2 * r / (DOWN * CELL);
 }
 
+/* In the player's language: languages/ may have a shorter word for a button, its English behind TOUCH: */
+static const char* sign_says(const char* english, char to[80]) {
+    char key[40]; int n = 0;
+    snprintf(key, sizeof key, "TOUCH:%s", english);
+    const char* t = words_in(game_language(), key);
+    if (t == key) t = words_in(game_language(), english);
+    for (; *t && n < 77; t++) { unsigned char c = *t; if (c < 0x80) to[n++] = c; else { to[n++] = 0xC0 | c >> 6; to[n++] = 0x80 | (c & 0x3F); } }
+    to[n] = 0; return to;
+}
+/* room: how wide the word may be; a longer one gets smaller */
 #ifdef __ANDROID__
-static void words(CGContextRef c, const char* text, float x, float y, float size, float grey) { pen_say(c, "T %g %g %g %g %s\n", (double)x, (double)y, (double)size, (double)grey, text); }
+static void words(CGContextRef c, const char* english, float x, float y, float size, float grey, float room) { char text[80]; pen_say(c, "T %g %g %g %g %g %s\n", (double)x, (double)y, (double)size, (double)grey, (double)room, sign_says(english, text)); }
 #else
-static void words(CGContextRef c, const char* text, float x, float y, float size, float grey) {
-    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontEmphasizedSystem, size, 0);
-    CGFloat color[2] = {grey, 1};
+static void words(CGContextRef c, const char* english, float x, float y, float size, float grey, float room) {
+    char text[80]; sign_says(english, text);
     CGColorSpaceRef space = CGColorSpaceCreateDeviceGray();
+    CGFloat color[2] = {grey, 1};
     CGColorRef ink = CGColorCreate(space, color);
     CFStringRef s = CFStringCreateWithCString(0, text, kCFStringEncodingUTF8);
-    const void *names[] = {kCTFontAttributeName, kCTForegroundColorAttributeName}, *values[] = {font, ink};
-    CFDictionaryRef how = CFDictionaryCreate(0, names, values, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    CFAttributedStringRef a = CFAttributedStringCreate(0, s, how);
-    CTLineRef line = CTLineCreateWithAttributedString(a);
-    CGSize wide = CTLineGetBoundsWithOptions(line, 0).size;
-    CGContextSetTextPosition(c, x - wide.width / 2, y - CTFontGetCapHeight(font) / 2);
-    CTLineDraw(line, c);
-    CFRelease(line); CFRelease(a); CFRelease(how); CFRelease(s); CGColorRelease(ink); CGColorSpaceRelease(space); CFRelease(font);
+    for (int again = 0; again < 2; again++) {
+        CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontEmphasizedSystem, size, 0);
+        const void *names[] = {kCTFontAttributeName, kCTForegroundColorAttributeName}, *values[] = {font, ink};
+        CFDictionaryRef how = CFDictionaryCreate(0, names, values, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        CFAttributedStringRef a = CFAttributedStringCreate(0, s, how);
+        CTLineRef line = CTLineCreateWithAttributedString(a);
+        CGSize wide = CTLineGetBoundsWithOptions(line, 0).size;
+        int fits = again || wide.width <= room;
+        if (fits) {
+            CGContextSetTextPosition(c, x - wide.width / 2, y - CTFontGetCapHeight(font) / 2);
+            CTLineDraw(line, c);
+        } else size *= room / wide.width;
+        CFRelease(line); CFRelease(a); CFRelease(how); CFRelease(font);
+        if (fits) break;
+    }
+    CFRelease(s); CGColorRelease(ink); CGColorSpaceRelease(space);
 }
 #endif
 
@@ -112,9 +132,9 @@ unsigned char* touch_picture(float dots, int* w, int* h) {
             CGContextMoveToPoint(c, x - way * 9, y - 9); CGContextAddLineToPoint(c, x + way * 9, y - 9);
             CGContextMoveToPoint(c, x + way * 4, y - 4); CGContextAddLineToPoint(c, x + way * 9, y - 9); CGContextAddLineToPoint(c, x + way * 4, y - 14); CGContextStrokePath(c);
         }
-        if (sign == SIGN_LOOK) words(c, "LOOK", x, y + 7, 12.5f, ink);
-        if (said[sign]) words(c, said[sign], x, y + (sign == SIGN_PICK_UP ? 7 : sign == SIGN_LOOK ? -7 : sign == SIGN_BUMP_LEFT || sign == SIGN_BUMP_RIGHT ? 7 : 0), sign == SIGN_INTERACT || sign == SIGN_RUN || sign == SIGN_VERSION || sign == SIGN_OUTFIT ? 11.5f : r > 30 ? 14 : 12.5f, ink);
-        if (sign == SIGN_PICK_UP) words(c, "UP", x, y - 7, 12.5f, ink);
+        if (sign == SIGN_LOOK) words(c, "LOOK", x, y + 7, 12.5f, ink, 2 * r - 9);
+        if (said[sign]) words(c, said[sign], x, y + (sign == SIGN_PICK_UP ? 7 : sign == SIGN_LOOK ? -7 : sign == SIGN_BUMP_LEFT || sign == SIGN_BUMP_RIGHT ? 7 : 0), sign == SIGN_INTERACT || sign == SIGN_RUN || sign == SIGN_VERSION || sign == SIGN_OUTFIT ? 11.5f : r > 30 ? 14 : 12.5f, ink, 2 * r - 9);
+        if (sign == SIGN_PICK_UP) words(c, "UP", x, y - 7, 12.5f, ink, 2 * r - 9);
     }
 #ifdef __ANDROID__
     if (!pen_done(c, pixels, *w, *h, ACROSS * CELL, DOWN * CELL)) { free(pixels); return 0; }
