@@ -12,4 +12,10 @@ struct LadderEntry* deadly_ladder_list(int which);
 int deadly_ladder_koins(int position);
 float deadly_ladder_screen(int position, int opponent);
 void ladder_sound(int which);
+
+/* Its loading pictures: src/deadly_loading.c. As the table in game/src/game/game.c: a section and its one or two pictures; 0: not this ladder, or not there. */
+struct LoadingScreenEntry; struct MkFileEntry;
+struct LoadingScreenEntry* deadly_loading_table(void);
+const struct MkFileEntry* deadly_loading_files(void);
+
 #endif

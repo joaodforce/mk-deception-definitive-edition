@@ -3574,7 +3574,7 @@ index 5bdcea38..b3a292ef 100644
      int winner;
  
 diff --git a/src/game/game.c b/src/game/game.c
-index 92b1c369..55bbc2e4 100644
+index 92b1c369..8ec6d6f5 100644
 --- a/src/game/game.c
 +++ b/src/game/game.c
 @@ -1,3 +1,5 @@
@@ -3583,13 +3583,14 @@ index 92b1c369..55bbc2e4 100644
  #include "game/konquest_missions.h"
  #include "game/pwrbar.h"
  #include "game/controller.h"
-@@ -51,6 +53,13 @@
+@@ -51,6 +53,14 @@
  #include "game/konquest_pdata.h"
  #include "game/constrain.h"
  #include "game/reactions.h"
 +#ifdef MKD_NATIVE
 +#include "stages.h"
 +#include "lessons.h"
++#include "ladders.h"
 +#define IS_ARENA(id) ((id) >= 0 && (id) < 0x23 || stage_name(id) != 0)
 +#else
 +#define IS_ARENA(id) ((id) >= 0 && (id) < 0x23)
@@ -3597,7 +3598,7 @@ index 92b1c369..55bbc2e4 100644
  
  char* mk6_version_string = MK6_VERSION_STRING;
  int b_game_timer_off = 1;
-@@ -58,11 +67,16 @@ int b_game_timer_off = 1;
+@@ -58,11 +68,16 @@ int b_game_timer_off = 1;
  static int continue_timer;
  MkHdrLatch df_press_start_item;
  MkHdrLatch df_press_start_proc_item;
@@ -3618,7 +3619,7 @@ index 92b1c369..55bbc2e4 100644
  int f_fatality_available;
  int f_fatality_was_done;
  StringObjLatch game_timer_item;
-@@ -71,7 +85,7 @@ static int game_time_tick;
+@@ -71,7 +86,7 @@ static int game_time_tick;
  static int last_timer_sec;
  int round_winner;
  s32 display_off;
@@ -3627,7 +3628,7 @@ index 92b1c369..55bbc2e4 100644
  
  static char timer_string[10];
  
-@@ -152,6 +166,9 @@ struct EndingTiming plyr_ending_timings[] = {
+@@ -152,6 +167,9 @@ struct EndingTiming plyr_ending_timings[] = {
      {14, 650.0f, 690.0f, 390.0f, 120.0f, 60.0f, 120.0f, 5.0f, 70.0f},
      {3, 700.0f, 860.0f, 330.0f, 150.0f, 60.0f, 120.0f, 5.0f, 40.0f},
      {15, 530.0f, 560.0f, 550.0f, 120.0f, 60.0f, 120.0f, 5.0f, 70.0f},
@@ -3637,7 +3638,7 @@ index 92b1c369..55bbc2e4 100644
      {-1, 1500.0f, 1500.0f, 1500.0f, 120.0f, 60.0f, 120.0f, 5.0f, 140.0f},
  };
  
-@@ -496,6 +513,9 @@ int check_for_winner(void) {
+@@ -496,6 +514,9 @@ int check_for_winner(void) {
              g_game_info.plyr0.life = 0.0f;
          } else if (g_game_info.plyr0.life == g_game_info.plyr1.life) {
              if (!g_game_info.feature_flags.online_game &&
@@ -3647,7 +3648,7 @@ index 92b1c369..55bbc2e4 100644
                  g_game_info.plyr0.life == g_game_info.plyr0.max_life &&
                  g_game_info.plyr1.life == g_game_info.plyr1.max_life) {
                  winner = 3;
-@@ -575,7 +595,11 @@ float do_join_in(void) {
+@@ -575,7 +596,11 @@ float do_join_in(void) {
      g_game_info.plyr1.player_state = 1;
      overlay = load_2d_pfxobj(0, 0x2020, 0x10017, 0, 0x1E);
      if (overlay != 0) {
@@ -3659,7 +3660,7 @@ index 92b1c369..55bbc2e4 100644
          overlay->y = 0xBE;
          overlay->flag_bits.scaled = 1;
          overlay->scale_x = 22.0f;
-@@ -622,6 +646,11 @@ float do_join_in(void) {
+@@ -622,6 +647,11 @@ float do_join_in(void) {
  }
  
  int ok_to_join_in(void) {
@@ -3671,7 +3672,7 @@ index 92b1c369..55bbc2e4 100644
      if (mode_of_play == 4) {
          return 0;
      }
-@@ -854,6 +883,12 @@ static void update_single_player_game_stats(void) {
+@@ -854,6 +884,12 @@ static void update_single_player_game_stats(void) {
      }
  }
  
@@ -3684,7 +3685,7 @@ index 92b1c369..55bbc2e4 100644
  static int count_active_players(void) {
      int count = 0;
  
-@@ -966,16 +1001,25 @@ void do_win_effect(void) {
+@@ -966,16 +1002,25 @@ void do_win_effect(void) {
          sprintf(message, format);
      } else {
          if (mode_of_play == 8 && round_winner == 0) {
@@ -3713,7 +3714,7 @@ index 92b1c369..55bbc2e4 100644
          }
      }
  
-@@ -1226,6 +1270,9 @@ void reset_fight(int death_trap) {
+@@ -1226,6 +1271,9 @@ void reset_fight(int death_trap) {
          reset_severed_limbs(1);
          bleed_restart();
  
@@ -3723,7 +3724,7 @@ index 92b1c369..55bbc2e4 100644
          if (g_game_info.plyr0.pdata->character_id != 0x1B ||
              g_game_info.plyr0.pdata->sidekick_active == 0) {
              while (g_game_info.plyr0.pdata->player_slot != 0) {
-@@ -1246,9 +1293,15 @@ void reset_fight(int death_trap) {
+@@ -1246,9 +1294,15 @@ void reset_fight(int death_trap) {
                  advance_active_moveset(g_game_info.plyr1.pdata);
              }
          }
@@ -3739,7 +3740,7 @@ index 92b1c369..55bbc2e4 100644
          if (mode_of_play == 8) {
              xfer_proc(
                  g_game_info.plyr0.idle_proc,
-@@ -1361,6 +1414,12 @@ int round_over(void) {
+@@ -1361,6 +1415,12 @@ int round_over(void) {
          case 4:
          case 8:
              round_winner_info->field_44 = 0;
@@ -3752,7 +3753,7 @@ index 92b1c369..55bbc2e4 100644
              break;
          default:
              round_winner_info->field_40++;
-@@ -1411,6 +1470,22 @@ int round_over(void) {
+@@ -1411,6 +1471,22 @@ int round_over(void) {
      }
  
      turn_controllers_off();
@@ -3775,7 +3776,7 @@ index 92b1c369..55bbc2e4 100644
      switch (mode_of_play) {
      case 4:
      case 8:
-@@ -1766,7 +1841,7 @@ int update_game_timer(void) {
+@@ -1766,7 +1842,7 @@ int update_game_timer(void) {
          }
  
          timer = string_center_xy(
@@ -3784,7 +3785,26 @@ index 92b1c369..55bbc2e4 100644
          if (timer != 0) {
              game_timer_item.object = timer;
              game_timer_item.instance = timer->instance;
-@@ -1838,6 +1913,39 @@ static struct LoadingScreenEntry* get_loading_table(void) {
+@@ -1794,9 +1870,18 @@ static float get_num_sections_to_load(void) {
+ 
+ #pragma dont_inline on
+ 
++#ifdef MKD_NATIVE
++#define DEADLY_LOADING (mode_of_play <= 1 ? deadly_loading_table() : 0)        /* its own pictures, on its ladder */
++#endif
+ static struct LoadingScreenEntry* get_loading_table(void) {
+     unsigned int region;
+ 
++#ifdef MKD_NATIVE
++    if (DEADLY_LOADING) {
++        return DEADLY_LOADING;
++    }
++#endif
++
+     switch (mode_of_play) {
+     case 0:
+     case 1:
+@@ -1838,6 +1923,40 @@ static struct LoadingScreenEntry* get_loading_table(void) {
      }
  }
  
@@ -3802,7 +3822,8 @@ index 92b1c369..55bbc2e4 100644
 +void native_loading_wait(void) { loading_until(1.0f); }     /* for Puzzle Kombat */
 +/* The picture, its sign and its bar lie as on the console's 640 by 480 screen. A wider screen shows them larger, all by the same measure:
 +   the picture from edge to edge, in the middle, and never higher than the screen. */
-+static struct { int wide, empty, sign_x, sign_y; } loading_at = {704, 32, 380, 115};     /* the picture, its empty columns on the left, and where the sign is */
++static struct LoadingAt { int wide, empty, sign_x, sign_y, bar_y; } loading_at;     /* the picture, its empty columns on the left, where the sign is, and the bar in it */
++static const struct LoadingAt loading_ours = {704, 32, 380, 115, 0x18}, loading_deadly = {640, 0, 350, 115, 0x17};
 +static float loading_scale(void) {
 +    float s = (float)screen_width / loading_at.wide;
 +    return screen_width <= 640 || s < 1 ? 1 : s > 1.7f ? 1.7f : s;
@@ -3824,7 +3845,7 @@ index 92b1c369..55bbc2e4 100644
  static float p_load_screen(void) {
      ScreenObj* last_image;
      struct LoadScreenPdata* pdata;
-@@ -1847,6 +1955,30 @@ static float p_load_screen(void) {
+@@ -1847,6 +1966,30 @@ static float p_load_screen(void) {
      pdata = (struct LoadScreenPdata*)apdata;
      meter = MK_LIVE(pdata->meter, pdata->meter_instance);
  
@@ -3855,7 +3876,21 @@ index 92b1c369..55bbc2e4 100644
      if (meter == 0) {
          ScreenObj* image;
          ScreenObj* line;
-@@ -1868,7 +2000,11 @@ static float p_load_screen(void) {
+@@ -1854,7 +1997,13 @@ static float p_load_screen(void) {
+         int x;
+ 
+         unload_section_slot(pdata->section_slot);
++#ifdef MKD_NATIVE
++        const int deadly = DEADLY_LOADING != 0 && pdata->table == DEADLY_LOADING;
++        loading_at = deadly ? loading_deadly : loading_ours;
++        load_ssf(deadly ? deadly_loading_files() : loading_images_file_table);
++#else
+         load_ssf(loading_images_file_table);
++#endif
+         add_art_section_by_name_async_language(
+             pdata->section_slot, "loading_common.sec");
+         add_art_section(
+@@ -1868,7 +2017,11 @@ static float p_load_screen(void) {
              image->x = -50;
              image->y = -50;
              image->flag_bits.scaled = 1;
@@ -3867,7 +3902,7 @@ index 92b1c369..55bbc2e4 100644
              image->scale_y = 40.0f;
          }
  
-@@ -1891,6 +2027,9 @@ static float p_load_screen(void) {
+@@ -1891,6 +2044,9 @@ static float p_load_screen(void) {
              pdata->section_slot, 0x2058,
              pdata->table[pdata->image_index].left_image, 0,
              x, 0x70, 0x34);
@@ -3877,7 +3912,7 @@ index 92b1c369..55bbc2e4 100644
          if (last_image != 0) {
              mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
              if ((int)pdata->table[pdata->image_index].right_image != -1) {
-@@ -1898,6 +2037,9 @@ static float p_load_screen(void) {
+@@ -1898,6 +2054,9 @@ static float p_load_screen(void) {
                      pdata->section_slot, 0x2058,
                      pdata->table[pdata->image_index].right_image, 0,
                      x + 0x200, 0x70, 0x34);
@@ -3887,7 +3922,7 @@ index 92b1c369..55bbc2e4 100644
                  if (last_image != 0) {
                      mk_insert((MkHdr*)last_image, &aproc->pdata_list_b);
                  }
-@@ -1908,7 +2050,7 @@ static float p_load_screen(void) {
+@@ -1908,7 +2067,7 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3896,7 +3931,7 @@ index 92b1c369..55bbc2e4 100644
                  line->scale_y = 1.0f;
                  line->x = 0;
                  line->y = last_image->y - 3;
-@@ -1919,10 +2061,14 @@ static float p_load_screen(void) {
+@@ -1919,10 +2078,14 @@ static float p_load_screen(void) {
              if (line != 0) {
                  mk_insert((MkHdr*)line, &aproc->pdata_list_b);
                  line->flag_bits.scaled = 1;
@@ -3912,13 +3947,13 @@ index 92b1c369..55bbc2e4 100644
              }
          }
  
-@@ -1939,11 +2085,21 @@ static float p_load_screen(void) {
+@@ -1939,11 +2102,21 @@ static float p_load_screen(void) {
              meter->flag_bits.scaled = 1;
              meter->x = loading_icon->x + 0x39;
              meter->y = loading_icon->y + 0x18;
 +#ifdef MKD_NATIVE
 +            loading_part(loading_icon, loading_at.sign_x, loading_at.sign_y);
-+            loading_part(meter, loading_at.sign_x + 0x39, loading_at.sign_y + 0x18);
++            loading_part(meter, loading_at.sign_x + 0x39, loading_at.sign_y + loading_at.bar_y);
 +            meter->scale_x = 0;
 +#endif
          }
@@ -3934,7 +3969,7 @@ index 92b1c369..55bbc2e4 100644
              aproc->vtbl->sleep();
              delete_screen_obj_oid(0x2058);
              unload_section_slot(pdata->section_slot);
-@@ -1951,17 +2107,27 @@ static float p_load_screen(void) {
+@@ -1951,17 +2124,27 @@ static float p_load_screen(void) {
              return -1.0f;
          }
  
@@ -3962,11 +3997,21 @@ index 92b1c369..55bbc2e4 100644
  int is_load_meter_active(void) {
      return g_game_info.flag_bits.high_res_path;
  }
-@@ -1998,6 +2164,11 @@ static int get_loading_image_offset(void) {
+@@ -1998,6 +2181,21 @@ static int get_loading_image_offset(void) {
          break;
      }
  
-+#ifdef MKD_NATIVE       /* the PS2 disc lacks six of the GameCube's pictures: their entries have no name */
++#ifdef MKD_NATIVE
++    if (DEADLY_LOADING) {
++        table = DEADLY_LOADING;
++        if (*image_index > 41) {        /* Deception has two more */
++            *image_index = 0;
++        }
++    }
++    if (getenv("MKD_LOADING")) {        /* for tests: this one */
++        *image_index = atoi(getenv("MKD_LOADING"));
++    }
++    /* the PS2 disc lacks six of the GameCube's pictures: their entries have no name */
 +    while (table[*image_index].left_image != 0xFFFFFFFFu && table[*image_index].section->name == 0) {
 +        ++*image_index;
 +    }
@@ -3974,7 +4019,7 @@ index 92b1c369..55bbc2e4 100644
      if (table[*image_index].left_image == 0xFFFFFFFFu) {
          *image_index = 0;
      }
-@@ -2019,6 +2190,9 @@ void display_load_meter(int section_slot) {
+@@ -2019,6 +2217,9 @@ void display_load_meter(int section_slot) {
          return;
      }
  
@@ -3984,7 +4029,7 @@ index 92b1c369..55bbc2e4 100644
      pdata->meter = 0;
      pdata->meter_instance = 0;
      pdata->image_index = get_loading_image_offset();
-@@ -2101,9 +2275,17 @@ int ck_fatality_available(void) {
+@@ -2101,9 +2302,17 @@ int ck_fatality_available(void) {
          if (fatality->primary_script == 0) {
              return 0;
          }
@@ -4002,7 +4047,7 @@ index 92b1c369..55bbc2e4 100644
      if (mode_of_play == 8) {
          return 0;
      }
-@@ -2145,7 +2327,7 @@ static float p_say_finish_him(void) {
+@@ -2145,7 +2354,7 @@ static float p_say_finish_him(void) {
              first->x = -((float)combined_width * first->scale_x -
                           (float)(screen_width / 2));
              first->y = -((float)(first->pfx2d->tex_h / 2) *
@@ -4011,7 +4056,7 @@ index 92b1c369..55bbc2e4 100644
              second->scale_x = scale;
              second->scale_y = scale;
              second->x = (float)first->pfx2d->tex_w * first->scale_x +
-@@ -2236,6 +2418,9 @@ static void ck_do_fatality(void) {
+@@ -2236,6 +2445,9 @@ static void ck_do_fatality(void) {
                  break;
              }
              _mkproc_sleep_ticks = 1.0f;
@@ -4021,7 +4066,7 @@ index 92b1c369..55bbc2e4 100644
              timeout--;
              aproc->vtbl->sleep();
          }
-@@ -2285,6 +2470,19 @@ static void ck_do_fatality(void) {
+@@ -2285,6 +2497,19 @@ static void ck_do_fatality(void) {
          }
          ending_ticks = plyr_ending_timings[timeout].defeated;
          break;
@@ -4041,7 +4086,7 @@ index 92b1c369..55bbc2e4 100644
      default:
          ending_ticks = 0.0f;
          break;
-@@ -2484,6 +2682,9 @@ float p_game_loop(void) {
+@@ -2484,6 +2709,9 @@ float p_game_loop(void) {
  
      if (round_over() != 0) {
          game_loop_count++;
@@ -4051,7 +4096,7 @@ index 92b1c369..55bbc2e4 100644
          game_save_loop_count++;
          force_bgnd_num = -1;
  
-@@ -2517,12 +2718,18 @@ float p_game_loop(void) {
+@@ -2517,12 +2745,18 @@ float p_game_loop(void) {
              break;
          }
  
@@ -4071,7 +4116,7 @@ index 92b1c369..55bbc2e4 100644
                      fade_to_black(12, 1);
                      save_both_profiles(2);
                      game_save_loop_count = 0;
-@@ -2553,7 +2760,7 @@ float p_game_loop(void) {
+@@ -2553,7 +2787,7 @@ float p_game_loop(void) {
              }
              gamelogic_jump(0, p_attract_mode);
          }
@@ -4080,7 +4125,7 @@ index 92b1c369..55bbc2e4 100644
              fade_to_black(12, 1);
              save_both_profiles(2);
              game_save_loop_count = 0;
-@@ -2619,27 +2826,36 @@ float p_gamelogic(void) {
+@@ -2619,27 +2853,36 @@ float p_gamelogic(void) {
      }
  
      g_game_info.pselect.round_number = 1;
@@ -4120,7 +4165,7 @@ index 92b1c369..55bbc2e4 100644
      _mkproc_sleep_ticks = 6.0f;
      g_game_info.flag_bits.load_complete = 1;
      aproc->vtbl->sleep();
-@@ -2648,6 +2864,12 @@ float p_gamelogic(void) {
+@@ -2648,6 +2891,12 @@ float p_gamelogic(void) {
      aproc->vtbl->sleep();
      end_first_pass_render();
      turn_camera_off();
