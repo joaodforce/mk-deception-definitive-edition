@@ -1,5 +1,6 @@
 /* Flesh where a limb of a body from Deadly Alliance came off. Nobody is torn apart in that game, so its bodies are cut into parts by tools/deadly_outfits.py, triangle by triangle,
-   and one could look into them along the edge. Here the edge of each cut is followed round and closed with flesh, on the part that flies off and on the one it leaves. */
+   and one could look into them along the edge. Here the edge of each cut is followed round and closed with flesh, on the part that flies off and on the one it leaves.
+   Where the triangles lie across the cut, as on Sub-Zero's thighs, its edge was a row of long points. Those are first cut off straight and given to the other part. */
 #include "rw/rphanim.h"
 #include "rw/rpskin.h"
 #include "rw/rwengine.h"
@@ -116,10 +117,182 @@ static int loop_from(Edge* cut, int n, int start, unsigned int* rim) {          
     }
 }
 
+/* ---- making the edge even ---- */
+typedef struct Piece { unsigned int v[3]; int sub, done; } Piece;            /* a triangle */
+typedef struct Work { NativeMesh* mesh; const RpGeometry* g; const RpHAnimHierarchy* bones; Piece* list; int count, room; unsigned int space; } Work;
+static int part_of(const Work* w, int sub) { return number(w->g->matList.materials[w->mesh->subs[sub].material]) / 10 - 1; }
+
+static unsigned int keep_corner(Work* w, const NativeVertex* v) {
+    if (w->mesh->vertex_count == w->space) w->mesh->vertices = realloc(w->mesh->vertices, (w->space = w->space * 5 / 4 + 64) * sizeof *w->mesh->vertices);
+    return add_corner(w->mesh, v);
+}
+static void keep_piece(Work* w, unsigned int a, unsigned int b, unsigned int c, int sub) {
+    if (w->count == w->room) w->list = realloc(w->list, (w->room = w->room * 5 / 4 + 64) * sizeof *w->list);
+    w->list[w->count++] = (Piece){{a, b, c}, sub, 1};
+}
+/* The same cloth or skin on the other part, or -1 */
+static int same_on(const Work* w, int sub, int part, int subs) {
+    const RpMaterial* m = w->g->matList.materials[w->mesh->subs[sub].material];
+    for (int i = 0; i < subs; i++) {
+        const RpMaterial* o = w->g->matList.materials[w->mesh->subs[i].material];
+        if (part_of(w, i) == part && m->texture && o->texture && (m->texture == o->texture || !strcmp(m->texture->name, o->texture->name))) return i;
+    }
+    return -1;
+}
+static int can_move(const Work* w, const NativeVertex* v, int part) { for (int k = 0; k < 3; k++) if (v->weight[k] > 0 && own_copy(w->bones, v->bone[k], part) < 0) return 0; return 1; }
+static NativeVertex moved(const Work* w, const NativeVertex* v, int part) { NativeVertex o = *v; for (int k = 0; k < 3; k++) o.bone[k] = v->weight[k] > 0 ? own_copy(w->bones, v->bone[k], part) : 0; return o; }
+static NativeVertex between(const Work* w, const NativeVertex* a, const NativeVertex* b, float t, int part) {
+    NativeVertex o = *a; float l = 0;
+    for (int k = 0; k < 3; k++) { o.pos[k] = a->pos[k] + (b->pos[k] - a->pos[k]) * t; o.normal[k] = a->normal[k] + (b->normal[k] - a->normal[k]) * t; l += o.normal[k] * o.normal[k]; }
+    if (l > 0) for (int k = 0; k < 3; k++) o.normal[k] /= sqrtf(l);
+    for (int k = 0; k < 2; k++) { o.uv[k] = a->uv[k] + (b->uv[k] - a->uv[k]) * t; o.uv2[k] = a->uv2[k] + (b->uv2[k] - a->uv2[k]) * t; }
+    for (int k = 0; k < 4; k++) o.color[k] = (unsigned char)(a->color[k] + (b->color[k] - a->color[k]) * t + 0.5f);
+    /* By the bones' own numbers, so that it comes out the same whichever parts the triangles on both sides of it are in. */
+    int id[6], n = 0; float much[6], whole = 0;
+    for (int k = 0; k < 6; k++) {
+        const NativeVertex* v = k < 3 ? a : b; const float add = v->weight[k % 3] * (k < 3 ? 1 - t : t); if (add <= 0) continue;
+        const int is = w->bones->pNodeInfo[v->bone[k % 3]].nodeID & 0x7FFF; int i = 0; while (i < n && id[i] != is) i++;
+        if (i == n) { id[n] = is; much[n++] = 0; } much[i] += add;
+    }
+    for (int i = 0; i < n; i++) for (int k = i + 1; k < n; k++) if (much[k] > much[i] + 1e-5f || (fabsf(much[k] - much[i]) <= 1e-5f && id[k] < id[i])) { const float f = much[i]; const int d = id[i]; much[i] = much[k]; id[i] = id[k]; much[k] = f; id[k] = d; }
+    if (n > 3) n = 3; for (int i = 0; i < n; i++) whole += much[i];
+    for (int k = 0; k < 3; k++) {
+        o.weight[k] = k < n ? much[k] / whole : 0; o.bone[k] = 0;
+        if (k < n) for (int i = 0; i < w->bones->numNodes; i++) if ((w->bones->pNodeInfo[i].nodeID & 0x7FFF) == id[k] && w->bones->pNodeInfo[i].nodeID >> 16 == part) { o.bone[k] = i; break; }
+    }
+    return o;
+}
+
+/* One way round one cut. What of each side lies beyond the plane through the middle of the edge goes to the other side. */
+static void even_out(Work* w, const int* place, unsigned int corners, int top, const unsigned int* rim, int n, int subs, int say) {
+    const NativeVertex* at = w->mesh->vertices; float mid[3] = {0}, out[3] = {0}, round = 0, low = 0, high = 0, far2 = 0; int split = 0, left = 0;
+    for (int j = 0; j < n; j++) {
+        const float *p = at[rim[j]].pos, *q = at[rim[(j + 1) % n]].pos; float l = 0;
+        for (int a = 0; a < 3; a++) l += (p[a] - q[a]) * (p[a] - q[a]);
+        l = sqrtf(l); round += l; for (int a = 0; a < 3; a++) mid[a] += (p[a] + q[a]) / 2 * l;
+    }
+    for (int a = 0; a < 3; a++) mid[a] /= round;
+    for (int j = 0; j < n; j++) {
+        const float *p = at[rim[j]].pos, *q = at[rim[(j + 1) % n]].pos; float u[3], v[3]; for (int a = 0; a < 3; a++) { u[a] = p[a] - mid[a]; v[a] = q[a] - mid[a]; }
+        for (int a = 0; a < 3; a++) out[a] += u[(a + 1) % 3] * v[(a + 2) % 3] - u[(a + 2) % 3] * v[(a + 1) % 3];
+    }
+    float l = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]); if (l == 0) return; for (int a = 0; a < 3; a++) out[a] /= l;
+    float* h = malloc(corners * sizeof *h); unsigned char* reached = calloc(corners, 1);
+    for (unsigned int i = 0; i < corners; i++) { h[i] = 0; for (int a = 0; a < 3; a++) h[i] += (at[i].pos[a] - mid[a]) * out[a]; if (fabsf(h[i]) < 0.004f) h[i] = 0; }
+    for (int j = 0; j < n; j++) {
+        float d = 0; for (int a = 0; a < 3; a++) d += (at[rim[j]].pos[a] - mid[a]) * (at[rim[j]].pos[a] - mid[a]);
+        low = fminf(low, h[place[rim[j]]]); high = fmaxf(high, h[place[rim[j]]]); far2 = fmaxf(far2, d); reached[place[rim[j]]] = 3;
+    }
+    const int before = w->count;
+    for (int i = 0; i < before; i++) w->list[i].done = 0;
+    for (int again = 1; again;) {
+        again = 0;
+        for (int i = 0; i < before; i++) {
+            Piece* t = &w->list[i]; if (t->done || t->sub < 0 || t->sub >= subs || t->v[0] >= corners || t->v[1] >= corners || t->v[2] >= corners) continue;
+            const int part = part_of(w, t->sub), off = goes_with(part, top), side = off ? 1 : 2; float s[3]; int touches = 0, inside = 1;
+            for (int k = 0; k < 3; k++) {       /* s: how far beyond */
+                const int v = place[t->v[k]]; s[k] = off ? -h[v] : h[v]; if (s[k] <= 0) continue;
+                float d = 0; for (int a = 0; a < 3; a++) d += (at[v].pos[a] - mid[a]) * (at[v].pos[a] - mid[a]);
+                if (reached[v] & side) touches = 1;
+                if (s[k] > (off ? -low : high) + 0.004f || d > far2 * 1.1f) inside = 0;
+            }
+            if (!touches || !inside) continue;
+            t->done = 1; again = 1; for (int k = 0; k < 3; k++) if (s[k] > 0) reached[place[t->v[k]]] |= side;
+            t->done = 2;
+        }
+    }
+    int seams = 0; Edge* seam = malloc((before * 3 + 1) * sizeof *seam);
+    for (int i = 0; i < before; i++) if (w->list[i].done == 2) {
+        const Piece t = w->list[i]; const int part = part_of(w, t.sub), off = goes_with(part, top); int to = off ? hangs_on[top] : top, sub = same_on(w, t.sub, to, subs); NativeVertex c[3]; float s[3]; int good = sub >= 0;
+        for (int k = 0; k < 3; k++) { c[k] = w->mesh->vertices[t.v[k]]; s[k] = h[place[t.v[k]]] * (off ? -1 : 1); good = good && can_move(w, &c[k], to); }
+        if (!good) { if (say) printf("  left: part %d to %d, %s\n", part, to, sub < 0 ? "no such picture there" : "a bone is missing there"); left++; to = part; sub = t.sub; }      /* cut as well, so that no gap opens beside it */
+        unsigned int stays[4], goes[4]; int ns = 0, ng = 0;
+        for (int k = 0; k < 3; k++) {
+            const int o = (k + 1) % 3;
+            if (s[k] <= 0) stays[ns++] = t.v[k];
+            if (s[k] >= 0) { NativeVertex v = moved(w, &c[k], to); goes[ng++] = keep_corner(w, &v); }
+            if (s[k] * s[o] < 0) {              /* the same from both triangles that share this side */
+                const int first = place[t.v[k]] < place[t.v[o]] ? k : o, last = first == k ? o : k; const float m = s[first] / (s[first] - s[last]);
+                seam[seams++] = (Edge){place[t.v[first]], place[t.v[last]]};
+                NativeVertex v = between(w, &c[first], &c[last], m, part); stays[ns++] = keep_corner(w, &v); v = between(w, &c[first], &c[last], m, to); goes[ng++] = keep_corner(w, &v);
+            }
+        }
+        for (int k = 2; k < ng; k++) keep_piece(w, goes[0], goes[k - 1], goes[k], sub);
+        for (int k = 2; k < ns; k++) keep_piece(w, stays[0], stays[k - 1], stays[k], t.sub);
+        w->list[i].sub = -1; split++;
+    }
+    /* Neighbours that were not cut get the new points along their sides too, or hairlines open there when the body bends. */
+    qsort(seam, seams, sizeof *seam, by_place); int mended = 0;
+    for (int i = 0; i < before; i++) {
+        const Piece t = w->list[i]; if (t.sub < 0 || t.sub >= subs || t.v[0] >= corners || t.v[1] >= corners || t.v[2] >= corners) continue;
+        unsigned int round_it[6]; int count = 0, from = -1; const int part = part_of(w, t.sub);
+        for (int k = 0; k < 3; k++) {
+            const int a = place[t.v[k]], b = place[t.v[(k + 1) % 3]], turned = a > b; round_it[count++] = t.v[k];
+            if (edge_there(seam, seams, turned ? b : a, turned ? a : b) == 0) continue;
+            const unsigned int one = t.v[turned ? (k + 1) % 3 : k], two = t.v[turned ? k : (k + 1) % 3]; const NativeVertex p = w->mesh->vertices[one], q = w->mesh->vertices[two];
+            NativeVertex v = between(w, &p, &q, h[place[one]] / (h[place[one]] - h[place[two]]), part); from = count; round_it[count++] = keep_corner(w, &v);
+        }
+        if (from < 0) continue;
+        for (int k = 2; k < count; k++) keep_piece(w, round_it[from], round_it[(from + k - 1) % count], round_it[(from + k) % count], t.sub);
+        w->list[i].sub = -1; mended++;
+    }
+    free(seam);
+    if (say) printf("even %d: %d corners from %.3f to %.3f, %d triangles cut, %d left, %d beside them\n", top, n, low, high, split, left, mended);
+    free(h); free(reached);
+}
+
+/* The edges where what hangs on this part meets the rest */
+static int edges_of(const Work* w, const int* place, int top, int subs, Edge* cut, Edge* rest) {
+    int n = 0, others = 0, kept = 0;
+    for (int i = 0; i < w->count; i++) {
+        const Piece* t = &w->list[i]; if (t->sub < 0 || t->sub >= subs) continue;
+        const int part = part_of(w, t->sub); if (part < 0 || part >= PARTS) continue;
+        const int off = goes_with(part, top);
+        for (int k = 0; k < 3; k++) {
+            const unsigned int a = t->v[k], b = t->v[(k + 1) % 3]; if (place[a] == place[b]) continue;
+            if (off) cut[n++] = (Edge){place[a], place[b], a, b}; else rest[others++] = (Edge){place[a], place[b], a, b};
+        }
+    }
+    qsort(rest, others, sizeof *rest, by_place);
+    for (int i = 0; i < n; i++) if (edge_there(rest, others, cut[i].b, cut[i].a)) cut[kept++] = cut[i];
+    return kept;
+}
+
+static void even_cuts(const RpGeometry* g, NativeMesh* m, const RpHAnimHierarchy* bones, int subs, int say) {
+    Work w = {m, g, bones, malloc((m->index_count / 3 + 1) * sizeof(Piece)), 0, (int)(m->index_count / 3 + 1), m->vertex_count};
+    for (int s = 0; s < m->sub_count; s++) for (unsigned int i = 0; i + 2 < m->subs[s].index_count; i += 3) { const unsigned int* t = &m->indices[m->subs[s].first_index + i]; keep_piece(&w, t[0], t[1], t[2], s); }
+    for (int top = 1; top < PELVIS; top++) {           /* not the head, as the face moves by its own corners, and not the waist, where belts lie over the clothes in an order of their own */
+        int* place = places_of(m); const unsigned int corners = m->vertex_count; const size_t room = (size_t)w.count * 3 + 1;
+        Edge *cut = malloc(room * sizeof *cut), *rest = malloc(room * sizeof *rest); unsigned int* rim = malloc(room * sizeof *rim);
+        int kept = edges_of(&w, place, top, subs, cut, rest);
+        for (int i = 0; i < kept; i++) if (!cut[i].used) {
+            const int k = loop_from(cut, kept, i, rim); if (k < 6) continue;         /* only whole ways round */
+            float area[3] = {0}, round = 0; const float* o = m->vertices[rim[0]].pos;
+            for (int j = 0; j < k; j++) {
+                const float *p = m->vertices[rim[j]].pos, *q = m->vertices[rim[(j + 1) % k]].pos; float l = 0;
+                for (int a = 0; a < 3; a++) { l += (p[a] - q[a]) * (p[a] - q[a]); area[a] += ((p[(a + 1) % 3] - o[(a + 1) % 3]) * (q[(a + 2) % 3] - o[(a + 2) % 3]) - (p[(a + 2) % 3] - o[(a + 2) % 3]) * (q[(a + 1) % 3] - o[(a + 1) % 3])) / 2; }
+                round += sqrtf(l);
+            }
+            if (sqrtf(area[0] * area[0] + area[1] * area[1] + area[2] * area[2]) > 0.004f * round * round) even_out(&w, place, corners, top, rim, k, subs, say);
+        }
+        free(place); free(cut); free(rest); free(rim);
+    }
+    unsigned int total = 0; for (int i = 0; i < w.count; i++) total += w.list[i].sub >= 0;
+    m->indices = realloc(m->indices, (total * 3 + 1) * sizeof *m->indices); m->index_count = 0;
+    for (int s = 0; s < m->sub_count; s++) {
+        m->subs[s].first_index = m->index_count;
+        for (int i = 0; i < w.count; i++) if (w.list[i].sub == s) add_triangle(m, w.list[i].v[0], w.list[i].v[1], w.list[i].v[2]);
+        m->subs[s].index_count = m->index_count - m->subs[s].first_index;
+    }
+    free(w.list);
+}
+
 /* wounds: for each number of a wound the place in the list of materials, or 0 */
 void close_cuts(RpGeometry* g, NativeMesh* m, const RpHAnimHierarchy* bones, const int* wounds) {
-    Cut c = {m, bones}; int* place = places_of(m); const int subs = m->sub_count, say = getenv("MKD_CUTS") != 0; unsigned int total = m->index_count;
-    if (bones->numNodes > 256) { free(place); return; }
+    const int subs = m->sub_count, say = getenv("MKD_CUTS") != 0;
+    if (bones->numNodes > 256) return;
+    if (!getenv("MKD_JAGGED")) even_cuts(g, m, bones, m->wounds, say);
+    Cut c = {m, bones}; int* place = places_of(m); unsigned int total = m->index_count;
     Edge *cut = malloc((total + 1) * sizeof *cut), *rest = malloc((total + 1) * sizeof *rest); unsigned int* rim = malloc((total + 1) * sizeof *rim);
     for (int top = 0; top < PARTS - 1; top++) {
         int own = wounds[limb_meats_mat_id_tbl[top][0]], left = wounds[limb_meats_mat_id_tbl[top][1]], n = 0, others = 0;
