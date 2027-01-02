@@ -1244,8 +1244,7 @@ The original has nothing like them. Both only press the buttons a controller has
 - Words on the touch buttons may need to be shorter there than in the menus. `TOUCH:WORD` in a language file is for the button alone, and a word that is still too wide gets smaller letters.
 - Deadly Alliance's endings and lessons stay in English: its disc has no other language.
 - Some words are pictures: the weekdays, messages and buttons of Konquest and the Krypt, a few in Chess Kombat, and LOADING. The French ones are the GameCube disc's own. For Portuguese, `tools/word_pictures.py` puts them together during setup from the letters in the disc's own Spanish, German, French and Italian pictures, and writes `data/word_pictures.bin`. The repository only says which letter comes from where. Words that the disc leaves in English in every language, such as FINAL MATCH, stay as they are.
-- EXIT and PURCHASE in Deadly Alliance's Krypt are pictures too, and that disc has no other language. The same tool puts SAIR and COMPRAR, QUITTER and ACHETER together from that game's own letters. Its question box stays in English.
-- Words that are pictures, such as the weekday in Konquest and the buttons in the Krypt, are still in English.
+- EXIT and PURCHASE in Deadly Alliance's Krypt are pictures too, and that disc has no other language. The same tool puts SAIR and COMPRAR, QUITTER and ACHETER together from that game's own letters. The question before one buys or leaves is made the same way, with the gold letters from the koffins. ARE YOU SURE in that box is left in English, because PURCHASE or EXIT always covers it.
 
 ## Playing online
 

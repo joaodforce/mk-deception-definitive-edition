@@ -279,7 +279,7 @@ def loading(disc, out):
         x += r - l + 4
     out['LOADING_IMAGE'] = p
 
-# ---- EXIT and PURCHASE in Deadly Alliance's Krypt, which its disc has in English only
+# ---- EXIT and PURCHASE in Deadly Alliance's Krypt, and its question, which that disc has in English only
 
 def decode_ps2(d):
     """A picture with 256 colours as the PS2 keeps them: dots and colours each behind a list of commands, the dots shuffled if they travel as wider ones."""
@@ -291,7 +291,8 @@ def decode_ps2(d):
         if a % 128 == 0 and struct.unpack_from('<Q', d, a + 8)[0] == 14: break
         a += 4
     c = a + 80 + (struct.unpack_from('<I', d, a + 64)[0] & 0x7FFF) * 16
-    if d[c:c + 8] != TAG: sys.exit('word pictures: a picture without colours')
+    c = d.find(TAG, c, c + 136)        # some begin at the next 128 bytes
+    if c < 0: sys.exit('word pictures: a picture without colours')
     sent = next(struct.unpack_from('<2I', d, a + 16 * q) for q in (1, 2, 3) if struct.unpack_from('<Q', d, a + 16 * q + 8)[0] == 0x52)
     dots, colours = d[a + 80:a + 80 + w * h], [d[c + 80 + 4 * k:c + 84 + 4 * k] for k in range(256)]; out = []
     for y in range(h):
@@ -309,13 +310,87 @@ def save(rows, file):
     with open(file, 'wb') as f: f.write(head + body)
     print(f'{len(rows)} pictures, {len(head + body)} bytes')
 def dots_of(p): return bytes(min(255, max(0, int(v))) for row in p for c in row for v in c)
+def sized(p, wide, high):
+    """p made smaller or larger"""
+    h, w = len(p), len(p[0]); out = blank(wide, high); FINE = 4
+    for y in range(high):
+        for x in range(wide):
+            total = [0., 0., 0., 0.]
+            for i in range(FINE * FINE):
+                u = min(w - 1, max(0, (x + (i % FINE + .5) / FINE) * w / wide - .5)); v = min(h - 1, max(0, (y + (i // FINE + .5) / FINE) * h / high - .5)); a, b = int(u), int(v)
+                for c, d, part in ((a, b, (1 - u + a) * (1 - v + b)), (a + 1, b, (u - a) * (1 - v + b)), (a, b + 1, (1 - u + a) * (v - b)), (a + 1, b + 1, (u - a) * (v - b))):
+                    if part: q = p[d][c]; weight = part * q[3]; total = [total[0] + q[0] * weight, total[1] + q[1] * weight, total[2] + q[2] * weight, total[3] + weight]
+            if total[3]: out[y][x] = [total[0] / total[3], total[1] / total[3], total[2] / total[3], total[3] / FINE ** 2]
+    return out
+def bare(p, left, right, top, bottom, side=0):
+    """Takes what is written there away: the stone beside it goes on, mirrored from both sides or from one (-1 the left, 1 the right)."""
+    middle = (left + right) / 2; SOFT = 6
+    for y in range(top, bottom):
+        row = copy([p[y]])[0]
+        for x in range(left, right):
+            part = min(1, max(0, (x - middle + SOFT) / (2 * SOFT))) if side == 0 else (side + 1) // 2; a, b = row[2 * left - 1 - x if part < 1 else 0], row[2 * right - x if part > 0 else 0]
+            p[y][x] = [a[i] * (1 - part) + b[i] * part for i in range(4)]
+def most_of(p): return max((c for row in p for c in row if c[3] > 200), key=lambda c: sum(c[:3]))[:3]
+def question(disc, buttons):
+    """What the box asks, and its answers. ARE YOU SURE in the box itself is never seen: one of the two strips covers it."""
+    gold = lambda c: c[3] > 128 and c[0] > 70 and c[0] - c[2] > 45
+    rows = []; signs = disc['PICTURE_8']
+    def rows_used(m): used = [y for y, row in enumerate(m) if any(row)]; return used[0], used[-1]
+    def sign(c): i = ord(c) - 65; return [row[i % 8 * 32:i % 8 * 32 + 32] for row in signs[i // 8 * 32:i // 8 * 32 + 32]]
+    for name, words in (('PICTURE_20', ('SAIR', 'QUITTER')), ('PICTURE_21', ('COMPRAR', 'ACHETER'))):
+        strip = disc[name]; m = [[gold(c) for c in row] for row in strip]; top, bottom = rows_used(m); across = [x for x in range(256) if any(row[x] for row in m)]; left, right = across[0], across[-1]
+        ask = right
+        while any(row[ask] for row in m) or ask > right - 6: ask -= 1          # the mark stands apart
+        own = mask(256, 32)
+        for y in range(32): own[y][ask + 1:] = m[y][ask + 1:]
+        far = distances(own); mark = columns([[[*c[:3], 255 if d <= 1 else 130 if d <= 2 else 0] for c, d in zip(*two)] for two in zip(strip, far)], ask - 1, right + 4)
+        e, (high, low) = sign('E'), rows_used([[gold(c) for c in row] for row in sign('E')]); size = (bottom - top + 1) / (low - high + 1)
+        mean = lambda p, ours: [sum(c[i] for row, r in zip(p, ours) for c, o in zip(row, r) if o) / max(1, sum(map(sum, ours))) for i in range(3)]
+        here, there = mean(strip, m), mean(e, [[gold(c) for c in row] for row in e]); dye = [a / max(b, 1) for a, b in zip(here, there)]; dye[2] = min(dye)
+        if name == 'PICTURE_20': empty = copy(strip); bare(empty, left - 2, right + 4, top - 2, 32)        # both have the same stone, and this one the shorter word
+        for language, word in zip((PORTUGUESE, FRENCH), words):
+            put, x = [], 0
+            for c in word:
+                p = sign(c); g = [[gold(d) for d in row] for row in p]; used = [i for i in range(32) if any(row[i] for row in g)]
+                tall = (bottom - top + 1) / (rows_used(g)[1] - rows_used(g)[0] + 1) if c == 'A' else size      # theirs is taller than the others
+                q = sized(p, round(32 * size), round(32 * tall)); q = [[[v * k for v, k in zip(d, dye)] + [d[3]] for d in row] for row in q]
+                put.append((shifted(q, bottom + 1 - round((low + 1) * tall), 32), x - used[0] * size)); x += (used[-1] - used[0] + 1) * size + .6
+            wide = x + 4 + right - ask; begin = 128 - wide / 2; o = copy(empty)
+            for q, at in put: over(o, q, round(begin + at))
+            over(o, mark, round(begin + x + 4) - 2); rows.append((language, 'DA_' + name, 256, 32, dots_of(o)))
+    box = [a + b for a, b in zip(disc['DA_ASK_NO'], disc['DA_ASK_YES'])]; TOP, END = 60, 86
+    green = lambda c: c[1] > 45 and c[0] < 25 and c[2] < 40; blue = lambda c: c[2] > 50 and c[0] < 40 and c[2] > c[0] + 30
+    alphabet = {}; places = {}
+    for word, ours, a, b in (('NO', green, 105, 142), ('YES', blue, 212, 255)):
+        m = [[a <= x < b and TOP <= y < END and ours(c) for x, c in enumerate(row)] for y, row in enumerate(box)]; far = distances(m); xs = [x for row in m for x, v in enumerate(row) if v]; places[word] = min(xs), max(xs), *rows_used(m)
+        full = most_of([[c for c, v in zip(row, r) if v] for row, r in zip(box, m)]); cut = [[[*(c[:3] if v else (0, 0, 0)), 255 if d <= 2 else 200 if d <= 4 else 110 if d <= 5 else 0] for c, v, d in zip(*three)] for three in zip(box, m, far)]
+        places[word] += full,
+        for c, letter in zip(word, letters(columns(cut, a - 4, b), 'plain')): alphabet.setdefault(c, letter)
+    top, bottom = places['NO'][2:4]; buttons = {**buttons, 'M': em(buttons['I'], rows_used(inside(buttons['I'][0], 'plain'))[0], most_of(buttons['I'][0]))}
+    for c in 'IAMU':
+        p, begins, wide = buttons[c]; t, b = rows_used(inside(p, 'plain')); by = (bottom - top + 1) / (b - t + 1); q = sized(p, round(len(p[0]) * by), round(32 * by)); alphabet[c] = shifted(q, top - round(t * by), 128), round(begins * by), round(wide * by)
+    def dyed(c, colour): p, begins, wide = alphabet[c]; most = max(most_of(p)); return [[[v * max(d[:3]) / most for v in colour] + [d[3]] for d in row] for row in p], begins, wide
+    for word, side, more in (('NO', 1, 4), ('YES', -1, 2)): bare(box, places[word][0] - 2, places[word][1] + more, places[word][2] - 3, places[word][3] + 4, side)        # the buttons are on the other side
+    for language, no, yes in ((PORTUGUESE, 'NAO', 'SIM'), (FRENCH, 'NON', 'OUI')):
+        o = copy(box); a = {c: dyed(c, places['NO'][4]) for c in no}; b = {c: dyed(c, places['YES'][4]) for c in yes}
+        if language == PORTUGUESE: p, begins, wide = a['A']; x = begins + wide / 2; a['A'] = accent(copy(p), [(x - 4, top - 3), (x - 1.8, top - 4.4), (x + 1.8, top - 3), (x + 4, top - 4.4)], 1.7, places['NO'][4], 1.3), begins, wide
+        p, _ = write(a, no); over(o, p, places['NO'][0] - 6); p, wide = write(b, yes); over(o, p, places['YES'][1] + 1 - wide - 6)
+        rows += [(language, 'DA_DA_ASK_NO', 256, 128, dots_of(columns(o, 0, 256))), (language, 'DA_DA_ASK_YES', 128, 128, dots_of(columns(o, 256, 384)))]
+    return rows
+def shifted(p, down, high):
+    """p that many rows lower, in a picture that is so high"""
+    return [list(map(list, p[y - down])) if 0 <= y - down < len(p) else [[0., 0., 0., 0.] for _ in p[0]] for y in range(high)]
+def em(i, top, colour):
+    """An M, which the buttons do not have, from two of the letter I"""
+    p, begins, wide = i; m = blank(len(p[0]) + 9, 32); x = begins + wide / 2
+    over(m, p, 0); over(m, p, 9); return accent(m, [(x, top + 2), (x + 4.5, top + 8), (x + 9, top + 2)], 2.6, colour, 2), begins, wide + 9
 def deadly(to):
     with open(os.path.join(to, 'da_krypt.ssf'), 'rb') as f:
         head = f.read(44); f.seek(struct.unpack_from('<I', head, 32)[0]); room = f.read(struct.unpack_from('<I', head, 36)[0])
     n, = struct.unpack_from('<I', room, 16); disc = {}
     for i in range(n):
         _, at, size, spot = struct.unpack_from('<4I', room, 28 + 16 * i); spot += 28 + 16 * n; name = room[spot:room.index(b'\0', spot)].decode()
-        if name in ('EXIT_BUTTON', 'OK_BUTTON', 'OPEN_BUTTON'): disc[name] = decode_ps2(room[at:at + size])
+        if name in ('EXIT_BUTTON', 'OK_BUTTON', 'OPEN_BUTTON', 'PICTURE_8', 'PICTURE_20', 'PICTURE_21', 'DA_ASK_NO', 'DA_ASK_YES'): disc[name] = decode_ps2(room[at:at + size])
     leave, buy = disc['EXIT_BUTTON'], disc['OPEN_BUTTON']; LEFT, RIGHT = 31, 100       # the buttons end and begin there
     found = {}; learn(found, columns(leave, LEFT, None), 'plain', 'EXIT'); learn(found, columns(buy, 0, RIGHT), 'plain', 'PURCHASE'); learn(found, columns(disc['OK_BUTTON'], 0, RIGHT), 'plain', 'OK')
     green, blue = (max((c for row in columns(p, a, b) for c in row), key=lambda c: sum(c[:3]))[:3] for p, a, b in ((leave, LEFT, None), (buy, 0, RIGHT)))
@@ -327,13 +402,13 @@ def deadly(to):
     p, begins, wide = found['O']; lower = next(y for y, row in enumerate(inside(p, 'plain')) if any(row)) - top; found['O'] = p[lower:] + blank(len(p[0]), lower), begins, wide        # the OK stands a dot lower
     for language, out, take in ((PORTUGUESE, 'SAIR', 'COMPRAR'), (FRENCH, 'QUITTER', 'ACHETER')):
         for name, like, word, colour in (('DA_EXIT_BUTTON', leave, out, green), ('DA_OPEN_BUTTON', buy, take, blue)):
-            a = dyed(colour); p, begins, wide = a['I']; stem = wide; m = blank(len(p[0]) + 9, 32); x = begins + stem / 2
-            over(m, p, 0); over(m, p, 9); accent(m, [(x, top + 2), (x + 4.5, top + 8), (x + 9, top + 2)], 2.6, colour, 2); a['M'] = m, begins, stem + 9
+            a = dyed(colour); a['M'] = em(a['I'], top, colour)
             p, begins, wide = a['O']; q = [row + [[0., 0., 0., 0.] for _ in range(3)] for row in copy(p)]; a['Q'] = accent(q, [(begins + wide - 4.5, bottom - 3), (begins + wide, bottom + 1)], 2.4, colour, 1.6), begins, wide
             p, wide = write(a, word); o = blank(128, 32)
             if like is leave: over(o, columns(like, 0, LEFT), 0); over(o, p, LEFT + 2 - 6)
             else: over(o, p, RIGHT - 2 - wide - 6); over(o, columns(like, RIGHT, None), RIGHT)
             rows.append((language, name, 128, 32, dots_of(o)))
+    rows += question(disc, found)
     file = os.path.join(to, 'word_pictures.bin')
     with open(file, 'rb') as f: save([r for r in rows_of(f.read()) if not r[1].startswith('DA_')] + rows, file)
 
