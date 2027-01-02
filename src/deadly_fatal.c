@@ -194,19 +194,25 @@ static MkObj* model(const char* name, int kind) {
     return o;
 }
 
-/* Both take their places: who does it stays, unless that is too near the edge. */
-static void places(float apart) {
+/* Both take their places, and then move together if that is too near the edge. The middle is the floor's, once the arena has had its say; where that
+   allows more room than most, as on the Lost Warriors' lower floor, whose middle it gives wrong, so do we. */
+extern float fatality_middle[2], fatality_radius;
+static void stay_inside(void) {
+    Vec a = plyr_obj->pos.value, b = his_obj->pos.value, face = plyr_obj->ang, back = his_obj->ang; const float most = fmaxf(10, fatality_radius);
+    const float mx = fatality_middle[0], mz = fatality_middle[1], one = sqrtf((a.x - mx) * (a.x - mx) + (a.z - mz) * (a.z - mz)), two = sqrtf((b.x - mx) * (b.x - mx) + (b.z - mz) * (b.z - mz)), long_way = fmaxf(one, two);
+    if (long_way > most) { const Vec* far = two > one ? &b : &a; float x = (far->x - mx) * (long_way - most) / long_way, z = (far->z - mz) * (long_way - most) / long_way; a.x -= x; a.z -= z; b.x -= x; b.z -= z; }
+    move_player(plyr_obj, &a, &face); move_player(his_obj, &b, &back);       /* also where the arena has moved them: or they would walk there from where they were, and stop at walls between, as on the ship's lower deck */
+}
+static void stand_apart(float apart) {
     if (his_obj->flags.bit0A_6 == plyr_obj->flags.bit0A_6) his_obj->flags.bit0A_6 ^= 1;
     pose_anim(victim_anim, 1);
     Vec way, a = plyr_obj->pos.value, b = his_obj->pos.value, face = plyr_obj->ang, back = his_obj->ang;
     xz_unit_vector(&way, &a, &b);
     face.y = gxMathArcTanYX(way.x, way.z); back.y = norm_angle(face.y + 3.14159265f);
     b.x = a.x + way.x * apart; b.z = a.z + way.z * apart;
-    const Vec* far = b.x * b.x + b.z * b.z > a.x * a.x + a.z * a.z ? &b : &a;
-    float long_way = sqrtf(far->x * far->x + far->z * far->z);
-    if (long_way > 10) { float x = far->x * (long_way - 10) / long_way, z = far->z * (long_way - 10) / long_way; a.x -= x; a.z -= z; b.x -= x; b.z -= z; }
     move_player(plyr_obj, &a, &face); move_player(his_obj, &b, &back);
 }
+static void places(float apart) { stand_apart(apart); stay_inside(); }
 
 /* ---- Raiden: his hands go into the chest and all that he has follows ---- */
 
@@ -806,8 +812,7 @@ void deadly_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_ani
     xfer_player_proc(victim, player_sleep_forever); xfer_proc(victim_anim_proc, p_animate);
     transition_to_anim_script(plyr_anim_pdata, clip[0], 3, 0.1f); xfer_proc(plyr_anim_proc, p_animate);
     plyr_anim_pdata->step = 1; victim_anim->step = 1;
-    places(fatalities[n].apart);
-    between();
+    stand_apart(fatalities[n].apart); between(); stay_inside();        /* the arena has its say in between */
     MkObj* both[2] = {plyr_obj, his_obj};           /* last: taking hold of the victim makes them face each other */
     for (int i = 0; i < 2; i++) {
         MkObjFlags* f = &both[i]->flags;

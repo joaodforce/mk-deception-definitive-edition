@@ -875,6 +875,7 @@ Raiden, Scorpion, Sub-Zero, Li Mei, Kenshi and Bo' Rai Cho also have the fatalit
 - **Animations, models, cameras and sounds** come from the disc (`tools/deadly_fatalities.py` writes `data/fatalities.ssf`). When what happens is in that game's code, not in a script, so `src/deadly_fatal.c` has the same order of events by the same frames of the animation. Its cameras are lists of simple orders, which `follow_camera_words` in `cam.c` follows.
 - **Blood and pieces** are Deception's own, so that the third does not look like a guest next to the other two.
 - **The same buttons** as in Deadly Alliance, and none of them clashes with a finishing move of Deception's. The moves list shows them, and the computer uses the third too.
+- **On a lower floor** that lies aside, both stand near the middle of that floor, which the arena's script gives (`fatality_middle` and `stay_inside` in `src/deadly_fatal.c`). Until 2027-01-02 the added fatalities measured from the upper floor's middle, and carried both out of the Sky Temple's lower floor to a house. They may be 10 m from the middle, or as far as the script allows: on the Lost Warriors' lower floor it gives the upper floor's middle and 30 m.
 - **Not locked**, and it works in every arena and with every outfit. Without the disc the six have two fatalities, as before.
 - **Where:** in every mode with that character select, also online, where both players' games have to be made from the same discs anyway. Puzzle and Chess Kombat keep their own.
 
