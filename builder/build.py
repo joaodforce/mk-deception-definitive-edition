@@ -49,7 +49,7 @@ class Build:
         for f in games.values():
             if not os.path.exists(f): raise Trouble(f'{f} is not there any more.')
         if 'deadly-alliance-gamecube' in games and 'deadly-alliance' not in games: raise Trouble('The fighters of Deadly Alliance need its PlayStation 2 disc too. Add that one, or take its GameCube disc away.')
-        rules = [open(f, 'rb').read().hex() for f in sorted(glob.glob(self.path('tools', '*.py')) + glob.glob(self.path('patches', '*')) + [self.path('setup.py')])]
+        rules = [open(f, 'rb').read().hex() for f in sorted(glob.glob(self.path('tools', '*.py')) + glob.glob(self.path('patches', '*')) + glob.glob(self.path('languages', '*')) + [self.path('setup.py')])]
         import hashlib
         now = json.dumps([hashlib.sha1(''.join(rules).encode()).hexdigest(), {g: stamp(f) for g, f in games.items()}]); mark = self.path('read.json')
         if os.path.exists(mark) and open(mark).read() == now: return
