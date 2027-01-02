@@ -269,7 +269,7 @@ void flow_step(void) {
     if (!together && !only_fights) { MainProcEntryFn to = motor_meets(); if (to && next == 0) next = to; }
     if (next == 0 && running == p_online_page && !together) { lobby_step(); if (lobby_left()) next = p_main_menu; }
     if (next == 0 && running == p_main_menu && !together && renderer_height()) {      /* the window has another shape now: the main menu is placed again for it */
-        float laid = fminf((float)renderer_width() / renderer_height(), 16 / 9.0f) / screen_laid_for();
+        float laid = fmaxf(fminf((float)renderer_width() / renderer_height(), 16 / 9.0f), 4 / 3.0f) / screen_laid_for();
         if (laid < 0.99f || laid > 1.01f) next = p_main_menu;
     }
     if (next == 0) { motor_tracks_between(); stage_page_between(); return; }

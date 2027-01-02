@@ -81,6 +81,7 @@ static float picture_x(float x) { return width / 2 + (x - 320) * scale_of_pictur
 static float picture_y(float y) { return picture_high() / 2 + (y - 240) * scale_of_picture(); }
 
 /* ---- a phone held upright: all buttons are under the picture. The stick is under the left thumb, the rest round the right one. ---- */
+static bool in_menu;                    /* the menus are far from the thumbs then, and their lines small, so there are a D-pad and SELECT as well */
 static bool small(void) { return upright() && width < 600; }       /* a tablet has room for the usual places */
 static float thumbs_y(void) {
     enum { ABOVE = 124, UNDER = 146 };        /* what the buttons need from there */
@@ -169,6 +170,7 @@ static int buttons(Button* b) {
     int n = 0;
     if (skips && !skipping) b[n++] = (Button){SIGN_SKIP, 0, small() ? thumb_x() + 36 : width - SDL_max(safe[2], 16) - SMALL, small() ? thumbs_y() + 20 : SDL_max(safe[1], 16) + SMALL, SMALL};
     if (portraits) return select_buttons(b);
+    if (in_menu) return upright_select(b);
     if (!shown || layout == TOUCH_SIGHT) return n;      /* there the jars themselves are tapped */
     if (small() && (layout != TOUCH_MOTOR || driving == MOTOR_DRIVES)) return n + upright_buttons(b + n);
     if (layout == TOUCH_KONQUEST) {      /* the map and meditating are behind the compass and the calendar, see on_display */
@@ -195,8 +197,8 @@ static int buttons(Button* b) {
     return n;
 }
 static bool with_stick(void) { return !(layout == TOUCH_MOTOR && tilts()) && layout != TOUCH_MIGHT && layout != TOUCH_SIGHT && (layout != TOUCH_MOTOR || driving == MOTOR_DRIVES); }
-static bool dpad(void) { return layout == TOUCH_FIGHT && fight_dpad() != 0; }      /* only what is drawn differs: each of its arms is where the stick gives one direction alone, and between two arms it gives both */
-static bool sticks(void) { return with_stick() && (!dpad() || fight_dpad() == 2); }      /* the stick is there, alone or below the D-pad */
+static bool dpad(void) { return in_menu || (layout == TOUCH_FIGHT && fight_dpad() != 0); }      /* only what is drawn differs: each of its arms is where the stick gives one direction alone, and between two arms it gives both */
+static bool sticks(void) { return !in_menu && with_stick() && (!dpad() || fight_dpad() == 2); }      /* the stick is there, alone or below the D-pad */
 static bool floating(void) { return layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR; }      /* the stick is where the thumb comes down */
 static void usual_stick(void) {
     if (small()) { stick_at[0] = SDL_max(safe[0], 12) + STICK; stick_at[1] = thumbs_y(); return; }
@@ -385,14 +387,15 @@ static void down(Finger* f) {
     if (arranging) { take(f); return; }
     if (layout == TOUCH_MOTOR && driving == MOTOR_FLIES) { f->use = FREE; tapped |= PAD_3; return; }        /* any touch ends the flight over the track */
     r = pause_now(at);
-    int mover = shown ? mover_under(f) : -1;
+    int mover = shown || in_menu ? mover_under(f) : -1;
     const bool on_mover = layout == TOUCH_FIGHT && mover >= 0 && from_mover(f, mover) <= 1;        /* there a button only takes what is on itself */
     if ((shown || layout == TOUCH_CHESS) && near(f, at, on_mover ? r : r + 14)) { f->use = ON_PAUSE; tapped |= PAD_START; return; }
     if (layout == TOUCH_MENU || layout == TOUCH_CHESS) {
         back_at(at);
         if (menu_shown && near(f, at, PAUSE + 14)) { f->use = ON_BACK; pointed.back = 2; pointed_any = true; return; }
         if (button_under(f) >= 0) { f->use = ON_BUTTONS; enter(f); return; }
-        for (int i = 0; i < FINGERS; i++) if (fingers[i].use == ON_MENU) { f->use = FREE; return; }       /* one finger at a time */
+        for (int i = 0; i < FINGERS; i++) if (fingers[i].use == ON_MENU || fingers[i].use == ON_STICK) { f->use = FREE; return; }       /* one finger at a time */
+        if (mover >= 0) { f->use = ON_STICK; f->button = mover; tapped |= directions(); return; }
         f->use = ON_MENU; wheel_way = 0;
         return;
     }
@@ -511,6 +514,7 @@ void touch_step(int gamepad) {
     weapon_for = layout != TOUCH_FIGHT ? 0 : arranging || weapon_near() ? 20 : SDL_max(weapon_for - 1, 0);
     menu_shown = (layout == TOUCH_MENU || layout == TOUCH_CHESS) && flow_place() != PLACE_TITLE && flow_place() != PLACE_KRYPT && wants_back();      /* the Krypt has its own sign for it */
     shown = arranging || (!gamepad && (layout == TOUCH_FIGHT || layout == TOUCH_PUZZLE || layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR || layout == TOUCH_MIGHT || layout == TOUCH_SIGHT));
+    in_menu = !gamepad && small() && (layout == TOUCH_MENU || layout == TOUCH_CHESS) && flow_place() != PLACE_TITLE;
     int on = !gamepad && layout == TOUCH_MENU ? pointer_on_portraits() : 0;
     static int gone;                        /* while the menu is busy with a new picture it listens to nobody, but the buttons stay */
     if (on) { portraits = on; gone = 0; } else if (layout != TOUCH_MENU || gamepad || ++gone > 20) portraits = 0;
@@ -534,7 +538,7 @@ void touch_step(int gamepad) {
 }
 
 unsigned int touch_buttons(void) {
-    unsigned int b = tapped, now = shown ? directions() : 0;
+    unsigned int b = tapped, now = shown || in_menu ? directions() : 0;
     tapped = 0;
     if (now & (PAD_LEFT | PAD_RIGHT)) b &= ~(PAD_LEFT | PAD_RIGHT);      /* a quick slide went over both sides since the last step: where the thumb is now counts */
     if (now & (PAD_UP | PAD_DOWN)) b &= ~(PAD_UP | PAD_DOWN);
@@ -634,7 +638,7 @@ int touch_signs(TouchSign* to, int most) {
         if (layout == TOUCH_MOTOR) { knob[0] += SDL_clamp(x, -most_far, most_far); continue; }
         knob[0] += x * k; knob[1] += y * k;
     }
-    if (shown && dpad()) dpad_signs(to, &n, most, arranging && arranged == SIGN_DPAD);
+    if ((shown || in_menu) && dpad()) dpad_signs(to, &n, most, arranging && arranged == SIGN_DPAD);
     if (shown && sticks()) {
         sign(to, &n, most, layout == TOUCH_MOTOR ? SIGN_STEER : SIGN_STICK, stick_at[0], stick_at[1], stick_r, 0, 0.8f);
         sign(to, &n, most, SIGN_KNOB, knob[0], knob[1], knob_r, arranging && arranged == SIGN_STICK, 0.8f);
