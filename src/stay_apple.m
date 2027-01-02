@@ -8,10 +8,22 @@ void stay_a_while(void) {
 }
 
 /* PORTRAIT MODE was changed (touch.c): the system asks again how the screen may turn, and turns it. */
-void screen_turns(void) {
-    for (UIScene* s in [[NSClassFromString(@"UIApplication") sharedApplication] connectedScenes]) if ([s isKindOfClass:NSClassFromString(@"UIWindowScene")]) for (UIWindow* w in ((UIWindowScene*)s).windows) {
-        if (@available(iOS 16, *)) [w.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+int portrait_mode(void);
+static void turn(UIDeviceOrientation held) {
+    for (UIScene* s in [[NSClassFromString(@"UIApplication") sharedApplication] connectedScenes]) if ([s isKindOfClass:NSClassFromString(@"UIWindowScene")]) {
+        if (@available(iOS 16, *)) {
+            for (UIWindow* w in ((UIWindowScene*)s).windows) [w.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+            /* the system only turns by itself once the phone is moved, so it is asked to, unless the phone is held across */
+            if (portrait_mode() && UIDeviceOrientationIsLandscape(held)) continue;
+            UIWindowSceneGeometryPreferencesIOS* to = [[NSClassFromString(@"UIWindowSceneGeometryPreferencesIOS") alloc] initWithInterfaceOrientations:portrait_mode() ? UIInterfaceOrientationMaskPortrait : UIInterfaceOrientationMaskLandscape];
+            [(UIWindowScene*)s requestGeometryUpdateWithPreferences:to errorHandler:^(NSError* e) { NSLog(@"the screen stays as it is: %@", e); }];
+        }
     }
     if (@available(iOS 16, *)) return;
     [NSClassFromString(@"UIViewController") attemptRotationToDeviceOrientation];
+}
+void screen_turns(void) {
+    UIDevice* d = [NSClassFromString(@"UIDevice") currentDevice];
+    [d beginGeneratingDeviceOrientationNotifications];        /* how it is held is only known a moment after somebody asks */
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 3), dispatch_get_main_queue(), ^{ turn(d.orientation); [d endGeneratingDeviceOrientationNotifications]; });
 }

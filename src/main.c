@@ -219,6 +219,15 @@ int gamepad_here(void) {
 /* The Apple TV's home screen has shortcuts to the game (src/shortcut.c), and an option for them. For tests, MKD_TOP_SHELF=1 has the option elsewhere. */
 int native_portrait(int set) { if (set >= 0) portrait_choose(set); return portrait_mode(); }        /* for the Video page */
 int by_touch(void) { return ON_PHONE || getenv("MKD_BY_TOUCH"); }     /* the options for it are there */
+#ifndef MKD_PHONE      /* for tests of the pages: there is nothing to touch */
+static int both_movers;
+void touch_arrange(int on) {}
+void touch_usual_places(void) {}
+void touch_set_both(int on) { both_movers = on; }
+int touch_place_size(int step) { static int size = 10; return size = SDL_clamp(size + step, 6, 16); }
+int touch_place_one(void) { return 0; }
+int touch_both(void) { return both_movers; }
+#endif
 int has_top_shelf(void) { return ON_TV || getenv("MKD_TOP_SHELF"); }
 /* A test does not change the player's home screen, unless it asks to. */
 void set_top_shelf(int shown) {

@@ -196,6 +196,9 @@ The same program as on the Apple TV, built by `ios/build.sh` for iOS 15 and late
 - A finger may slide from one button to the next, and a button takes touches a little beside it.
 - The stick gives eight directions. In fights it stays in its place; in Konquest it is where the thumb comes down.
 - TOUCH D-PAD puts a D-pad in the stick's place in fights, for those who want to see and hit each direction, such as for combos. Off at first. Everything else keeps the stick.
+- The fight buttons can be moved and resized, in Controls, TOUCH. Only those: João finds Konquest, Puzzle Kombat and Motor Kombat good as they are. The stick and the D-pad are placed separately and can both be there.
+- A window that is higher than wide has places of its own. Each place is kept from the nearest edges, in points, so it stays under the same thumb in another window. What was never moved stays where `buttons()`, `usual_stick()` and `pause_at()` in `touch.c` put it; `buttons_now()`, `stick_home()` and `pause_now()` are the player's.
+- The places belong to the device, so they are in a file beside the saves (`profiles.mkd.touch`) and are not shared. They are written after every change, as a phone can close the game at any time.
   - It is in Game Options under Kombat and in the pause menu's Kombat page, and only on phones and tablets (`by_touch`). In an online match the pause menu leaves it out, as the page runs on both devices alike and the other may not have the line.
   - Each arm is exactly where the stick gives one direction alone, and between two arms it gives both, so a thumb can slide all the way round without lifting. The arms that are pressed light up, two for a slanted direction (`dpad_signs`).
   - If a quick slide crosses the middle between two steps of the game, only the side where the thumb is now counts, with the stick too. Before, left and right could arrive together.

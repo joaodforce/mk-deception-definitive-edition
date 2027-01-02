@@ -149,7 +149,11 @@ enum { MOTOR_AWAY, MOTOR_FLIES, MOTOR_DRIVES, MOTOR_OVER };     /* no race; the 
 int motor_running(void), motor_stage(void), motor_by_touch(void), motor_tilting(void), motor_gas_itself(void);     /* flow.c, motorgame.c */
 int native_portrait(int set);               /* main.c: PORTRAIT MODE, the game also plays on a phone held upright; below 0 only asks */
 int by_touch(void);                        /* main.c: the options for playing by touch are there */
-int fight_dpad(void);                      /* pauseoptions.c: a D-pad in place of the stick there */
+int fight_dpad(void);                      /* pauseoptions.c: in fights, 0 for the stick, 1 for a D-pad in its place, 2 for both */
+void fight_choose_dpad(int how);
+/* touch.c: the page to arrange the buttons of a fight, which controls.c shows. */
+void touch_arrange(int on), touch_usual_places(void), touch_set_both(int on);
+int touch_place_size(int step), touch_place_one(void), touch_both(void);
 int touch_skips(void);                      /* in a talk: the main button ends it now */
 int weapon_near(void);                      /* player 1 stands by a weapon that can be picked up */
 void screen_touch(int on);                  /* there are buttons to touch in the lower corners */
