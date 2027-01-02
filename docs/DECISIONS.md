@@ -1140,8 +1140,8 @@ The original has nothing like them. Both only press the buttons a controller has
 
 ## Languages
 
-- The GameCube disc holds most of the game's text in Spanish, German, French and Italian as well: Konquest, the Krypt, biographies, endings, chess and the tutorials. `tools/words.py` reads them from the player's own disc during setup and writes `data/words.bin`. Nothing of it is in the repository. The PS2 and Xbox discs only have English.
-- The menus are only in English on all three discs, and our own settings were never on a disc. Those translations are ours, in `languages/`, one file per language. Where the original's text is long, the file names it by a number worked out from its wording, so that the text itself is not repeated there.
+- The GameCube disc holds most of the game's text in Spanish, German, French and Italian as well: Konquest, the Krypt, biographies, endings, chess and the tutorials. `tools/words.py` reads them from the player's own disc during setup and writes `data/words.bin`. Nothing of it is in the repository. The PS2 disc has most of these texts too, but not the Krypt's, so the GameCube's are used with both.
+- The menus are only in English on both discs, and our own settings were never on a disc. Those translations are ours, in `languages/`, one file per language. Where the original's text is long, the file names it by a number worked out from its wording, so that the text itself is not repeated there.
 - A language is offered in Options, General only if it has a file in `languages/`. French is the first. Changing it takes effect at once.
 - Texts are looked up by their English wording at the moment they are drawn. The game itself goes on working with the English ones, so two players with different languages can play each other online.
 - Names of fighters, realms, arenas, styles and moves stay as they are, as on the disc. Voices are only in English: no disc has others.
