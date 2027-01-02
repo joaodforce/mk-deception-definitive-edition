@@ -22,7 +22,7 @@ _Static_assert(sizeof(PlayerProfile) == PROFILE_SIZE && sizeof(GameSettings) + 4
 #define AT(place, field) (place == offsetof(PlayerProfile, field))
 _Static_assert(PROFILE == PROFILE_SIZE && PROFILES == STORAGE_MAX_SLOTS && REGIONS_AT == STORAGE_LOAD_SIZE && PROFILES_AT == offsetof(StorageDevice, profiles) - offsetof(StorageDevice, settings)
     && AT(AT_NAME, common.name) && AT(AT_PIN, common.pin) && AT(AT_RECORD, common.arcade_wins) && AT(AT_RECORD + 4 * RECORDS, common.pad30) && AT(AT_KOINS, common.koins) && AT(AT_SPENT, common.spent_koins)
-    && AT(AT_COFFINS, common.coffin_bits) && COFFINS == sizeof(p1_profile.common.coffin_bits) && AT(AT_UNLOCKED, common.unlock_cat1) && AT(AT_UNLOCKED + UNLOCKED, konquest)
+    && AT(AT_COFFINS, common.coffin_bits) && COFFINS == sizeof(p1_profile.common.coffin_bits) && AT(AT_DEADLY_COFFINS, deadly_coffin_bits) && DEADLY_COFFINS == sizeof(p1_profile.deadly_coffin_bits) && AT(AT_UNLOCKED, common.unlock_cat1) && AT(AT_UNLOCKED + UNLOCKED, konquest)
     && AT(AT_KONQUEST, konquest) && AT(AT_KONQUEST + KONQUEST, chess_local_ai_wins) && AT(AT_KQ_SERIAL, konquest.profile_serial) && AT(AT_KQ_DIRTY, konquest.regions_dirty) && AT(AT_KQ_STATE, konquest.regions_loaded_mask)
     && AT(AT_CHESS, chess_local_ai_wins) && AT(AT_CHESS + 4 * CHESS, bg_team_valid) && AT(AT_PUZZLE, puzzle_stats) && AT(AT_CHAIN, puzzle_stats.best_chain) && AT(AT_DROP, puzzle_stats.best_counter_drop)
     && AT(AT_PRESENT, present) && AT(AT_ID, idChecksum), "savesync.h must find everything in a profile");

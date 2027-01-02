@@ -54,7 +54,7 @@ enum { SETTING, COUNT, OPENED, BEST, STORY };
 static int kind(int at) {
 #define IN(from, size) (at >= (from) && at < (from) + (size))
     if (IN(AT_RECORD, RECORDS * 4) || IN(AT_KOINS, KOIN_COUNTS * 4) || IN(AT_CHESS, CHESS * 4) || IN(AT_PUZZLE, PUZZLE * 4)) return COUNT;
-    if (IN(AT_COFFINS, COFFINS) || IN(AT_UNLOCKED, UNLOCKED)) return OPENED;
+    if (IN(AT_COFFINS, COFFINS) || IN(AT_DEADLY_COFFINS, DEADLY_COFFINS) || IN(AT_UNLOCKED, UNLOCKED)) return OPENED;
     if (IN(AT_CHAIN, 4) || IN(AT_DROP, 4)) return BEST;
     return IN(AT_KONQUEST, KONQUEST) ? STORY : SETTING;
 #undef IN

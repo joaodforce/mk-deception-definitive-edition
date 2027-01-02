@@ -14,6 +14,7 @@ enum {
     AT_KONQUEST = 0x190, KONQUEST = 0x36C, AT_KQ_VALID = 0x190, AT_KQ_SERIAL = 0x194,
     AT_KQ_DIRTY = 0x1EF, AT_KQ_STATE = 0x1F0,       /* which regions were ever saved, and which of its two states each has: bits */
     AT_CHESS = 0x4FC, CHESS = 6, AT_PUZZLE = 0x52C, PUZZLE = 6, AT_CHAIN = 0x544, AT_DROP = 0x54C,
+    AT_DEADLY_COFFINS = 0x550, DEADLY_COFFINS = 85,
     AT_PRESENT = 0x5B4, AT_ID = 0x5B8,
     COUNTS = RECORDS + KOIN_COUNTS + CHESS + PUZZLE
 };

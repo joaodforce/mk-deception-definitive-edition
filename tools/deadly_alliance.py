@@ -6,7 +6,7 @@ Writes data/tymight.ssf and data/tysight.ssf (the rooms, what stands in them, th
 data/sound/tymight.bank and tysight.bank; and for each stage data/da_*.ssf and data/sound/da_*.bank. Deadly Alliance keeps its files as Deception does, a version earlier; this brings them up to date.
 Nothing else in the game needs that disc."""
 import math, os, struct, sys
-import deadly_fatalities, deadly_outfits, deadly_training, discs
+import deadly_fatalities, deadly_krypt, deadly_outfits, deadly_training, discs
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
 OLD, NEW = 0x0800FFFF, 0x1803FFFF                   # RenderWare's version stamps
 def stop(text): sys.exit('Deadly Alliance: ' + text)
@@ -195,17 +195,17 @@ def main():
     program = discs.program(kind, iso); names = discs.packed_files(iso)
     file = lambda name: members(iso.read(*names[name]))[1]
 
-    def art(number, items):
+    def art(number, items, named={}):
         out = []
         for i, (kind, x) in enumerate(items):
-            name = {1: 'ANIMATED', 2: 'PICTURE', 3: 'TEXTURE', 4: 'MODEL'}[kind] + '_%d' % i
+            name = named.get(i) or {1: 'ANIMATED', 2: 'PICTURE', 3: 'TEXTURE', 4: 'MODEL'}[kind] + '_%d' % i
             out.append((kind, name, picture(x) if kind in (2, 3) else x[:8] + chunks(x[8:]) if kind == 4 else x))
         return section(number, out, 256)
     def write(name, *inside):
-        at, places, body = 2048, b'', b''
+        start = at = -(-(28 + 16 * len(inside)) // 2048) * 2048; places = b''; body = bytearray()
         for kind, x in inside: places += struct.pack('<4I', kind, at, len(x), 0); x += bytes(-len(x) % 2048); body += x; at += len(x)
         head = struct.pack('<4s6I', b' CES', 4, 0, 0, len(inside), 0, at) + places
-        open(R + 'data/' + name, 'wb').write(head + bytes(2048 - len(head)) + body)
+        open(R + 'data/' + name, 'wb').write(head + bytes(start - len(head)) + body)
     def keep(clips, kind, x):
         if kind == 5 and x: clips.setdefault(x[4:24].split(b'\0')[0].decode().split('.')[0].upper(), animation(x))
     def movements(number, clips): return section(number, [(5, n, clips[n]) for n in sorted(clips)], 16)
@@ -236,11 +236,13 @@ def main():
     open(R + 'data/da_training.bin', 'wb').write(deadly_training.convert(file))
     write('outfits.ssf', *deadly_outfits.convert(sys.modules[__name__], file, Program(program)))
     write('fatalities.ssf', *deadly_fatalities.convert(sys.modules[__name__], file))
+    krypt, koffins = deadly_krypt.convert(sys.modules[__name__], file, art)
+    write('da_krypt.ssf', *krypt); open(R + 'data/da_krypt.bin', 'wb').write(koffins); deadly_krypt.films(iso, R + 'data/movies')
     os.makedirs(R + 'data/sound', exist_ok=True); assets = iso.read(*iso.find('SNDSPS2/MSLASSET.MS2'))
     for name, wanted in (('tymight', [(98, i) for i in range(52)] + [(1, 40), (1, 41), (66, 201)]), ('tysight', [(99, i) for i in range(14)] + [(1, 45), (1, 46), (1, 47), (1, 48), (66, 201)]),
-                         ('lightning', [(37, i) for i in range(1, 5)]), ('fatalities', deadly_fatalities.SOUNDS), *SHARED, *((stage['file'][:-4], stage['sounds']) for stage in (*STAGES, deadly_training.ROOM))):
-        open(R + f'data/sound/{name}.bank', 'wb').write(sounds(assets, wanted, name == 'fatalities' or name in dict(SHARED)))
-    print('Deadly Alliance: Test Your Might, Test Your Sight, fifteen stages, the outfits, the fatalities and the training are in')
+                         ('lightning', [(37, i) for i in range(1, 5)]), ('fatalities', deadly_fatalities.SOUNDS), *SHARED, *deadly_krypt.SOUNDS.items(), *((stage['file'][:-4], stage['sounds']) for stage in (*STAGES, deadly_training.ROOM))):
+        open(R + f'data/sound/{name}.bank', 'wb').write(sounds(assets, wanted, name == 'fatalities' or name in dict(SHARED) or name in deadly_krypt.SOUNDS))
+    print('Deadly Alliance: Test Your Might, Test Your Sight, fifteen stages, the outfits, the fatalities, the training and the Krypt are in')
 
 if __name__ == '__main__':
     try: main()

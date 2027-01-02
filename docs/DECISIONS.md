@@ -615,6 +615,23 @@ The Krypt, its prices, its prizes and the Kontent pages are the game's own code 
 - **A bug of the original's:** the longest descriptions in Kontent are over twice the size of the space the game writes them to. The space is larger here (`temp_string_buf`).
 - **Memory.** The Krypt's pictures fill 175 MB. Files over 64 MB are read piece by piece and not kept in memory (`src/files.c`).
 
+### Deadly Alliance's Krypt
+
+With that game's PS2 disc, THE KRYPT asks which one to enter: DECEPTION or DEADLY ALLIANCE. Without it, the line leads straight to Deception's, as before.
+
+- **The room** (`src/deadly_krypt.c`, `tools/deadly_krypt.py`) has all 676 koffins, AA to ZZ, with the original's prices, contents, sounds, lamp and mist. We compared the room, buying and an opened koffin with the PS2 version in an emulator. Its lamp, base light and mist were read from that version's memory.
+- **One purse.** Both games have the same six kinds of koins, so both Krypts spend those of the profile. All of Deadly Alliance's koffins cost 245,935 koins together, and 76 of them give back 16,843.
+- **Nothing is locked.** 38 koffins held an outfit or an arena in the original. The port has always had those open, so these koffins add their picture and text to Kontent, and give half their price back in the next kind of koin: 27 to 2,111, and 23,934 in all.
+- **Kontent** shows what was found after Deception's own items, on the same pages: outfits and biographies with the characters, arenas and the story's places with the arenas, sketches with the production art, films with the movies, and the rest with the photos. Koffins with koins, hints or nothing in them are not there.
+- **Looking again is free.** The original asked for the full price again each time.
+- **The way in** is the original's: the camera rises out of the mist and flies over the koffins to AA. We compared its path with the PS2 version's memory.
+- **Opening a koffin is quicker.** For a dear one the original takes over seven seconds from YES to the picture, ours a little over four: the koins count down twice as quickly, and the camera and the lid wait less. The button ends each wait. Saving takes only 0.05 seconds. It happens before anything is shown, with the koins that are in the koffin, so closing the game then loses nothing.
+- **The beams of light** do not fill in the depth. Otherwise they hide the letters, koins and mist drawn after them.
+- **Wide windows.** The original has nine koffins side by side near the camera, which leaves the sides of a wide picture empty. The same models are drawn again beside them. The mist reaches further too: 5,400 puffs instead of 3,000. They are too many for the memory all particles share, so they are drawn from the room's own (`deadly_krypt_mist`).
+- **The profile** keeps the opened koffins in 85 bytes that were unused before, so older saves work as they are. When two devices sync, a koffin opened on either one stays open.
+- **The films** are of the PS2's own kind (`.PSS`). `src/movie_file.c` reads both kinds.
+- **Size:** 228 MB of pictures, 525 MB of films and 9 MB of sounds. The films that Deadly Alliance's Kontent shows without a koffin, about 1.9 GB, are not taken.
+
 ### Chess Kombat
 
 The rules, the computer's play, the spells and the camera are the game's own code. We compared the board, the menus and the way into a fight with the PS2 version.
@@ -1260,7 +1277,7 @@ If the router does not open the port, or a reply code is wanted, the game asks a
 - On an Apple TV, `xcrun devicectl device process launch --console` starts the app with the same options. Pictures from `--shot` go to the app's `tmp` folder. `--window-test` opens a real window there and says how many pictures came late.
 - After changing a file in `game/`, run `tools/save_patches.sh` to write the change back to `patches/`. New files belong in `src/`.
 - `./check.sh` builds and runs a version with memory checks.
-- `--screen 5` starts a chess match for two players, `6` one against the computer, `7` the game's demonstration, and `8` lets the computer play itself to the end. `MKD_WIN=0` or `1` decides every fight for that side and ends the match after three turns. `MKD_TEAMS=` and ten fighter numbers with commas choose both teams, `MKD_PIECES=0` or `1` the small or the full models, and `MKD_NO_DEADLY=1` acts as if Deadly Alliance's disc were missing.
+- `--screen 5` starts a chess match for two players, `6` one against the computer, `7` the game's demonstration, and `8` lets the computer play itself to the end. `MKD_WIN=0` or `1` decides every fight for that side and ends the match after three turns. `MKD_TEAMS=` and ten fighter numbers with commas choose both teams, `MKD_PIECES=0` or `1` the small or the full models, and `MKD_NO_DEADLY=1` acts as if Deadly Alliance's disc were missing. `--screen 21` starts in Deadly Alliance's Krypt.
 - `--every 100` with `--shot` saves a picture every 100 ticks, and `--draw-from` skips drawing before that tick.
 - `tools/pair.sh` and `tools/pair_menu.sh` start two muted copies that play each other, with made-up delay and loss. `MKD_ROUTER=none` keeps a test away from the router, and `MKD_CLIPBOARD=file` from the clipboard. `tools/router.py` is a made-up router.
 - Tests can run without a window or sound:

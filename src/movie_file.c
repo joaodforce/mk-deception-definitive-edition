@@ -1,5 +1,6 @@
 /* Reads the discs' videos (.SFD): an MPEG program stream with MPEG-1 or MPEG-2 pictures and ADX sound. Written from the
-   standards' descriptions (ISO 11172-2, 13818-2), for what these files use: whole progressive pictures, 4:2:0. */
+   standards' descriptions (ISO 11172-2, 13818-2), for what these files use: whole progressive pictures, 4:2:0.
+   Deadly Alliance's (.PSS) are the PS2's own kind: MPEG-2 throughout, and the sound as plain samples. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,15 +14,15 @@
 typedef unsigned char Byte;
 typedef struct Frame { Byte* plane[3]; } Frame;
 /* One of the two parts of a file, read as it is needed. */
-typedef struct Part { FILE* f; int mark; Byte* data; size_t size; int over; } Part;
+typedef struct Part { FILE* f; int mark, before; Byte* data; size_t size; int over; } Part;
 struct MovieFile {
     Part picture, voice;
     const Byte* video; size_t video_size, at; int bit;      /* of the picture's part, what is in memory */
-    int channels, factor[2], was[2][2]; size_t heard; unsigned int left; float step, between, window[2][4];       /* the sound */
+    int channels, factor[2], was[2][2]; size_t heard; unsigned int left; int plain, within; float step, between, window[2][4];       /* the sound */
     int width, height, wide, high;      /* in pixels, and in blocks of 16 */
     double rate;
     Byte intra[64], inter[64];
-    int two, dc_bits, steep, other_codes;       /* what MPEG-2 adds */
+    int two, dc_bits, steep, other_codes, other_order;       /* what MPEG-2 adds */
     Frame frame[3]; int past, future, now;      /* the two kept pictures and the one being made */
     int waiting, ended;                 /* a kept picture not shown yet */
     int kind, reach[2][2], whole[2];    /* I, P, B; and how the vectors are stored, forward and backward, across and down */
@@ -121,6 +122,7 @@ static int next_mark(MovieFile* m) {
 /* ---- blocks ---- */
 
 static const Byte zigzag[64] = {0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63};
+static const Byte upright[64] = {0,8,16,24,1,9,2,10,17,25,32,40,48,56,57,49,41,33,26,18,3,11,4,12,19,27,34,42,50,58,35,43,51,59,20,28,5,13,6,14,21,29,36,44,52,60,37,45,53,61,22,30,7,15,23,31,38,46,54,62,39,47,55,63};        /* the other order */
 static const Byte usual_intra[64] = {8,16,19,22,26,27,29,34,16,16,22,24,27,29,34,37,19,22,26,27,29,34,34,38,22,22,26,27,29,34,37,40,22,26,27,29,32,35,40,48,26,27,29,32,35,40,48,58,26,27,29,34,38,46,56,69,27,29,35,38,46,56,69,83};
 static const Byte steep_scale[32] = {0,1,2,3,4,5,6,7,8,10,12,14,16,18,20,22,24,28,32,36,40,44,48,52,56,64,72,80,88,96,104,112};
 
@@ -148,7 +150,7 @@ static void inverse(const short* in, int* out) {
 static int clip(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
 
 static int read_block(MovieFile* m, int which, int intra, Byte* to, int stride) {
-    const Byte* weights = intra ? m->intra : m->inter;
+    const Byte *weights = intra ? m->intra : m->inter, *order = m->other_order ? upright : zigzag;
     const Lookup* values = value_of[intra && m->other_codes];
     int n = 0, sum = 0, out[64];
     memset(m->block, 0, sizeof m->block);
@@ -174,7 +176,7 @@ static int read_block(MovieFile* m, int which, int intra, Byte* to, int stride) 
         }
         n += run;
         if (n > 63) return 0;
-        int at = zigzag[n++];
+        int at = order[n++];
         v = (2 * level + !intra) * m->scale * weights[at] / 32;
         if (!m->two && v && !(v & 1)) v--;
         v = clip(sign ? -v : v, -2048, 2047);
@@ -228,7 +230,7 @@ static void predict(MovieFile* m, int place, int ways) {
 
 /* ---- the file ---- */
 
-enum { AHEAD = 1 << 20 };
+enum { AHEAD = 1 << 20, BLOCK = 256 };
 static void begin_part(Part* p) { rewind(p->f); p->size = 0; p->over = 0; }
 
 /* Drops what has been used and reads on until there is twice AHEAD, or the end. */
@@ -238,14 +240,19 @@ static void read_more(Part* p, size_t used) {
         Byte h[6], pack[65536];
         size_t length, k = 0;
         if (fread(h, 1, 4, p->f) != 4 || h[0] || h[1] || h[2] != 1 || h[3] < 0xBA) { p->over = 1; break; }     /* B9 is the end */
-        if (h[3] == 0xBA) { if (fseek(p->f, 8, SEEK_CUR)) p->over = 1; continue; }
+        if (h[3] == 0xBA) {
+            if (fread(pack, 1, 8, p->f) != 8) p->over = 1;
+            else if (pack[0] >> 6 == 1 && (fread(pack, 1, 2, p->f) != 2 || fseek(p->f, pack[1] & 7, SEEK_CUR))) p->over = 1;     /* MPEG-2's is longer */
+            continue;
+        }
         if (fread(h + 4, 1, 2, p->f) != 2) { p->over = 1; break; }
         length = h[4] << 8 | h[5];
         if (h[3] != p->mark) { if (fseek(p->f, (long)length, SEEK_CUR)) p->over = 1; continue; }
         length = fread(pack, 1, length, p->f);
         while (k < length && pack[k] == 0xFF) k++;
         if (k < length && pack[k] >> 6 == 1) k += 2;
-        if (k < length) k += pack[k] >> 4 == 2 ? 5 : pack[k] >> 4 == 3 ? 10 : 1;
+        if (k + 2 < length && pack[k] >> 6 == 2) k += 3 + pack[k + 2] + p->before;
+        else if (k < length) k += pack[k] >> 4 == 2 ? 5 : pack[k] >> 4 == 3 ? 10 : 1;
         if (k < length) { memcpy(p->data + p->size, pack + k, length - k); p->size += length - k; }
     }
     memset(p->data + p->size, 0, 16);
@@ -254,7 +261,14 @@ static void read_more(Part* p, size_t used) {
 static void begin_sound(MovieFile* m) {
     const Byte* s = m->voice.data;
     begin_part(&m->voice); read_more(&m->voice, 0);
-    m->channels = 0; m->left = 0; memset(m->was, 0, sizeof m->was);
+    m->channels = 0; m->left = 0; m->plain = m->within = 0; memset(m->was, 0, sizeof m->was);
+    if (m->voice.size > 40 && !memcmp(s, "SShd", 4) && !memcmp(s + 32, "SSbd", 4)) {      /* one side's samples for a while, then the other's */
+        unsigned int head[8]; memcpy(head, s + 4, sizeof head);       /* its length, the kind, the rate, the channels, the length of such a while; then how long all is */
+        if (head[1] != 1 || head[2] != 48000 || head[3] != 2 || head[4] != 2 * BLOCK) return;
+        memcpy(&m->left, s + 36, 4); m->left /= 4;
+        m->channels = 2; m->plain = 1; m->heard = 40; m->step = 1;
+        return;
+    }
     if (m->voice.size < 32 || s[0] != 0x80 || s[1] != 0 || s[4] != 3 || s[5] != 18 || s[6] != 4 || s[7] < 1 || s[7] > 2) return;
     int cut = s[16] << 8 | s[17], rate = s[8] << 24 | s[9] << 16 | s[10] << 8 | s[11];
     if (rate < 8000 || rate > 48000) return;
@@ -319,7 +333,7 @@ static void read_sequence(MovieFile* m) {
     memcpy(m->intra, usual_intra, 64); memset(m->inter, 16, 64);
     if (get(m, 1)) for (int i = 0; i < 64; i++) m->intra[zigzag[i]] = get(m, 8);
     if (get(m, 1)) for (int i = 0; i < 64; i++) m->inter[zigzag[i]] = get(m, 8);
-    m->two = m->dc_bits = m->steep = m->other_codes = 0;
+    m->two = m->dc_bits = m->steep = m->other_codes = m->other_order = 0;
     if (m->frame[0].plane[0] || w == 0 || h == 0) return;
     m->width = w; m->height = h; m->wide = (w + 15) / 16; m->high = (h + 15) / 16;
     for (int i = 0; i < 3; i++) for (int c = 0; c < 3; c++) m->frame[i].plane[c] = calloc(m->wide * m->high, c ? 64 : 256);
@@ -334,7 +348,7 @@ static void read_extension(MovieFile* m) {
             m->whole[way] = 0;
         }
         m->dc_bits = get(m, 2); skip(m, 2 + 3);     /* whole pictures only: the rest is not looked at */
-        m->steep = get(m, 1); m->other_codes = get(m, 1);
+        m->steep = get(m, 1); m->other_codes = get(m, 1); m->other_order = get(m, 1);
     }
 }
 
@@ -417,6 +431,15 @@ static int to_48000(MovieFile* m, const short* in, int n, short* out) {
 int movie_sound(MovieFile* m, short* pairs) {
     short out[64];
     if (m->left == 0 || m->channels == 0) return 0;
+    if (m->plain) {
+        if (m->voice.size - m->heard < 4 * BLOCK) { read_more(&m->voice, m->heard); m->heard = 0; }
+        if (m->voice.size - m->heard < 4 * BLOCK) { m->left = 0; return 0; }
+        int n = m->left < 32 ? (int)m->left : 32;
+        for (int ch = 0; ch < 2; ch++) for (int i = 0; i < n; i++) memcpy(&pairs[i * 2 + ch], m->voice.data + m->heard + 2 * (ch * BLOCK + m->within + i), 2);
+        m->left -= n; m->within += 32;
+        if (m->within == BLOCK) { m->within = 0; m->heard += 4 * BLOCK; }
+        return n;
+    }
     if (m->voice.size - m->heard < 64) { read_more(&m->voice, m->heard); m->heard = 0; }
     if (m->voice.size - m->heard < (size_t)18 * m->channels) { m->left = 0; return 0; }
     for (int ch = 0; ch < m->channels; ch++, m->heard += 18) {
@@ -446,6 +469,8 @@ MovieFile* movie_open(const char* path) {
         if (p->f == 0 || p->data == 0) { movie_close(m); return 0; }
     }
     tables();
+    Byte first[5];
+    if (fread(first, 1, 5, m->picture.f) == 5 && first[3] == 0xBA && first[4] >> 6 == 1) { m->voice.mark = 0xBD; m->voice.before = 4; }
     movie_rewind(m);
     read_more(&m->picture, 0);
     m->video = m->picture.data; m->video_size = m->picture.size;

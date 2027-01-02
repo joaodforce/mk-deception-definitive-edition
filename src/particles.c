@@ -25,6 +25,7 @@ extern void pfx_sees_camera(RwCamera* camera);
 extern int puzzle_side(void);
 extern const unsigned char* motorfx_dye(const PfxVm* vm);       /* what a red effect of Motor Kombat's is to be instead */
 extern void might_draw(void), stage_draw(void);
+extern int deadly_krypt_mist(const PfxVm* vm, const char** place, int* step);
 extern void sprite_add(int which, const RwTexture* texture, int from, int to, const SpriteVertex corners[4]);
 
 static PfxVec3 plus(PfxVec3 a, PfxVec3 b, float k) { return (PfxVec3){a.x + b.x * k, a.y + b.y * k, a.z + b.z * k}; }
@@ -51,6 +52,8 @@ void particle_render(PfxVm* vm) {
     int ermac = renderer_glows() && !flat && vm->render_texture && !strcmp(vm->render_texture->name, "EYE");
     const unsigned char* dye = motorfx_dye(vm);
     if (place == 0) return;
+    int more = deadly_krypt_mist(vm, &place, &step);
+    if (more) count = more;
     pfx_get_billboard_vector(vm, &up, &side);
     if (!flat) {
         up = (PfxVec3){up.x * 2, up.y * 2, up.z * 2};

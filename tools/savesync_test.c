@@ -20,6 +20,7 @@ static unsigned get(const unsigned char* p, int at) { unsigned v; memcpy(&v, p +
 static void put(unsigned char* p, int at, unsigned v) { memcpy(p + at, &v, 4); }
 #define NEED(what, ...) do { if (!(what)) { printf("seed %d: ", round_); printf(__VA_ARGS__); printf(" [%s]\n", #what); exit(1); } } while (0)
 static int round_;
+static unsigned char opened[DEADLY_COFFINS];       /* in Deadly Alliance's Krypt, by anyone */
 
 static void pass_on(Device* v) { SDL_free(v->passed); v->passed = sync_pack(v->s, 1, &v->size); SDL_free(v->kept); v->kept = sync_pack(v->s, 0, &v->kept_size); }
 static void saved(Device* v) { if (sync_seen(v->s, v->image, PLAYING, now_)) pass_on(v); }
@@ -52,7 +53,7 @@ static void play(Device* v) {
     now_ += dice(3);
     switch (dice(5)) {
     case 0: case 1: { unsigned k = dice(500); put(p, AT_KOINS, get(p, AT_KOINS) + k); put(p, AT_KOINS + 24, get(p, AT_KOINS + 24) + k); koins_won += k; put(p, AT_RECORD, get(p, AT_RECORD) + 1); wins++; saved(v); break; }
-    case 2: { int c = dice(COFFINS * 8); unsigned cost = SDL_min(get(p, AT_KOINS), (unsigned)dice(300)); put(p, AT_KOINS, get(p, AT_KOINS) - cost); put(p, AT_KOINS + 48, get(p, AT_KOINS + 48) + cost); p[AT_COFFINS + c / 8] |= 1 << c % 8; saved(v); break; }
+    case 2: { int other = dice(2), c = dice(other ? 676 : COFFINS * 8); unsigned cost = SDL_min(get(p, AT_KOINS), (unsigned)dice(300)); put(p, AT_KOINS, get(p, AT_KOINS) - cost); put(p, AT_KOINS + 48, get(p, AT_KOINS + 48) + cost); p[(other ? AT_DEADLY_COFFINS : AT_COFFINS) + c / 8] |= 1 << c % 8; if (other) opened[c / 8] |= 1 << c % 8; saved(v); break; }
     case 3: { int r = dice(REGIONS); put(p, AT_KQ_VALID, 1); put(p, AT_KQ_SERIAL, 1); p[AT_KQ_DIRTY] |= 1 << r; p[AT_KQ_STATE] ^= 1 << r; put(p, AT_KONQUEST + 0x100, ++stories);
         saved(v);       /* the game saves the profile first */
         if (dice(9) == 0) { hear(v, &d[dice(devices)]); }
@@ -65,7 +66,7 @@ static int by_id(const void* a, const void* b) { unsigned x = get(*(unsigned cha
 int main(int argc, char** argv) {
     int rounds = argc > 1 ? atoi(argv[1]) : 200, first = argc > 2 ? atoi(argv[2]) : 1, forks = 0, full = 0;
     for (round_ = first; round_ < first + rounds; round_++) {
-        seed = round_ * 7919; now_ = 1000; koins_won = wins = stories = 0; deleted_any = 0; made = 0;
+        seed = round_ * 7919; now_ = 1000; koins_won = wins = stories = 0; deleted_any = 0; made = 0; memset(opened, 0, sizeof opened);
         devices = 2 + dice(MOST - 1);
         int deleting = dice(3) == 0, telling = dice(3) == 0;
         for (int i = 0; i < devices; i++) {
@@ -115,6 +116,7 @@ int main(int argc, char** argv) {
             int last = stories == 0;
             for (int i = 0; i < na; i++) last |= get(a[i], AT_KONQUEST + 0x100) == stories;
             NEED(last, "the last story is nowhere");
+            for (int k = 0; k < DEADLY_COFFINS; k++) { int there = 0; for (int i = 0; i < na; i++) there |= a[i][AT_DEADLY_COFFINS + k]; NEED((there & opened[k]) == opened[k], "a koffin of Deadly Alliance's closed again"); }
         }
         for (int i = 0; i < na; i++) for (int k = 0; k < i; k++) NEED(strcmp((char*)a[i] + AT_NAME, (char*)a[k] + AT_NAME), "two are called %s", a[i] + AT_NAME);
         for (int i = 0; i < devices; i++) { sync_free(d[i].s); free(d[i].image); SDL_free(d[i].passed); SDL_free(d[i].kept); }

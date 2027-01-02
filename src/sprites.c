@@ -184,11 +184,12 @@ void native2d_init_object(Pfx2dObj* o) { memset(o->gpu, 0, sizeof o->gpu); o->al
 static const unsigned char* sign_for(unsigned int bit, int playing);
 static unsigned int sign_named(const char* name);
 static void sign_corners(SpriteVertex v[4], float x, float y, float half);
+extern int deadly_krypt_in(void);
 static int sign_time;           /* one more with every picture of the whole screen */
 /* The Krypt's and Konquest's pictures of a button with a word beside it: the word stays, the button is drawn over. All are made alike. */
 static int draw_word_and_sign(const Pfx2dObj* o) {
     static const char *const go_on[] = {"OK_BUTTON", "YES_BUTTON", "OPEN_BUTTON", "TRY_AGAIN_BUTTON"}, *const go_back[] = {"NO_BUTTON", "EXIT_BUTTON", "BUTTONCANCEL", "RETURN_BUTTON"};
-    enum { MIDDLE = 12, ROOM = 24 };        /* the button's, from the end where it is */
+    const float MIDDLE = deadly_krypt_in() ? 15.5f : 12, ROOM = deadly_krypt_in() ? 30 : 24;        /* the button's, from the end where it is; those of Deadly Alliance's Krypt are larger */
     int found = -1;
     for (int i = 0; i < 4 && found < 0; i++) found = !strncasecmp(o->texture->name, go_on[i], 32) ? 1 : !strncasecmp(o->texture->name, go_back[i], 32) ? 0 : -1;
     const unsigned char* p = found < 0 ? 0 : sign_for(found ? PAD_3 : pointer_usual_back(), 0);
@@ -210,9 +211,28 @@ static int draw_word_and_sign(const Pfx2dObj* o) {
     sprite_pixels(layer, p, BUTTON_SIDE, BUTTON_SIDE, 0x3300, blend_from, blend_to, v);
     return 1;
 }
+/* The question in Deadly Alliance's Krypt is in two halves, each with its answer's button somewhere on it. */
+static int draw_question(const Pfx2dObj* o) {
+    int yes = !strcmp(o->texture->name, "DA_ASK_YES");
+    if (!yes && strcmp(o->texture->name, "DA_ASK_NO")) return 0;
+    const RwRaster* r = o->texture->raster;
+    const float w = r->unk28, h = r->unk2C, top = screen_height - o->y - h;
+    const unsigned char* p = sign_for(yes ? PAD_3 : pointer_usual_back(), 0);
+    SpriteVertex v[4];
+    for (int i = 0; i < 4; i++) {
+        float x = i < 2 ? 0 : 1; int low = i == 0 || i == 3;
+        on_screen(&v[i], o->x + x * w, top + low * h); v[i].uv[0] = x; v[i].uv[1] = low;
+        v[i].color[0] = o->verts[0].r; v[i].color[1] = o->verts[0].g; v[i].color[2] = o->verts[0].b; v[i].color[3] = o->verts[0].a;
+    }
+    sprite_add(layer, o->texture, blend_from, blend_to, v);
+    if (p == 0) return 1;
+    sign_corners(v, o->x + (yes ? 13 : 89), top + 74, 15);
+    sprite_pixels(layer, p, BUTTON_SIDE, BUTTON_SIDE, 0x3300, blend_from, blend_to, v);
+    return 1;
+}
 /* the menus' picture of a button */
 static int draw_sign(const Pfx2dObj* o) {
-    if (draw_word_and_sign(o)) return 1;
+    if (draw_word_and_sign(o) || draw_question(o)) return 1;
     unsigned int bit = sign_named(o->texture->name);
     const unsigned char* p = bit ? sign_for(bit, !pointer_wanted()) : 0;
     if (p == 0) return 0;

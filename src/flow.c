@@ -42,7 +42,7 @@ extern int mode_of_play, target_game_mode, display_off, exec_tick_ctr, game_tick
 extern void set_process_as_scriptable(MkProc* p), number_functions_as_ps2(void), scripts_start(void), native_fill_move_tables(void),
     init_screen_engine(void), init_sounds(void), init_switch_log(void), init_port_info_struct(void), init_bet_info_struct(void),
     init_player_switch_maps(void), reset_game_state(void), push_game_state(int state), open_everything(void), name_voices(void);
-extern float p_online_page(void), p_credits_screen(void), p_champion_screen(void), p_atm_loop(void), p_konquest_mode(void), p_krypt_mode(void), p_kontent(void), p_puzzle_fighter(void), p_mk_chess(void), p_mk_chess_continue(void), p_bg_pselect(void), p_pz_pselect(void);
+extern float p_online_page(void), p_credits_screen(void), p_champion_screen(void), p_atm_loop(void), p_konquest_mode(void), p_krypt_mode(void), p_deadly_krypt(void), p_kontent(void), p_puzzle_fighter(void), p_mk_chess(void), p_mk_chess_continue(void), p_bg_pselect(void), p_pz_pselect(void);
 extern int init_memcard(void), screen_width, screen_height;
 extern float p_soundtrack(void), p_bg_pselect(void), p_game_options(void), p_controller_config(void);
 
@@ -97,10 +97,11 @@ int flow_only_fights(void) { return only_fights; }        /* started from the co
 int menu_running(void) { return !only_fights && !in_3d; }
 int flow_minigame(void) { return running == p_might_mode ? 1 : running == p_sight_mode ? 2 : 0; }
 /* 1: where one picks a driver for Motor Kombat, 2: the race. */
+int deadly_krypt_in(void) { return running == p_deadly_krypt; }
 int motor_running(void) { return running == p_motor_select ? 1 : running == p_motor_mode ? 2 : 0; }
 static int might_running(void) { return flow_minigame() != 0 || running == p_motor_mode; }
 int flow_place(void) {
-    return running == p_attract_mode ? PLACE_TITLE : running == p_krypt_mode ? PLACE_KRYPT : running == p_mk_chess || running == p_mk_chess_continue ? PLACE_CHESS
+    return running == p_attract_mode ? PLACE_TITLE : running == p_krypt_mode || running == p_deadly_krypt ? PLACE_KRYPT : running == p_mk_chess || running == p_mk_chess_continue ? PLACE_CHESS
         : running == p_konquest_mode ? PLACE_KONQUEST : running == p_gamelogic || might_running() || puzzle ? PLACE_FIGHT : PLACE_MENU;
 }
 int flow_practice(void) { return mode_of_play == 4 && (only_fights || running == p_gamelogic) && next == 0 && !rematch && !together; }
@@ -136,7 +137,7 @@ static void begin(MainProcEntryFn entry) {
     snapshot_drop(SNAPSHOT_PRACTICE); snapshot_drop(SNAPSHOT_FINISH); motor_tracks_forget(); stage_page_forget();
     fight_new_screen();
     puzzle = entry == p_puzzle_fighter; running = entry;
-    in_3d = entry == p_gamelogic || entry == p_ladder_select || entry == p_mk_chess || entry == p_mk_chess_continue || entry == p_krypt_mode || entry == p_konquest_mode || entry == p_might_mode || entry == p_sight_mode || entry == p_motor_mode || puzzle;
+    in_3d = entry == p_gamelogic || entry == p_ladder_select || entry == p_mk_chess || entry == p_mk_chess_continue || entry == p_krypt_mode || entry == p_deadly_krypt || entry == p_konquest_mode || entry == p_might_mode || entry == p_sight_mode || entry == p_motor_mode || puzzle;
     wide_screen = in_3d || entry == p_champion_screen || entry == p_konquest_ending;
     if (renderer_height()) wide = (float)renderer_width() / renderer_height();      /* the window may have changed */
     int fills = fills_screen(entry);
@@ -288,7 +289,7 @@ extern void native_chess_match(int computer_0, int computer_1);
 /* Which screen to start with: 0 the game's own beginning, 1 the main menu, 2 one player's select screen, 3 two players', 4 the credits,
    5 a chess match of two players, 6 of player 1 against the computer, 7 of the computer against itself as the game shows itself off,
    8 the same but to the end, 9 and 10 Puzzle Kombat's select screen for one and two players, 11 the Krypt, 12 Konquest, 13 the controls,
-   14 and 15 Test Your Might for one and two players, 16 and 17 Test Your Sight, with the fighters in MKD_WHO. */
+   14 and 15 Test Your Might for one and two players, 16 and 17 Test Your Sight, with the fighters in MKD_WHO, 21 Deadly Alliance's Krypt. */
 void flow_start(int with) {
     native_fill_move_tables();
     number_functions_as_ps2();
@@ -328,7 +329,7 @@ void flow_start(int with) {
         for (int i = 0; i < people; i++) { bind_player_to_port(&g_game_info.players[i], i); g_game_info.players[i].player_state = 1; g_game_info.assigned_player_count++; }
         one_player_ladder_init();
     }
-    if (with == 11 || with == 12) { bind_player_to_port(&g_game_info.players[0], 0); g_game_info.players[0].player_state = 1; }
+    if (with == 11 || with == 12 || with == 21) { bind_player_to_port(&g_game_info.players[0], 0); g_game_info.players[0].player_state = 1; }
     if (with >= 14 && with <= 17) {
         const char* who = getenv("MKD_WHO");
         mode_of_play = 0;
@@ -349,7 +350,7 @@ void flow_start(int with) {
         begin(p_mk_chess);
         return;
     }
-    begin(with == 0 ? p_attract_mode : with == 1 ? p_main_menu : with == 4 ? p_credits_screen : with == 11 ? p_krypt_mode : with == 12 ? p_konquest_mode : with == 13 ? p_controller_config : with >= 9 ? p_pz_pselect : p_pselect);
+    begin(with == 0 ? p_attract_mode : with == 1 ? p_main_menu : with == 4 ? p_credits_screen : with == 11 ? p_krypt_mode : with == 21 ? p_deadly_krypt : with == 12 ? p_konquest_mode : with == 13 ? p_controller_config : with >= 9 ? p_pz_pselect : p_pselect);
 }
 
 extern int ok_to_join_in(void), pause_player;
@@ -369,7 +370,7 @@ int flow_second(void) {
 int flow_owned(void) {
     if (together || g_game_info.feature_flags.powerbars_locked) return 0;
     if (only_fights) return mode_of_play != 4;
-    static const MainProcEntryFn nobodys[] = {p_attract_mode, p_main_menu, p_online_page, p_konquest_mode, p_krypt_mode, p_game_options, p_controller_config, p_create_profile, p_view_profile, p_delete_profile, p_soundtrack, p_kontent, p_credits_screen};
+    static const MainProcEntryFn nobodys[] = {p_attract_mode, p_main_menu, p_online_page, p_konquest_mode, p_krypt_mode, p_deadly_krypt, p_game_options, p_controller_config, p_create_profile, p_view_profile, p_delete_profile, p_soundtrack, p_kontent, p_credits_screen};
     for (size_t i = 0; i < sizeof nobodys / sizeof *nobodys; i++) if (running == nobodys[i]) return 0;
     if (motor_running()) return 1;
     if (mode_of_play == 7 || mode_of_play == 8 || (mode_of_play == 4 && !native_single)) return 0;

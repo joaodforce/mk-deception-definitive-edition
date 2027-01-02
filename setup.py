@@ -95,8 +95,8 @@ def needs(kind):
     banks = ['SNDSPS2/MSLASSET.MS2', 'SNDSPS2/MSLASSET.MS4']
     if kind == 'ps2': return banks + [f'MOVIEPS2/{n}.SFD' for n in MOVIES + [f'KRYPT/{n}' for n in KRYPT_MOVIES] + CARD_MOVIES], [f + '.ssf' for f in PS2_FILES]
     if kind == 'deadly-alliance':
-        import deadly_alliance, deadly_fighters, deadly_training
-        return banks[:1], ['tymight.ssf', 'tysight.ssf', 'gameart.ssf', 'pselart.ssf', 'doublebroadsword_kata.ssf'] + [stage['from'] for stage in deadly_alliance.STAGES] + [who + '.ssf' for who, *_ in deadly_fighters.CAST] + [
+        import deadly_alliance, deadly_fighters, deadly_krypt, deadly_training
+        return banks[:1] + [f'MOVIEPS2/{f.upper()}.PSS' for f in deadly_krypt.FILMS], ['coffintomb.ssf', 'krypt_art.ssf', 'tymight.ssf', 'tysight.ssf', 'gameart.ssf', 'pselart.ssf', 'doublebroadsword_kata.ssf', 'galleryart.ssf'] + [stage['from'] for stage in deadly_alliance.STAGES] + [who + '.ssf' for who, *_ in deadly_fighters.CAST] + [
             'journey.ssf'] + [f'journey_{lessons}.ssf' for _, lessons, *_ in deadly_training.FIGHTERS] + [moves + '.ssf' for _, _, moves, *_ in deadly_training.FIGHTERS]
     if kind == 'deadly-alliance-gamecube':
         import deadly_fighters
@@ -184,7 +184,7 @@ def empty_data():
     for folder in ('data', 'data/sound', 'data/movies'):
         os.makedirs(path(folder), exist_ok=True)
         for f in os.listdir(path(folder)):
-            if f.endswith(('.ssf', '.bank', '.SFD')) or f == 'gamecube': os.remove(path(folder, f))
+            if f.endswith(('.ssf', '.bank', '.SFD', '.PSS')) or f == 'gamecube': os.remove(path(folder, f))
 
 def convert_from_gamecube(disc, folder, files, sounds, to):
     converter = os.path.join(folder, 'converter' + EXE); art = os.path.join(folder, 'art'); banks = os.path.join(folder, 'banks')
@@ -262,7 +262,7 @@ def main():
         def add(tool, what, *images): say('reading ' + what); run(sys.executable, f'tools/{tool}.py', *images, stdout=subprocess.DEVNULL)
         if a.deadly_alliance:
             unpacked_away(); image = disc_image(a.deadly_alliance, folder); game('deadly-alliance', image, folder).close()
-            add('deadly_alliance', 'Test Your Might, Test Your Sight, fifteen stages, the outfits and the training from the Deadly Alliance disc', image)
+            add('deadly_alliance', 'Test Your Might, Test Your Sight, fifteen stages, the outfits, the training and the Krypt from the Deadly Alliance disc', image)
             if a.deadly_alliance_gamecube:
                 second = os.path.join(folder, 'gamecube'); os.makedirs(second, exist_ok=True)
                 other = disc_image(a.deadly_alliance_gamecube, second); game('deadly-alliance-gamecube', other, second).close()

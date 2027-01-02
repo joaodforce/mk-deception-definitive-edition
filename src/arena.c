@@ -977,6 +977,17 @@ void arena_sight(SceneLights* lights) {
     set_background_color(0, 0, 0, 255); fog_color_real[0] = 0.29f; fog_color_real[1] = 0.26f; fog_color_real[2] = 0.23f; fog_distance = -32;
 }
 
+/* Deadly Alliance's Krypt: a dark room and a lamp that goes along with the camera (src/deadly_krypt.c). */
+void arena_deadly_krypt(SceneLights* lights) {
+    static const float everywhere[3] = {0.05f, 0.05f, 0.05f};
+    arena_none(lights, 0);
+    memset(lights->scenery_dir, 0, sizeof lights->scenery_dir); memset(lights->scenery_color, 0, sizeof lights->scenery_color);
+    memcpy(lights->scenery_ambient, everywhere, 12);
+    set_background_color(0, 0, 0, 255); fog_color_real[0] = fog_color_real[1] = fog_color_real[2] = 0.07f; fog_distance = -100; turn_fog_on();
+    if (Camera) Camera->farPlane = 170;
+    lights->near_clip = 0.2f; lights->far_clip = sight = 170;
+}
+
 /* Lamps, fog, shadows and how far one sees, from the script's tables. */
 static void light_place(SceneLights* lights) {
     scene_lights = lights; in_might = 0; memset(lights->lamp_at, 0, sizeof lights->lamp_at); grass_begin(); lights->lantern_count = lights->soft = lights->soft_shadows = 0; lights->evening = -1; lights->wet = lights->ice = lights->ground = lights->lava = 0;

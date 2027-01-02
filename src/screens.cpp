@@ -14,6 +14,7 @@
 #include "places.h"
 extern "C" {
 #include "deadly.h"
+#include "deadly_krypt.h"
 }
 #include <math.h>
 #include <stdio.h>
@@ -1585,6 +1586,19 @@ class ListMenus : LineCopy {
             chosen.add(last[i], CHOOSE);
         }
     }
+    /* the lines outside the list that leave for this mode tell everybody something instead */
+    static int opens(SEObject_t* in, SEObject_t* all, size_t mode, size_t told) {
+        int n = 0;
+        if (!holds(in) || in == all) return 0;
+        for (int i = 0; in->events && i < in->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)in->events->events[i])
+            for (unsigned int k = 0; k < e->actionCount; k++) if (e->id == CHOOSE && e->actions[k].actionType == LEAVE_FOR && e->actions[k].attrs->attributes[0]->value == mode) {
+                SEAction_t was = e->actions[k];
+                set(&e->actions[k], TELL_ALL, 1, V(VARIABLE, told));
+                e->actions[k].startOfSubAction = was.startOfSubAction; n++;
+            }
+        for (int i = 0; in->children && i < in->children->count; i++) n += opens((SEObject_t*)in->children->entries[i], all, mode, told);
+        return n;
+    }
     static SEText_t* help_text(SEObject_t* line) {
         for (int i = 0; line->events && i < line->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)line->events->events[i])
             for (unsigned int k = 0; k < e->actionCount; k++) if (e->id == LIGHT_UP && e->actions[k].actionType == SET_TEXT) return (SEText_t*)e->actions[k].attrs->attributes[0]->value;
@@ -1617,6 +1631,29 @@ public:
         choose.when(KOMBAT);
         choose.does(SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, KOMBAT_FOURTH)); choose.does(LEAVE_FOR, 2, V(WHOLE, MODE_TRAINING), V(FLAG, 0));
         choose.add(line[FOURTH], CHOOSE);
+    }
+    /* THE KRYPT opens a list too when Deadly Alliance's is there (src/deadly_krypt.c): Deception's first, then that one. */
+    static void krypt(SEScreen_t* s) {
+        enum { KRYPT = 6, MODE_KRYPT = 17, MODE_DEADLY = 34, OPEN_LIST = 0x23F0 };
+        static const struct { const char *name, *help; int mode; } own[] = {{"KRYPT_DECEPTION", "KRYPT_DECEPTION_HELP", MODE_KRYPT}, {"KRYPT_DEADLY", "KRYPT_DEADLY_HELP", MODE_DEADLY}};
+        SEObject_t *all = list(s->objects), *line[LINES] = {0}, *parent;
+        SEText_t* help;
+        if (!deadly_krypt_there() || all == 0) return;
+        const int count = lines_of(all, line, 0, &parent);
+        if (count < 3 || (help = help_text(line[0])) == 0 || !opens(s->objects, all, MODE_KRYPT, OPEN_LIST)) return;
+        Event lit;
+        lit.when(KRYPT);
+        for (int i = 0; i < 2; i++) {
+            Event light, choose;
+            lit.says(line[i], own[i].name); lit.shows(line[i], true);
+            light.when(KRYPT); light.does(SET_TEXT, 2, V(PART, (size_t)help), V(NAME, (size_t)own[i].help));
+            light.add(line[i], LIGHT_UP);
+            choose.when(KRYPT); choose.does(LEAVE_FOR, 2, V(WHOLE, own[i].mode), V(FLAG, 1));
+            choose.add(line[i], CHOOSE);
+        }
+        for (int i = 2; i < count; i++) lit.shows(line[i], false);
+        lit.does(SET_FOCUS, 1, V(PART, (size_t)line[0]));
+        lit.add(all, LIGHT_UP);
     }
     /* chosen: what the main menu left when it was gone from. Coming back, the same line is chosen again. */
     static void make(SEScreen_t* s, int chosen) {
@@ -1976,6 +2013,10 @@ extern "C" char* extra_option_text(const char* name) {
     if (!strcmp(name, "SELECT_TRACK")) return (char*)"Select A Track";
     if (!strcmp(name, "MOTOR_KOMBAT_HELP")) return (char*)"Race karts against\nthe other fighters";
     for (int i = 0; i < 2; i++) { if (!strcmp(name, tests[i].name)) return (char*)tests[i].text; if (!strcmp(name, tests[i].help_name)) return (char*)tests[i].help; }
+    if (!strcmp(name, "KRYPT_DECEPTION")) return (char*)"DECEPTION";
+    if (!strcmp(name, "KRYPT_DECEPTION_HELP")) return (char*)"The graveyard with\n400 koffins";
+    if (!strcmp(name, "KRYPT_DEADLY")) return (char*)"DEADLY ALLIANCE";
+    if (!strcmp(name, "KRYPT_DEADLY_HELP")) return (char*)"The 676 koffins of\nMortal Kombat:\nDeadly Alliance";
     if (!strcmp(name, "FATALITY_TRAINING")) return (char*)"FATALITY TRAINING";
     if (!strcmp(name, "FATALITY_TRAINING_HELP")) return (char*)"Practice and watch\nthe finishing moves";
     if (!strcmp(name, "QUIT_GAME_HELP")) return (char*)"Close the game";
@@ -2086,7 +2127,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         if (!strcmp(made->names[i], "bg_player_select") || !strcmp(made->names[i], "pf_player_select")) { int n = 0; join_text[0] = join_text[1] = 0; join_screen = *to; find_joins((SEBaseElement_t*)(*to)->objects, &n); }
         Places::edges(*to, made->names[i]);
         if (getenv("MKD_DUMP_SCREEN") && !strcmp(made->names[i], getenv("MKD_DUMP_SCREEN"))) { dump_part((SEBaseElement_t*)(*to)->objects, 0); dump_scenes(*to); }
-        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to);  QuitLine::show_online(*to); QuitLine::add(*to); ListMenus::training(*to); ListMenus::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
+        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to);  QuitLine::show_online(*to); QuitLine::add(*to); ListMenus::training(*to); ListMenus::krypt(*to); ListMenus::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
         game_free(r.seen);
         screen->m_data = *to;
         CreateScreen(screen, *to);

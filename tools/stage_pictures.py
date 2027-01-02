@@ -4,7 +4,7 @@ import glob, os, subprocess, sys
 __file__ = os.path.abspath(__file__)
 os.chdir(os.path.dirname(os.path.dirname(__file__)))
 # whoever fights is not in the picture, but what glows round him would be, and so would Scorpion's spear
-for stage in sorted(glob.glob('data/da_*.ssf') + glob.glob('data/katakombs.ssf')):
+for stage in sorted(set(glob.glob('data/da_*.ssf') + glob.glob('data/katakombs.ssf')) - {'data/da_krypt.ssf'}):
     picture = stage[:-4] + '.png'
     if os.path.exists(picture) and os.path.getmtime(picture) > max(os.path.getmtime(f) for f in (stage, 'src/stages.c', __file__)): continue
     done = subprocess.run([os.path.abspath(sys.argv[1]), '--fight', 'sub-zero', 'sub-zero', '--arena', stage, '--run', '200', '--empty', '--deep-blacks', '--size', '512x384', '--shot', picture],
