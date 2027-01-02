@@ -88,7 +88,8 @@ static float thumbs_y(void) {
     float end = height - SDL_max(safe[3], 12), room = end - picture_high() - ABOVE - UNDER;
     return end - UNDER - SDL_max(room, 0) * 0.4f;
 }
-static float thumb_x(void) { return width - SDL_max(safe[2], 12) - 79; }       /* the right one's */
+enum { UPRIGHT_EDGE = 12 };      /* round corners, which a phone may count as unsafe all along its sides, are far from there */
+static float thumb_x(void) { return width - UPRIGHT_EDGE - 79; }       /* the right one's */
 static int upright_select(Button* b) {
     float x = thumb_x(), y = thumbs_y();
     int n = 0;
@@ -98,7 +99,7 @@ static int upright_select(Button* b) {
     return n;
 }
 static int upright_buttons(Button* b) {
-    const float x = thumb_x(), y = thumbs_y(), left = SDL_max(safe[0], 12) + STICK;
+    const float x = thumb_x(), y = thumbs_y(), left = UPRIGHT_EDGE + STICK;
     int n = 0;
     if (layout == TOUCH_KONQUEST) {
         b[n++] = (Button){SIGN_INTERACT, PAD_3, x + 36, y + 20, 36}; b[n++] = (Button){SIGN_PUNCH, PAD_1, x - 42, y + 34, LARGE};
@@ -201,7 +202,7 @@ static bool dpad(void) { return in_menu || (layout == TOUCH_FIGHT && fight_dpad(
 static bool sticks(void) { return !in_menu && with_stick() && (!dpad() || fight_dpad() == 2); }      /* the stick is there, alone or below the D-pad */
 static bool floating(void) { return layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR; }      /* the stick is where the thumb comes down */
 static void usual_stick(void) {
-    if (small()) { stick_at[0] = SDL_max(safe[0], 12) + STICK; stick_at[1] = thumbs_y(); return; }
+    if (small()) { stick_at[0] = UPRIGHT_EDGE + STICK; stick_at[1] = thumbs_y(); return; }
     stick_at[0] = SDL_max(safe[0] + 9, 40) + STICK - (layout == TOUCH_PUZZLE ? 10 : 0); stick_at[1] = height - (height > 600 ? 158 : 115); }
 
 /* In fights the player chooses where the buttons are and how large (the page is in controls.c). A window that is higher than wide has places
@@ -244,7 +245,7 @@ static void stick_home(void) {
     if (layout != TOUCH_FIGHT) return;
     if (fight_dpad() == 2) {            /* one above the other, and on a phone held across both a little smaller */
         if (height <= 600 || small()) { stick_r = pad_r = 59; stick_at[1] = height - 17 - stick_r; }
-        if (small()) { stick_at[0] = pad_at[0] = SDL_max(safe[0], 12) + 59; stick_at[1] = thumbs_y() + 63; }
+        if (small()) { stick_at[0] = pad_at[0] = UPRIGHT_EDGE + 59; stick_at[1] = thumbs_y() + 63; }
         pad_at[1] = stick_at[1] - stick_r - pad_r - 8;
     }
     put(SIGN_STICK, &stick_at[0], &stick_at[1], &stick_r); put(SIGN_DPAD, &pad_at[0], &pad_at[1], &pad_r);
