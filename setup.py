@@ -6,8 +6,9 @@
 
 The GameCube disc is enough to play. With the PS2 disc too, models, pictures, sounds and scripts come from that one,
 and only Goro and Shao Kahn, who are not on it, from the GameCube's. The PS2 disc of Mortal Kombat: Deadly Alliance adds
-its Test Your Might and Test Your Sight to the main menu, fifteen stages to the arena choice, and twelve outfits for six fighters.
-With the GameCube disc of Deadly Alliance beside that one, its fighters join the character select. The PS2 disc of Mortal Kombat:
+its Test Your Might and Test Your Sight to the main menu, fifteen stages to the arena choice, twelve outfits for six fighters,
+and the endings of its fighters. With the GameCube disc of Deadly Alliance beside that one, those fighters join the character select, and there is that
+game's arcade ladder. The PS2 disc of Mortal Kombat:
 Armageddon adds Motor Kombat, its kart racing. The PlayStation disc of Mortal Kombat 4 gives two of Deadly Alliance's fighters,
 Johnny Cage and Reptile, the second fatality they had there.
 GAME is your own copy of the USA disc: a disc image (.iso, .bin, .cue, .img, .mdf, and for the GameCube .gcm, .ciso, .rvz),
@@ -96,7 +97,7 @@ def needs(kind):
     if kind == 'ps2': return banks + [f'MOVIEPS2/{n}.SFD' for n in MOVIES + [f'KRYPT/{n}' for n in KRYPT_MOVIES] + CARD_MOVIES], [f + '.ssf' for f in PS2_FILES]
     if kind == 'deadly-alliance':
         import deadly_alliance, deadly_fighters, deadly_krypt, deadly_training
-        return banks[:1] + [f'MOVIEPS2/{f.upper()}.PSS' for f in deadly_krypt.FILMS], ['coffintomb.ssf', 'krypt_art.ssf', 'tymight.ssf', 'tysight.ssf', 'gameart.ssf', 'pselart.ssf', 'doublebroadsword_kata.ssf', 'galleryart.ssf'] + [stage['from'] for stage in deadly_alliance.STAGES] + [who + '.ssf' for who, *_ in deadly_fighters.CAST] + [
+        return banks[:1] + [f'MOVIEPS2/{f.upper()}.PSS' for f in deadly_krypt.FILMS], ['coffintomb.ssf', 'krypt_art.ssf', 'tymight.ssf', 'tysight.ssf', 'gameart.ssf', 'pselart.ssf', 'doublebroadsword_kata.ssf', 'ladder_minis.ssf', 'loading_images.ssf', 'endings.ssf', 'galleryart.ssf'] + [stage['from'] for stage in deadly_alliance.STAGES] + [who + '.ssf' for who, *_ in deadly_fighters.CAST] + [
             'journey.ssf'] + [f'journey_{lessons}.ssf' for _, lessons, *_ in deadly_training.FIGHTERS] + [moves + '.ssf' for _, _, moves, *_ in deadly_training.FIGHTERS]
     if kind == 'deadly-alliance-gamecube':
         import deadly_fighters
@@ -262,7 +263,7 @@ def main():
         def add(tool, what, *images): say('reading ' + what); run(sys.executable, f'tools/{tool}.py', *images, stdout=subprocess.DEVNULL)
         if a.deadly_alliance:
             unpacked_away(); image = disc_image(a.deadly_alliance, folder); game('deadly-alliance', image, folder).close()
-            add('deadly_alliance', 'Test Your Might, Test Your Sight, fifteen stages, the outfits, the training and the Krypt from the Deadly Alliance disc', image)
+            add('deadly_alliance', 'Test Your Might, Test Your Sight, fifteen stages, the outfits, the training, the arcade ladder, the endings and the Krypt from the Deadly Alliance disc', image)
             if a.deadly_alliance_gamecube:
                 second = os.path.join(folder, 'gamecube'); os.makedirs(second, exist_ok=True)
                 other = disc_image(a.deadly_alliance_gamecube, second); game('deadly-alliance-gamecube', other, second).close()

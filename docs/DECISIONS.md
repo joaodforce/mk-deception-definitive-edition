@@ -601,6 +601,19 @@ The original shows simplified models from Konquest on the tower, and Onaga only 
   - Losing and going on keeps the tower.
 - It adds about 37 MB and one frame of about 80 ms while the screen is black. Drawing takes less than a fight does.
 
+### Deadly Alliance's ladder and the endings
+
+With both of that game's discs, KOMBAT has a line DEADLY ALLIANCE below ARCADE. It is that game's own arcade ladder: eleven fights on its stages, the last three against Moloch, Quan Chi and Shang Tsung, with the globe that turns from one stage to the next in between.
+
+- **The globe, its small stages, the lists of opponents, the lamps, times and koins** are the original's (`src/deadly_ladder.c`). The files come from the PS2 disc (`tools/deadly_ladder.py`), and so do the places of the texts, which the GameCube version has lower.
+- **Only its own stages are on it**, because there are small models of no others. Quan Chi's Fortress and the Kuatan Palace are in both games: the globe shows Deadly Alliance's small ones, and the fight takes place in Deception's.
+- **Who is in both games** comes as they were in Deadly Alliance.
+- **Without Moloch's files** in the setup, Drahmin, the other Oni, waits in Moloch's Lair and is on its small stage's picture.
+- **Everything around the fights** is as on the tower: the clock, going on after losing, and the minigames in between. Random Tower only changes Deception's tower. A whole ladder pays 4,250 koins.
+- **An ending belongs to the fighter**, whichever ladder was won: Hotaru has Deception's after either, and Cyrax Deadly Alliance's. Fighters in both games have the ending of the version that was chosen. The champion's picture before it belongs to the ladder.
+- **The endings** need only the PS2 disc. They are in a list of their own (`src/endings.c`), so that others can be added, and Kontent shows the ones that were seen. Their texts use Deception's letters. Moloch has none: his place on the disc only repeats Scorpion's pictures.
+- **Wide windows** show more of the globe. The sky's picture is only as wide as a television's screen, so it is stretched to the sides.
+
 ### The Krypt and Kontent
 
 The Krypt, its prices, its prizes and the Kontent pages are the game's own code and data. We compared the stones, the wallet, the dialogs, a reward page, and Kontent's pictures and biographies with the PS2 version in an emulator.
@@ -757,7 +770,7 @@ The same disc adds fifteen stages to the arena choice, after Deception's own: Ho
 - **Stages in both games.** Kuatan Palace and Quan Chi's Fortress are not added a second time, but with that game's disc each match there has Deception's music or Deadly Alliance's, as chance has it, and a rematch picks again. The finishing move and the end go with it. The pick only looks at the fight's own chance and takes nothing from it, so online play stays in step and both players hear the same when both have the disc. The two Portals are different places that are both in the arena choice, so each keeps its own. `MKD_TUNE=0` or `1` settles it for tests.
 - **Where the fighters start** is that game's: the same side in every stage. They stand as far apart as in Deception's arenas.
 - **Pictures for the arena choice** are not on that disc in a form we use. `tools/stage_pictures.py` takes them with the game itself at the end of a build.
-- **Only by choice.** The arcade ladder, unless [Random Tower](#the-arcade-tower) is on, and random arenas keep to Deception's, and the stages are not offered online, as the other player may not have the disc.
+- **Only by choice.** Deception's arcade tower, unless [Random Tower](#the-arcade-tower) is on, and random arenas keep to Deception's, and the stages are not offered online, as the other player may not have the disc.
 
 ### Frozen Katakombs
 

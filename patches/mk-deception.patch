@@ -8506,7 +8506,7 @@ index 2ba832a1..dca6ba8a 100644
          coffin_data, kontent_pdata->items[kontent_pdata->current_selection], KONTENT_ITEM_COUNT,
          gallery_data_loaded);
 diff --git a/src/game/ladder.c b/src/game/ladder.c
-index d047b141..50e40ba5 100644
+index d047b141..9e045149 100644
 --- a/src/game/ladder.c
 +++ b/src/game/ladder.c
 @@ -1,3 +1,9 @@
@@ -9002,6 +9002,15 @@ index d047b141..50e40ba5 100644
  
      if ((g_game_info.plyr0.player_state == 2 && p1_profile_status == 1) ||
          (g_game_info.plyr1.player_state == 2 && p2_profile_status == 1)) {
+@@ -1090,7 +1372,7 @@ static void build_ladder_hud_data(void) {
+                 0,
+                 g_game_info.pselect.award_koin_amount,
+                 g_game_info.pselect.award_koin_type,
+-                0x23);
++                higher ? 0x12 : 0x23);      /* clear of the longest name of a stage */
+         }
+     }
+ }
 @@ -1133,24 +1415,45 @@ static int get_curr_difficulty(void) {
          display_difficulty = 0;
      }
