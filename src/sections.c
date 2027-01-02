@@ -15,6 +15,7 @@
 #include "deadly.h"
 #include "scene.h"
 #include "game/game_info.h"
+#include "game/plyr_globals.h"
 #include "rw/rwstream.h"
 #include "rw/batextur.h"
 #include <stdio.h>
@@ -417,17 +418,44 @@ static AniTextureControl* wiff(Section* s, int i) {
 AniTextureControl* load_named_wiff_from_slot(int handle, const char* name) { Section* s; int i = look(handle, name, &s); return i < 0 ? 0 : wiff(s, i); }
 AniTextureControl* get_wiff_atc_block(int handle, unsigned int id) { return wiff(by_id(handle, id), id & 0xFFFF); }
 
+static int fighter_from_deadly(int type) {
+    const PlyrInfo* p = type == 0x1001 ? &g_game_info.plyr0 : &g_game_info.plyr1; const MkFileEntry* files = p->player_index >= 0 ? global_player_data[p->player_index].model_files : 0;
+    return files && files->info && files->info->name && !strncmp(files->info->name, "mkda_", 5);
+}
+/* Sub-Zero's body, for the flesh in its wounds: fighters from Deadly Alliance have none. */
+static RpClump* wounded_body(void) {
+    extern const char* const* wanted_pictures;
+    static const char* const flesh[] = {"sc_stump", 0};
+    const MkFileEntry* e = global_player_data[3].model_files; File* f = disc_file(e->info->name); RpClump* body = 0;
+    while ((++e)->info && strcmp(e->info->name, "subzero.sec")) {}
+    if (f == 0 || e->info == 0) return 0;
+    unsigned char* data = game_alloc(e->size);
+    if (disc_read(f, data, e->offset, e->size)) {
+        Member* m = (Member*)(data + 28); unsigned int count = ((unsigned int*)data)[4];
+        wanted_pictures = flesh;
+        for (unsigned int i = 0; i < count && body == 0; i++) if (!strcmp(member_name(data, m, count, i), "COSTUME")) body = load_model_from(data, m, count, i);
+        wanted_pictures = 0;
+    }
+    game_free(data); return body;
+}
+
 MkObj* load_named_model_from_slot(int handle, const char* name, int type, int see_through) {
     Section* s; int i = look(handle, name, &s);
     if (i >= 0 && (type == 0x1001 || type == 0x1002)) {     /* the fighters themselves are drawn by stage.c */
         RpClump* clump = load_model_from(s->data, s->members, s->count, i);
         if (clump && is_outfit(s)) {
+            int lent = 0;
             Section* own = nth(handle, 1);
             for (int k = 0; k < own->count; k++) if (!strcmp(member_name(own->data, own->members, own->count, k), name)) {
                 RpClump* first = load_model_from(own->data, own->members, own->count, k);
-                if (first) { outfit_wounds(clump, first); RpClumpDestroy(first); }
+                if (first && !outfit_has_wounds(first)) { RpClumpDestroy(first); first = wounded_body(); lent = 1; }
+                if (first) { outfit_wounds(clump, first, lent); RpClumpDestroy(first); }
                 break;
             }
+        }
+        if (clump && !is_outfit(s) && fighter_from_deadly(type) && !outfit_has_wounds(clump)) {       /* their first clothes are in their own files */
+            RpClump* body = wounded_body();
+            if (body) { outfit_wounds(clump, body, 1); RpClumpDestroy(body); }
         }
         MkObj* object = clump ? get_mkobj(type, clump) : 0;
         if (object) MK_CLUMP_PLUGIN(clump)->owner = object;

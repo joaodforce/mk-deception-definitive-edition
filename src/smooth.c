@@ -52,6 +52,9 @@ static int join_corners(Smoother* s) {
     return 1;
 }
 
+/* The parts past the 64th are flesh out of a wound (see below), which stays as it is. */
+static int rounded(unsigned long long seen, int part) { return part < 64 && (seen >> part & 1); }
+
 /* Spears, swords and shields swelled up like loaves. They are the pieces that touch nothing else, follow a single bone (but for two corners of an axe), and have
    edges longer than any on a head or a hat. */
 static int top_of(int* up, int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
@@ -61,7 +64,7 @@ static void find_things(Smoother* s, unsigned long long seen) {
     int *up = malloc(n * sizeof *up), *bone = calloc(n, sizeof *bone); float *longest = calloc(n, sizeof *longest), *whole = calloc(n, sizeof *whole), *its = calloc(n, sizeof *its), *lead = calloc(n, sizeof *lead);
     for (int i = 0; i < n; i++) up[i] = i;
     for (int turn = 0; turn < 3; turn++)        /* joined; its bone, by majority; how much hangs on that one */
-        for (int i = 0; i < m->sub_count; i++) if (seen >> i & 1) for (unsigned int t = m->subs[i].first_index, end = t + m->subs[i].index_count; t + 2 < end; t += 3) for (int k = 0; k < 3; k++) {
+        for (int i = 0; i < m->sub_count; i++) if (rounded(seen, i)) for (unsigned int t = m->subs[i].first_index, end = t + m->subs[i].index_count; t + 2 < end; t += 3) for (int k = 0; k < 3; k++) {
             int a = m->indices[t + k], b = m->indices[t + (k + 1) % 3], top = top_of(up, s->first[a]);
             if (turn == 0) { up[top] = top_of(up, s->first[b]); continue; }
             const NativeVertex *p = &m->vertices[a], *q = &m->vertices[b];
@@ -87,7 +90,7 @@ static void fill_grid(Smoother* s, unsigned long long seen) {
     for (int k = 0; k < 3; k++) s->step[k] = CELLS / fmaxf(high[k] - s->low[k], 0.001f);
     s->cell = malloc(CELLS * CELLS * CELLS * sizeof *s->cell); memset(s->cell, -1, CELLS * CELLS * CELLS * sizeof *s->cell);
     for (int turn = 0; turn < 2; turn++) {      /* counted, then noted */
-        for (int i = 0; i < m->sub_count; i++) if (seen >> i & 1) for (unsigned int t = m->subs[i].first_index, end = t + m->subs[i].index_count; t + 2 < end; t += 3) {
+        for (int i = 0; i < m->sub_count; i++) if (rounded(seen, i)) for (unsigned int t = m->subs[i].first_index, end = t + m->subs[i].index_count; t + 2 < end; t += 3) {
             int from[3], to[3];
             for (int k = 0; k < 3; k++) {
                 float a = m->vertices[m->indices[t]].pos[k], b = m->vertices[m->indices[t + 1]].pos[k], c = m->vertices[m->indices[t + 2]].pos[k];
@@ -280,7 +283,7 @@ static void pose(const NativeVertex* v, const float (*bones)[4][4], int exact, f
 void native_smooth_check(const NativeMesh* m, const float (*bones)[4][4], const char* who) {
     const NativeMesh* to = m->smooth; float far[2] = {0}, share[2] = {0}, at[3] = {0};
     if (!to) return;
-    for (int i = 0; i < m->sub_count; i++) if (to->parts >> i & 1) for (unsigned int t = 0; t + 2 < m->subs[i].index_count; t += 3) {
+    for (int i = 0; i < m->sub_count; i++) if (rounded(to->parts, i)) for (unsigned int t = 0; t + 2 < m->subs[i].index_count; t += 3) {
         const unsigned int* in = &m->indices[m->subs[i].first_index + t], *out = &to->indices[to->subs[i].first_index + t * PIECES * PIECES];
         float c[3][3], longest = 0;
         for (int k = 0; k < 3; k++) pose(&m->vertices[in[k]], bones, 1, c[k]);
@@ -316,11 +319,11 @@ void native_smooth_check(const NativeMesh* m, const float (*bones)[4][4], const 
 /* The rounder twin of a model, kept with it. seen: one bit for each part that shows. These models carry heads and clothes for many people, of
    which most are hidden; they are left empty, and all is made anew when the figure is dressed as somebody else. */
 NativeMesh* native_smooth_mesh(NativeMesh* m, unsigned long long seen) {
-    if (m->sub_count > 64 || m->plain || seen == 0) return m;
+    if ((m->wounds ? m->wounds : m->sub_count) > 64 || m->plain || seen == 0) return m;
     if (m->smooth && m->smooth->parts == seen) return m->smooth;
     native_smooth_free(m);
     unsigned int triangles = 0;
-    for (int i = 0; i < m->sub_count; i++) if (seen >> i & 1) triangles += m->subs[i].index_count / 3;
+    for (int i = 0; i < m->sub_count; i++) if (rounded(seen, i)) triangles += m->subs[i].index_count / 3;
     unsigned int edges = triangles * 3;
     if (triangles == 0 || triangles > 20000) return m;
     unsigned long long began = SDL_GetTicksNS();
@@ -334,13 +337,15 @@ NativeMesh* native_smooth_mesh(NativeMesh* m, unsigned long long seen) {
     NativeVertex* all = malloc(most * sizeof *all);
     to->vertices = all;
     memcpy(all, m->vertices, m->vertex_count * sizeof *all); to->vertex_count = m->vertex_count;
-    to->indices = game_alloc_in(POOL, edges * PIECES * PIECES * sizeof *to->indices);
+    unsigned int flesh = 0; for (int i = 64; i < m->sub_count; i++) flesh += m->subs[i].index_count;
+    to->indices = game_alloc_in(POOL, (edges * PIECES * PIECES + flesh) * sizeof *to->indices);
     to->subs = game_alloc_in(POOL, m->sub_count * sizeof *to->subs); to->sub_count = m->sub_count;
     to->parts = seen; to->from_gamecube = m->from_gamecube; to->halved = m->halved;
     join_corners(&s); find_things(&s, seen); fill_grid(&s, seen);
     for (int i = 0; i < m->sub_count; i++) {
         to->subs[i] = m->subs[i]; to->subs[i].first_index = to->index_count;
-        if (seen >> i & 1) for (unsigned int k = 0; k + 2 < m->subs[i].index_count; k += 3) bend(&s, &m->indices[m->subs[i].first_index + k]);
+        if (rounded(seen, i)) for (unsigned int k = 0; k + 2 < m->subs[i].index_count; k += 3) bend(&s, &m->indices[m->subs[i].first_index + k]);
+        else if (i >= 64) for (unsigned int k = 0; k < m->subs[i].index_count; k++) to->indices[to->index_count++] = m->indices[m->subs[i].first_index + k];
         to->subs[i].index_count = to->index_count - to->subs[i].first_index;
     }
     to->vertices = game_alloc_in(POOL, to->vertex_count * sizeof *all);       /* no more room than it needs */

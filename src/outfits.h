@@ -17,7 +17,8 @@ void outfit_used(int player, int fighter, int look);
 struct FighterRuntimeData* outfit_data(struct FighterRuntimeData* data, const struct PlyrInfo* p);
 struct PlyrInfo* outfit_on_tower(int place);            /* who stands there on the arcade tower or the chess board (fullmodel.h) */
 int outfit_section(int slot);                           /* what goes in this slot over the fighter's own file: of data/outfits.ssf, from 2 * DEADLY_OUTFITS on of data/freak.ssf, two further on of data/liukang_ghost.ssf, or -1 */
-void outfit_wounds(struct RpClump* clump, struct RpClump* own);
+void outfit_wounds(struct RpClump* clump, struct RpClump* own, int lent);
+int outfit_has_wounds(struct RpClump* clump);
 int outfit_other_cloth(void);
 int outfit_dark_raiden(int player);
 int outfit_ghost(int player);                          /* his fireballs are other ones, see projectile.c */

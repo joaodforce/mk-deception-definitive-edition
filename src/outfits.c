@@ -45,6 +45,7 @@ extern MkObj* plyr_obj;
 extern struct MkFlippedBoneMap flipped_human_bones;
 extern int limb_meat_chunk_list[];
 extern void hide_material(RpMaterial* material);
+void close_cuts(RpGeometry* g, struct NativeMesh* m, const RpHAnimHierarchy* bones, const int* wounds);      /* cut_ends.c */
 extern void mks_cloth_bones_init_by_tbl(struct ClothInitEntry* table, int count), mks_mat_id_set_zbias(int id, float bias), mks_cb1_eq_cloth_bone(int id), mks_cb2_eq_cloth_bone(int id),
     mks_insert_cloth_force_bones(float length, float stiffness), mks_cb1_set_ground_y(float y), mks_cb1_add_coll_pt(float x, float y, float z), mks_cb1_set_coll_offset(float x, float y, float z),
     mks_set_cb1_target_bone_cb2(void), mks_cc1_eq_insert_cloth_coll(int bone, float radius), mks_ccp1_eq_insert_cloth_coll_plane(int bone, float distance, float x, float y, float z),
@@ -421,6 +422,11 @@ static int wound(const RpMaterial* m) {
     for (int i = 0; limb_meat_chunk_list[i] > -1; i++) if (limb_meat_chunk_list[i] == id) return 1;
     return 0;
 }
+int outfit_has_wounds(RpClump* clump) {
+    RpAtomic* a = 0; RpClumpForAllAtomics(clump, first_atomic, &a);
+    for (int i = 0; a && i < a->geometry->matList.numMaterials; i++) if (wound(a->geometry->matList.materials[i])) return 1;
+    return 0;
+}
 static void place(const RwMatrix* m, const float* v, float w, float out[3]) {
     out[0] = v[0] * m->right.x + v[1] * m->up.x + v[2] * m->at.x + w * m->pos.x;
     out[1] = v[0] * m->right.y + v[1] * m->up.y + v[2] * m->at.y + w * m->pos.y;
@@ -433,8 +439,9 @@ static void place_back(const RwMatrix* m, const float* v, float w, float out[3])
     out[2] = d[0] * m->at.x + d[1] * m->at.y + d[2] * m->at.z;
 }
 
-/* In Deadly Alliance nobody loses a limb, so its outfits have nothing to show where one was. Those pieces come from the fighter's own first outfit, moved with the bones they are on. */
-void outfit_wounds(RpClump* clump, RpClump* own) {
+/* In Deadly Alliance nobody loses a limb, so its outfits have nothing to show where one was. Those pieces come from the fighter's own first outfit, moved with the bones they are on.
+   Who is only in that game has none either, and borrows just the picture of the flesh (lent). Then the cuts themselves are closed, see cut_ends.c. */
+void outfit_wounds(RpClump* clump, RpClump* own, int lent) {
     RpAtomic *a = 0, *from = 0;
     RpHAnimHierarchy *bones = 0, *old = 0;
     RpClumpForAllAtomics(clump, first_atomic, &a); RpClumpForAllAtomics(own, first_atomic, &from);
@@ -453,7 +460,7 @@ void outfit_wounds(RpClump* clump, RpClump* own) {
         }
     }
     for (int i = 0; i < count; i++) if (wound(g->matList.materials[i])) return;     /* the Monster has his own */
-    for (int s = 0; s < source->sub_count; s++) if (wound(h->matList.materials[source->subs[s].material])) { more++; triangles += source->subs[s].index_count; }
+    for (int s = 0; s < source->sub_count; s++) if (wound(h->matList.materials[source->subs[s].material])) { more++; if (!lent) triangles += source->subs[s].index_count; }
     if (more == 0) return;
     RpMaterial** list = rwEngineRecord()->unk134.unk00.unk00((count + more) * sizeof *list, 0x3050d);
     memcpy(list, g->matList.materials, count * sizeof *list);
@@ -462,11 +469,14 @@ void outfit_wounds(RpClump* clump, RpClump* own) {
     mesh->subs = realloc(mesh->subs, (mesh->sub_count + more) * sizeof *mesh->subs);
     mesh->indices = realloc(mesh->indices, (mesh->index_count + triangles) * sizeof *mesh->indices);
     mesh->vertices = realloc(mesh->vertices, (mesh->vertex_count + triangles) * sizeof *mesh->vertices);
+    int wounds[0x1000] = {0};       /* where each is in the list */
+    mesh->wounds = mesh->sub_count;
     for (int s = 0; s < source->sub_count; s++) {
         const NativeSubMesh* piece = &source->subs[s];
         RpMaterial* m = h->matList.materials[piece->material];
         if (!wound(m)) continue;
-        m->refCount++; list[count] = m;
+        m->refCount++; list[count] = m; wounds[MK_MATERIAL_PLUGIN(m)->flags & 0xFFF] = count;
+        if (lent) { count++; continue; }
         mesh->subs[mesh->sub_count++] = (NativeSubMesh){mesh->index_count, piece->index_count, count++};
         for (unsigned int i = 0; i < piece->index_count; i++) {
             const NativeVertex* v = &source->vertices[source->indices[piece->first_index + i]];
@@ -485,6 +495,7 @@ void outfit_wounds(RpClump* clump, RpClump* own) {
         }
     }
     g->matList.numMaterials = count;
+    close_cuts(g, mesh, bones, wounds);
 }
 
 /* ---- dressing ---- */
