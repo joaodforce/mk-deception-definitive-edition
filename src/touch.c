@@ -6,6 +6,7 @@
 #include <string.h>
 #include "host_data.h"
 #include "outfits.h"
+#include "savefile.h"
 
 enum { FINGERS = 10, BUTTONS = 10 };
 enum { FREE, ON_STICK, ON_BUTTONS, ON_CAMERA, ON_MENU, ON_PAUSE, ON_BACK, ON_COMPASS, ON_CALENDAR };
@@ -27,6 +28,27 @@ static Pointer pointed; static float pointed_at[2]; static bool pointed_any; sta
 
 static const float STICK = 72, KNOB = 32, SMALL = 26, LARGE = 29, SELECT = 36, PAUSE = 17;
 
+/* PORTRAIT MODE: the picture follows how the phone is held, and where its system keeps it upright, the game is upright too. Without it the game always
+   lies down, whatever the system is set to. It belongs to this device and is not in the saves, which other devices share. MKD_PORTRAIT for tests. */
+static int portrait;
+int portrait_mode(void) { return portrait; }
+static void allow(void) { SDL_SetHint(SDL_HINT_ORIENTATIONS, portrait ? "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown" : "LandscapeLeft LandscapeRight"); }
+void portrait_begin(void) {
+    size_t n = 0; int* was = getenv("MKD_PORTRAIT") ? 0 : save_beside_read("portrait", &n);
+    portrait = was ? n == sizeof *was && *was == 1 : getenv("MKD_PORTRAIT") && atoi(getenv("MKD_PORTRAIT"));
+    SDL_free(was); allow();
+}
+void portrait_choose(int on) {
+    SDL_Window* w = SDL_GetKeyboardFocus();
+    if (on == portrait) return;
+    portrait = on; save_beside_write("portrait", &portrait, sizeof portrait); allow();
+#ifdef __ANDROID__
+    if (w) { SDL_SetWindowResizable(w, false); SDL_SetWindowResizable(w, true); }        /* SDL only asks the system again then */
+#else
+    extern void screen_turns(void); (void)w; screen_turns();
+#endif
+}
+
 /* Steering by tilting. Without the sensor the stick stays. MKD_TILT for tests, as there is none in a simulator: tick:degrees, one after
    the other with commas. */
 static float pretended_tilt; static bool pretends;
@@ -44,14 +66,66 @@ static float tilt_angle(void) {      /* degrees that the device is turned like a
     return asinf(SDL_clamp(side, -1, 1)) * 180 / (float)M_PI;        /* the same however far it leans back */
 }
 
-/* A place in the game's own picture, which is 480 high and in the middle of the window; x is on the menus' 640. */
-static float scale_of_picture(void) { extern int screen_width, screen_height; return SDL_min(width / screen_width, height / screen_height); }
+/* Held upright, the picture is at the top: the original's 4:3 across the whole width, and a little more above and below it, so that the camera or the
+   phone's round corners are not over the life bars. The rest is for the thumbs. */
+static bool upright(void) { return height > width; }
+static float picture_high(void) {
+    enum { THUMBS = 300 };
+    float usual = width * 0.75f, more = SDL_max(safe[1], width * 0.14f);
+    return !upright() ? height : SDL_clamp(height - THUMBS, usual, usual + 2 * more);
+}
+/* A place in the game's own picture, which is 480 high and in the middle of the window, or of that part of it; x is on the menus' 640. */
+static float scale_of_picture(void) { extern int screen_width, screen_height; return SDL_min(width / screen_width, picture_high() / screen_height); }
 static float picture_x(float x) { return width / 2 + (x - 320) * scale_of_picture(); }
-static float picture_y(float y) { return height / 2 + (y - 240) * scale_of_picture(); }
+static float picture_y(float y) { return picture_high() / 2 + (y - 240) * scale_of_picture(); }
+
+/* ---- a phone held upright: all buttons are under the picture. The stick is under the left thumb, the rest round the right one. ---- */
+static bool small(void) { return upright() && width < 600; }       /* a tablet has room for the usual places */
+static float thumbs_y(void) {
+    enum { ABOVE = 124, UNDER = 146 };        /* what the buttons need from there */
+    float end = height - SDL_max(safe[3], 12), room = end - picture_high() - ABOVE - UNDER;
+    return end - UNDER - SDL_max(room, 0) * 0.4f;
+}
+static float thumb_x(void) { return width - SDL_max(safe[2], 12) - 79; }       /* the right one's */
+static int upright_select(Button* b) {
+    float x = thumb_x(), y = thumbs_y();
+    int n = 0;
+    b[n++] = (Button){SIGN_SELECT, PAD_3, x + 30, y + 10, SELECT};
+    if (portraits & 2) b[n++] = (Button){SIGN_OUTFIT, pointer_outfit_button(), x - 46, y - 24, LARGE};
+    if (portraits & 4) b[n++] = (Button){SIGN_VERSION, PAD_SELECT, x + 24, y - 66, LARGE};
+    return n;
+}
+static int upright_buttons(Button* b) {
+    const float x = thumb_x(), y = thumbs_y(), left = SDL_max(safe[0], 12) + STICK;
+    int n = 0;
+    if (layout == TOUCH_KONQUEST) {
+        b[n++] = (Button){SIGN_INTERACT, PAD_3, x + 36, y + 20, 36}; b[n++] = (Button){SIGN_PUNCH, PAD_1, x - 42, y + 34, LARGE};
+        b[n++] = (Button){SIGN_ITEMS, PAD_2, x + 38, y - 56, SMALL}; b[n++] = (Button){SIGN_RUN, 0, left + 62, y - 84, 20};
+    } else if (layout == TOUCH_PUZZLE) {
+        b[n++] = (Button){SIGN_TURN_LEFT, PAD_3, x - 34, y + 24, LARGE}; b[n++] = (Button){SIGN_TURN_RIGHT, PAD_4, x + 34, y + 24, LARGE}; b[n++] = (Button){SIGN_SUPER, PAD_1, x, y - 43, LARGE};
+    } else if (layout == TOUCH_MOTOR) {
+        const bool gas = !motor_gas_itself(), tilting = tilts();
+        if (gas) b[n++] = (Button){SIGN_GAS, PAD_BLOCK, x + 38, y + 44, 38};
+        b[n++] = (Button){SIGN_SLIDE, PAD_STYLE, x + (gas ? -44 : 38), y + 44, 38}; b[n++] = (Button){SIGN_FIRE, PAD_3, x + 42, y - 36, 34};
+        b[n++] = (Button){SIGN_BUMP_RIGHT, PAD_4, tilting ? x - 32 : x + 38, tilting ? y - 30 : y + 117, LARGE};
+        b[n++] = (Button){SIGN_BUMP_LEFT, PAD_1, tilting ? left : x - 38, tilting ? y - 30 : y + 117, LARGE};
+        b[n++] = (Button){SIGN_BRAKE, PAD_ITEM, tilting ? left : x - 40, tilting ? y + 44 : gas ? y - 32 : y + 8, LARGE};
+        b[n++] = (Button){SIGN_LOOK, PAD_2, tilting ? left + 64 : gas ? x : x - 36, tilting ? y + 44 : gas ? y - 92 : y - 58, SMALL};
+    } else {        /* a fight: the attacks as on the controller, above them style and pick up, below them throw and block */
+        enum { GAP = 50, ROW = 98 };
+        b[n++] = (Button){SIGN_1, PAD_1, x - GAP, y, 27}; b[n++] = (Button){SIGN_3, PAD_3, x, y + GAP, 27}; b[n++] = (Button){SIGN_4, PAD_4, x + GAP, y, 27}; b[n++] = (Button){SIGN_2, PAD_2, x, y - GAP, 27};
+        b[n++] = (Button){SIGN_BLOCK, PAD_BLOCK, x + 45, y + ROW, 33};
+        if (layout == TOUCH_MIGHT) return n;
+        b[n++] = (Button){SIGN_THROW, PAD_THROW, x - 35, y + ROW, SMALL}; b[n++] = (Button){SIGN_STYLE, PAD_STYLE, x + 45, y - ROW, SMALL};
+        if (weapon_for) b[n++] = (Button){SIGN_PICK_UP, PAD_ITEM, x - 35, y - ROW, SMALL};
+    }
+    return n;
+}
 
 /* Where one picks a fighter: a tap on a portrait shows who it is, and these are for the rest. The outfit's button is beside the large
    picture, on the side it is on. SELECT is under the right thumb, or where there is no room beside the portraits, above them at the edge, with the outfit's below it if that is there too. */
 static int select_buttons(Button* b) {
+    if (small()) return upright_select(b);
     enum { PORTRAITS_END = 618, BESIDE = 46, OUTFIT_AT = 236 };
     float edge = SDL_max(safe[2], 16), left = SDL_max(safe[0], 16) + SMALL, right = width - edge - SMALL, x = portraits & 8 ? SDL_min(picture_x(640 - BESIDE), right) : SDL_max(picture_x(BESIDE), left), y = picture_y(OUTFIT_AT);
     int n = 0, beside = width - edge - picture_x(PORTRAITS_END) >= 2 * SELECT + 6, below = height - picture_y(480) >= 2 * SELECT + 40;
@@ -92,9 +166,10 @@ static int buttons(Button* b) {
     float right = width - SDL_max(safe[2] - 23, 16), below = height - (height > 600 ? 60 : 17);
     float x = right - 134, y = below - 98, gap = 55;
     int n = 0;
-    if (skips && !skipping) b[n++] = (Button){SIGN_SKIP, 0, width - SDL_max(safe[2], 16) - SMALL, SDL_max(safe[1], 16) + SMALL, SMALL};
+    if (skips && !skipping) b[n++] = (Button){SIGN_SKIP, 0, small() ? thumb_x() + 36 : width - SDL_max(safe[2], 16) - SMALL, small() ? thumbs_y() + 20 : SDL_max(safe[1], 16) + SMALL, SMALL};
     if (portraits) return select_buttons(b);
     if (!shown || layout == TOUCH_SIGHT) return n;      /* there the jars themselves are tapped */
+    if (small() && (layout != TOUCH_MOTOR || driving == MOTOR_DRIVES)) return n + upright_buttons(b + n);
     if (layout == TOUCH_KONQUEST) {      /* the map and meditating are behind the compass and the calendar, see on_display */
         b[n++] = (Button){SIGN_INTERACT, PAD_3, right - 36, below - 36, 36};
         b[n++] = (Button){SIGN_PUNCH, PAD_1, right - 118, below - 29, LARGE};
@@ -121,9 +196,14 @@ static int buttons(Button* b) {
 static bool with_stick(void) { return !(layout == TOUCH_MOTOR && tilts()) && layout != TOUCH_MIGHT && layout != TOUCH_SIGHT && (layout != TOUCH_MOTOR || driving == MOTOR_DRIVES); }
 static bool dpad(void) { return layout == TOUCH_FIGHT && fight_dpad(); }      /* only what is drawn differs: each of its arms is where the stick gives one direction alone, and between two arms it gives both */
 static bool floating(void) { return layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR; }      /* the stick is where the thumb comes down */
-static void stick_home(void) { stick_at[0] = SDL_max(safe[0] + 9, 40) + STICK - (layout == TOUCH_PUZZLE ? 10 : 0); stick_at[1] = height - (height > 600 ? 158 : 115); }
-static void pause_at(float at[2]) { bool races = layout == TOUCH_MOTOR; at[0] = width * (races ? 0.67f : 0.5f); at[1] = races ? SDL_max(safe[1], 16) + PAUSE : height - 32; }      /* a race tells its news at the bottom and the wrong way at the top */
+static void stick_home(void) {
+    if (small()) { stick_at[0] = SDL_max(safe[0], 12) + STICK; stick_at[1] = thumbs_y(); return; }
+    stick_at[0] = SDL_max(safe[0] + 9, 40) + STICK - (layout == TOUCH_PUZZLE ? 10 : 0); stick_at[1] = height - (height > 600 ? 158 : 115); }
+static void pause_at(float at[2]) {
+    if (small()) { at[0] = width / 2; at[1] = picture_high() + PAUSE + 12; return; }
+    bool races = layout == TOUCH_MOTOR; at[0] = width * (races ? 0.67f : 0.5f); at[1] = races ? SDL_max(safe[1], 16) + PAUSE : height - 32; }      /* a race tells its news at the bottom and the wrong way at the top */
 static void back_at(float at[2]) {
+    if (small()) { at[0] = thumb_x() - 46; at[1] = thumbs_y() + 62; return; }
     if (pause_options_up()) { at[0] = picture_x(pause_options_right()) + PAUSE + 14; at[1] = SDL_max(picture_y(64), safe[1] + PAUSE + 6); return; }      /* its window is in the corner */
     at[0] = SDL_max(safe[0], 16) + PAUSE; at[1] = SDL_max(safe[1], 16) + PAUSE + (layout == TOUCH_CHESS ? 44 : 0);
 }      /* there the player's name is in the corner */
@@ -170,7 +250,7 @@ static unsigned int directions(void) {
 static int on_display(const Finger* f) {
     extern int screen_width, screen_height;
     if (!shown || layout != TOUCH_KONQUEST || !konquest_display()) return FREE;
-    float k = SDL_min(width / screen_width, height / screen_height), x = (f->x - width / 2) / k + screen_width / 2.0f, y = (f->y - height / 2) / k + screen_height / 2.0f;
+    float k = scale_of_picture(), x = (f->x - width / 2) / k + screen_width / 2.0f, y = (f->y - picture_high() / 2) / k + screen_height / 2.0f;
     if (x < 156 && y < 168) return ON_COMPASS;
     return x > screen_width - 236 && y < 136 ? ON_CALENDAR : FREE;
 }
@@ -191,8 +271,8 @@ static void down(Finger* f) {
     }
     if ((f->use = on_display(f)) != FREE) { tapped |= f->use == ON_COMPASS ? PAD_THROW : PAD_4; return; }
     if (shown && layout == TOUCH_SIGHT) {
-        extern int screen_width, screen_height; extern unsigned int sight_tap(float x);
-        f->use = FREE; tapped |= sight_tap((f->x - width / 2) / SDL_min(width / screen_width, height / screen_height));
+        extern unsigned int sight_tap(float x);
+        f->use = FREE; tapped |= sight_tap((f->x - width / 2) / scale_of_picture());
         return;
     }
     if (button_under(f) >= 0) {
@@ -204,7 +284,7 @@ static void down(Finger* f) {
     if (!shown) { f->use = FREE; return; }
     bool taken = false;
     for (int i = 0; i < FINGERS; i++) taken |= fingers[i].use == ON_STICK;
-    if (with_stick() && !taken && f->x < width * 0.36f && f->y > height * 0.3f) {
+    if (with_stick() && !taken && f->x < width * (small() ? 0.5f : 0.36f) && f->y > (upright() ? picture_high() : height * 0.3f)) {
         f->use = ON_STICK;
         if (floating()) { stick_at[0] = SDL_max(f->x, safe[0] + STICK / 2); stick_at[1] = f->y; } else stick_home();
         tapped |= directions();
@@ -254,8 +334,12 @@ static void measure(SDL_Window* w) {
     bool other = width != x || height != y;
     width = x; height = y;
     if (SDL_GetWindowSafeArea(w, &r) && SDL_GetWindowSize(w, &whole, 0)) { float k = x / whole; safe[0] = r.x * k; safe[1] = r.y * k; safe[2] = x - (r.x + r.w) * k; safe[3] = y - (r.y + r.h) * k; }
+    static float was; other |= was != picture_high(); was = picture_high();
     if (other) stick_home();
 }
+
+float touch_upright(SDL_Window* w) { measure(w); return upright() ? width / picture_high() : 0; }
+int hud_lifted(void) { return layout == TOUCH_FIGHT || layout == TOUCH_WATCH; }
 
 void touch_event(const SDL_Event* e, SDL_Window* w) {
     if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST || e->type == SDL_EVENT_WILL_ENTER_BACKGROUND) { for (int i = 0; i < FINGERS; i++) fingers[i].use = FREE, fingers[i].id = 0; tapped = 0; pointed.choose = 0; return; }
@@ -306,6 +390,7 @@ void touch_step(int gamepad) {
     if (layout != TOUCH_TALK) skipping = 0;
     if (skipping) skipping++;
     static int steps; steps++;
+    if (getenv("MKD_PORTRAIT_AT") && steps == atoi(getenv("MKD_PORTRAIT_AT"))) portrait_choose(!portrait);       /* for tests */
     if (layout == was_layout) return;
     if (getenv("MKD_INPUT")) printf("touch: layout %d after %d steps\n", layout, steps);
     was_layout = layout;       /* a finger that is still down from before does nothing here */

@@ -252,8 +252,8 @@ int picture_shows(const RwSphere* s, float margin) {
     const RwMatrix* m = camera_mat;
     float d[3] = {s->center.x - m->pos_row.value.x, s->center.y - m->pos_row.value.y, s->center.z - m->pos_row.value.z};
     float x = fabsf(d[0] * m->right.x + d[1] * m->right.y + d[2] * m->right.z), y = fabsf(d[0] * m->up.x + d[1] * m->up.y + d[2] * m->up.z);
-    float z = d[0] * m->at.x + d[1] * m->at.y + d[2] * m->at.z, h = Camera->viewWindow.y, shape = renderer_shape();
-    float w = h * (shape > 1.3f && shape < 9 ? shape : 16 / 9.0f);      /* 16:9 while no picture is made, in tests */
+    float z = d[0] * m->at.x + d[1] * m->at.y + d[2] * m->at.z, h = Camera->viewWindow.y * renderer_taller(), shape = renderer_shape();
+    float w = h * (shape > 0.3f && shape < 9 ? shape : 16 / 9.0f);      /* 16:9 while no picture is made, in tests */
     if (z < Camera->nearPlane - s->radius || z > Camera->farPlane + s->radius) return 0;
     return x - z * w <= (s->radius + margin) * sqrtf(1 + w * w) && y - z * h <= s->radius * sqrtf(1 + h * h);
 }

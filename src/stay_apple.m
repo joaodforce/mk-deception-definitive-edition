@@ -6,3 +6,12 @@ void stay_no_more(void) { if (task) [[NSClassFromString(@"UIApplication") shared
 void stay_a_while(void) {
     if (task == 0) task = [[NSClassFromString(@"UIApplication") sharedApplication] beginBackgroundTaskWithName:@"code" expirationHandler:^{ stay_no_more(); }];
 }
+
+/* PORTRAIT MODE was changed (touch.c): the system asks again how the screen may turn, and turns it. */
+void screen_turns(void) {
+    for (UIScene* s in [[NSClassFromString(@"UIApplication") sharedApplication] connectedScenes]) if ([s isKindOfClass:NSClassFromString(@"UIWindowScene")]) for (UIWindow* w in ((UIWindowScene*)s).windows) {
+        if (@available(iOS 16, *)) [w.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+    }
+    if (@available(iOS 16, *)) return;
+    [NSClassFromString(@"UIViewController") attemptRotationToDeviceOrientation];
+}

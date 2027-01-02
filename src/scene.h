@@ -147,6 +147,7 @@ int konquest_display(void);                  /* fight.c: the compass and the cal
 int touch_layout(void);                     /* fight.c: what buttons there are to touch now */
 enum { MOTOR_AWAY, MOTOR_FLIES, MOTOR_DRIVES, MOTOR_OVER };     /* no race; the camera's flight before it, which any button ends; the race; it is over */
 int motor_running(void), motor_stage(void), motor_by_touch(void), motor_tilting(void), motor_gas_itself(void);     /* flow.c, motorgame.c */
+int native_portrait(int set);               /* main.c: PORTRAIT MODE, the game also plays on a phone held upright; below 0 only asks */
 int by_touch(void);                        /* main.c: the options for playing by touch are there */
 int fight_dpad(void);                      /* pauseoptions.c: a D-pad in place of the stick there */
 int touch_skips(void);                      /* in a talk: the main button ends it now */
@@ -337,6 +338,8 @@ double renderer_gpu_ms(int frames, SceneModel** models, int count, SceneLights* 
 int renderer_width(void);
 void renderer_narrow(float widest, int exact);     /* exact: a narrower window shows it with bars above and below; a wider window shows the picture in its middle, this wide for its height; 0: all of it */
 float renderer_shape(void);
+int renderer_is_upright(void);                          /* a phone held upright: the picture is at the top of its screen */
+float renderer_taller(void);                            /* how much more in height than the original's 4:3 the camera then sees, else 1 */
 void renderer_resize(float shape);                       /* width over height */
 void renderer_part(float part);                         /* so much of the lines asked for, at the same shape */
 unsigned int arena_place(void);                         /* a number for the arena that was loaded last */

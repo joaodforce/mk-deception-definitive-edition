@@ -217,6 +217,7 @@ int gamepad_here(void) {
     return !ON_TV || input_pads();
 }
 /* The Apple TV's home screen has shortcuts to the game (src/shortcut.c), and an option for them. For tests, MKD_TOP_SHELF=1 has the option elsewhere. */
+int native_portrait(int set) { if (set >= 0) portrait_choose(set); return portrait_mode(); }        /* for the Video page */
 int by_touch(void) { return ON_PHONE || getenv("MKD_BY_TOUCH"); }     /* the options for it are there */
 int has_top_shelf(void) { return ON_TV || getenv("MKD_TOP_SHELF"); }
 /* A test does not change the player's home screen, unless it asks to. */
@@ -474,15 +475,20 @@ static void game_view(float vp[4][4], SceneLights* lights, float shape) {
         }
     }
     extern int tour_see(float[4][4], float*); tour_see(eye, &window[1]);
+    window[1] *= renderer_taller();
     window[0] = window[1] * shape;
     look_through(eye, window, vp, lights);
     memcpy(viewed, vp, sizeof viewed);
 }
 
+static int menus;       /* the game's screens lead to each other; 0: the command line says who fights */
+static void follow_shape(void) { if (menus) renderer_narrow(flow_shape(), flow_shape() != 0); }
+
 /* The view, or those of all who share the screen in Motor Kombat. */
 static void game_views(float vp[4][4], SceneLights* lights) {
     Share s[SHARES]; int n = motor_shares(); static int track;
-    if (track != (motor_tracks_up() || stage_page_up())) { track = !track; renderer_narrow(track ? 0 : flow_shape(), !track && flow_shape() != 0); }      /* the track behind that page goes on to the window's edges */
+    if (track != (motor_tracks_up() || stage_page_up())) { track = !track; renderer_narrow(track ? 0 : flow_shape(), !track && flow_shape() != 0); }
+    else if (!track) follow_shape();      /* a phone may have been turned. the track behind that page goes on to the window's edges */
     for (int i = n - 1; i >= 0; i--) {      /* the first one last: it stays */
         const float* part = motor_place_of(i); s[i].x = part[0]; s[i].y = part[1]; s[i].w = part[2]; s[i].h = part[3];
         motor_look_from(i); fight_look(); game_view(vp, lights, renderer_shape() * part[2] / part[3]);
@@ -493,13 +499,12 @@ static void game_views(float vp[4][4], SceneLights* lights) {
 }
 
 extern void computer_skill(int difficulty);
-static int menus;       /* the game's screens lead to each other; 0: the command line says who fights */
 static int quitting;
 void native_quit(void) { quitting = 1; }       /* the main menu's QUIT GAME; the game goes on until the end of the step */
 
 static int moved_on(void) {
     if (!flow_changed()) return 0;
-    if (menus) renderer_narrow(flow_shape(), flow_shape() != 0);
+    follow_shape();
     return 1;
 }
 
@@ -659,7 +664,6 @@ int main(int argc, char** argv) {
 #endif
     if (ON_PHONE) {
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");        /* touch.c does it better */
-        SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
         SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
         SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");        /* a swipe from the lower edge only counts the second time: thumbs are there in a fight */
     }

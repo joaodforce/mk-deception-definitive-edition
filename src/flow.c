@@ -92,7 +92,7 @@ int flow_is_puzzle(void) { return puzzle; }
    it. Two players' windows can differ, a MacBook's from a television's, so online both get a 16:9 picture. */
 static OUTLIVES int together;       /* two computers play this */
 static float shape_now(void) { return together ? 16 / 9.0f : wide; }
-float flow_shape(void) { return wide_screen && !together ? 0 : (float)screen_width / screen_height; }
+float flow_shape(void) { return wide_screen && (!together || renderer_is_upright()) ? 0 : (float)screen_width / screen_height; }
 int flow_only_fights(void) { return only_fights; }        /* started from the command line, without the menus */
 int menu_running(void) { return !only_fights && !in_3d; }
 int flow_minigame(void) { return running == p_might_mode ? 1 : running == p_sight_mode ? 2 : 0; }

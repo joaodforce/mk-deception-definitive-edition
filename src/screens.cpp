@@ -18,7 +18,7 @@ extern "C" {
 #include <string.h>
 #include <strings.h>
 
-extern "C" { void* game_alloc(size_t size); void game_free(void* p); int motor_by_touch(void); char* getenv(const char*); }
+extern "C" { void* game_alloc(size_t size); void game_free(void* p); int motor_by_touch(void); int by_touch(void); char* getenv(const char*); }
 
 /* What the menus make with new lives in the game's memory, so that a snapshot holds it too. */
 void* operator new(size_t size) { return game_alloc(size); }
@@ -822,7 +822,7 @@ public:
     }
 };
 enum { CRT_LOOK = 0x3725, CRT_STEPS = 0x37DE };
-static const struct { unsigned int number; const char *name, *text; } video_options[] = {{CRT_LOOK, "CRT_LOOK", "CRT LOOK"}, {0x3717, "TEXTURE_FILTER", "TEXTURE FILTER"}, {0x3724, "HDR", "HDR"}, {0x3728, "FRAME_RATE", "FRAME RATE"}, {0x3729, "FULL_SCREEN", "FULL SCREEN"}, {0x372A, "VULKAN", "VULKAN"}};
+static const struct { unsigned int number; const char *name, *text; } video_options[] = {{CRT_LOOK, "CRT_LOOK", "CRT LOOK"}, {0x3717, "TEXTURE_FILTER", "TEXTURE FILTER"}, {0x3724, "HDR", "HDR"}, {0x3728, "FRAME_RATE", "FRAME RATE"}, {0x3729, "FULL_SCREEN", "FULL SCREEN"}, {0x372B, "PORTRAIT_MODE", "PORTRAIT MODE"}, {0x372A, "VULKAN", "VULKAN"}};
 enum { VIDEO_OPTIONS = sizeof video_options / sizeof *video_options };
 
 SEText_t* vulkan_text[3];       /* that line's name on the Video page, plain and lit, which changes with what is chosen */
@@ -866,7 +866,7 @@ public:
             line->flags |= kObjectFlagVisible | kObjectFlagEnabled;      /* the GameCube disc has the line but does not show it */
             line->transform->translation.y = TOP;
             SEObject_t* last = line;
-            for (int i = 0; i < VIDEO_OPTIONS; i++) if (video_options[i].number == 0x3729 ? renderer_can_whole() : video_options[i].number != 0x372A || renderer_can_vulkan()) ExtraOption(s, line, parent, &last, video_options[i].number, video_options[i].name);
+            for (int i = 0; i < VIDEO_OPTIONS; i++) if (video_options[i].number == 0x372B ? by_touch() : video_options[i].number == 0x3729 ? renderer_can_whole() : video_options[i].number != 0x372A || renderer_can_vulkan()) ExtraOption(s, line, parent, &last, video_options[i].number, video_options[i].name);
             vulkan_text[0] = vulkan_text[1] = vulkan_text[2] = 0;
             named(last, "VULKAN", vulkan_text, 0);      /* it is the last one, where it is offered */
             rename(line, "WIDESCREEN", "DEEP_BLACKS");

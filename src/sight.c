@@ -164,9 +164,9 @@ unsigned int sight_tap(float x) {
     if (!may_choose()) return PAD_3;
     return jar >= 0 && jar < now->jars ? button_of(jar) : 0;
 }
-extern int native_style_y;
+extern int native_by_touch;
 static void show_buttons(void) {        /* one row when both hold the same, else one for each with its player's name */
-    if (m.people == 1 && native_style_y) {      /* that: by touch */ string_center_xy(HUD_JARS, 5, "TAP A JAR", screen_width / 2, 78, 0x1C); return; }
+    if (m.people == 1 && native_by_touch) {      /* that: by touch */ string_center_xy(HUD_JARS, 5, "TAP A JAR", screen_width / 2, 78, 0x1C); return; }
     int rows = m.people == 2 && input_look(0) != input_look(1) ? 2 : 1, first = m.side[0].in ? 0 : 1;
     for (int r = 0; r < rows; r++) {
         int p = rows == 2 ? r : first, y = rows == 1 ? 65 : r ? 34 : 74;

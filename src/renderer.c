@@ -18,6 +18,7 @@
 #include "rewind.h"
 #include "snapshot.h"
 #include "movies.h"
+#include "touch.h"
 #include "version.h"
 #include "shaders/built.h"
 #ifdef _WIN32
@@ -549,6 +550,7 @@ int renderer_start(int w, int h, int show_window) {
         size_t n = 0; int* was = HAS_WINDOW ? save_beside_read("window", &n) : 0;
         whole = was && n == sizeof *was && *was == 1; SDL_free(was);
     }
+    if (show_window) portrait_begin();
     if (!reach_card(show_window)) return 0;
 #ifdef __ANDROID__
     if (show_window) {
@@ -1729,6 +1731,7 @@ static SDL_GPUGraphicsPipeline* sprite_pipeline(int which, int from, int to) {
 }
 
 static void inset(float at[2], float by[2]);
+static float upright, narrow; static int crops(void);
 
 /* The part of the picture's height that no bar covers, as talks and fatalities have them above and below. What is beneath those is not worked out. */
 static float bare[2] = {0, 1};
@@ -1831,9 +1834,16 @@ static void send_sprites(SDL_GPUCommandBuffer* c, int which, const float vp[4][4
         }
     }
     inset(at, by);
-    if (which && which < SPRITE_LISTS && (by[0] < 1 || by[1] < 1)) for (int i = 0; i < l->quad_count * 4; i += 4) for (int k = 0; k < 2; k++) {
+    float lift = which == 1 && upright > 0 && narrow == 0 && hud_lifted() ? SDL_max((renderer_shape() / (4 / 3.0f) - by[1]) / 2, 0) : 0;       /* placed for a wider screen: the life bars go up to where they are on the original's, and the styles' names down */
+    if (which && which < SPRITE_LISTS && crops()) for (int i = 0; i < l->quad_count * 4; i++) for (int k = 0; k < 2; k++) to_card[i].pos[k] = at[k] + l->corners[i].pos[k] * by[k];
+    else if (which && which < SPRITE_LISTS && (by[0] < 1 || by[1] < 1)) for (int i = 0; i < l->quad_count * 4; i += 4) for (int k = 0; k < 2; k++) {
         const SpriteVertex* v = &l->corners[i];
         float least = fminf(fminf(v[0].pos[k], v[1].pos[k]), v[2].pos[k]), most = fmaxf(fmaxf(v[0].pos[k], v[1].pos[k]), v[2].pos[k]);
+        float from = fminf(fminf(v[0].pos[0], v[1].pos[0]), v[2].pos[0]), till = fmaxf(fmaxf(v[0].pos[0], v[1].pos[0]), v[2].pos[0]);
+        if (k == 1 && most - least <= 0.3f && from < 0.02f && till > 0.98f && (least < 0.005f || most > 0.995f)) {       /* the dark bar along an edge, above or below a scene in Konquest: it goes on to the edge */
+            for (int j = 0; j < 4; j++) { float p = v[j].pos[1]; to_card[i + j].pos[1] = p < 0.005f ? fminf(p, 0) : p > 0.995f ? fmaxf(p, 1) : at[1] + p * by[1]; }
+            continue;
+        }
         int large = most - least > 0.3f;         /* part of a background: that still goes to the edge */
         if (most <= 0 || least >= 1) continue;    /* parked out of sight, and stays there */
         for (int j = 0; j < 4; j++) {
@@ -1846,7 +1856,7 @@ static void send_sprites(SDL_GPUCommandBuffer* c, int which, const float vp[4][4
                     p = edge;
                 }
             }
-            if (!large || (p > 0.02f && p < 0.98f)) to_card[i + j].pos[k] = at[k] + p * by[k];
+            if (!large || (p > 0.02f && p < 0.98f)) to_card[i + j].pos[k] = at[k] + p * by[k] + (k == 0 ? 0 : most < 0.34f ? -lift : least > 0.66f ? lift : 0);
             else if (large) to_card[i + j].pos[k] = p < 0.5f ? fminf(p, 0) : fmaxf(p, 1);
         }
     }
@@ -1918,8 +1928,8 @@ static void draw_edges(SDL_GPUCommandBuffer* c, SDL_GPURenderPass* pass, const S
 
 /* Menus are made for one shape: they stand in the middle of a wider window. Online, both players see the same picture whatever their
    windows are (exact), so there can also be bars above and below. */
-static float narrow; static int narrow_exact;
-void renderer_narrow(float widest, int exact) { narrow = widest; narrow_exact = exact; }
+static int narrow_exact;
+void renderer_narrow(float widest, int exact) { narrow = upright > 0 && widest > 4 / 3.0f ? 4 / 3.0f : widest; narrow_exact = exact; }       /* upright a menu is as wide as the phone, and what it had beyond 4:3 at the sides is not seen */
 static float shape_width(void) { return narrow && width > height * narrow ? height * narrow : width; }
 static float shape_height(void) { return narrow && narrow_exact && height > width / narrow * 1.005f ? width / narrow : height; }
 static void middle(SDL_GPURenderPass* pass) { middle_part(pass, 1); }
@@ -1931,10 +1941,16 @@ static void middle_part(SDL_GPURenderPass* pass, float part) {
     SDL_SetGPUScissor(pass, &(SDL_Rect){side, above, (int)wide, (int)high});
 }
 float renderer_shape(void) { return shape_width() / shape_height(); }
+/* A phone held upright: the picture is at the top of the screen and has this shape, higher than 4:3, and below are the buttons. The camera sees as
+   much from side to side as in the original, and more above and below. What lies flat on the picture is on the 4:3 in its middle. 0: not held upright. */
+int renderer_is_upright(void) { return upright > 0; }
+static int crops(void) { return upright > 0 && narrow > 0 && screen_laid_for() > 1.34f; }        /* a menu that was placed for a wider screen before the phone was turned */
+float renderer_taller(void) { float now = renderer_shape(); return upright > 0 && now < 4 / 3.0f ? 4 / 3.0f / now : 1; }
 /* Bars, words and menus are placed once, when their screen begins. If the window gets another shape later, the scene fills it at once, and
    what lies flat on it goes a little smaller into the middle until the next screen, except for what reaches an edge. */
 static void inset(float at[2], float by[2]) {
     float now = renderer_shape(), then = screen_laid_for();
+    if (crops()) { by[0] = then / (4 / 3.0f); by[1] = now / (4 / 3.0f); at[0] = (1 - by[0]) / 2; at[1] = (1 - by[1]) / 2; return; }
     by[0] = now > then * 1.005f ? then / now : 1; by[1] = now < then / 1.005f ? now / then : 1;
     at[0] = (1 - by[0]) / 2; at[1] = (1 - by[1]) / 2;
 }
@@ -1942,7 +1958,8 @@ static void inset(float at[2], float by[2]) {
 /* The picture takes the window's shape, from 4:3 on: as fine as it was asked to be, and more of it at the sides or in height. */
 void renderer_resize(float shape) {
     int w = (int)(asked_w * part_asked / 2 + 0.5f) * 2, h = (int)(asked_h * part_asked / 2 + 0.5f) * 2;
-    shape = SDL_max(shape, 4 / 3.0f);
+    if (upright > 0) { w = SDL_min(w, h); h = (int)(w / upright / 2 + 0.5f) * 2; shape = (float)w / h; }      /* as wide as the phone is, which was asked for as the height */
+    else shape = SDL_max(shape, 4 / 3.0f);
     if (shape * h > w * 1.002f) w = (int)(shape * h / 2 + 0.5f) * 2; else if (shape * h < w * 0.998f) h = (int)(w / shape / 2 + 0.5f) * 2;
     if (w == width && h == height) return;
     SDL_WaitForGPUIdle(gpu);
@@ -1961,15 +1978,16 @@ void renderer_follow_window(void) {
     static int last_w, last_h, still = 6;       /* the first time at once */
     int w, h;
     if (!window || !SDL_GetWindowSizeInPixels(window, &w, &h) || w <= 0 || h <= 0) return;
-    if (w != last_w || h != last_h) { if (last_w) still = 0; last_w = w; last_h = h; }
-    if (still <= 6 && still++ == 6) renderer_resize((float)w / h);
+    static float last_upright; float now = touch_upright(window);
+    if (w != last_w || h != last_h || now != last_upright) { if (last_w) still = 0; last_w = w; last_h = h; last_upright = now; }
+    if (still <= 6 && still++ == 6) { upright = now; renderer_resize((float)w / h); }
 }
 void renderer_point(float* x, float* y) {
     int w = width, h = height;
     if (window) SDL_GetWindowSizeInPixels(window, &w, &h);
     float k = SDL_min((float)w / width, (float)h / height);
     *x = ((*x * w - w / 2.0f) / k) / shape_width() + 0.5f;
-    *y = ((*y * h - h / 2.0f) / k) / shape_height() + 0.5f;
+    *y = ((*y * h - (upright > 0 ? height * k : h) / 2.0f) / k) / shape_height() + 0.5f;
     float at[2], by[2];
     inset(at, by);
     if (*x > 0 && *x < 1) *x = (*x - at[0]) / by[0];
@@ -2408,7 +2426,7 @@ static void finish(SDL_GPUCommandBuffer* c, SDL_GPUTexture* to, SDL_GPUTextureFo
     }
     SDL_GPUColorTargetInfo target_info = {0};
     float k = SDL_min((float)w / width, (float)h / height);
-    SDL_GPUViewport view = {(w - width * k) / 2, (h - height * k) / 2, width * k, height * k, 0, 1};
+    SDL_GPUViewport view = {(w - width * k) / 2, upright > 0 ? 0 : (h - height * k) / 2, width * k, height * k, 0, 1};
     if (view.w > w * 0.995f && view.h > h * 0.995f) { view.x = view.y = 0; view.w = w; view.h = h; }      /* no line at an edge from rounding */
     float how[24] = {level[0], level[1], level[2], level[3], film_on || !bright ? 0 : hdr_strength, screen_room, window ? SDL_GetFloatProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1) : 1, bright && format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
         view.x + view.w * 0.5f, view.y + view.h * 0.48f, view.h * 0.15f, square, tube[0], tube[1], bright ? 0 : SCREEN_POWER, tube[3],
@@ -2422,6 +2440,7 @@ static void finish(SDL_GPUCommandBuffer* c, SDL_GPUTexture* to, SDL_GPUTextureFo
     target_info.clear_color.a = 1;
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(c, &target_info, 1, 0);
     SDL_SetGPUViewport(pass, &view);
+    if (upright > 0) { float high = shape_height() * k; SDL_SetGPUScissor(pass, &(SDL_Rect){0, (int)((view.h - high) / 2), (int)w, (int)(high + 0.5f)}); }      /* beside a menu it is as black as below the picture */
     SDL_BindGPUGraphicsPipeline(pass, made[which]);
     SDL_BindGPUFragmentSamplers(pass, 0, t, 4);
     SDL_PushGPUFragmentUniformData(c, 0, how, sizeof how);

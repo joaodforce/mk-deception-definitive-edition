@@ -22,7 +22,7 @@ extern int pause_player, mode_of_play;
 
 enum { STEPS, SWITCH, BLOOD, VOLUME, RULE, PAGE, TOPIC, SIDES };        /* RULE: a switch that online both players share; PAGE: opens a page of its own; TOPIC: the lines whose `in` is its id */
 enum { LIST = -1, MOTOR, KOMBAT, KONQUEST, AUDIO, VIDEO };       /* also their places in rows[] */
-enum { BLACKS = 13, CRT, FILTER, HDR, METER, WHOLE, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LESSONS, LIGHT, HAPTICS, TILT, GAS, SIDE, VULKAN /* the last, so that the others keep the numbers of 1.0.1, which can play online with this */, DPAD, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
+enum { BLACKS = 13, CRT, FILTER, HDR, METER, WHOLE, WAYPOINTS, TREASURE, GATE_ROW, HERO, FIGHTERS, PEOPLE, LAMPS, SOFT, WINDOWS, AIR, SHADOWS, GRASS, WAYLIGHT, CHESTS, WET, SMOKE_ROW, LAVA, BIRDS, STEP_ROW, HOMES, TRADER, DOORS, LESSONS, LIGHT, HAPTICS, TILT, GAS, SIDE, VULKAN /* the last, so that the others keep the numbers of 1.0.1, which can play online with this */, DPAD, PORTRAIT, ROWS, ROW = 28, SEEN = 11, TOP = 108, WIDE = 330 };       /* SEEN: how many lines fit; a longer page rolls */
 static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     {"MOTOR KOMBAT", LIST, TOPIC, MOTOR}, {"KOMBAT", LIST, TOPIC, KOMBAT}, {"KONQUEST", LIST, TOPIC, KONQUEST}, {"AUDIO", LIST, TOPIC, AUDIO}, {"VIDEO", LIST, TOPIC, VIDEO}, {"CONTROLS", LIST, PAGE},
     {"BLOOD LEVEL", KOMBAT, BLOOD}, {"DARK FATALITIES", KOMBAT, RULE},
@@ -31,12 +31,12 @@ static const struct { const char* name; int in, kind, id; } rows[ROWS] = {
     [WAYPOINTS] = {"WAYPOINTS", KONQUEST, SWITCH}, [TREASURE] = {"TREASURE ON MAP", KONQUEST, SWITCH}, [GATE_ROW] = {"VILLAGE GATE", KONQUEST, SWITCH},
     [HERO] = {"PLAYABLE SHUJINKO", KONQUEST, SWITCH}, [FIGHTERS] = {"PLAYABLE FIGHTERS", KONQUEST, SWITCH}, [PEOPLE] = {"DETAILED PEOPLE", KONQUEST, SWITCH},
     [LAMPS] = {"WARM LAMPS", KONQUEST, SWITCH}, [SOFT] = {"SOFT PICTURE", KONQUEST, SWITCH}, [WINDOWS] = {"LIT WINDOWS", KONQUEST, SWITCH}, [AIR] = {"LEAVES AND EMBERS", KONQUEST, SWITCH}, [SHADOWS] = {"SOFT SHADOWS", KONQUEST, SWITCH}, [GRASS] = {"GRASS", KONQUEST, SWITCH}, [WAYLIGHT] = {"WAYPOINT LIGHT", KONQUEST, SWITCH}, [CHESTS] = {"GLOWING CHESTS", KONQUEST, SWITCH}, [WET] = {"WET GROUND", KONQUEST, SWITCH}, [SMOKE_ROW] = {"SMOKE", KONQUEST, SWITCH}, [LAVA] = {"LAVA GLOW", KONQUEST, SWITCH}, [BIRDS] = {"BIRDS AND CRICKETS", KONQUEST, SWITCH}, [STEP_ROW] = {"FOOTPRINTS", KONQUEST, SWITCH}, [HOMES] = {"LIVED-IN HOMES", KONQUEST, SWITCH}, [TRADER] = {"KOIN TRADER", KONQUEST, SWITCH}, [DOORS] = {"DOOR CHALLENGES", KONQUEST, SWITCH}, [LESSONS] = {"FIGHTER TRAINING", KONQUEST, SWITCH}, [LIGHT] = {"CONTROLLER LIGHT", KONQUEST, SWITCH}, [HAPTICS] = {"CONTROLLER HAPTICS", KONQUEST, SWITCH},
-    [TILT] = {"TILT TO STEER", MOTOR, SWITCH}, [GAS] = {"AUTO ACCELERATE", MOTOR, SWITCH}, [SIDE] = {"YOU CONTROL", LIST, SIDES}, [VULKAN] = {"VULKAN", VIDEO, SWITCH}, [DPAD] = {"TOUCH D-PAD", KOMBAT, SWITCH}};       /* in practice, whom the player moves */
+    [TILT] = {"TILT TO STEER", MOTOR, SWITCH}, [GAS] = {"AUTO ACCELERATE", MOTOR, SWITCH}, [SIDE] = {"YOU CONTROL", LIST, SIDES}, [VULKAN] = {"VULKAN", VIDEO, SWITCH}, [DPAD] = {"TOUCH D-PAD", KOMBAT, SWITCH}, [PORTRAIT] = {"PORTRAIT MODE", VIDEO, SWITCH}};       /* in practice, whom the player moves */
 static int open, topic, row, first, closing, changed, repeat;       /* first: the line of the page that is at its top */
 static unsigned int before;
 
 /* Without blood there are no fatalities: that is for the menu before the fight. */
-static int offered(int r) { return r == DPAD ? by_touch() && !online_on() /* the other one's device may not have the line */ && !flow_is_puzzle() && !motor_running() : r == VULKAN ? renderer_can_vulkan() && !online_on() : r == WHOLE ? renderer_can_whole() && !online_on() : /* online the game goes back over ticks, and would switch it again */ rows[r].kind == SIDES ? practice_sides() : rows[r].in == MOTOR ? motor_running() == 2 && motor_by_touch() : rows[r].in == KONQUEST ? mode_of_play == 7 && (r != LESSONS || lessons_there()) : rows[r].kind == RULE || rows[r].kind == PAGE ? !online_on() : rows[r].kind == BLOOD ? !online_on() && game_settings.blood_level > 0 : 1; }
+static int offered(int r) { return r == PORTRAIT ? by_touch() && !online_on() : r == DPAD ? by_touch() && !online_on() /* the other one's device may not have the line */ && !flow_is_puzzle() && !motor_running() : r == VULKAN ? renderer_can_vulkan() && !online_on() : r == WHOLE ? renderer_can_whole() && !online_on() : /* online the game goes back over ticks, and would switch it again */ rows[r].kind == SIDES ? practice_sides() : rows[r].in == MOTOR ? motor_running() == 2 && motor_by_touch() : rows[r].in == KONQUEST ? mode_of_play == 7 && (r != LESSONS || lessons_there()) : rows[r].kind == RULE || rows[r].kind == PAGE ? !online_on() : rows[r].kind == BLOOD ? !online_on() && game_settings.blood_level > 0 : 1; }
 static int there(int r) {
     if (rows[r].in != topic || rows[r].kind != TOPIC) return rows[r].in == topic && offered(r);
     for (int i = 0; i < ROWS; i++) if (rows[i].in == rows[r].id && offered(i)) return 1;
@@ -67,6 +67,7 @@ static int value(int r) {
     case HDR: return (game_settings.extras & EXTRA_HDR) != 0;
     case TILT: return (game_settings.more & MORE_TILT) != 0;
     case GAS: return !(game_settings.more & MORE_GAS_BUTTON);
+    case PORTRAIT: return native_portrait(-1);
     case DPAD: return (game_settings.more & MORE_DPAD) != 0;
     case WHOLE: return renderer_is_whole();
     case VULKAN: return renderer_vulkan();
@@ -117,6 +118,7 @@ static void set(int r, int v) {
         break;
     case TILT: game_settings.more = v ? game_settings.more | MORE_TILT : game_settings.more & ~MORE_TILT; break;
     case GAS: game_settings.more = v ? game_settings.more & ~MORE_GAS_BUTTON : game_settings.more | MORE_GAS_BUTTON; break;
+    case PORTRAIT: native_portrait(v); break;
     case DPAD: game_settings.more = v ? game_settings.more | MORE_DPAD : game_settings.more & ~MORE_DPAD; break;
     case WHOLE: renderer_whole(v); break;
     case VULKAN: renderer_choose_vulkan(v); break;

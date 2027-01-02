@@ -5,6 +5,10 @@
 #include "scene.h"
 typedef struct TouchSign { float x, y, w, h; float part[4]; float strength; } TouchSign;      /* in points; its place in the picture of all signs, 0 to 1; 0 to 1 */
 #ifdef MKD_PHONE
+float touch_upright(SDL_Window* w);                 /* the shape of the picture at the top of a phone held upright; 0: it lies down */
+void portrait_begin(void);                          /* before there is a window */
+int portrait_mode(void); void portrait_choose(int on);
+int hud_lifted(void);                               /* nothing but the fight's own bars and names are on the picture */
 float touch_window(SDL_Window* w, float* across, float* down);      /* its size in points, and how many dots of the screen one has; 0 if there is none */
 void touch_event(const SDL_Event* e, SDL_Window* w);
 void touch_back(void);                              /* Android has a button or a stroke of its own for that */
@@ -26,5 +30,10 @@ unsigned char* touch_picture(float dots, int* w, int* h);
 void touch_part(int sign, int pressed, float part[4]);
 #else
 static inline int touch_shown(void) { return 0; }
+static inline float touch_upright(SDL_Window* w) { return 0; }
+static inline void portrait_begin(void) {}
+static inline int portrait_mode(void) { return 0; }
+static inline void portrait_choose(int on) {}
+static inline int hud_lifted(void) { return 1; }
 #endif
 #endif

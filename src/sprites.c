@@ -137,11 +137,12 @@ void screen_shape(float wide_over_high) {
 }
 
 /* Buttons to touch lie in the lower corners, so the styles' names move up to under the health bars. */
-int native_style_y;
+int native_style_y, native_by_touch;
 void screen_touch(int on) {
     extern void native_realm_sign(int high), native_skip_text(int on);
     extern int mode_of_play;
-    native_style_y = !on ? 0 : mode_of_play == 8 ? 318 : 352 + NATIVE_BARS_UP;       /* lessons have their own signs there */
+    native_by_touch = on;
+    native_style_y = !on || renderer_is_upright() /* then they are under the picture */ ? 0 : mode_of_play == 8 ? 318 : 352 + NATIVE_BARS_UP;       /* lessons have their own signs there */
     if (touch_layout() == TOUCH_KONQUEST) native_realm_sign(on);
     if (touch_layout() == TOUCH_TALK) native_skip_text(!on);        /* there is a button that says so */
 }
@@ -149,7 +150,7 @@ void screen_touch(int on) {
 /* Hints in Konquest that name a button which is not on the screen when playing by touch. The sign in the middle is one letter. */
 const char* native_words(const char* text) {
     static const char *const said[] = {" to meditate.", " to break the boards"}, *const says[] = {"Tap the calendar to meditate.", "Tap PUNCH to break the boards"};
-    if (strncmp(text, "Press ", 6) || !text[6] || native_style_y == 0) return text;       /* that: by touch */
+    if (strncmp(text, "Press ", 6) || !text[6] || native_by_touch == 0) return text;       /* that: by touch */
     for (int i = 0; i < 2; i++) if (!strcmp(text + 7, said[i])) return says[i];
     return text;
 }
