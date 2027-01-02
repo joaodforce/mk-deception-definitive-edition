@@ -6,6 +6,7 @@
 #include "runtime/mk_obj.h"
 #include "scene.h"
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -13,6 +14,7 @@
 extern int mode_of_play, exec_tick_ctr;
 extern int native_glowing_chests(void), get_game_state(void);
 extern float konquest_hour(void);
+extern int native_in_a_room(void);
 extern MkObj* konquest_hero(void);
 
 enum { ROOM = 24, MOTES = 6 };
@@ -36,10 +38,12 @@ void chest_seen(SceneLights* s, MkObj* object, int kind, const float right[3], c
     float turned = lid->ang.x, open;
     open = turned < 0.01f ? 0 : (6.2831855f - turned) / 2.3561945f; open = open < 0 ? 0 : open > 1 ? 1 : open;
     if (open > 0.985f) return;
+    if (getenv("MKD_CHEST_SAY") && exec_tick_ctr % 20 == 0) printf("chest %d: kind %d at %.1f %.1f %.1f, lid %.2f, state %x\n", exec_tick_ctr, kind, at[0], at[1], at[2], open, get_game_state());
     k->object = object; k->gold = kind == 2; k->closed = 1 - smooth(0, 0.35f, open); k->bursts = sinf(3.1415927f * sqrtf(open));
     memcpy(k->right, right, 12); memcpy(k->up, up, 12); memcpy(k->ahead, ahead, 12); memcpy(k->at, at, 12); count++;
     if (s->lantern_count == 128) return;
     float *l = s->lantern[s->lantern_count], *color = s->lantern_color[s->lantern_count], hour = konquest_hour(), day = hour < 12 ? smooth(5.5f, 7.5f, hour) : smooth(18.5f, 16.5f, hour);
+    if (native_in_a_room()) day = 0;       /* daylight does not reach it there */
     s->lantern_count++;
     place(k, 0, 0.55f, 0, l); l[3] = 3.4f + 1.4f * k->bursts;
     for (int c = 0; c < 3; c++) color[c] = shine[k->gold][c] * ((1.0f - 0.55f * day) * breath(k) * k->closed + 0.9f * k->bursts);
@@ -83,7 +87,7 @@ static void seam(const struct Chest* k, float much) {
 }
 
 void chests_draw(const float right[3], const float up[3], const float eye[3], const float ahead[3]) {
-    if (mode_of_play != 7 || !konquest_pdata || !konquest_hero() || get_game_state() == 0x14) return;
+    if (mode_of_play != 7 || !konquest_pdata || !konquest_hero()) return;
     if (!glow[16 * 128 + 67]) for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
         float u = (x - 15.5f) / 15.5f, v = (y - 15.5f) / 15.5f, d = 1 - sqrtf(u * u + v * v); unsigned char* p = &glow[(y * 32 + x) * 4];
         p[0] = p[1] = p[2] = 255; p[3] = (unsigned char)(255 * (d > 0 ? d * d * (3 - 2 * d) : 0));
