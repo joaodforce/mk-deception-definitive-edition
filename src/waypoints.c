@@ -1,6 +1,7 @@
 /* Waypoints in Konquest: places to find, to wake with the button that talks, and then to travel between from the map.
    All of this is ours. Each is one of Chaosrealm's teleporters made smaller, with its lights in the colour of the realm: dark until it
    is woken, then bright, with light and sparks rising from it. Those are the objective's beam in another colour. Which ones are found is kept in the story's save, in bytes that the game leaves alone. */
+#include "words.h"
 #include "game/collision.h"
 #include "game/game_info.h"
 #include "game/konquest.h"
@@ -321,7 +322,7 @@ int waypoints_press(void) {
     *byte_of(i) |= 1 << (i & 7);
     konquest_waypoint_sound(0);
     konquest_waypoint_koins((waypoints[i].region - 1) % 6, KOINS);
-    snprintf(told, sizeof told, "Waypoint unlocked: %s", waypoints[i].name);
+    snprintf(told, sizeof told, SAY("Waypoint unlocked: %s"), SAY(waypoints[i].name));
     note(told, 180);
     flash = 90; flashing = i;
     if (getenv("MKD_WAYPOINTS")) printf("waypoint %d %s unlocked\n", i, waypoints[i].name);
@@ -384,12 +385,12 @@ static void map_words(void) {
     string_center_xy(NOTE_TEXT, 6, list, map_left + quests_at(), screen_height - 0x28, 0x1E);
     if (!waypoints_on()) line[0] = 0;
     else if (!from_here()) snprintf(line, sizeof line, "No way to travel from here");
-    else if (chosen >= 0) snprintf(line, sizeof line, "%c  Travel to %s", go, waypoints[chosen].name);
+    else if (chosen >= 0) snprintf(line, sizeof line, SAY("%c  Travel to %s"), go, SAY(waypoints[chosen].name));
     else snprintf(line, sizeof line, shown_region == konquest_pdata->region_index ? "Unlock more waypoints to travel" : "No waypoints here yet");
     if (line[0]) string_center_xy(NOTE_TEXT, 6, line, map_left + 0x100, 0x18, 0x1E);
     if (turns()) {
         static const char* const names[] = {"", "", "Earthrealm", "Netherrealm", "Chaosrealm", "Outworld", "Orderrealm", "Edenia", "the Nexus"};
-        snprintf(realm, sizeof realm, "%c  Look at %s", turn, names[next_region()]);
+        snprintf(realm, sizeof realm, SAY("%c  Look at %s"), turn, SAY(names[next_region()]));
         string_center_xy(NOTE_TEXT, 6, realm, map_left + 0x100 - 80, screen_height - 0x28, 0x1E);
     }
 }

@@ -1,6 +1,7 @@
 /* Doors in Konquest with something to do behind them. Ours: in the original these doors are locked or lead to an empty room.
    A dojo, where one fights a master for koins in the hall that Shujinko was taught in, and Test Your Might, for those who have Deadly
    Alliance's disc. A trial so far: one of each, in the starting village. The koin over the door is red here and green there. */
+#include "words.h"
 #include "game/game_info.h"
 #include "game/konquest.h"
 #include "game/konquest_items.h"
@@ -149,7 +150,7 @@ void challenge_draw(void) {
     native_menu_layer(1);
     window_frame(LEFT, TOP, RIGHT, BOTTOM);
     window_words(window_font(FONT_TITLE), fight ? "DOJO" : "TEST YOUR MIGHT", middle, TOP + WINDOW_TITLE, 1, gold);
-    if (fight) snprintf(text, sizeof text, "%s teaches here today.", global_player_data[master()].name);
+    if (fight) snprintf(text, sizeof text, SAY("%s teaches here today."), global_player_data[master()].name);
     else snprintf(text, sizeof text, "Break it with your bare hands.");
     window_words(small, text, middle, TOP + 88, 1, white);
     window_row(LEFT + 10, RIGHT - 10, LINES, LINES + HIGH - 4, 1);

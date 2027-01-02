@@ -211,7 +211,7 @@ void flow_online(int mode, const OnlineRules* r, unsigned int seed, const unsign
     memcpy(game_settings.volume, own.volume, sizeof own.volume);
     game_settings.rounds_to_win = r->rounds; game_settings.puzzle_rounds_to_win = r->puzzle_rounds; game_settings.round_time = r->seconds;
     game_settings.damage_level = r->damage; game_settings.blood_level = r->blood; game_settings.death_traps = r->traps; game_settings.lit_finishers = !r->dark;
-    game_settings.extras = r->extras | (own.extras & OWN_LOOK);
+    game_settings.extras = r->extras | (own.extras & OWN_LOOK); game_settings.look = own.look;
     gp_data.cat1.value = gp_data.cat2.value = gp_data.cat3.value = gp_data.pz_chars.value = gp_data.pz_bgnds.value = ~0ull;
     for (int i = 0; i <= 10; i++) { mark_as_unlocked(&p1_profile, 4, i); mark_as_unlocked(&p2_profile, 4, i); }      /* Shujinko's moves */
     give_keys(p1_temp_switch_map, keys[0]); give_keys(p2_temp_switch_map, keys[1]); p1_use_temp_switch_map = p2_use_temp_switch_map = 1;

@@ -1,6 +1,7 @@
 /* The menus' screens, as the PS2 disc has them: tables that point at each other with 32-bit offsets. The console turned
    the offsets into addresses in place; an address takes twice the room here, so the tables are built anew
    (ScreenInstancer::LoadSetData and what it calls). Texts and animation keys hold no addresses and are used where they are. */
+#include "words.h"
 #include "mwScreenEngine/Screen.h"
 #include "mwScreenEngine/ScreenObject.h"
 #include "mwScreenEngine/ScreenPoly.h"
@@ -901,13 +902,14 @@ public:
     static SEObject_t* line(SEScreen_t* s, unsigned int option, bool in_water) { return row(s->objects, option, in_water); }
 
     ExtraOption(SEScreen_t* s, unsigned int number, const char* name) : LineCopy(s, LIKE, number, "DEATH_TRAPS", name) {
-        enum { EVERY_WORDS = 0x37DF };
+        enum { EVERY_WORDS = 0x37DF, LANGUAGE_WORDS = 0x37E1 };
         SEObject_t *parents[2] = {0, 0}, *like[2], *last[2], *added[2], *top = row(s->objects, FIRST, false);
         for (int i = 0; i < 2; i++) { like[i] = row(s->objects, LIKE, i, &parents[i]); last[i] = row(s->objects, number - 1, i); }
         if (s->animScenes == 0 || top == 0 || like[0] == 0 || last[0] == 0) return;
         for (int i = 0; i < 2; i++) added[i] = like[i] && last[i] ? (SEObject_t*)copy((SEBaseElement_t*)like[i]) : 0;
         wire();
         for (int i = 0; i < 2 && !strcmp(name, "MINIGAME_EVERY"); i++) if (added[i]) added[i]->classInfo->params->attributes[1]->value = EVERY_WORDS;
+        for (int i = 0; i < 2 && !strcmp(name, "LANGUAGE"); i++) if (added[i]) added[i]->classInfo->params->attributes[1]->value = LANGUAGE_WORDS;
         for (int i = 0; i < 2; i++) if (added[i]) { parents[i]->children = with(parents[i]->children, (SEBaseElement_t*)added[i]); join(like[i], added[i]); show_again(s->objects, like[i], added[i]); }
         lead(added[0], UP, last[0]); lead(added[0], DOWN, top); lead(last[0], DOWN, added[0]); lead(top, UP, added[0]);
         keep_scenes();
@@ -1426,6 +1428,7 @@ const struct { const char *name, *text; } extra_options[] = {      /* numbers 0x
     {"FIGHTER_TRAINING", "FIGHTER TRAINING"},
     {"TOWER_KATAKOMBS", "TOWER KATAKOMBS"},
     {"TOUCH_DPAD", "TOUCH D-PAD"},      /* only a phone or tablet */
+    {"LANGUAGE", "LANGUAGE"},        /* if data/words.bin has one */
 };
 enum { EXTRA_OPTIONS = sizeof extra_options / sizeof *extra_options };
 
@@ -1890,7 +1893,7 @@ extern "C" void online_page_light(int i) {
 extern "C" void profile_page_shows(int is_default, int there) {
     if (default_button == 0) return;
     default_button->flags = there ? default_button->flags | kObjectFlagVisible : default_button->flags & ~kObjectFlagVisible;
-    snprintf(default_says, sizeof default_says, "DEFAULT PROFILE: %s", is_default ? "ON" : "OFF");
+    snprintf(default_says, sizeof default_says, SAY("DEFAULT PROFILE: %s"), SAY(is_default ? "ON" : "OFF"));
     if (default_text && default_text->liveObject) default_text->liveObject->SetString(default_says);
 }
 extern "C" void first_profile_arrived(void) {

@@ -1138,6 +1138,17 @@ The original has nothing like them. Both only press the buttons a controller has
 - **The remote.** The choice follows the finger as in Apple's own menus: about five lines for a stroke across the whole surface, stopping at both ends of a list. Pressing a side of the ring is one step. After a click the finger is ignored for a moment, because pressing makes it slip. Sideways, a volume moves by a tenth.
 - **The remote in Puzzle Kombat.** During a match, only presses on the ring move the pieces, because a finger resting on the surface moved them by accident. A click turns them, Back is the super move and Play/Pause pauses. Menus, the pause menu too, follow the finger as everywhere. In every mode, a press that opens or closes the pause menu does nothing else until it is let go. The first Siri Remote has no ring, so there the finger still steers.
 
+## Languages
+
+- The GameCube disc holds most of the game's text in Spanish, German, French and Italian as well: Konquest, the Krypt, biographies, endings, chess and the tutorials. `tools/words.py` reads them from the player's own disc during setup and writes `data/words.bin`. Nothing of it is in the repository. The PS2 and Xbox discs only have English.
+- The menus are only in English on all three discs, and our own settings were never on a disc. Those translations are ours, in `languages/`, one file per language. Where the original's text is long, the file names it by a number worked out from its wording, so that the text itself is not repeated there.
+- A language is offered in Options, General only if it has a file in `languages/`. French is the first. Changing it takes effect at once.
+- Texts are looked up by their English wording at the moment they are drawn. The game itself goes on working with the English ones, so two players with different languages can play each other online.
+- Names of fighters, realms, arenas, styles and moves stay as they are, as on the disc. Voices are only in English: no disc has others.
+- Some of the original's fonts lack accented letters. Those are put together from the plain letter and the font's own punctuation.
+- Deadly Alliance's endings and lessons stay in English: its disc has no other language.
+- Words that are pictures, such as the weekday in Konquest and the buttons in the Krypt, are still in English.
+
 ## Playing online
 
 The GameCube version never went online. Its code has a few traces of the PS2's online mode, but the parts that talk to the network are empty, and the PS2's server is long gone. So this is our own. The GameCube disc's main menu does have the line MK ONLINE, but hides it and closes the gap; we show it, so online play needs only that disc.

@@ -395,29 +395,32 @@ index bec1c03f..992af572 100644
  float p_move_pbars_off_screen(void);
  int adjust_p2_life(float amount);
 diff --git a/include/game/settings.h b/include/game/settings.h
-index c2fcc30e..a077510d 100644
+index c2fcc30e..c40b1908 100644
 --- a/include/game/settings.h
 +++ b/include/game/settings.h
-@@ -20,9 +20,9 @@ typedef struct GameSettings {
+@@ -20,18 +20,38 @@ typedef struct GameSettings {
      int konquest_loading_image;
      int chess_loading_image;
      int puzzle_loading_image;
 -    int field_4C;
 -    int field_50;
 -    int color_red;
+-    int color_blue;
 +    int extras;             /* ours, in places the game leaves at 0; 0 is how we ship. EXTRA_… */
 +    int lit_finishers;      /* the arena does not darken */
 +    int more;               /* was the console's color_red, 50 in every file from before. Its first 8 bits are now get_minigame_every()'s, and there 50 is the default; above them MORE_…, as extras is full */
-     int color_blue;
++    int look;               /* was the console's color_blue, 50 in every file from before, which its first 8 bits still are; above them LOOK_…, as more is full */
      int color_green;
      int display_brightness;
-@@ -30,8 +30,26 @@ typedef struct GameSettings {
+     int gamma;
      int contrast;
  } GameSettings;
  
 +enum { EXTRA_SKIP_LOADING = 1, EXTRA_PLAIN_TOWER = 2, EXTRA_DEEP_BLACKS = 4, EXTRA_PUZZLE_BEHIND = 32, EXTRA_NO_SHELF = 64, EXTRA_HDR = 128, EXTRA_NO_WAYPOINTS = 256, EXTRA_HDR_SETUP = 127 << 9 /* src/hdrsetup.c */, EXTRA_CRT = 63 << 16, EXTRA_CRT_OFF = 1 << 16 /* from before it had steps */, EXTRA_CRT_STEP = 1 << 18 /* times the step + 1 */, EXTRA_RANDOM_TOWER = 1 << 22, EXTRA_NO_TREASURE = 1 << 24, EXTRA_NO_GATE = 1 << 25, EXTRA_PLAIN_CHESS = 1 << 26, EXTRA_SMALL_HERO = 1 << 27, EXTRA_PLAIN_PEOPLE = 1 << 28, EXTRA_DARK_LAMPS = 1 << 29, EXTRA_SOFT_PICTURE = 1 << 30, EXTRA_FILTER = 8 | 16, EXTRA_FILTER_ON = 8, EXTRA_FILTER_OFF = 8 | 16 };      /* no choice of filter yet: as is best for the device */
 +
 +enum { MORE_DARK_WINDOWS = 1 << 8, MORE_EMPTY_AIR = 1 << 9, MORE_HARD_SHADOWS = 1 << 10, MORE_SHORT_GRASS = 1 << 11, MORE_DARK_WAYPOINTS = 1 << 12, MORE_DARK_CHESTS = 1 << 13, MORE_DRY_GROUND = 1 << 14, MORE_NO_SMOKE = 1 << 15, MORE_DULL_LAVA = 1 << 16, MORE_NO_BIRDS = 1 << 17, MORE_NO_STEPS = 1 << 18, MORE_SMALL_FIGHTERS = 1 << 19, MORE_BARE_HOMES = 1 << 20, MORE_NO_TRADER = 1 << 21, MORE_NO_CHALLENGES = 1 << 22, MORE_FRAME_RATE = 1 << 23, MORE_NO_REALM_LIGHT = 1 << 24, MORE_NO_WORLD_HAPTICS = 1 << 25, MORE_TILT = 1 << 26, MORE_GAS_BUTTON = 1 << 27 /* Motor Kombat by touch */, MORE_NO_KATAKOMBS = 1 << 28 /* not on the arcade tower */, MORE_NO_TRAINING = 1 << 29, MORE_DPAD = -0x7FFFFFFF - 1 /* the last bit: a D-pad to touch in fights, in place of the stick; 1 << 30 is taken */ };
++enum { LOOK_LANGUAGE_STEP = 1 << 11, LOOK_LANGUAGE = 7 * LOOK_LANGUAGE_STEP /* times a number of src/words.h; bits 8 to 10 are taken elsewhere */ };
++
 +
  extern GameSettings game_settings;
  
@@ -489,15 +492,16 @@ index 028980a6..8349e6f7 100644
  extern const int _num_render_fields;
  
 diff --git a/include/libmkparticle/gc_font.h b/include/libmkparticle/gc_font.h
-index c4ea0d74..0ad07370 100644
+index c4ea0d74..4b1f5123 100644
 --- a/include/libmkparticle/gc_font.h
 +++ b/include/libmkparticle/gc_font.h
-@@ -12,6 +12,9 @@ typedef struct NativeFontQuad {
+@@ -12,6 +12,10 @@ typedef struct NativeFontQuad {
      float v0;
      float u1;
      float v1;
 +#ifdef MKD_NATIVE
 +    int letter;
++    float lean;     /* how much further right its top is */
 +#endif
  } NativeFontQuad;
  
@@ -8681,7 +8685,7 @@ index dcf701a0..c8b08579 100644
 +OUTLIVES StorageDevice storage_status[STORAGE_MAX_DEVICES];
 +OUTLIVES ProfileUnlockSummary gp_data;
 diff --git a/src/game/menu.c b/src/game/menu.c
-index c3c33b3b..7c9bde1b 100644
+index c3c33b3b..56a9bf23 100644
 --- a/src/game/menu.c
 +++ b/src/game/menu.c
 @@ -1,3 +1,4 @@
@@ -8736,6 +8740,15 @@ index c3c33b3b..7c9bde1b 100644
  }
  
  int get_color_green_value(void) {
+@@ -184,7 +201,7 @@ int get_color_green_value(void) {
+ }
+ 
+ int get_color_blue_value(void) {
+-    return game_settings.color_blue;
++    return game_settings.look & 0xFF;
+ }
+ 
+ int get_gamma_value(void) {
 @@ -606,7 +623,13 @@ static void cconfig_set_default(int player) {
      }
  }
@@ -13904,7 +13917,7 @@ index 8375705a..2cfcb247 100644
      stop_me();
      set_my_state(0x4204);
 diff --git a/src/game/settings.c b/src/game/settings.c
-index c388376f..21f9ca8d 100644
+index c388376f..2db55462 100644
 --- a/src/game/settings.c
 +++ b/src/game/settings.c
 @@ -1,3 +1,4 @@
@@ -13926,25 +13939,27 @@ index c388376f..21f9ca8d 100644
  
  static float p_save_game_settings(void);
  static int find_first_potential_device_for_game_settings(void);
-@@ -43,16 +44,69 @@ int get_kombat_difficulty(void) {
+@@ -43,16 +44,71 @@ int get_kombat_difficulty(void) {
      return game_settings.kombat_difficulty;
  }
  
 +OUTLIVES int options_topic;
 +
++extern void language_pick(int n);      /* src/words_game.c */
++extern int language_picked(void);
 +int option_topic(int line) {
 +    static const signed char topics[] = {
 +        TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KOMBAT, TOPIC_KOMBAT,
 +        TOPIC_KOMBAT, TOPIC_KOMBAT, TOPIC_GENERAL, TOPIC_KOMBAT, TOPIC_BOARDS, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_BOARDS,
-+        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_GENERAL, TOPIC_MOTOR, TOPIC_MOTOR, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_KOMBAT,
++        TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_KONQUEST, TOPIC_KONQUEST, TOPIC_GENERAL, TOPIC_MOTOR, TOPIC_MOTOR, TOPIC_KONQUEST, TOPIC_KOMBAT, TOPIC_KOMBAT, TOPIC_GENERAL,
 +    };
-+    extern int between_there(void), lessons_there(void), motor_by_touch(void), has_top_shelf(void), katakombs_here(void), by_touch(void);
++    extern int between_there(void), lessons_there(void), motor_by_touch(void), has_top_shelf(void), katakombs_here(void), by_touch(void), languages_there(void);
 +
 +    if (line == 36 && !between_there()) {     /* MINIGAME EVERY needs Deadly Alliance's disc */
 +        return -1;
 +    }
 +
-+    if ((line == 39 && !has_top_shelf()) || ((line == 40 || line == 41) && !motor_by_touch()) || (line == 42 && !lessons_there()) || (line == 43 && !katakombs_here()) || (line == 44 && !by_touch())) {
++    if ((line == 39 && !has_top_shelf()) || ((line == 40 || line == 41) && !motor_by_touch()) || (line == 42 && !lessons_there()) || (line == 43 && !katakombs_here()) || (line == 44 && !by_touch()) || (line == 45 && !languages_there())) {
 +        return -1;
 +    }
 +
@@ -13996,7 +14011,7 @@ index c388376f..21f9ca8d 100644
 +        reset_bits(EXTRA_NO_WAYPOINTS | EXTRA_NO_TREASURE | EXTRA_NO_GATE | EXTRA_SMALL_HERO | EXTRA_PLAIN_PEOPLE | EXTRA_DARK_LAMPS | EXTRA_SOFT_PICTURE, MORE_NO_WORLD_HAPTICS | MORE_NO_REALM_LIGHT | MORE_NO_CHALLENGES | MORE_NO_TRAINING | MORE_BARE_HOMES | MORE_NO_TRADER | MORE_SMALL_FIGHTERS | MORE_NO_STEPS | MORE_NO_BIRDS | MORE_DULL_LAVA | MORE_NO_SMOKE | MORE_DRY_GROUND | MORE_DARK_CHESTS | MORE_DARK_WAYPOINTS | MORE_SHORT_GRASS | MORE_HARD_SHADOWS | MORE_DARK_WINDOWS | MORE_EMPTY_AIR);
 +        break;
 +    case TOPIC_GENERAL:
-+        reset_bits(EXTRA_SKIP_LOADING | EXTRA_NO_SHELF, 0);
++        reset_bits(EXTRA_SKIP_LOADING | EXTRA_NO_SHELF, 0);        /* not the language: nobody would find it again */
 +        break;
 +    case TOPIC_MOTOR:
 +        reset_bits(0, MORE_TILT | MORE_GAS_BUTTON);
@@ -14005,7 +14020,7 @@ index c388376f..21f9ca8d 100644
  }
  
  void reset_default_audio_settings(void) {
-@@ -63,6 +117,46 @@ void reset_default_audio_settings(void) {
+@@ -63,6 +119,46 @@ void reset_default_audio_settings(void) {
      }
  }
  
@@ -14052,7 +14067,7 @@ index c388376f..21f9ca8d 100644
  void set_game_option(int option_id, int value) {
      int index;
  
-@@ -118,6 +212,121 @@ void set_game_option(int option_id, int value) {
+@@ -118,6 +214,124 @@ void set_game_option(int option_id, int value) {
              game_settings.blood_level = value;
          }
          break;
@@ -14171,10 +14186,13 @@ index c388376f..21f9ca8d 100644
 +    case 44:
 +        set_more(MORE_DPAD, value);
 +        break;
++    case 45:
++        language_pick(value);
++        break;
      }
  }
  
-@@ -142,6 +351,80 @@ int get_game_option(int option_id) {
+@@ -142,6 +356,82 @@ int get_game_option(int option_id) {
          return game_settings.death_traps;
      case 7:
          return game_settings.blood_level;
@@ -14252,6 +14270,8 @@ index c388376f..21f9ca8d 100644
 +        return (game_settings.more & MORE_NO_KATAKOMBS) == 0;
 +    case 44:
 +        return (game_settings.more & MORE_DPAD) != 0;
++    case 45:
++        return language_picked();
      default:
          return 0;
      }
@@ -14644,19 +14664,110 @@ index 46afd886..00a157c4 100644
      total_particles = 0;
      pfxmetrics_event(pfx->metrics, 0x1003);
 diff --git a/src/libmkparticle/pfxfont.c b/src/libmkparticle/pfxfont.c
-index c17057fc..ef1d2cf6 100644
+index c17057fc..504f6efb 100644
 --- a/src/libmkparticle/pfxfont.c
 +++ b/src/libmkparticle/pfxfont.c
-@@ -309,6 +309,9 @@ void pfxfont_string_set(PfxFontString* ctx, PfxFontSlot* font, const char* text,
+@@ -9,6 +9,17 @@
+ 
+ #define COLOR_TAG "<COLOR=0x"
+ 
++#ifdef MKD_NATIVE
++extern const char* native_words(const char* text);
++/* letters with accents that the font lacks, src/words_game.c */
++extern unsigned char native_letter(const FontMetrics* m, unsigned char c);
++extern float native_letter_more(const FontMetrics* m, unsigned char c);
++extern int native_letter_marks(const FontMetrics* m, unsigned char c, float x, float y, NativeFontQuad to[3]);
++#else
++#define native_letter(m, c) (c)
++#define native_letter_more(m, c) 0.0f
++#endif
++
+ static int cull_mode;
+ static PfxFontFreeFn font_memory_free;
+ static PfxFontAllocFn font_memory_alloc;
+@@ -46,7 +57,7 @@ int pfxfont_get_width(FontMetrics* metrics, const char* text) {
+             line = 0.0f;
+         }
+         if (ch >= 0x20 && (int)ch < 0x100) {
+-            line += metrics->glyphs[ch - 0x20].advance;
++            line += metrics->glyphs[native_letter(metrics, ch) - 0x20].advance + native_letter_more(metrics, ch);
+             line += metrics->letter_spacing;
+         }
+         text++;
+@@ -76,7 +87,11 @@ int pfxfont_get_height(FontMetrics* metrics, const char* text) {
+ 
+     for (; (b = *(unsigned char*)text, ch = (signed char)b, ch != 0); text++) {
+         ch = (signed char)b;
++#ifdef MKD_NATIVE
++        h = b < 0x20 ? 0.0f : metrics->glyphs[native_letter(metrics, b) - 0x20].box_h;     /* beyond the table for a letter with an accent */
++#else
+         h = metrics->glyphs[ch - 0x20].box_h;
++#endif
+         if (max_glyph_h < h) {
+             max_glyph_h = h;
+         }
+@@ -200,6 +215,9 @@ void pfxfont_string_set(PfxFontString* ctx, PfxFontSlot* font, const char* text,
+         return;
+     }
+ 
++#ifdef MKD_NATIVE
++    text = native_words(text);
++#endif
+     remaining = strlen(text);
+     pfxfont_string_cleanup(ctx);
+     pfxfont_string_init(ctx);
+@@ -231,7 +249,7 @@ void pfxfont_string_set(PfxFontString* ctx, PfxFontSlot* font, const char* text,
+                     line_end += 0x12;
+                     continue;
+                 }
+-                line_w += font->metrics->glyphs[ch - 0x20].advance;
++                line_w += font->metrics->glyphs[native_letter(font->metrics, ch) - 0x20].advance + native_letter_more(font->metrics, ch);
+                 line_w += font->metrics->letter_spacing;
+             }
+ 
+@@ -274,6 +292,13 @@ void pfxfont_string_set(PfxFontString* ctx, PfxFontSlot* font, const char* text,
+ 
+                     run_len = find_drawable_boundary(text + pos, &pos, cur);
+                     est = nativefont_estimate_geometry_size(run_len);
++#ifdef MKD_NATIVE
++                    {
++                        int accented = 0, at;
++                        for (at = pos; at < remaining && at < pos + 0x200; at++) accented += (unsigned char)text[at] >= 0x80;
++                        est = nativefont_estimate_geometry_size(run_len + 3 * accented);
++                    }
++#endif
+                     if (est != 0) {
+                         alloc_size = est + _pfx_config.align_add;
+                         cur->verts_raw = font_memory_alloc(alloc_size);
+@@ -300,7 +325,7 @@ void pfxfont_string_set(PfxFontString* ctx, PfxFontSlot* font, const char* text,
+                         pen_x += font->metrics->letter_spacing;
+                     }
+                 } else if (ch >= 0x20) {
+-                    g = &font->metrics->glyphs[ch - 0x20];
++                    g = &font->metrics->glyphs[native_letter(font->metrics, ch) - 0x20];
+                     quad.x0 = pen_x - g->off_x;
+                     quad.y0 = pen_y - g->off_y;
+                     quad.x1 = quad.x0 + g->box_w;
+@@ -309,7 +334,19 @@ void pfxfont_string_set(PfxFontString* ctx, PfxFontSlot* font, const char* text,
                      quad.v0 = g->v0;
                      quad.u1 = g->u1;
                      quad.v1 = g->v1;
 +#ifdef MKD_NATIVE
 +                    quad.letter = ch;
++                    quad.lean = 0.0f;
 +#endif
                      nativefont_instance_addglyph(ctx, cur, &quad);
++#ifdef MKD_NATIVE
++                    if (ch >= 0x80) {
++                        NativeFontQuad marks[3];
++                        int n = native_letter_marks(font->metrics, ch, pen_x, pen_y, marks), k;
++                        for (k = 0; k < n; k++) nativefont_instance_addglyph(ctx, cur, &marks[k]);
++                        pen_x += native_letter_more(font->metrics, ch);
++                    }
++#endif
                      pen_x += g->advance;
                      pen_x += font->metrics->letter_spacing;
+                     if (pen_x > max_w) {
 diff --git a/src/libmkparticle/vm_update.c b/src/libmkparticle/vm_update.c
 index 93d2453b..d2b1297a 100644
 --- a/src/libmkparticle/vm_update.c
@@ -14700,15 +14811,16 @@ index 8bee04c9..ab97a521 100644
      int index;
  
 diff --git a/src/mw/mwScreenEngineGlue.cpp b/src/mw/mwScreenEngineGlue.cpp
-index 6cdebcdd..7ab25c0f 100644
+index 6cdebcdd..c24d0962 100644
 --- a/src/mw/mwScreenEngineGlue.cpp
 +++ b/src/mw/mwScreenEngineGlue.cpp
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++extern "C" int language_names(char** to);      /* src/words_game.c */
 +#include "runtime/outlive.h"
  #include "game/pselect_textures.h"
  #include "game/pfxscript_api.h"
  
-@@ -172,15 +173,28 @@ static const float kMsPerSec = 1000.0f;
+@@ -172,15 +174,28 @@ static const float kMsPerSec = 1000.0f;
  static int pause_screen_engine_proc;
  int pause_player;
  static int current_render_state;
@@ -14746,7 +14858,7 @@ index 6cdebcdd..7ab25c0f 100644
  static unsigned int s_nRepeatedStickBits;
  int ui_sound_table[] = {
      0x1AA3, 0x1AA4, 0x1AA5, 0x1AA6, 0x1AA7, 0x1AA8, 0x1AA9, 0x1B21,
-@@ -298,9 +312,9 @@ char* wager_p2_koin_count_string_matrix[] = {
+@@ -298,9 +313,9 @@ char* wager_p2_koin_count_string_matrix[] = {
      str_p2_platinum_coin_count
  };
  
@@ -14758,7 +14870,7 @@ index 6cdebcdd..7ab25c0f 100644
  
  char* view_profile_stats[] = {
      view_profile_stats_string1,
-@@ -454,13 +468,18 @@ void check_edge_event(int port, int switches, int player, int switchIndex, int e
+@@ -454,13 +469,18 @@ void check_edge_event(int port, int switches, int player, int switchIndex, int e
                        int repeat, int analog);
  unsigned int get_stick_bits(int port);
  
@@ -14779,7 +14891,7 @@ index 6cdebcdd..7ab25c0f 100644
                       eventId, 1, 1);
  }
  
-@@ -626,6 +645,9 @@ static inline void image_list_set_layout(
+@@ -626,6 +646,9 @@ static inline void image_list_set_layout(
      list->layout.z = 0.0f;
  }
  
@@ -14789,7 +14901,7 @@ index 6cdebcdd..7ab25c0f 100644
  static inline void ScreenTextRenderString(StringObj* obj, ScreenRenderInfo* info,
                                            RwMatrix* ltm) {
      unsigned char a;
-@@ -666,7 +688,11 @@ static inline void ScreenTextRenderString(StringObj* obj, ScreenRenderInfo* info
+@@ -666,7 +689,11 @@ static inline void ScreenTextRenderString(StringObj* obj, ScreenRenderInfo* info
          if (is_widescreen_mode() != 0) {
              pfxfont_string_render(&obj->pfx, (float)obj->x + 40.0f, obj->y);
          } else {
@@ -14801,7 +14913,7 @@ index 6cdebcdd..7ab25c0f 100644
          }
  
          obj->pfx.instance0.rgba[0] = r;
-@@ -677,7 +703,13 @@ static inline void ScreenTextRenderString(StringObj* obj, ScreenRenderInfo* info
+@@ -677,7 +704,13 @@ static inline void ScreenTextRenderString(StringObj* obj, ScreenRenderInfo* info
      }
  }
  
@@ -14815,7 +14927,7 @@ index 6cdebcdd..7ab25c0f 100644
      if (sound >= sizeof(ui_sound_table) / sizeof(ui_sound_table[0])) {
          vdebug_print_message("UI sound number out of range: %d", sound);
          return;
-@@ -687,6 +719,9 @@ void play_ui_sound(int sound) {
+@@ -687,6 +720,9 @@ void play_ui_sound(int sound) {
      }
      snd_req(ui_sound_table[sound]);
  }
@@ -14825,7 +14937,7 @@ index 6cdebcdd..7ab25c0f 100644
  
  void update_auto_screen_bgnd_tune_volume() {
      MkProc* proc;
-@@ -802,6 +837,9 @@ int mkScreenEngineClient::LoadScreenSet(ScreenSet* set) {
+@@ -802,6 +838,9 @@ int mkScreenEngineClient::LoadScreenSet(ScreenSet* set) {
      load_ssf(screen_engine_file_table);
      sprintf(path, "scr_%s.sec", set->GetName());
      sec = find_section_by_name(path);
@@ -14835,7 +14947,7 @@ index 6cdebcdd..7ab25c0f 100644
      if (sec != 0) {
          int fileIndex = add_art_section_async(this->slot, sec);
          wait_for_slot_load(this->slot);
-@@ -1139,6 +1177,11 @@ PfxFontSlot* mkScreenEngineClient::load_custom_font(ScreenSet* set, char* fontNa
+@@ -1139,6 +1178,11 @@ PfxFontSlot* mkScreenEngineClient::load_custom_font(ScreenSet* set, char* fontNa
          fontName[0x3C] = 0;
      }
      face = load_named_tga_from_slot(this->slot, fontName);
@@ -14847,7 +14959,7 @@ index 6cdebcdd..7ab25c0f 100644
      sprintf(metName, "%s_MET", fontName);
      metrics = load_named_binary_block(this->slot, metName, &metSize);
      face->filter_flags = (face->filter_flags & 0xFFFFFF00) | 1;
-@@ -1166,6 +1209,11 @@ int ScreenText::InstanceText() {
+@@ -1166,6 +1210,11 @@ int ScreenText::InstanceText() {
      StringObj* created;
      ScreenColor color;
  
@@ -14859,7 +14971,7 @@ index 6cdebcdd..7ab25c0f 100644
      se = this->seData;
      created = create_wrapped_string(kScreenTextStringOid, this->font, this->string,
                                      se->posX, 480.0f - se->posY, se->wrapW,
-@@ -1296,6 +1344,9 @@ void mkScreenEngineClient::HandleEvent(ScreenObject* object, int event, int arg)
+@@ -1296,6 +1345,9 @@ void mkScreenEngineClient::HandleEvent(ScreenObject* object, int event, int arg)
      case 0x1FC4:
          if (p1_profile_status != 0) {
              unload_p1_player_profile();
@@ -14869,7 +14981,7 @@ index 6cdebcdd..7ab25c0f 100644
          }
          profile_code_state[0] = 0;
          fire_screen_studio_event(0x1FE4, 1);
-@@ -1474,17 +1525,32 @@ void mkScreenEngineClient::HandleAction(ScreenMgr* mgr, const ScreenAction* acti
+@@ -1474,17 +1526,32 @@ void mkScreenEngineClient::HandleAction(ScreenMgr* mgr, const ScreenAction* acti
          movie_player_reset();
          break;
      case SE_ACT_SET_TARGET_GAME_MODE:
@@ -14902,7 +15014,7 @@ index 6cdebcdd..7ab25c0f 100644
          fade_to_black(8, 1);
          snd_stop_all();
          break;
-@@ -1680,6 +1746,13 @@ void mkScreenEngineClient::HandleAction(ScreenMgr* mgr, const ScreenAction* acti
+@@ -1680,6 +1747,13 @@ void mkScreenEngineClient::HandleAction(ScreenMgr* mgr, const ScreenAction* acti
          break;
      case 0x2ee2:
      case 0x36b0:
@@ -14916,7 +15028,7 @@ index 6cdebcdd..7ab25c0f 100644
          reset_video_defaults();
          break;
      case 0x1f63:
-@@ -1703,14 +1776,72 @@ void mkScreenEngineClient::HandleAction(ScreenMgr* mgr, const ScreenAction* acti
+@@ -1703,14 +1777,72 @@ void mkScreenEngineClient::HandleAction(ScreenMgr* mgr, const ScreenAction* acti
      }
  }
  
@@ -14989,7 +15101,7 @@ index 6cdebcdd..7ab25c0f 100644
          if (menu_player_arg == 0) {
              set_player_state(&g_game_info.players[0], 1);
              set_player_state(&g_game_info.players[1], 0);
-@@ -1719,10 +1850,12 @@ void set_target_game_mode(int menu_player_arg, int mode) {
+@@ -1719,10 +1851,12 @@ void set_target_game_mode(int menu_player_arg, int mode) {
              set_player_state(&g_game_info.players[0], 0);
          }
          break;
@@ -15002,7 +15114,7 @@ index 6cdebcdd..7ab25c0f 100644
      case 10:
      case 12:
      case 13:
-@@ -1756,15 +1889,33 @@ mkScreenEngineResourceLibrary::~mkScreenEngineResourceLibrary() {
+@@ -1756,15 +1890,33 @@ mkScreenEngineResourceLibrary::~mkScreenEngineResourceLibrary() {
      hashtable_destroy(&this->strings);
  }
  
@@ -15036,7 +15148,7 @@ index 6cdebcdd..7ab25c0f 100644
      return result;
  }
  
-@@ -2281,6 +2432,28 @@ void ScreenPoly::GetPosition(int index, _MKV3D* pos) {
+@@ -2281,6 +2433,28 @@ void ScreenPoly::GetPosition(int index, _MKV3D* pos) {
      pos->z = 0.0f;
  }
  
@@ -15065,7 +15177,7 @@ index 6cdebcdd..7ab25c0f 100644
  void ScreenPoly::Render(ScreenRenderInfo* info) {
      Pfx2dVert* dst;
      mkScreenEngineMatrixStack* stack;
-@@ -2346,21 +2519,32 @@ void ScreenPoly::Render(ScreenRenderInfo* info) {
+@@ -2346,21 +2520,32 @@ void ScreenPoly::Render(ScreenRenderInfo* info) {
              dst->x = world.x;
          }
          dst->y = 480.0f - world.y;
@@ -15102,7 +15214,7 @@ index 6cdebcdd..7ab25c0f 100644
      pfx2d_render(pfx);
  }
  
-@@ -2520,6 +2704,9 @@ void ScreenModel::Dispose() {
+@@ -2520,6 +2705,9 @@ void ScreenModel::Dispose() {
      }
  }
  
@@ -15112,7 +15224,7 @@ index 6cdebcdd..7ab25c0f 100644
  void ScreenModel::Render(ScreenRenderInfo* info) {
      MkObj* mkobj;
  
-@@ -2536,6 +2723,10 @@ void ScreenModel::Render(ScreenRenderInfo* info) {
+@@ -2536,6 +2724,10 @@ void ScreenModel::Render(ScreenRenderInfo* info) {
  
      if (mkobj != 0) {
          mkobj->flags.hidden = 0;
@@ -15123,7 +15235,7 @@ index 6cdebcdd..7ab25c0f 100644
          render_mkobj(mkobj);
          render_transl_atomics();
          mkobj->flags.hidden = 1;
-@@ -4880,7 +5071,7 @@ int mkGameVariables::GetInt(int id) {
+@@ -4880,7 +5072,7 @@ int mkGameVariables::GetInt(int id) {
      if (id >= 0x1fbd && id <= 0x1fc3) {
          return controller_get_texture_index_for_button(1, id - 0x1fbd);
      }
@@ -15132,7 +15244,7 @@ index 6cdebcdd..7ab25c0f 100644
          return get_game_option(id);
      }
  
-@@ -4919,6 +5110,11 @@ int mkGameVariables::GetInt(int id) {
+@@ -4919,6 +5111,11 @@ int mkGameVariables::GetInt(int id) {
      case 0x238e:
          return menu_mode_sub_var;
      case 0x1fa4:
@@ -15144,7 +15256,7 @@ index 6cdebcdd..7ab25c0f 100644
          return mode_of_play;
      case 0x238c:
          return randu0(get_num_modeselect_portraits());
-@@ -4984,9 +5180,21 @@ int mkGameVariables::GetInt(int id) {
+@@ -4984,9 +5181,21 @@ int mkGameVariables::GetInt(int id) {
      case 0x3714:
          return get_contrast_value();
      case 0x3717:
@@ -15169,7 +15281,7 @@ index 6cdebcdd..7ab25c0f 100644
      case 0x371a:
          return get_brightness_value();
      case 0x3718:
-@@ -5020,7 +5228,7 @@ int mkGameVariables::GetInt(int id) {
+@@ -5020,7 +5229,7 @@ int mkGameVariables::GetInt(int id) {
  }
  
  void mkGameVariables::SetInt(int id, int value) {
@@ -15178,7 +15290,7 @@ index 6cdebcdd..7ab25c0f 100644
          set_game_option(id, value);
          return;
      }
-@@ -5117,6 +5325,57 @@ void mkGameVariables::SetInt(int id, int value) {
+@@ -5117,6 +5326,57 @@ void mkGameVariables::SetInt(int id, int value) {
      case 0x1ffa:
          controller_setup_p2_state(value);
          break;
@@ -15236,7 +15348,7 @@ index 6cdebcdd..7ab25c0f 100644
      case 0x3715:
          adjust_brightness(value);
          break;
-@@ -5176,7 +5435,7 @@ void set_popup_options_text(const char* text) {
+@@ -5176,7 +5436,7 @@ void set_popup_options_text(const char* text) {
  }
  
  char* mkGameVariables::GetString(int id) {
@@ -15245,7 +15357,7 @@ index 6cdebcdd..7ab25c0f 100644
      temp_string_buf[0] = 0;
  
      switch (id) {
-@@ -5312,6 +5571,10 @@ char* mkGameVariables::GetString(int id) {
+@@ -5312,6 +5572,10 @@ char* mkGameVariables::GetString(int id) {
          return get_current_soundtrack_description();
      case 0x1feb:
          return get_current_soundtrack_title();
@@ -15256,7 +15368,7 @@ index 6cdebcdd..7ab25c0f 100644
      case 0x47:
          break;
      case 0x1f96:
-@@ -5406,6 +5669,26 @@ int mkGameVariables::GetStringCollection(int id, char*** out) {
+@@ -5406,6 +5670,30 @@ int mkGameVariables::GetStringCollection(int id, char*** out) {
              strings[i] = get_string_by_id((i + 0xb) | 0x10000);
          }
          return 2;
@@ -15280,10 +15392,14 @@ index 6cdebcdd..7ab25c0f 100644
 +        strings[8] = get_string_by_id(0x1000b);
 +        return 9;
 +    }
++    case 0x37e1:       /* LANGUAGE's, ours: each in its own words */
++        strings = (char**)ScreenUtil::Malloc(8 * sizeof(char*), 0, "Game Options: languages");
++        *out = strings;
++        return language_names(strings);
      case 0x37dc:
          strings = (char**)ScreenUtil::Malloc(2 * sizeof(char*), 0, "Game Options: Wide screen adjust");
          *out = strings;
-@@ -5506,13 +5789,13 @@ int mkGameVariables::GetStringMatrixCollection(int id, char*** out, int& rows) {
+@@ -5506,13 +5794,13 @@ int mkGameVariables::GetStringMatrixCollection(int id, char*** out, int& rows) {
          get_left_mcard_text_matrix(profile_test_matrix_a);
          *out = profile_test_matrix_a;
          rows = 1;
@@ -15299,7 +15415,7 @@ index 6cdebcdd..7ab25c0f 100644
          break;
      case 0x300c:
          get_storage_device_name_list(create_profile_storage_location_name_list);
-@@ -5669,7 +5952,7 @@ int mkGameVariables::GetTextureCollection(int id, GMTextureInfo_t* out,
+@@ -5669,7 +5957,7 @@ int mkGameVariables::GetTextureCollection(int id, GMTextureInfo_t* out,
          get_modeselect_portrait_list(pair);
          break;
      case 0x1fe2:
@@ -15308,7 +15424,7 @@ index 6cdebcdd..7ab25c0f 100644
          out->data = AllocateTextureCache(count);
          out->data->count = count;
          pair.colors = out->data->colors;
-@@ -5678,7 +5961,7 @@ int mkGameVariables::GetTextureCollection(int id, GMTextureInfo_t* out,
+@@ -5678,7 +5966,7 @@ int mkGameVariables::GetTextureCollection(int id, GMTextureInfo_t* out,
          columnsOut = 1;
          break;
      case 0x1fe3:
@@ -15317,7 +15433,7 @@ index 6cdebcdd..7ab25c0f 100644
          out->data = AllocateTextureCache(count);
          out->data->count = count;
          pair.colors = out->data->colors;
-@@ -5812,7 +6095,11 @@ static float p_screen_engine_tick(void) {
+@@ -5812,7 +6100,11 @@ static float p_screen_engine_tick(void) {
      dt = kMsPerSec / rr;
  
      if (screen_manager.m_activeCount < 0) {
@@ -15329,7 +15445,7 @@ index 6cdebcdd..7ab25c0f 100644
          screen_manager.Dispose(1);
          fxbanks_unload_by_owner(8);
          return kSleepNegOne;
-@@ -5955,6 +6242,9 @@ void* get_screen_pdata(void) {
+@@ -5955,6 +6247,9 @@ void* get_screen_pdata(void) {
      return MK_LIVE(screen_engine_client.share_pdata, screen_engine_client.share_instance);
  }
  
@@ -15339,7 +15455,7 @@ index 6cdebcdd..7ab25c0f 100644
  void screen_engine_render(void) {
      int saved_x;
      int saved_y;
-@@ -5963,10 +6253,19 @@ void screen_engine_render(void) {
+@@ -5963,10 +6258,19 @@ void screen_engine_render(void) {
      if (pause_screen_engine_proc != 0) {
          return;
      }
@@ -15359,7 +15475,7 @@ index 6cdebcdd..7ab25c0f 100644
      screen_manager.Render();
  
      state = current_render_state;
-@@ -5980,6 +6279,9 @@ void screen_engine_render(void) {
+@@ -5980,6 +6284,9 @@ void screen_engine_render(void) {
  
      current_render_state = 0;
      pfxsystem_widescreen_offset(saved_x, saved_y);
@@ -15369,7 +15485,7 @@ index 6cdebcdd..7ab25c0f 100644
  }
  
  void screen_engine_cleanup(void) {
-@@ -6170,7 +6472,13 @@ void check_edge_event(int port, int switches, int player, int switchIndex, int e
+@@ -6170,7 +6477,13 @@ void check_edge_event(int port, int switches, int player, int switchIndex, int e
      }
  }
  
@@ -15383,7 +15499,7 @@ index 6cdebcdd..7ab25c0f 100644
      check_edge_event(port, switches, plyr_idx + 1, 0,
                       SE_EVT_L2, 0, 0);
      check_edge_event(port, switches, plyr_idx + 1, 1,
-@@ -6208,6 +6516,10 @@ void screen_engine_fire_switches(int port, unsigned int switches, int plyr_idx)
+@@ -6208,6 +6521,10 @@ void screen_engine_fire_switches(int port, unsigned int switches, int plyr_idx)
      check_stick_edge_event(port, plyr_idx + 1, 19, SE_EVT_CSTICK_LEFT);
  }
  
@@ -15394,7 +15510,7 @@ index 6cdebcdd..7ab25c0f 100644
  static float p_handle_screen_engine_controller(void) {
      ScreenCtrlPdata* ctrl;
      PlyrInfo* player;
-@@ -6224,6 +6536,11 @@ static float p_handle_screen_engine_controller(void) {
+@@ -6224,6 +6541,11 @@ static float p_handle_screen_engine_controller(void) {
          return kSleepOne;
      }
  
@@ -15406,7 +15522,7 @@ index 6cdebcdd..7ab25c0f 100644
      if (g_game_info.flag_bits.controllers_disabled != 0 ||
          g_game_info.pads[ctrl->port].flag_bits.disabled != 0) {
          return kSleepOne;
-@@ -6235,6 +6552,9 @@ static float p_handle_screen_engine_controller(void) {
+@@ -6235,6 +6557,9 @@ static float p_handle_screen_engine_controller(void) {
              plyr_idx = player->plyr_num;
          }
          edge = g_game_info.pads[port].edge;
@@ -15995,15 +16111,16 @@ index 4c9cb066..1192492d 100644
 +}
 +#endif
 diff --git a/src/runtime/fonts.c b/src/runtime/fonts.c
-index 52789cbf..dc9adf56 100644
+index 52789cbf..d41e94be 100644
 --- a/src/runtime/fonts.c
 +++ b/src/runtime/fonts.c
-@@ -11,6 +11,12 @@
+@@ -11,6 +11,13 @@
  
  static void delayed_free(void* mem);
  
 +#ifdef MKD_NATIVE
 +extern const char* native_words(const char* text);
++extern int game_language(void);
 +#else
 +#define native_words(text) (text)
 +#endif
@@ -16011,7 +16128,7 @@ index 52789cbf..dc9adf56 100644
  static const float kZeroHeight = 0.0f;
  
  static int oid_to_kill;
-@@ -129,6 +135,7 @@ StringObj* create_wrapped_string(int oid, PfxFontSlot* font, const char* text, i
+@@ -129,6 +136,7 @@ StringObj* create_wrapped_string(int oid, PfxFontSlot* font, const char* text, i
      if (text == NULL) {
          text = "";
      }
@@ -16019,7 +16136,7 @@ index 52789cbf..dc9adf56 100644
      if (font == NULL || font->face == NULL || font->metrics == NULL) {
          return NULL;
      }
-@@ -208,6 +215,7 @@ void update_string_obj(StringObj* obj, int font, const char* text) {
+@@ -208,6 +216,7 @@ void update_string_obj(StringObj* obj, int font, const char* text) {
      if (text == NULL) {
          text = "";
      }
@@ -16027,7 +16144,7 @@ index 52789cbf..dc9adf56 100644
      obj->text = text;
      pfxfont_string_set(&obj->pfx, &font_table[font].slot, text, obj->wrap_w,
                         obj->halign);
-@@ -221,6 +229,7 @@ void update_string_obj_pfx(StringObj* obj, PfxFontSlot* font, const char* text)
+@@ -221,6 +230,7 @@ void update_string_obj_pfx(StringObj* obj, PfxFontSlot* font, const char* text)
      if (text == NULL) {
          text = "";
      }
@@ -16035,7 +16152,7 @@ index 52789cbf..dc9adf56 100644
      obj->text = text;
      pfxfont_string_set(&obj->pfx, font, text, obj->wrap_w, obj->halign);
      obj->text_w = obj->pfx.width;
-@@ -328,7 +337,12 @@ void render_string_obj(StringObj* obj) {
+@@ -328,7 +338,12 @@ void render_string_obj(StringObj* obj) {
      if (bits->hidden) {
          return;
      }
@@ -16048,6 +16165,16 @@ index 52789cbf..dc9adf56 100644
          return;
      }
      if (obj->pfx.face == NULL) {
+@@ -356,6 +371,9 @@ char* get_string(int id) {
+     int lang;
+     size = string_tbl_size;
+     lang = get_language_setting();
++#ifdef MKD_NATIVE
++    if (game_language() > 0 && game_language() < 5) lang = game_language();
++#endif
+     if (id < 0 || id > size) {
+         return string_table[0].langs[0];
+     }
 diff --git a/src/runtime/image.c b/src/runtime/image.c
 index a3c5b48b..b8c317fb 100644
 --- a/src/runtime/image.c
@@ -16181,7 +16308,7 @@ index 4c300202..c3c89532 100644
                  first_root = i;
              }
 diff --git a/src/runtime/mk_cmdscript.c b/src/runtime/mk_cmdscript.c
-index 65b3a807..1037c6f6 100644
+index 65b3a807..d82ab4dc 100644
 --- a/src/runtime/mk_cmdscript.c
 +++ b/src/runtime/mk_cmdscript.c
 @@ -1,3 +1,4 @@
@@ -16316,7 +16443,49 @@ index 65b3a807..1037c6f6 100644
          active_cmdscript->prev_pc = active_cmdscript->pc;
          builtin = *(ScriptBuiltinFn*)active_cmdscript->pc++;
          current_args = (ScriptRawArgs*)active_cmdscript->pc++;
-@@ -277,7 +366,11 @@ char* get_string_by_id(unsigned int id) {
+@@ -256,6 +345,41 @@ static inline ScriptSlot* loaded_string_bank(unsigned int bank)
+     }
+     return &entry->body;
+ }
++#ifdef MKD_NATIVE
++/* in the player's language. The scripts keep the disc's own, as they hold addresses in 32 bits; those are looked up when drawn. */
++extern const char* native_words(const char* text);
++char* native_english_by_id(unsigned int id);
++char* get_string_by_id(unsigned int id) {
++    return (char*)native_words(native_english_by_id(id));
++}
++char* native_english_by_id(unsigned int id) {
++    unsigned int bank;
++    unsigned int index;
++    ScriptSlot* slot;
++    unsigned int* row;
++    unsigned int nstrings;
++
++    bank = id >> 16;
++    index = id & 0xffff;
++    if (bank == 0) {
++        return 0;
++    }
++    slot = loaded_string_bank(bank);
++    if (slot == 0) {
++        return 0;
++    }
++    row = resolve_table_row(slot, slot->table_count);
++    nstrings = validated_string_table_count(slot, row);
++    if (index >= nstrings) {
++        return 0;
++    }
++#ifdef MKD_NATIVE
++    return WIDE(row[index]);
++#else
++    return ((char**)row)[index];
++#endif
++}
++#else
+ char* get_string_by_id(unsigned int id) {
+     unsigned int bank;
+     unsigned int index;
+@@ -277,8 +401,13 @@ char* get_string_by_id(unsigned int id) {
      if (index >= nstrings) {
          return 0;
      }
@@ -16326,9 +16495,11 @@ index 65b3a807..1037c6f6 100644
      return ((char**)row)[index];
 +#endif
  }
++#endif
  
  void cmdscript_reset_stack(void) {
-@@ -296,6 +389,9 @@ void cmdscript_step_backward(void) {
+     CmdScript* cs;
+@@ -296,6 +425,9 @@ void cmdscript_step_backward(void) {
  }
  
  unsigned int get_script_stack_depth(void) {
@@ -16338,7 +16509,7 @@ index 65b3a807..1037c6f6 100644
      return ((unsigned int)active_cmdscript->stack_sp -
              (unsigned int)active_cmdscript->stack_mem) /
             (sizeof(CmdScriptStackFrame) / sizeof(int)) / sizeof(int);
-@@ -312,6 +408,12 @@ void push_script_stack_frame(int keep_alive) {
+@@ -312,6 +444,12 @@ void push_script_stack_frame(int keep_alive) {
  }
  
  void register_c_table(const char* name, void* table) {
@@ -16351,7 +16522,7 @@ index 65b3a807..1037c6f6 100644
      hashtable_store(&c_table_list, name, table);
  }
  
-@@ -341,8 +443,8 @@ void parse_args(const char* fmt, ...) {
+@@ -341,8 +479,8 @@ void parse_args(const char* fmt, ...) {
              if (val == 0) {
                  result = 0;
              } else {
@@ -16362,7 +16533,7 @@ index 65b3a807..1037c6f6 100644
                  if (val < (unsigned int)strings &&
                      val < active_cmdscript->mko->string_limit) {
                      result = strings - 1 + val;
-@@ -352,6 +454,13 @@ void parse_args(const char* fmt, ...) {
+@@ -352,6 +490,13 @@ void parse_args(const char* fmt, ...) {
          } else if (*fmt == 'v') {
              void** out = va_arg(ap, void**);
              *out = current_args->slots[arg_index - 1].pointer;
@@ -16376,7 +16547,7 @@ index 65b3a807..1037c6f6 100644
          } else if (*fmt == 'c') {
              ScriptBuiltinFn* out = va_arg(ap, ScriptBuiltinFn*);
              val = current_args->slots[arg_index - 1].u;
-@@ -361,6 +470,7 @@ void parse_args(const char* fmt, ...) {
+@@ -361,6 +506,7 @@ void parse_args(const char* fmt, ...) {
                  val = (unsigned int)script_callable_function_table[val - 1];
              }
              *out = (ScriptBuiltinFn)val;
@@ -16384,7 +16555,7 @@ index 65b3a807..1037c6f6 100644
          }
          fmt++;
          arg_index++;
-@@ -384,7 +494,7 @@ char* get_script_string_arg(int index) {
+@@ -384,7 +530,7 @@ char* get_script_string_arg(int index) {
              value = strings + value - 1;
          }
      }
@@ -16393,7 +16564,7 @@ index 65b3a807..1037c6f6 100644
  }
  
  ScriptSlot* get_cmo_by_index(int index) {
-@@ -489,7 +599,7 @@ char* get_name_of_table(ScriptSlot* slot, unsigned int index) {
+@@ -489,7 +635,7 @@ char* get_name_of_table(ScriptSlot* slot, unsigned int index) {
      name_address = (unsigned int)slot->string_reloc;
      name_address = name_offset + name_address;
      name_address -= 1;
@@ -16402,7 +16573,7 @@ index 65b3a807..1037c6f6 100644
  }
  
  unsigned int get_table_index_by_pointer(ScriptSlot* slot, void* table) {
-@@ -658,6 +768,11 @@ ScriptSlot* cmdscript_loadfile_language_by_name(int language, const char* name)
+@@ -658,6 +804,11 @@ ScriptSlot* cmdscript_loadfile_language_by_name(int language, const char* name)
  }
  
  ScriptSlot* cmdscript_loadfile_by_name(int language, const char* name) {
@@ -16414,7 +16585,7 @@ index 65b3a807..1037c6f6 100644
      MkFileInfo* section = find_section_by_name(name);
      if (section != 0) {
          return cmdscript_loadfile(language, section);
-@@ -761,6 +876,9 @@ ScriptSlot* cmdscript_loadfile(int slot_index, MkFileInfo* file_info) {
+@@ -761,6 +912,9 @@ ScriptSlot* cmdscript_loadfile(int slot_index, MkFileInfo* file_info) {
  
  static void fixup_function_references(ScriptSlot* slot) {
      unsigned int* walk;
@@ -16424,7 +16595,7 @@ index 65b3a807..1037c6f6 100644
  
      walk = slot->bytecode;
      while (walk < slot->bytecode_end) {
-@@ -936,7 +1054,7 @@ static void fixup_data_tables(ScriptSlot* slot) {
+@@ -936,7 +1090,7 @@ static void fixup_data_tables(ScriptSlot* slot) {
          if (def->is_internal != 0) {
              unsigned int* value;
              unsigned char* schema =
@@ -16433,7 +16604,7 @@ index 65b3a807..1037c6f6 100644
              unsigned int column_count = schema[3];
              unsigned int row;
  
-@@ -1021,7 +1139,7 @@ static void _set_bit_field(void) {
+@@ -1021,7 +1175,7 @@ static void _set_bit_field(void) {
      args = current_args;
      cs = active_cmdscript;
      shift = args->slots[2].u;
@@ -16442,7 +16613,7 @@ index 65b3a807..1037c6f6 100644
      shift >>= 16;
      mask = args->slots[3].u;
      src = *cmdscript_register_slot(cs, args->slots[1].u);
-@@ -1059,8 +1177,12 @@ static void _copy_stream_to_address(void) {
+@@ -1059,8 +1213,12 @@ static void _copy_stream_to_address(void) {
  
      args = current_args;
      cs = active_cmdscript;
@@ -16457,7 +16628,7 @@ index 65b3a807..1037c6f6 100644
      memcpy(dst, &args->slots[2], size);
  }
  
-@@ -1075,8 +1197,12 @@ static void _call_script_function(void) {
+@@ -1075,8 +1233,12 @@ static void _call_script_function(void) {
      argument_count = (unsigned short)args->header - 1;
      func_index = args->slots[0].u;
      push_script_stack_frame(1);
@@ -16470,7 +16641,7 @@ index 65b3a807..1037c6f6 100644
      func_index--;
      slot = active_cmdscript->mko;
      active_cmdscript->pc =
-@@ -1453,7 +1579,7 @@ static void _copy_register_to_address(void) {
+@@ -1453,7 +1615,7 @@ static void _copy_register_to_address(void) {
      destination_index = args->slots[0].u;
      size = args->slots[2].u;
      value = *cmdscript_register_slot(script, source_index);
@@ -16479,7 +16650,7 @@ index 65b3a807..1037c6f6 100644
  }
  
  static void _copy_column_address_to_register(void) {
-@@ -1509,7 +1635,7 @@ static void _copy_column_to_register(void) {
+@@ -1509,7 +1671,7 @@ static void _copy_column_to_register(void) {
          unsigned int* destination_slot;
  
          table += row * stride + offset;
@@ -16488,7 +16659,7 @@ index 65b3a807..1037c6f6 100644
          destination_slot = cmdscript_mutable_register_slot(active_cmdscript, destination);
          *destination_slot = value;
          return;
-@@ -1523,7 +1649,7 @@ static void _copy_constant_to_variable(void) {
+@@ -1523,7 +1685,7 @@ static void _copy_constant_to_variable(void) {
  
      args = current_args;
      cs = active_cmdscript;
@@ -16497,7 +16668,7 @@ index 65b3a807..1037c6f6 100644
      stack_words[args->slots[0].u] = args->slots[1].u;
  }
  
-@@ -1531,7 +1657,7 @@ static void _copy_register_to_variable(void) {
+@@ -1531,7 +1693,7 @@ static void _copy_register_to_variable(void) {
      CmdScript* script = active_cmdscript;
      int variable_index = current_args->slots[0].u;
      int register_index = current_args->slots[1].u;
@@ -16506,7 +16677,7 @@ index 65b3a807..1037c6f6 100644
      const ScriptRawArg* source = &script->registers[register_index];
  
      variables[variable_index] = source->u;
-@@ -1539,7 +1665,7 @@ static void _copy_register_to_variable(void) {
+@@ -1539,7 +1701,7 @@ static void _copy_register_to_variable(void) {
  
  static void _copy_variable_to_register(void) {
      unsigned int* slot = &active_cmdscript->registers[current_args->slots[0].u].u;
@@ -16515,7 +16686,7 @@ index 65b3a807..1037c6f6 100644
  }
  
  static void _copy_register_to_register(void) {
-@@ -1566,3 +1692,17 @@ static void _copy_register_to_instruction(void) {
+@@ -1566,3 +1728,17 @@ static void _copy_register_to_instruction(void) {
      cs = active_cmdscript;
      cs->pc[args->slots[1].u] = *cmdscript_register_slot(cs, args->slots[0].u);
  }
@@ -16972,7 +17143,7 @@ index 7f00a1e8..a6c99368 100644
      g_game_info.feature_flags_word = 0;
      atm_reset_current_page(0);
 diff --git a/src/runtime/script_functions.c b/src/runtime/script_functions.c
-index f4c15883..975d1a39 100644
+index f4c15883..eee77077 100644
 --- a/src/runtime/script_functions.c
 +++ b/src/runtime/script_functions.c
 @@ -1,3 +1,6 @@
@@ -17125,7 +17296,20 @@ index f4c15883..975d1a39 100644
      if (condition != 0) {
          reaction_xfer_him_nohit(reaction);
      }
-@@ -3299,8 +3328,13 @@ static void _obj_add_to_skinned_obj_light_list_with_ambient(void) {
+@@ -3056,7 +3085,12 @@ static void _are_death_traps_on(void) {
+ static void _get_string_by_id(void) {
+     char* string;
+ 
++#ifdef MKD_NATIVE
++    extern char* native_english_by_id(unsigned int id);
++    string = native_english_by_id(current_args->slots[0].i);
++#else
+     string = get_string_by_id(current_args->slots[0].i);
++#endif
+     active_cmdscript->registers[0].pointer = string;
+ }
+ 
+@@ -3299,8 +3333,13 @@ static void _obj_add_to_skinned_obj_light_list_with_ambient(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -17139,7 +17323,7 @@ index f4c15883..975d1a39 100644
  }
  
  static void _obj_change_to_bgnd_obj_light_list(void) {
-@@ -3315,8 +3349,13 @@ static void _obj_change_to_skinned_obj_light_list(void) {
+@@ -3315,8 +3354,13 @@ static void _obj_change_to_skinned_obj_light_list(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -17153,7 +17337,7 @@ index f4c15883..975d1a39 100644
  }
  
  static void _yinyang_stop_lensflare(void) {
-@@ -8197,11 +8236,17 @@ static void _npc_switch_camera_focus(void) {
+@@ -8197,11 +8241,17 @@ static void _npc_switch_camera_focus(void) {
      npc_switch_camera_focus(current_args->slots[0].i);
  }
  
@@ -17172,7 +17356,7 @@ index f4c15883..975d1a39 100644
  }
  
  static void _kill_dynamic_pui(void) {
-@@ -8447,7 +8492,7 @@ static void _npc_set_his_flags(void) {
+@@ -8447,7 +8497,7 @@ static void _npc_set_his_flags(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -17181,7 +17365,7 @@ index f4c15883..975d1a39 100644
  }
  
  static void _npc_ignore_his_events(void) {
-@@ -8465,7 +8510,7 @@ static void _npc_set_flags(void) {
+@@ -8465,7 +8515,7 @@ static void _npc_set_flags(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;

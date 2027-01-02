@@ -3,6 +3,7 @@
      usual place. Its number is kept in the last byte of the save's marks for finished quests; the scripts use the first 114.
    - The treasure he has found, as koins, and how much there is. What is not found is never drawn; the list has hints for what comes and goes.
    - The big gate east of Shujinko's village. In the original he leaves through it once and never comes back. */
+#include "words.h"
 #include "game/game_info.h"
 #include "game/konquest.h"
 #include "game/konquest_items.h"
@@ -67,8 +68,9 @@ void treasure_count(int region, int* so_far, int* all) {
 /* minutes of the day, as the clock on the screen says it */
 static const char* clock_time(int minutes, char* text) {
     int m = (minutes + 1) / 5 * 5 % 1440, h = m / 60;
-    if (m == 0) return "midnight";
-    if (m == 720) return "noon";
+    if (m == 0) return SAY("midnight");
+    if (m == 720) return SAY("noon");
+    if (game_language() != ENGLISH) { sprintf(text, "%d:%02d", h, m % 60); return text; }
     if (m % 60) sprintf(text, "%d:%02d %s", h % 12 ? h % 12 : 12, m % 60, h < 12 ? "AM" : "PM"); else sprintf(text, "%d %s", h % 12, h < 12 ? "AM" : "PM");
     return text;
 }
@@ -89,15 +91,16 @@ int treasure_hint(int region, int n, char* text, int room) {
         if (t->region != region || found(t) || gone(t) || (!t->when && t->from < 0 && t->day < 0 && t->weekday < 0)) continue;
         if (t->when == AFTER && over && t->from < 0 && t->day < 0 && t->weekday < 0) continue;       /* there all the time now */
         if (n-- > 0) continue;
-        if (t->when == LOST_KEY) { snprintf(text, room, "In a locked house by the park, before its key is given back."); return 1; }
-        if (t->x == 0 && t->z == 0) { snprintf(text, room, "%sSomebody here has one.", t->when == AFTER && !over ? "After the story: " : ""); return 1; }
-        if (t->weekday >= 0) snprintf(on, sizeof on, "on %ss", days[t->weekday]);
-        if (t->day >= 0) snprintf(on, sizeof on, "on day %d of the month", t->day + 1);
-        if (t->from >= 0) snprintf(hours, sizeof hours, "from %s to %s", clock_time(t->from, a), clock_time(t->to, b));
-        if (t->when == AFTER && !over) first = "after the story, ";
-        if (t->when == KENSHI) first = "once Kenshi is unlocked, ";
-        if (t->when == EARLY) first = "before the Kamidogu of Chaosrealm is delivered, ";
-        snprintf(text, room, "In the %s, %s%s%s%s", side(t), first, on, *on && *hours ? ", " : "", hours);
+        if (t->when == LOST_KEY) { snprintf(text, room, "%s", SAY("In a locked house by the park, before its key is given back.")); return 1; }
+        if (t->x == 0 && t->z == 0) { snprintf(text, room, SAY("%sSomebody here has one."), t->when == AFTER && !over ? SAY("After the story: ") : ""); return 1; }
+        if (t->weekday >= 0) { snprintf(on, sizeof on, "on %ss", days[t->weekday]); const char* says = SAY(on); if (says != on) snprintf(on, sizeof on, "%s", says); }
+        if (t->day >= 0) snprintf(on, sizeof on, SAY("on day %d of the month"), t->day + 1);
+        if (t->from >= 0) snprintf(hours, sizeof hours, SAY("from %s to %s"), clock_time(t->from, a), clock_time(t->to, b));
+        if (t->when == AFTER && !over) first = SAY("after the story, ");
+        if (t->when == KENSHI) first = SAY("once Kenshi is unlocked, ");
+        if (t->when == EARLY) first = SAY("before the Kamidogu of Chaosrealm is delivered, ");
+        char in[40]; snprintf(in, sizeof in, "In the %s, ", side(t));
+        snprintf(text, room, "%s%s%s%s%s", SAY(in), first, on, *on && *hours ? ", " : "", hours);
         for (int k = strlen(text) - 1; k > 0 && (text[k] == ' ' || text[k] == ','); k--) text[k] = 0;
         if (strlen(text) + 2 < (size_t)room) strcat(text, ".");
         return 1;
@@ -144,7 +147,7 @@ void marks_map(int region, int left) {
         konquest_map_koin = 5; line += 24;
     }
     for (int n = 0; lessons_sign(region, n, &shop_x, &shop_z); n++) if (shop_x < 1e5f) {        /* who gives lessons here */
-        char text[48]; snprintf(text, sizeof text, "%s's training", lessons_name(n));
+        char text[48]; snprintf(text, sizeof text, SAY("%s's training"), lessons_name(n));
         konquest_map_koin = 2;
         konquest_map_mark(0, shop_x, shop_z, 24, 0x1F);
         ScreenObj* o = konquest_map_mark(0, 0, 0, 18, 0x1E);
@@ -172,7 +175,7 @@ void marks_map(int region, int left) {
     }
     mark = konquest_map_mark("DRAGON_LOGO", x, z, 28, 0x1D);
     if (mark == 0) return;
-    snprintf(name, sizeof name, "%s%s", g->who, where);
+    snprintf(name, sizeof name, "%s%s", SAY(g->who), SAY(where));
     if (name[0] >= 'a') name[0] -= 32;
     int middle = mark->x + 14, half = quest_width(name) / 2 + 12;
     if (middle < left + half) middle = left + half;

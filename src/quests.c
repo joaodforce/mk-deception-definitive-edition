@@ -1,6 +1,7 @@
 /* The quests of Konquest, by realm: what people have asked of Shujinko, who it was, and what of it is done. The page opens from the pause
    menu and from the map. One quest can be marked: the map then shows who asked for it (marks.c). Below them is what treasure there is. The game has no such list, but its scripts mark every quest they give as started and as done, and it has a line of
    text for nearly all of them. Both are read here and none of it is written, so quests from before this page existed are on it too. */
+#include "words.h"
 #include "game/game_info.h"
 #include "game/konquest_items.h"
 #include "game/konquest_pdata.h"
@@ -75,6 +76,7 @@ float quest_width(const char* text) {
 /* one quest or who asked for it, over as many lines as it takes */
 static void add_text(int kind, int more, int state, const char* text, float wide) {
     char line[LETTERS + 32];
+    text = SAY(text);
     for (; *text; kind = more) {
         int fits = 0, i = 1;
         for (; i < LETTERS && text[i - 1]; i++) {
@@ -98,7 +100,7 @@ static void add_treasure(int region, const char* title) {
     char text[160];
     int so_far, all;
     treasure_count(region, &so_far, &all);
-    snprintf(text, sizeof text, "%s: %d OF %d", title, so_far, all);
+    snprintf(text, sizeof text, SAY("%s: %d OF %d"), SAY(title), so_far, all);
     add(TITLE, HINT, text, LETTERS);
     for (int i = 0; treasure_hint(region, i, text, sizeof text); i++) add_quest(HINT, text);
 }
@@ -117,7 +119,7 @@ static void show(int r) {
             add_quest(state, text ? text : "?");
             const Giver* g = giver_of(q->number);
             char who[80];
-            snprintf(who, sizeof who, "Asked by %s", g ? g->who : "somebody");
+            snprintf(who, sizeof who, SAY("Asked by %s"), SAY(g ? g->who : "somebody"));
             add_text(WHO, WHO, state, who, (marked(q->number) ? on_map() - 14 : RIGHT - 28) - (LEFT + 40));       /* the marked one leaves room for ON_MAP */
             for (int k = from; k < count; k++) lines[k].quest = q->number;
         }

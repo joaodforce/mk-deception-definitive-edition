@@ -1,5 +1,6 @@
 /* The koin trader of Konquest: takes koins of one colour for koins of another. Ours, there is none in the original. He lives in a house
    that was empty. A platinum koin hangs over his door and his house is marked on the map, the same way in every realm that has one. */
+#include "words.h"
 #include "game/collision.h"
 #include "game/game_info.h"
 #include "game/konquest.h"
@@ -268,12 +269,12 @@ void trader_draw(void) {
     }
     float y = LINES + 3 * HIGH + 22;
     if (done_left) snprintf(text, sizeof text, "Done. You gave %d and got %d.", done_give, done_get);
-    else if (amount == 0) snprintf(text, sizeof text, "You have no %s koins to give.", names[give]);
-    else snprintf(text, sizeof text, "%d %s for %d %s", amount, names[give], worth(), names[get]);
+    else if (amount == 0) snprintf(text, sizeof text, SAY("You have no %s koins to give."), SAY(names[give]));
+    else snprintf(text, sizeof text, SAY("%d %s for %d %s"), amount, SAY(names[give]), worth(), SAY(names[get]));
     window_words(small, text, middle, y, 1, done_left ? gold : white);
     snprintf(text, sizeof text, "He keeps %d of each 100.", FEE);
     window_words(small, text, middle, y + 24, 1, grey);
-    snprintf(text, sizeof text, "No fee for %s today.", names[free_today()]);
+    snprintf(text, sizeof text, SAY("No fee for %s today."), SAY(names[free_today()]));
     window_words(small, text, middle, y + 44, 1, give == free_today() ? gold : grey);
     window_line(LEFT + 6, RIGHT - 6, BOTTOM - 28, 60);
 #ifdef MKD_PS2

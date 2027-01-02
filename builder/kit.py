@@ -131,7 +131,7 @@ def android(out, a):
 
 def our_source(out):
     print('== our source')
-    for f in text('git', 'ls-files', '-co', '--exclude-standard', 'src', 'tools', 'patches', 'compat', 'setup.py', 'stubs.py', 'LICENSE', 'NOTICE.md').splitlines():
+    for f in text('git', 'ls-files', '-co', '--exclude-standard', 'src', 'tools', 'languages', 'patches', 'compat', 'setup.py', 'stubs.py', 'LICENSE', 'NOTICE.md').splitlines():
         if os.path.exists(f): os.makedirs(os.path.dirname(f'{out}/source/{f}') or '.', exist_ok=True); shutil.copy(f, f'{out}/source/{f}')
     shutil.copy('builder/build.py', out)
 

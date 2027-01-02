@@ -15,6 +15,7 @@
 #include "runtime/fonts.h"
 #include <strings.h>
 #include "scene.h"
+#include "words.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -148,12 +149,13 @@ void screen_touch(int on) {
 }
 
 /* Hints in Konquest that name a button which is not on the screen when playing by touch. The sign in the middle is one letter. */
-const char* native_words(const char* text) {
+static const char* tapped_words(const char* text) {
     static const char *const said[] = {" to meditate.", " to break the boards"}, *const says[] = {"Tap the calendar to meditate.", "Tap PUNCH to break the boards"};
     if (strncmp(text, "Press ", 6) || !text[6] || native_by_touch == 0) return text;       /* that: by touch */
     for (int i = 0; i < 2; i++) if (!strcmp(text + 7, said[i])) return says[i];
     return text;
 }
+const char* native_words(const char* text) { return text ? words_in(game_language(), tapped_words(text)) : text; }
 
 float screen_laid_for(void) { return (float)screen_width / screen_height; }
 
@@ -390,7 +392,7 @@ void nativefont_string_render(PfxFontString* s, float x, float y) {
         const NativeFontQuad* q = i->dl;
         for (unsigned int k = 0; q && k < i->dl_size; k++, q++) {
             if (by_touch && q->letter && strchr(letters, q->letter)) { chosen = 1; continue; }
-            float xs[4] = {q->x0, q->x0, q->x1, q->x1}, ys[4] = {q->y1, q->y0, q->y0, q->y1};
+            float xs[4] = {q->x0, q->x0 + q->lean, q->x1 + q->lean, q->x1}, ys[4] = {q->y1, q->y0, q->y0, q->y1};
             float us[4] = {q->u0, q->u0, q->u1, q->u1}, vs[4] = {q->v1, q->v0, q->v0, q->v1};
             /* enlarged letters would show the edge of their neighbours in the picture: stay within this one's own texels */
             const RwRaster* r = s->face ? s->face->raster : 0;

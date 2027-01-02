@@ -21,7 +21,7 @@ WINDOWS = sys.platform == 'win32'
 EXE = '.exe' if WINDOWS else ''
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import archives, discs, leftovers
+import archives, discs, leftovers, words
 KIT = os.environ.get('MKD_KIT')     # set by the builder (builder/), which brings its own tools
 DTK = os.path.join(KIT, 'bin/dtk' + EXE) if KIT else os.path.join(ROOT, 'game/build/tools/dtk' + EXE)
 SOURCES = [   # folder, address, version
@@ -77,6 +77,7 @@ KRYPT_MOVIES = '''V_MK4FLY V_MKDASK V_MKDATV V_MKDRSB V_MKDTPC V_MKDTRE V_MKDTRL
     V_MKMTMP V_QCSKLW V_QCVCST V_RAIDLT VP_CHOU VP_CHOY VP_GOJ VP_HUA VP_MIA VP_MNK VP_MOI VP_SIL VP_VAL VP_ZHA'''.split()
 CARD_MOVIES = 'VTC_BARA VTC_GORO VTC_JAX VTC_KITA VTC_RAID VTC_SCOR VTC_SHUJ VTC_SIND VTC_SONY VTC_SUBZ'.split()
 
+WORD_FILES = words.FILES       # where the disc has its other languages
 BOSS_FILES = '''goro goro_alt shaokahn shaokahn_alt mk_chess misc_anims_list fatalityanims pselect screen_engine dairou dairou_alt kenshi
     kenshi_alt subzero subzero_alt msel_art'''.split()        # all that tools/bosses.py looks into
 BOSS_SOUNDS = 'c_goro c_shao_kahn fighter_goro fighter_sk announcr'.split()
@@ -174,6 +175,10 @@ def program_from_gamecube(disc):
     shutil.copy(build + '/include/runtime/asm_sequences.inc', out + '/runtime')
     run(sys.executable, 'tools/move_tables.py', out + '/src/game/moves_scan_tables.inc')
 
+def other_languages(folder):
+    say('reading the other languages from the GameCube disc')
+    run(sys.executable, 'tools/words.py', folder, path('data'))
+
 def empty_data():
     """Takes away what an earlier setup read, which may have been from the other disc."""
     for folder in ('data', 'data/sound', 'data/movies'):
@@ -249,10 +254,11 @@ def main():
                 if f.startswith('disc.'): leftovers.away(os.path.join(folder, f))
         if a.ps2:
             say('reading Goro and Shao Kahn from the GameCube disc')
-            bosses = os.path.join(folder, 'bosses'); convert_from_gamecube(cube, folder, BOSS_FILES, BOSS_SOUNDS, bosses)
+            bosses = os.path.join(folder, 'bosses'); convert_from_gamecube(cube, folder, BOSS_FILES + [f for f in WORD_FILES if f not in BOSS_FILES], BOSS_SOUNDS, bosses)
+            other_languages(bosses)
             unpacked_away()
             from_ps2(game('ps2', a.ps2, folder), folder, bosses)
-        else: files_from_gamecube(cube, folder); cube.close()
+        else: files_from_gamecube(cube, folder); cube.close(); other_languages(path('data'))
         def add(tool, what, *images): say('reading ' + what); run(sys.executable, f'tools/{tool}.py', *images, stdout=subprocess.DEVNULL)
         if a.deadly_alliance:
             unpacked_away(); image = disc_image(a.deadly_alliance, folder); game('deadly-alliance', image, folder).close()

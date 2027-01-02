@@ -2,6 +2,7 @@
    realms, as its own do, and give them. What a lesson says and wants is that game's own, brought over by tools/deadly_training.py into
    data/da_training.bin, and so is the room (stages.c). Deception's lessons work the same way, one version later: lessons_run does with its functions
    what its scripts do with them. Shujinko turns into the fighter for it, as in Deception's own lessons. */
+#include "words.h"
 #include "assets.h"
 #include "game/ai.h"
 #include "game/game_info.h"
@@ -289,9 +290,9 @@ void lessons_tick(void) {
     if (is == 0) return;
     char text[48];
 #ifdef MKD_PS2
-    snprintf(text, sizeof text, "{  Prepare for training: %s", lessons_name(is - 1));
+    snprintf(text, sizeof text, SAY("{  Prepare for training: %s"), lessons_name(is - 1));
 #else
-    snprintf(text, sizeof text, "+  Prepare for training: %s", lessons_name(is - 1));
+    snprintf(text, sizeof text, SAY("+  Prepare for training: %s"), lessons_name(is - 1));
 #endif
     string_center_xy(NOTE_TEXT, 6, text, screen_width / 2, 0x48, 0xB);
 }
@@ -321,7 +322,7 @@ int lessons_offer(KonquestNpc* him) {
     while (t < TEACHERS && !(teachers[t].own && teachers[t].region == konquest_pdata->region_index && !strcmp(him->name, teachers[t].own))) t++;
     if (t == TEACHERS || !earned(t)) return 0;
     his("npc_start_training_interact", get_script_function_by_name(konquest_pdata->script_owner, "camera_interact_flyin"));
-    snprintf(question, sizeof question, teachers[t].fighter == 55 ? "%s offers you a second training. Do you wish to train?" : "%s offers you training. Do you wish to train?", lessons_name(t));       /* his own question comes after it */
+    snprintf(question, sizeof question, SAY(teachers[t].fighter == 55 ? "%s offers you a second training. Do you wish to train?" : "%s offers you training. Do you wish to train?"), lessons_name(t));       /* his own question comes after it */
     yes = display_konquest_text(0.2f, 0.6f, 0.6f, 0, 19) == 1;        /* where and how the game asks it */
     question[0] = 0;
     if (getenv("MKD_TRAINING")) printf("training: %s asks, %s\n", him->name, yes ? "yes" : "no");
@@ -459,6 +460,7 @@ unsigned int lessons_point(const Pointer* p) {
 }
 static void paragraph(const char* text, float x, float y, float wide, const unsigned char* colour) {
     char line[160] = ""; int n = 0;
+    text = SAY(text);
     for (;; ) {
         int word = strcspn(text, " \n");
         char longer[160]; snprintf(longer, sizeof longer, "%.*s%s%.*s", n, line, n ? " " : "", word, text);

@@ -1,5 +1,6 @@
 /* What the MK ONLINE page and an online match have to tell, in a box that nobody overlooks: that an invite was copied, how far the
    connecting is, why a match ended. Also the question before one press of the button that goes back ends a match for both. */
+#include "words.h"
 #include "game/game_info.h"
 #include "platform/display_metrics.h"
 #include "runtime/fonts.h"
@@ -32,7 +33,7 @@ static void flat(float l, float t, float r, float b, const unsigned char* c, int
 static int broken(PfxFontSlot* f, const char* text, float x, float y, float wide, int draw) {
     enum { STEP = 20 };
     char line[128] = ""; int lines = 0;
-    for (const char* p = text; *p;) {
+    for (const char* p = SAY(text); *p;) {
         char with[128]; int n = (int)strcspn(p, " ");
         snprintf(with, sizeof with, "%s%s%.*s", line, *line ? " " : "", n, p);
         if (*line && window_width(f, with) > wide) { if (draw) window_words(f, line, x, y + lines * STEP, 1, white); lines++; snprintf(line, sizeof line, "%.*s", n, p); }
@@ -76,5 +77,5 @@ void notice_draw(void) {
     if (lobby_notice(&n)) { box(388, 84, 330, n.title, n.text, n.bad, n.part, n.fresh); return; }
     if (!online_on() || !flow_together() || pointer_select_page() == 0) return;
     if (ask.open[me] && exec_tick_ctr - ask.since[me] < ASKS) box(320, 180, 380, "LEAVE THE MATCH?", input_look(0) == LOOK_TOUCH ? "Tap the sign again to leave. It ends the match for both of you" : "Press the button again to leave. It ends the match for both of you", 1, -1, 0);
-    else if (online_since() < 4000) { snprintf(title, sizeof title, "CONNECTED TO %s", online_name(!me)); box(320, 8, 380, title, "Choose your fighter", 0, -1, 0); }
+    else if (online_since() < 4000) { snprintf(title, sizeof title, SAY("CONNECTED TO %s"), online_name(!me)); box(320, 8, 380, title, "Choose your fighter", 0, -1, 0); }
 }

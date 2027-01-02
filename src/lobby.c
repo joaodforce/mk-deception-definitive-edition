@@ -1,5 +1,6 @@
 /* The page behind MK ONLINE in the main menu: host a match, or join one. It is the main menu's own screen with other lines
    (OnlinePage in screens.cpp). The game's process only shows it; what happens is decided between ticks, by lobby_step. */
+#include "words.h"
 #include "game/game_info.h"
 #include "game/menu.h"
 #include "game/plyrprofile.h"
@@ -111,7 +112,7 @@ static void put_room(void) {
     } else line(CLOSE_ROOM, "LEAVE ROOM", motornet_busy() ? "The others are in a race. You are in the next one" : "Wait here until the host starts the race");
     for (int i = 0; i < MOTOR_KARTS; i++) {
         const MotorSeat* s = motornet_seat(i); if (!s->there || i == motornet_me()) continue;
-        if (hosts) snprintf(about[i], sizeof about[i], removes == i ? "Choose this line again to send %s away" : "%s is here", s->name); else snprintf(about[i], sizeof about[i], i ? "%s is here" : "%s is the host", s->name);
+        if (hosts) snprintf(about[i], sizeof about[i], SAY(removes == i ? "Choose this line again to send %s away" : "%s is here"), s->name); else snprintf(about[i], sizeof about[i], SAY(i ? "%s is here" : "%s is the host"), s->name);
         line(SEAT + i, s->name, about[i]);
     }
 }
@@ -141,7 +142,7 @@ static void put_lines(void) {
         if (motor_there()) line(HOST_RACE, "HOST MOTOR KOMBAT", "Host a race for up to 8 players");
         if (!TARGET_OS_TV) line(INVITED, "JOIN WITH INVITE", "Copy the invite you were sent, then choose this line");
         char who[16], text[24];
-        for (int i = 0, n = 0; i < ONLINE_FOUND && n < (center == CENTER_NONE ? 4 : 3) - motor_there(); i++) if (online_found(i, who)) { n++; snprintf(text, sizeof text, "JOIN %s", who[0] ? who : "PLAYER"); line(NEAR + i, text, online_found_far(i) ? "Join this player on your Tailscale network" : "Join this player on your network"); }
+        for (int i = 0, n = 0; i < ONLINE_FOUND && n < (center == CENTER_NONE ? 4 : 3) - motor_there(); i++) if (online_found(i, who)) { n++; snprintf(text, sizeof text, SAY("JOIN %s"), who[0] ? who : SAY("PLAYER")); line(NEAR + i, text, online_found_far(i) ? "Join this player on your Tailscale network" : "Join this player on your network"); }
         if (center != CENTER_NONE) line(CENTER, "GAME CENTER", center == CENTER_STARTING ? "Connecting to Game Center" : center == CENTER_ASKING ? "Sign in to Game Center to invite friends"
             : center == CENTER_FAILED ? "Game Center did not work. Choose this line to try again" : "Invite a friend with an Apple device");
         int t = tailnet_state();

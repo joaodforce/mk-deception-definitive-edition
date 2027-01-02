@@ -3,6 +3,7 @@
    Both computers run this page from both players' buttons, like everything online.
    Neither can steer the draw, not even with a changed program: each first sends the fingerprint of a secret number, and only when both
    have the other's, the numbers themselves. The result comes from both. Whoever sends none, or another than announced, is not drawn. */
+#include "words.h"
 #include "game/game_info.h"
 #include "game/settings.h"
 #include "platform/display_metrics.h"
@@ -151,9 +152,9 @@ static void panel(int p) {
     }
     else {
         stage_piece(0, b, 0, 0, 0, 0, black, 150, 150); stage_rim(b, 1, dull);
-        snprintf(text, sizeof text, "%s picks", online_name(kept.picker)); window_words(small, text, middle, (b.t + b.b) / 2 + 5, 1, grey);
+        snprintf(text, sizeof text, SAY("%s picks"), online_name(kept.picker)); window_words(small, text, middle, (b.t + b.b) / 2 + 5, 1, grey);
     }
-    snprintf(text, sizeof text, "Death traps: %s", kept.no_traps[p] ? "NO" : "YES");
+    snprintf(text, sizeof text, SAY("Death traps: %s"), SAY(kept.no_traps[p] ? "NO" : "YES"));
     window_words(small, text, middle, b.b + 56, 1, kept.no_traps[p] ? colour_of[0] : grey);
 }
 void stage_pick_draw(void) {
@@ -185,7 +186,7 @@ void stage_pick_draw(void) {
     panel(0); panel(1);
     if (pick.phase == PICKS) { snprintf(text, sizeof text, "%d", (pick.left + 59) / 60); window_words(big, text, 320, 108, 1, pick.left < 5 * 60 ? colour_of[0] : white); }
     else if (pick.phase == DRAWS) window_words(big, "DRAWING...", 320, 108, 1, white);
-    if (pick.both) snprintf(text, sizeof text, "One of the two picks is drawn"); else snprintf(text, sizeof text, "%s lost the last match and picks", online_name(kept.picker));
+    if (pick.both) snprintf(text, sizeof text, "One of the two picks is drawn"); else snprintf(text, sizeof text, SAY("%s lost the last match and picks"), online_name(kept.picker));
     if (pick.phase == PICKS) window_words(small, text, 320, 136, 1, grey);
     window_words(small, traps ? "Death traps are on" : "Death traps are off", 320, 164, 1, traps ? white : colour_of[0]);
     if (pick.phase == PICKS && traps) window_words(small, "One NO turns them off", 320, 184, 1, grey);
@@ -194,7 +195,7 @@ void stage_pick_draw(void) {
         static const char signs[] = "]>[<+={}";        /* these letters are pictures of buttons */
         StageBox b = button(i); stage_plate(b);
         if (i) snprintf(text, sizeof text, "%c  %s", signs[__builtin_ctz(pick.ready[me] ? pointer_usual_back() : PAD_3)], pick.ready[me] ? "CHANGE" : "READY");
-        else snprintf(text, sizeof text, "%c  DEATH TRAPS: %s", signs[__builtin_ctz(PAD_4)], kept.no_traps[me] ? "NO" : "YES");
+        else snprintf(text, sizeof text, SAY("%c  DEATH TRAPS: %s"), signs[__builtin_ctz(PAD_4)], SAY(kept.no_traps[me] ? "NO" : "YES"));
         window_words(small, text, (b.l + b.r) / 2, LOW + 25, 1, i || !pick.ready[me] ? white : dark);
     }
     native_menu_layer(0);
