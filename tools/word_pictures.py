@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Makes data/word_pictures.bin: the words of the game that are pictures, in the languages the disc does not have (src/sections.c shows them).
+
+    tools/word_pictures.py FOLDER [data]       FOLDER: the GameCube disc's files of sections, converted; setup.py runs this
+
+The weekdays, the messages and the buttons of Konquest and the Krypt, some words in Chess Kombat and LOADING are pictures. The GameCube disc has them
+in English, Spanish, German, French and Italian. The Portuguese ones are put together here from the letters in those, on the player's own computer:
+each letter is cut out with its outline, what is missing (Q, X and the accents) is made from other letters or drawn, and the glow around the red and
+the fiery words is laid anew. Nothing of the pictures is in the repository, only which letters to take and where they go.
+It needs nothing but Python. Pictures are lists of rows, a dot is [red, green, blue, alpha] with 0 to 255 each."""
+import math, os, struct, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENGLISH, SPANISH, GERMAN, FRENCH, ITALIAN, PORTUGUESE = 0, 1, 2, 3, 4, 6
+FILES = {'konquest_common': 5, 'kq_er1_fight': 6, 'krypt': 1, 'loading_images': 0, 'mk_chess': 0}      # which section is the English one; the other languages follow
+DAYS = 'SUNDAY MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY'.split()
+
+# ---- the disc's pictures
+
+def from_565(v): r, g, b = v >> 11, v >> 5 & 63, v & 31; return [r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2, 255]
+def from_5a3(v):
+    if v >> 15: return [(x << 3 | x >> 2) for x in (v >> 10 & 31, v >> 5 & 31, v & 31)] + [255]
+    return [(v >> 8 & 15) * 17, (v >> 4 & 15) * 17, (v & 15) * 17, (v >> 12 & 7) * 255 // 7]
+def decode(d):
+    """A picture with 256 colours or with 16 bits a dot, in the console's small tiles."""
+    at = 1 + d[0] + 108; _, w, h, _, _, kind, colours = struct.unpack_from('>IHHBBBB', d, at); size, = struct.unpack_from('>I', d, at + 16); at += 20 + size % 32
+    if kind not in (5, 9): sys.exit(f'word pictures: a picture of kind {kind}')
+    tw, bytes_ = (8, 1) if kind == 9 else (4, 2); wide, high = (w + tw - 1) // tw * tw, (h + 3) // 4 * 4; count = wide * high
+    data = d[at:at + count] if kind == 9 else struct.unpack_from('>%dH' % count, d, at)
+    table = [(from_565 if colours == 1 else from_5a3)(v) for v in struct.unpack_from('>256H', d, at + count)] if kind == 9 else None
+    return [[list(table[v]) if table else from_5a3(v) for v in (data[y // 4 * 4 * wide + x // tw * tw * 4 + y % 4 * tw + x % tw] for x in range(w))] for y in range(h)]
+def pictures_of(folder):
+    """{(name, language): picture}, decoded when asked for"""
+    class Pictures(dict):
+        def __missing__(self, key): self[key] = p = decode(raw[key]); return p
+    raw = {}
+    for name, first in FILES.items():
+        d = open(os.path.join(folder, name + '.ssf'), 'rb').read()
+        for language in range(5):
+            _, at, size, _ = struct.unpack_from('<4I', d, 28 + 16 * (first + language)); s = d[at:at + size]; n, = struct.unpack_from('<I', s, 16); names = 28 + 16 * n
+            for i in range(n):
+                kind, at, size, spot = struct.unpack_from('<4I', s, 28 + 16 * i)
+                if kind == 2: raw[s[names + spot:s.index(b'\0', names + spot)].decode('latin1'), language] = s[at:at + size]
+    return Pictures()
+
+# ---- working with them
+
+def blank(w, h): return [[[0., 0., 0., 0.] for _ in range(w)] for _ in range(h)]
+def copy(p): return [[list(c) for c in row] for row in p]
+def columns(p, a, b): return [[list(c) for c in row[a:b]] for row in p]
+def mask(w, h): return [[False] * w for _ in range(h)]
+def over(to, p, left):
+    """p on top of `to`"""
+    for row, line in zip(to, p):
+        for x in range(max(0, -left), min(len(line), len(row) - left)):
+            r, g, b, a = line[x]
+            if a <= 0: continue
+            c = row[left + x]; s = a / 255; u = c[3] / 255 * (1 - s); o = s + u
+            c[0] = (r * s + c[0] * u) / o; c[1] = (g * s + c[1] * u) / o; c[2] = (b * s + c[2] * u) / o; c[3] = o * 255
+INSIDE = {      # which dots are a letter's own, without its outline and glow
+    'day': lambda r, g, b, a: a > 128 and r + g + b > 330, 'message': lambda r, g, b, a: a > 128 and r > 150, 'red': lambda r, g, b, a: a > 128 and r > 120 and b < 90,
+    'green': lambda r, g, b, a: a > 100 and g > 75 and r < 80, 'fire': lambda r, g, b, a: a > 120 and (g < 70 and r > 105 and b < 80 and a > 200 or b > 105), 'grey': lambda r, g, b, a: a > 90 and r > 90}
+def inside(p, style): f = INSIDE[style]; return [[f(*c) for c in row] for row in p]
+def pieces(m):
+    """What hangs together in a mask: lists of (x, y), in reading order."""
+    h, w = len(m), len(m[0]); seen = mask(w, h); out = []
+    for y in range(h):
+        for x in range(w):
+            if not m[y][x] or seen[y][x]: continue
+            piece, to_do = [], [(x, y)]; seen[y][x] = True
+            while to_do:
+                a, b = to_do.pop(); piece.append((a, b))
+                for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                    if 0 <= c < w and 0 <= d < h and m[d][c] and not seen[d][c]: seen[d][c] = True; to_do.append((c, d))
+            out.append(piece)
+    return out
+def span(points): xs = [x for x, _ in points]; return min(xs), max(xs)
+def points_of(m): return [(x, y) for y, row in enumerate(m) for x, v in enumerate(row) if v]
+def mask_of(points, w, h, dx=0):
+    m = mask(w, h)
+    for x, y in points: m[y][x + dx] = True
+    return m
+def distances(m):
+    """How far every dot is from the mask, squared."""
+    h, w = len(m), len(m[0]); FAR = 10 ** 9; up = [[FAR] * w for _ in range(h)]
+    for x in range(w):
+        for order in (range(h), range(h - 1, -1, -1)):
+            d = FAR
+            for y in order:
+                d = 0 if m[y][x] else d + 1 if d < FAR else FAR
+                if d < up[y][x]: up[y][x] = d
+    out = []
+    for line in up:             # the lowest of the parabolas that stand on each column
+        f = [(x, v * v) for x, v in enumerate(line) if v < FAR]; row = [float(FAR)] * w; out.append(row)
+        if not f: continue
+        stand, since = [f[0]], [-1e18]
+        for x, v in f[1:]:
+            while True:
+                x0, v0 = stand[-1]; s = (v + x * x - v0 - x0 * x0) / (2 * (x - x0))
+                if s > since[-1]: break
+                stand.pop(); since.pop()
+            stand.append((x, v)); since.append(s)
+        k = 0
+        for x in range(w):
+            while k + 1 < len(stand) and since[k + 1] < x: k += 1
+            row[x] = float((x - stand[k][0]) ** 2 + stand[k][1])
+    return out
+def stroke(p, points, wide, colour):
+    """A line with round ends on top of p."""
+    FINE = 8; r = (wide / 2) ** 2; xs = [x for x, _ in points]; ys = [y for _, y in points]
+    for y in range(max(0, int(min(ys) - wide)), min(len(p), int(max(ys) + wide) + 2)):
+        for x in range(max(0, int(min(xs) - wide)), min(len(p[0]), int(max(xs) + wide) + 2)):
+            hit = 0
+            for i in range(FINE * FINE):
+                a, b = x + (i % FINE + .5) / FINE, y + (i // FINE + .5) / FINE
+                for (x0, y0), (x1, y1) in zip(points, points[1:]):
+                    u, v = x1 - x0, y1 - y0; t = min(1, max(0, ((a - x0) * u + (b - y0) * v) / (u * u + v * v)))
+                    if (a - x0 - t * u) ** 2 + (b - y0 - t * v) ** 2 <= r: hit += 1; break
+            if hit: over([p[y]], [[[*colour, 255 * hit / FINE ** 2]]], x)
+def accent(p, points, wide, colour, edge=1.6):
+    """The same with a dark edge, which goes behind the letter."""
+    letter = copy(p); stroke(p, points, wide + 2 * edge, (0, 0, 0)); over(p, letter, 0); stroke(p, points, wide, colour); return p
+
+# ---- letters with an outline: the weekdays and the buttons
+
+def letters(p, style):
+    """[(the letter with its outline, where it begins in that, how wide it is)]: every dot goes with the nearest letter."""
+    h, w = len(p), len(p[0]); found = []
+    for piece in sorted((span(q), i, q) for i, q in enumerate(pieces(inside(p, style))) if len(q) >= 3):
+        (l, r), _, q = piece
+        if found and l <= found[-1][1] - min(3, (r - l) // 2): found[-1][1] = max(found[-1][1], r); found[-1][2] += q
+        else: found.append([l, r, list(q)])
+    near = [distances(mask_of(q, w, h)) for _, _, q in found]; own = [blank(w, h) for _ in found]
+    for y in range(h):
+        for x in range(w):
+            if p[y][x][3] > 0 and found: k = min(range(len(found)), key=lambda i: near[i][y][x]); own[k][y][x] = list(p[y][x])
+    out = []
+    for (l, r, _), o in zip(found, own):
+        used = [x for x in range(w) if any(row[x][3] for row in o)]; out.append((columns(o, used[0], used[-1] + 1), l - used[0], r - l + 1))
+    return out
+def learn(alphabet, p, style, word):
+    found = letters(p, style)
+    if len(found) == len(word):         # some hang together in some words
+        for c, letter in zip(word, found): alphabet.setdefault(c, letter)
+def write(alphabet, word, space=5):
+    """-> the word with 6 dots of room on each side, and how wide it is"""
+    x, row = 0, []
+    for c in word:
+        if c == ' ': x += space; continue
+        row.append((alphabet[c], x)); x += alphabet[c][2] + 2
+    out = blank(x + 10, len(row[0][0][0]))
+    for (p, begins, _), at in row: over(out, p, 6 + at - begins)
+    return out, x - 2
+
+def weekdays(disc, out):
+    a = {}
+    for language, words in ((ENGLISH, DAYS), (SPANISH, 'DOMINGO LUNES MARTES MIERCOLES JUEVES VIERNES SABADO'.split()), (FRENCH, 'DIMANCHE LUNDI MARDI MERCREDI JEUDI VENDREDI SAMEDI'.split())):
+        for day, word in zip(DAYS, words): learn(a, disc[day, language], 'day', word)
+    p = disc['MONDAY', ENGLISH]; m = inside(p, 'day'); used = [y for y in range(32) if any(m[y])]; top, bottom = used[0], used[-1]; shade = []       # the letters' colours go with the height
+    for y in range(32): dots = [c for c, v in zip(p[y], m[y]) if v]; shade.append([sum(c[i] for c in dots) / len(dots) for i in range(3)] if dots else [0, 0, 0])
+    y_, begins, wide = a['Y']; twice = top + bottom; x_ = [copy(y_)[y] if y <= twice // 2 else copy(y_)[twice - y] if twice - y >= 0 else [[0., 0., 0., 0.] for _ in y_[0]] for y in range(32)]
+    for y, row in enumerate(x_):        # an X: the upper half of a Y, and that turned over
+        g = shade[min(max(y, top + 1), bottom - 1)]
+        for c in row: k = min(1, max(c[:3]) / max(max(g), 2.55)); c[:3] = [v * k for v in g]
+    a['X'] = x_, begins, wide
+    p, begins, wide = a['O']; x = begins + wide / 2; q = [row + [[0., 0., 0., 0.] for _ in range(4)] for row in copy(p)]
+    a['Q'] = accent(q, [(x - 2, bottom - 4), (x + 2, bottom - 2.5), (x + 5, bottom + 1.5), (x + 8, bottom + 1.5)], 2.2, shade[bottom - 1]), begins, wide
+    p, begins, wide = a['C']; x = begins + wide / 2 + .5
+    a['Ç'] = accent(copy(p), [(x, bottom + .5), (x, bottom + 2), (x + 1.8, bottom + 3.2), (x, bottom + 4.8), (x - 2, bottom + 4.6)], 1.5, shade[bottom - 1], 1.2), begins, wide
+    for day, word in zip(DAYS[1:6], 'SEGUNDA TERÇA QUARTA QUINTA SEXTA'.split()):
+        p, wide = write(a, word); out[day] = blank(256 if wide > 116 else 128, 32); over(out[day], p, len(out[day][0]) - 10 - wide)
+    out['SUNDAY'], out['SATURDAY'] = disc['SUNDAY', SPANISH], disc['SATURDAY', SPANISH]
+
+SIGN = 24       # the round button takes the first or the last 24 dots, and src/sprites.c draws the player's own there
+def buttons(disc, out):
+    red, green = {}, {}; back = disc['RETURN_BUTTON', SPANISH]; yes = disc['OPEN_BUTTON', SPANISH]; leave = disc['EXIT_BUTTON', SPANISH]
+    for name, language, word in (('RETURN_BUTTON', SPANISH, 'VOLVERALMAPA'), ('RETURN_BUTTON', ENGLISH, [*'RETURNTO', 'MA', 'P']), ('BUTTONCANCEL', SPANISH, 'CANCELAR'), ('EXIT_BUTTON', SPANISH, 'SALIR'), ('EXIT_BUTTON', GERMAN, 'BEENDEN')):
+        learn(red, columns(disc[name, language], SIGN, None), 'red', word)
+    for name, language, word in (('TRY_AGAIN_BUTTON', SPANISH, [*'REINTEN', 'TA', 'R']), ('OPEN_BUTTON', SPANISH, 'ABRIR'), ('YES_BUTTON', ENGLISH, 'YES'), ('OPEN_BUTTON', ENGLISH, 'OPEN'), ('TRY_AGAIN_BUTTON', ITALIAN, 'RIPROVA')):
+        learn(green, columns(disc[name, language], 0, -SIGN), 'green', word)
+    mean = lambda dots: [sum(c[i] for c in dots) / len(dots) for i in range(3)]
+    dots = [c for row in yes for c in row[:100]]; most = max(c[1] for c in dots); light = mean([c for c in dots if c[1] > most * .95]); most = max(c[0] for row in back for c in row[SIGN:])
+    for c in 'MD':                      # there are only red ones
+        p, begins, wide = red[c]; green[c] = [[[v * d[0] / most for v in light] + [d[3]] for d in row] for row in p], begins, wide
+    p, begins, wide = red['A']; x = begins + wide / 2; top = next(y for y, row in enumerate(inside(leave, 'red')) if any(row[SIGN + 4:]))
+    red['Ã'] = accent(copy(p), [(x - 3.5, top - 2.2), (x - 1.7, top - 3.6), (x + 1.2, top - 2.4), (x + 3, top - 3.8)], 1.3, mean([c for row in back for c in row[SIGN + 4:] if c[0] > most * .95]), 1.2), begins, wide
+    for name, word, wide in (('RETURN_BUTTON', 'VOLTAR AO MAPA', 256), ('EXIT_BUTTON', 'SAIR', 128), ('NO_BUTTON', 'NÃO', 128)):
+        out[name] = o = blank(wide, 32); over(o, columns(leave, 0, SIGN), 0); over(o, write(red, word)[0], SIGN + 4 - 6)
+    for name, word, wide in (('YES_BUTTON', 'SIM', 128), ('TRY_AGAIN_BUTTON', 'TENTAR DE NOVO', 256)):
+        out[name] = o = blank(wide, 32); over(o, columns(yes, -SIGN, None), wide - SIGN); p, n = write(green, word); over(o, p, wide - SIGN - 4 - n - 6)
+    out['BUTTONCANCEL'], out['OPEN_BUTTON'] = disc['BUTTONCANCEL', SPANISH], yes
+
+# ---- words with a glow: Konquest's messages
+
+def cut(p, mine, others, near):
+    """The letters in the mask `mine` without the glow around them -> (picture, left, right, mask)"""
+    d, e = distances(mine), distances(others); out = copy(p)
+    for row, ds, es in zip(out, d, e):
+        for c, a, b in zip(row, ds, es): c[3] = c[3] * min(1, max(0, near + 1 - math.sqrt(a))) if a <= b else 0
+    return (out, *span(points_of(mine)), mine)
+def whole(p, l, r, slant=None):
+    """What has its middle between l and r. slant: of two slanting letters that touch, only the left one, up to there on the lowest row"""
+    h, w = len(p), len(p[0]); mine, others = [], []
+    for q in pieces(inside(p, 'message')): (mine if l <= sum(span(q)) / 2 <= r else others).extend(q)
+    if slant: others += [q for q in mine if q[0] - (31 - q[1]) * .28 >= slant]; mine = [q for q in mine if q[0] - (31 - q[1]) * .28 < slant]
+    return cut(p, mask_of(mine, w, h), mask_of(others, w, h), 1.6)
+def strip(p, l, r):
+    m = inside(p, 'fire'); return cut(p, [[v and l <= x <= r for x, v in enumerate(row)] for row in m], [[v and not l <= x <= r for x, v in enumerate(row)] for row in m], 1)
+def glow(like, style, m):
+    """The colours that `like` has at each distance from its letters, laid around the mask."""
+    REACH = 25; d = distances(inside(like, style)); sums = [[0.] * 4 + [0] for _ in range(REACH + 1)]; table = []
+    for y, row in enumerate(like):
+        for x in range(40, 216):
+            away = math.sqrt(d[y][x]); c = row[x]
+            for r in range(max(0, int(away) - 1), min(REACH, int(away) + 2) + 1):
+                if abs(away - r) <= .7:
+                    s = sums[r]; s[4] += 1; s[3] += c[3]
+                    for i in range(3): s[i] += c[i] * c[3]
+    for r, g, b, a, n in sums: table.append([r / max(a, 1e-6), g / max(a, 1e-6), b / max(a, 1e-6), a / n if n else 0])
+    out = blank(len(m[0]), len(m))
+    for row, ds in zip(out, distances(m)):
+        for x, v in enumerate(ds):
+            if v > REACH * REACH: continue
+            v = math.sqrt(v); i = min(int(v), REACH - 1); t = v - i; row[x] = [a + (b - a) * t for a, b in zip(table[i], table[i + 1])]
+    return out
+def narrower(p, wide):
+    """Lanczos, from side to side only"""
+    w = len(p[0]); each = w / wide; out = blank(wide, len(p)); sinc = lambda x: math.sin(math.pi * x) / (math.pi * x) if x else 1.
+    for x in range(wide):
+        middle = (x + .5) * each; a, b = max(0, int(middle - 3 * each + .5)), min(w, int(middle + 3 * each + .5))
+        weights = [sinc(t) * sinc(t / 3) if -3 <= t < 3 else 0 for t in ((i + .5 - middle) / each for i in range(a, b))]; total = sum(weights)
+        for row, to in zip(p, out):
+            s = [0.] * 4
+            for c, k in zip(row[a:b], weights):
+                k *= c[3] / 255 if c[3] else 0; s[0] += c[0] * k; s[1] += c[1] * k; s[2] += c[2] * k; s[3] += 255 * k
+            s = [min(255, max(0, v / total)) for v in s]; to[x] = [*(min(255, v * 255 / s[3]) if s[3] > 1 else 0. for v in s[:3]), s[3]]
+    return out
+def line(parts, like, style, room, gap=0):
+    """Letters side by side, with one glow around them all. Among them ' ' is a space and a number moves the next one."""
+    x, row = 0, []
+    for p in parts:
+        if p == ' ': x += 7
+        elif isinstance(p, int): x += p
+        else: row.append((p, x - p[1])); x += p[2] - p[1] + 1 + gap
+    wide = x - gap; ROOM = 40; word = blank(wide + 2 * ROOM, 64); m = mask(wide + 2 * ROOM, 64)
+    for (p, _, _, own), dx in row:
+        over(word, p, dx + ROOM)
+        for a, b in points_of(own): m[b][a + dx + ROOM] = True
+    both = glow(like, style, m); over(both, word, 0)
+    if room < wide: both = narrower(both, round(len(both[0]) * room / wide))
+    out = blank(256, 64); over(out, both, round(128 - len(both[0]) / 2)); return out
+
+def messages(disc, out):
+    like = p = disc['TRAINING_MESSAGE', ENGLISH]; P, R, O, N, T, I, E = (whole(p, *s) for s in ((4, 18), (164, 177), (119, 131), (200, 214), (151, 164), (214, 223), (86, 100))); A, AR = whole(p, 58, 86, 72.5), whole(p, 58, 86)
+    ready = [P, R, O, N, T, O, ' ', P, -1, AR, A, ' ']
+    out['TRAINING_MESSAGE'] = line(ready + [T, R, E, I, N, O], like, 'message', 240)
+    like = disc['FIGHT_MESSAGE', ENGLISH]; out['FIGHT_MESSAGE'] = line(ready + [whole(disc['FIGHT_MESSAGE', ITALIAN], 140, 230), -5, E], like, 'message', 240)
+    like = disc['EXCELLENT', ENGLISH]; french, italian = (lambda l, r, p=disc['OUTSTANDING', n]: strip(p, l, r) for n in (FRENCH, ITALIAN)); M = french(57, 81)
+    out['EXCELLENT'] = line([strip(disc['EXCELLENT', SPANISH], 20, 240)], like, 'fire', 225)
+    out['WELLDONE'] = line([M, french(139, 155), italian(132, 141), italian(197, 213), italian(141, 156), ' ', french(176, 193), french(208, 226), M, french(228, 238)], like, 'fire', 225, 1)
+    out['OUTSTANDING'] = line([italian(12, 174), 1, italian(176, 193), 1, italian(158, 174), 1, italian(197, 240)], like, 'fire', 238, 1)
+
+# ---- single words
+
+def chess(disc, out):
+    out['READY_MSG'], out['TURN_LOST_MSG'], out['DISARMED_MSG'] = disc['READY_MSG', ITALIAN], disc['TURN_LOST_MSG', SPANISH], disc['DISARMED_MSG', SPANISH]
+    p = disc['SPELL_LIST_TOP', SPANISH]; m = [[18 <= y < 46 and 100 <= x < 210 and c[0] + c[1] + c[2] < 260 and c[3] > 200 for x, c in enumerate(row)] for y, row in enumerate(p)]; dots = [p[y][x] for x, y in points_of(m)]; ink = [sum(c[i] for c in dots) / len(dots) for i in range(3)]
+    o = sorted((*span(q), min(y for _, y in q)) for q in pieces(m) if len(q) > 12)[5]; x = (o[0] + o[1]) / 2        # GRIMORIO wants an accent on its first O
+    out['SPELL_LIST_TOP'] = p = copy(p); stroke(p, [(x - .5, o[2] - 2.2), (x + 2.6, o[2] - 5)], 2, ink)
+def loading(disc, out):
+    a, b = disc['LOADING_IMAGE', SPANISH], disc['LOADING_IMAGE', FRENCH]; used = [y for y, row in enumerate(inside(a, 'grey')) if y >= 40 and any(row[90:172])]; rows = range(used[0] - 2, min(64, used[-1] + 4)); p = copy(a)
+    row = [(a, 88, 96), (a, 100, 108), (a, 111, 117), (a, 111, 117), (b, 135, 141), (a, 120, 130), (a, 132, 140), (a, 144, 151), (a, 154, 163), (a, 165, 174)]        # CARGANDO's letters, and an E of the French
+    x = 131 - (sum(r - l + 1 for _, l, r in row) + 3 * (len(row) - 1)) // 2
+    for y in rows:
+        for i in range(70, 186): p[y][i] = list(a[y][190 + i % 20])
+    for q, l, r in row:
+        for y in rows: p[y][x - 1:x + r - l + 2] = [list(c) for c in q[y][l - 1:r + 2]]
+        x += r - l + 4
+    out['LOADING_IMAGE'] = p
+
+def make(folder, to):
+    disc, out = pictures_of(folder), {}
+    for part in (weekdays, buttons, messages, chess, loading): part(disc, out)
+    at = 8 + 48 * len(out); head, body = b'MKDP' + struct.pack('<I', len(out)), b''
+    for name, p in out.items():
+        h, w = len(p), len(p[0]); head += struct.pack('<I32s3I', PORTUGUESE, name.encode(), w, h, at + len(body)); body += bytes(min(255, max(0, int(v))) for row in p for c in row for v in c)
+    with open(os.path.join(to, 'word_pictures.bin'), 'wb') as f: f.write(head + body)
+    print(f'{len(out)} pictures, {len(head + body)} bytes'); return out
+
+if __name__ == '__main__': make(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'data'))

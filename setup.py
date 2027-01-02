@@ -77,7 +77,7 @@ KRYPT_MOVIES = '''V_MK4FLY V_MKDASK V_MKDATV V_MKDRSB V_MKDTPC V_MKDTRE V_MKDTRL
     V_MKMTMP V_QCSKLW V_QCVCST V_RAIDLT VP_CHOU VP_CHOY VP_GOJ VP_HUA VP_MIA VP_MNK VP_MOI VP_SIL VP_VAL VP_ZHA'''.split()
 CARD_MOVIES = 'VTC_BARA VTC_GORO VTC_JAX VTC_KITA VTC_RAID VTC_SCOR VTC_SHUJ VTC_SIND VTC_SONY VTC_SUBZ'.split()
 
-WORD_FILES = words.FILES       # where the disc has its other languages
+WORD_FILES = words.FILES + ['loading_images']       # where the disc has its other languages
 BOSS_FILES = '''goro goro_alt shaokahn shaokahn_alt mk_chess misc_anims_list fatalityanims pselect screen_engine dairou dairou_alt kenshi
     kenshi_alt subzero subzero_alt msel_art'''.split()        # all that tools/bosses.py looks into
 BOSS_SOUNDS = 'c_goro c_shao_kahn fighter_goro fighter_sk announcr'.split()
@@ -177,7 +177,7 @@ def program_from_gamecube(disc):
 
 def other_languages(folder):
     say('reading the other languages from the GameCube disc')
-    run(sys.executable, 'tools/words.py', folder, path('data'))
+    run(sys.executable, 'tools/words.py', folder, path('data')); run(sys.executable, 'tools/word_pictures.py', folder, path('data'))
 
 def empty_data():
     """Takes away what an earlier setup read, which may have been from the other disc."""

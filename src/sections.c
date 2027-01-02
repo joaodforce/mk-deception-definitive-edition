@@ -11,6 +11,8 @@
 #include "runtime/wide.h"
 #include "assets.h"
 #include "files.h"
+#include "datafile.h"
+#include "words.h"
 #include "outfits.h"
 #include "deadly.h"
 #include "scene.h"
@@ -346,8 +348,43 @@ void* load_named_binary_block_from_file(int handle, int file, const char* name, 
     return 0;
 }
 
+/* Words that are pictures, in the player's language: data/word_pictures.bin, which tools/word_pictures.py makes from the disc's own letters.
+   'MKDP', how many there are, then for each its language, its name on the disc, its size and where its dots are. */
+typedef struct WordPicture { unsigned int language; char name[32]; unsigned int wide, high, at; } WordPicture;
+static RwTexture* word_picture(const Section* s, const char* name) {
+    extern void* picture_room(size_t size);
+    static const char* const files[] = {"konquest_common.", "kq_", "kon_nexus_1_fight.", "krypt.", "mk_chess.", "loading_images."};      /* others have different pictures of the same name */
+    static unsigned char* file; static size_t size; static int tried; static RwTexture* made[64];
+    const int language = game_language(); int known = 0;
+    if (language == ENGLISH || name == 0 || s->info->table == 0 || s->info->table[0].info == 0) return 0;
+    for (int i = 0; i < 6; i++) known |= !strncmp(s->info->table[0].info->name, files[i], strlen(files[i]));
+    if (!known) return 0;
+    if (!tried) {
+        tried = 1; file = data_load("data/word_pictures.bin", &size);
+        if (file && (size < 8 || memcmp(file, "MKDP", 4) || size < 8 + (size_t)((unsigned int*)file)[1] * sizeof(WordPicture))) { free(file); file = 0; }
+    }
+    if (file == 0) return 0;
+    const WordPicture* p = (const WordPicture*)(file + 8);
+    for (unsigned int i = 0; i < ((unsigned int*)file)[1] && i < 64; i++) {
+        if ((int)p[i].language != language || strncmp(p[i].name, name, sizeof p[i].name)) continue;
+        if (made[i]) return made[i];
+        const size_t w = p[i].wide, h = p[i].high;
+        if (w == 0 || h == 0 || w > 1024 || h > 1024 || p[i].at > size || w * h * 4 > size - p[i].at) return 0;
+        unsigned char* dots = picture_room(w * h * 4);
+        if (dots == 0) return 0;
+        memcpy(dots, file + p[i].at, w * h * 4);
+        RwRaster* r = RwRasterCreate((int)w, (int)h, 32, 0x504 | 0x80);
+        r->unk04 = dots; r->unk18 = (int)w * 4; r->unk28 = (int)w; r->unk2C = (int)h;
+        made[i] = RwTextureCreate(r); made[i]->filter_flags = 0x3302; snprintf(made[i]->name, sizeof made[i]->name, "%s", name);
+        return made[i];     /* kept for good, as other pictures are */
+    }
+    return 0;
+}
+
 static RwTexture* picture(Section* s, int i) {
     if (s == 0 || (s->members[i].type & 0x3FFFFFFF) - 2 > 1) return 0;      /* 2 a picture, 3 a model's texture */
+    RwTexture* word = word_picture(s, member_name(s->data, s->members, s->count, i));
+    if (word) return word;
     if (s->textures[i] == 0) {
         RwTexture* t = s->textures[i] = read_texture(s->data, s->members, i);
         const char* name = member_name(s->data, s->members, s->count, i);
