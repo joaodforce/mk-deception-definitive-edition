@@ -2489,7 +2489,7 @@ index dcd8311d..a15166b0 100644
          if (p1_rumble_on == 0) {
              return;
 diff --git a/src/game/ejb.c b/src/game/ejb.c
-index b822ab90..5735c7f9 100644
+index b822ab90..eeb4df8f 100644
 --- a/src/game/ejb.c
 +++ b/src/game/ejb.c
 @@ -39,6 +39,9 @@
@@ -2656,7 +2656,7 @@ index b822ab90..5735c7f9 100644
                  int opponent_state = his_pdata->state;
  
 +#ifdef MKD_NATIVE
-+                if (plyr_pdata->character_id == MOLOCH) {       /* Deadly Alliance lets the blow itself decide whether it passes over somebody who ducks */
++                if (deadly_style(plyr_pdata)) {       /* Deadly Alliance lets the blow itself decide whether it passes over somebody who ducks */
 +                    collision_blocked = opponent_state == 0x901;
 +                    break;
 +                }
@@ -14682,7 +14682,7 @@ index 973c45d4..0c842a53 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
 diff --git a/src/game/reactions.c b/src/game/reactions.c
-index 8375705a..c96e58b7 100644
+index 8375705a..07339992 100644
 --- a/src/game/reactions.c
 +++ b/src/game/reactions.c
 @@ -66,6 +66,11 @@ static float p_image_fader(void);
@@ -14722,7 +14722,7 @@ index 8375705a..c96e58b7 100644
      cmdscript = get_cmdscript_for_proc(opponent_proc);
  
 +#ifdef MKD_NATIVE
-+    if (block_type == 4 && victim->his_plyr_pdata->character_id == MOLOCH) block_type = 5;        /* in Deadly Alliance this kind is blocked ducking too: the rising ball, the breath */
++    if (block_type == 4 && deadly_style(victim->his_plyr_pdata)) block_type = 5;        /* in Deadly Alliance this kind is blocked ducking too */
 +#endif
      big_boss = is_big_boss(victim);
      if (big_boss != 0) {
@@ -14833,7 +14833,7 @@ index 8375705a..c96e58b7 100644
          init_ground_move();
          set_my_state(0xF00);
 +#ifdef MKD_NATIVE
-+        if (his_pdata->character_id != MOLOCH)      /* in Deadly Alliance whoever blocks ducking stays where he is */
++        if (!deadly_style(his_pdata))      /* in Deadly Alliance whoever blocks ducking stays where he is */
 +#endif
          force_away(0.15f, 2, 0.85f, 8);
          if (should_i_weapon_block() != 0) {
