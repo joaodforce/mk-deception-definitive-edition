@@ -213,7 +213,7 @@ static float p_chest(void) {                        /* what happens to the arm a
     if (at_door || (c->me->state & 0xF000) == 0xD000) c->open = 1;
     else if (c->open) {                             /* something stopped him: they shut by themselves */
         if (c->open++ == 1) noise(222);
-        for (int i = 0; i < 2; i++) { MkBone* b = door_of(c->obj, i); if (b) interp_quat(&b->rotation_90, &b->rotation_90, &c->shut[i], c->open > 12 ? 1 : 0.25f); }
+        for (int i = 0; i < 2; i++) { MkBone* b = door_of(c->obj, i); if (b) interp_quat(&b->rotation, &b->rotation, &c->shut[i], c->open > 12 ? 1 : 0.25f); }
         if (c->open > 14) c->open = 0;
     }
     if (arm == 0) return 1;
@@ -245,7 +245,7 @@ static void chest(void) {
     if (_create_mkproc_generic_nostack(0xA051, 0x1D, p_chest, sizeof *c, &c) == 0 || c == 0) return;
     memset(&c->obj, 0, sizeof *c - offsetof(Chest, obj));
     c->obj = plyr_obj; c->life = plyr_obj->hdr.instance; c->me = plyr_pdata; c->anim = plyr_anim_pdata; c->anim_life = plyr_anim_pdata->hdr.instance; c->size = 0.001f;
-    for (int i = 0; i < 2; i++) { MkBone* b = door_of(plyr_obj, i); if (b) c->shut[i] = b->rotation_90; }
+    for (int i = 0; i < 2; i++) { MkBone* b = door_of(plyr_obj, i); if (b) c->shut[i] = b->rotation; }        /* from the breast they hang on: rotation_90 is made anew from it in every tick */
     if (arm_of(plyr_pdata)) arm_of(plyr_pdata)->flags.hidden = 1;
     int slot = plyr_obj->oid == 0x1001 ? 0x3000A : 0x4000A; unsigned int book = get_artid_of_named_item_in_slot(slot, "LIGHTS", 0);        /* small lamps on his first outfit */
     AniTextureControl* lamps = book ? append_wiff_to_clump_material(slot, book, plyr_obj->clumps[0], "cyrax_anim_01") : 0;

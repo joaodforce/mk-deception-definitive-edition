@@ -1960,7 +1960,7 @@ index d63ded98..f3c03a49 100644
      bld_path_build_edges(model, 0, source_paths[0], &std_bp_parms);
      bld_path_build_edges(model, 1, source_paths[1], &std_bp_parms);
 diff --git a/src/game/cloth.c b/src/game/cloth.c
-index c586c3ec..1db38d45 100644
+index c586c3ec..663f1b2a 100644
 --- a/src/game/cloth.c
 +++ b/src/game/cloth.c
 @@ -1,3 +1,6 @@
@@ -2043,7 +2043,7 @@ index c586c3ec..1db38d45 100644
              RwMatrixInvert(&cloth_obj_mat_inv, cloth_obj_mat);
  
              for (index = 0; index < cloth_obj->cloth_bone_count; index++) {
-@@ -1416,6 +1445,55 @@ static void mkobj_update_cloth(MkHdr* header) {
+@@ -1416,6 +1445,90 @@ static void mkobj_update_cloth(MkHdr* header) {
          }
      }
  }
@@ -2056,12 +2056,47 @@ index c586c3ec..1db38d45 100644
 +}
 +/* The game's cloth knows no fighter who is drawn larger, as those on the chess board are. The whole world is made smaller
 +   around such a one for as long as his cloth is worked out. */
++static void cloth_even_axes(RwMatrix* m) {
++    PSVECNormalize(&m->right, &m->right);
++    PSVECNormalize(&m->up, &m->up);
++    PSVECNormalize(&m->at, &m->at);
++}
++/* A body that swells, as in Kitana's fatality: in Deadly Alliance the clothes keep their size and hang as on the body it was. Here the
++   larger bones reached the cloth as well, and it was pushed away by the square of that, right across the screen.
++   Whoever grows evenly, as Shang Tsung's victim does, takes the clothes along. */
++enum { SWOLLEN_MOST = 64 };
++static void update_cloth_of_swollen(MkHdr* header) {
++    static struct { MkBone* bone; RwMatrix matrix, parent; } was[SWOLLEN_MOST];
++    MkObj* object = (MkObj*)header;
++    unsigned int i;
++    int count = 0;
++
++    if (object->flags_0C_bits.cloth_update && object->cloth_bones != 0) {
++        for (i = 0; i < object->bone_count && count < SWOLLEN_MOST; i++) {
++            MkBone* bone = object->bones[i];
++            if (bone == 0 || bone->cloth_link != 0 || bone->parent_matrix == 0 || !bone->flags.scale_controlled ||
++                (bone->scale.x == bone->scale.y && bone->scale.y == bone->scale.z)) {
++                continue;
++            }
++            was[count].bone = bone;
++            was[count].matrix = bone->matrix;
++            was[count++].parent = *bone->parent_matrix;
++            cloth_even_axes(&bone->matrix);
++            cloth_even_axes(bone->parent_matrix);
++        }
++    }
++    update_cloth(header);
++    while (count-- > 0) {
++        was[count].bone->matrix = was[count].matrix;
++        *was[count].bone->parent_matrix = was[count].parent;
++    }
++}
 +static void mkobj_update_cloth(MkHdr* header) {
 +    MkObj* object = (MkObj*)header;
 +    unsigned int i;
 +
 +    if (!IS_FULL_MODEL(object) || !object->flags_0C_bits.cloth_update || object->cloth_bones == 0 || object->flags.hidden) {
-+        update_cloth(header);
++        update_cloth_of_swollen(header);
 +        return;
 +    }
 +    if (object->flags.scale_active) {
@@ -2099,7 +2134,7 @@ index c586c3ec..1db38d45 100644
  
  static float p_cloth(void) {
      apply_to_mklist(mkobj_update_cloth, &cloth_mkobj_list);
-@@ -1526,12 +1604,18 @@ void mks_bgnd_start_wind(float x, float y, float z) {
+@@ -1526,12 +1639,18 @@ void mks_bgnd_start_wind(float x, float y, float z) {
  }
  
  void mks_cloth_bones_init_by_tbl(ClothInitEntry* table, int count) {
@@ -2118,7 +2153,7 @@ index c586c3ec..1db38d45 100644
      material = obj_find_material_by_id(plyr_obj, material_id);
      if (material != 0) {
          material_set_zbias(material, zbias);
-@@ -1539,10 +1623,16 @@ void mks_mat_id_set_zbias(int material_id, float zbias) {
+@@ -1539,10 +1658,16 @@ void mks_mat_id_set_zbias(int material_id, float zbias) {
  }
  
  void mks_cb1_eq_cloth_bone(int bone_id) {
@@ -2135,7 +2170,7 @@ index c586c3ec..1db38d45 100644
      mks_cb2 = find_cloth_bone(plyr_obj, bone_id);
  }
  
-@@ -1554,6 +1644,9 @@ void mks_set_ground_y_all_cloth_bones(float ground_y) {
+@@ -1554,6 +1679,9 @@ void mks_set_ground_y_all_cloth_bones(float ground_y) {
      ClothBone* bone;
      unsigned int i;
  
@@ -2145,7 +2180,7 @@ index c586c3ec..1db38d45 100644
      bone = plyr_obj->cloth_bones;
      for (i = 0; i < plyr_obj->cloth_bone_count; i++) {
          set_ground_y(bone, ground_y);
-@@ -1627,6 +1720,9 @@ void mks_cb1_set_scale(
+@@ -1627,6 +1755,9 @@ void mks_cb1_set_scale(
  }
  
  void mks_cc1_eq_insert_cloth_coll(int bone_index, float radius) {
@@ -2155,7 +2190,7 @@ index c586c3ec..1db38d45 100644
      mks_cc1 = insert_cloth_coll(plyr_obj, bone_index, radius);
  }
  
-@@ -1656,6 +1752,9 @@ static ClothCollisionPlane* insert_cloth_coll_plane(
+@@ -1656,6 +1787,9 @@ static ClothCollisionPlane* insert_cloth_coll_plane(
  void mks_ccp1_eq_insert_cloth_coll_plane(
      int bone_index, float distance,
      float normal_x, float normal_y, float normal_z) {
@@ -2165,7 +2200,7 @@ index c586c3ec..1db38d45 100644
      mks_ccp1 = insert_cloth_coll_plane(
          plyr_obj, bone_index, distance, normal_x, normal_y, normal_z);
  }
-@@ -1726,6 +1825,9 @@ static ClothCollisionPlane* insert_cloth_coll_plane_4_pts(
+@@ -1726,6 +1860,9 @@ static ClothCollisionPlane* insert_cloth_coll_plane_4_pts(
  void mks_ccp1_eq_insert_cloth_coll_plane_4_pts_ave(
      int bone_index_0, float weight_0, int bone_index_1, float weight_1,
      int bone_index_2, float weight_2, int bone_index_3, float weight_3) {

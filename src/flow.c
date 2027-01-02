@@ -336,6 +336,7 @@ void flow_start(int with) {
             PlyrInfo* p = &g_game_info.players[i];
             bind_player_to_port(p, i); p->player_state = 2; g_game_info.assigned_player_count++;
             p->player_index = who ? atoi(who) : i; if (who && strchr(who, ',')) who = strchr(who, ',') + 1;
+            if (getenv("MKD_LOOK")) { extern void outfit_put_on(struct PlyrInfo*, int); int look = atoi(getenv("MKD_LOOK")); outfit_put_on(p, look >> 1); p->flags_14_bits.alternate_palette = look & 1; }        /* outfit times two, then colours */
         }
         begin(with < 16 ? p_might_mode : p_sight_mode);
         return;
