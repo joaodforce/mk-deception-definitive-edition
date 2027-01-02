@@ -4,6 +4,7 @@
 #include "platform/main_jump.h"
 int might_there(void);                              /* the player's Deadly Alliance disc was read */
 void might_from_konquest(int first);                 /* a door there leads to it, and back */
+int might_visit(void);                              /* played behind that door */
 void might_begin(void);                             /* chosen in the main menu */
 MainProcEntryFn might_instead(MainProcEntryFn next);
 float p_might_mode(void), p_gamelogic(void);

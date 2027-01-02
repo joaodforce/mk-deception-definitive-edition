@@ -9,6 +9,7 @@
 #include "mwScreenEngine/ScreenText.h"
 #include "mwScreenEngine/ScreenUtil.h"
 #include "mwScreenEngine/ScreenMgr.h"
+#include "mwScreenEngine/ScreenResourceLibrary.h"
 #include "runtime/fonts.h"
 #include "places.h"
 extern "C" {
@@ -1164,6 +1165,7 @@ public:
 static struct { SEPoly_t* picture; float y[4]; } pause_frame[24];       /* the fights' menu: what of its frame reaches below the title, and where that was */
 static int pause_pieces;
 SEText_t* pause_text[4];        /* the title, and a line's text: lit up, its shadow, and not chosen */
+static SEText_t* pause_last[3];        /* the same of the fights' last line, MAIN MENU */
 class PauseLine : LineCopy {
     enum { CHOOSE = 0x3F2, ASK = 0x3726, SET_FOCUS = 0x3E8, SET_NUMBER = 0x2AF8, CLOSE = 0x3F3, ENABLE = 0x403, PLACE = 0, COLOUR = 21, ROWS = 6, MIDDLE = 120 };
 public:
@@ -1261,6 +1263,7 @@ public:
         SEObject_t* like = row[ROWS - 1];
         if (s->animScenes == 0 || row[0] == 0 || like == 0) return;
         texts((SEBaseElement_t*)parent, pause_text, &n, 1); n = 0; texts((SEBaseElement_t*)row[0], pause_text + 1, &n, 3);
+        if (!konquest) { memset(pause_last, 0, sizeof pause_last); n = 0; texts((SEBaseElement_t*)like, pause_last, &n, 3); }
         SEObject_t* ours = row[OURS] = (SEObject_t*)copy((SEBaseElement_t*)like);
         wire();
         for (int i = 0; i < ours->events->count; i++) if (SEEvent_t* e = (SEEvent_t*)ours->events->events[i]) if (e->id == CHOOSE) for (unsigned int k = 0; k < e->actionCount; k++) if (e->actions[k].actionType == SET_FOCUS) {
@@ -1306,6 +1309,13 @@ public:
 };
 /* As the pause menu opens: only now is it sure to be in memory. Arcade, Versus and the like have five lines; Chess, Puzzle and the minigames fit into the frame as it was. */
 extern "C" void pause_menu_shape(int mode) { if (mode != 7) PauseLine::lengthen(mode >= 6 && mode <= 10 ? 0 : 29); }
+/* Test Your Might behind a door in Konquest: the last line leads back there, and says so as in a fight there. */
+extern "C" void pause_menu_to_map(void) {
+    ScreenMgr* m = native_screens();
+    if (!m || m->m_activeCount < 0 || !m->m_stack[m->m_activeCount]) return;
+    char* says = m->m_stack[m->m_activeCount]->m_set->m_resourceLib->GetString((char*)"return_to_map");
+    for (int i = 0; says && i < 3; i++) if (pause_last[i] && pause_last[i]->liveObject) pause_last[i]->liveObject->SetString(says);
+}
 /* what the pause menu writes with: 0 its title, 1 the chosen line, 3 the others */
 extern "C" PfxFontSlot* pause_font(int which) { SEText_t* t = pause_text[which]; return t && t->liveObject ? t->liveObject->font : 0; }
 

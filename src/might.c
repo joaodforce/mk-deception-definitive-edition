@@ -94,6 +94,7 @@ void sight_begin(void) { visit = 0; chosen = 2; sight_level = 0; }
 MainProcEntryFn might_instead(MainProcEntryFn next) {
     extern float p_ladder_select(void), p_gamelogic(void), p_attract_mode(void);
     extern int* native_menu_mode(void);
+    if (next != p_might_mode) visit = 0;        /* left by the pause menu */
     if (!chosen) return between_instead(next);
     if (next == p_ladder_select || next == p_gamelogic) return chosen == 2 ? p_sight_mode : p_might_mode;
     if (next == (MainProcEntryFn)p_main_menu) *native_menu_mode() = 0x2C5 + chosen;       /* its line in Kontent (tests in screens.cpp) */
@@ -557,6 +558,7 @@ static float p_heckle(void) {
 
 /* ---- buttons ---- */
 int might_on(void) { return m.people != 0 || sight_on(); }
+int might_visit(void) { return m.people != 0 && visit; }
 
 static float p_buttons(void) {      /* goes on while everything else stands still */
     enum { FACE = PAD_1 | PAD_2 | PAD_3 | PAD_4 };
