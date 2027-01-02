@@ -641,10 +641,10 @@ static float p_leap(void) {
 static void limb_gone(int bone, int wound, Vec at, Vec way) {
     extern struct NcsLimbUpdatePdata* limb_sever_find_existing_update_proc(PlyrInfo*, int, int); extern void obj_set_ang_vel(MkObj*, Vec*);
     extern MkObj* limb_sever_set_motion(MkObj*, int, Vec*, float, struct NcsLimbUpdatePdata*, int, float, int, float, int, int);
-    int limb = his_obj->bones[bone]->limb_id, arm = bone > 13; Vec from, out; struct NcsLimbUpdatePdata* all; MkObj* o = 0;
+    const int arm = bone > 13, limb = arm ? (bone & 1 ? 3 : 6) : bone & 1 ? 9 : 12; Vec from, out;      /* by the game's own numbers: under a robe a knee belongs to the hips, which then flew off with both legs */ struct NcsLimbUpdatePdata* all; MkObj* o = 0;
     get_bone_world_pos(his_obj, bone, &from); get_bone_world_pos(his_obj, arm ? CHEST : 3, &out); out.y = from.y; xz_unit_vector(&out, &out, &from);
     Vec speed = {out.x * (arm ? 0.045f : 0.02f), arm ? 0.07f : 0.03f, out.z * (arm ? 0.045f : 0.02f)}, turn = {0, bone & 1 ? 0.06f : -0.06f, 0};
-    if (limb > 0 && (all = limb_sever_find_existing_update_proc(victim_info, limb, 0x6020)) != 0) o = limb_sever_set_motion(his_obj, limb, &speed, -0.004f, all, 1, arm ? 0.05f : 0.09f, 2, 0.3f, 0xD2, 1);
+    if ((all = limb_sever_find_existing_update_proc(victim_info, limb, 0x6020)) != 0) o = limb_sever_set_motion(his_obj, limb, &speed, -0.004f, all, 1, arm ? 0.05f : 0.09f, 2, 0.3f, 0xD2, 1);
     if (o) { obj_set_ang_vel(o, &turn); limb_sever_show_z_meat_chunks(his_obj, limb, 0); } else { obj_set_bone_collapse_flag(his_obj, bone); piece(arm ? MEAT_LARGE : DRUMSTICK, his_obj, bone, 0.05f); }
     start_gusher(heart_beat, his_pdata, his_obj, wound, &at, &way);
 }
