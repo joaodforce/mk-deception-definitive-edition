@@ -140,10 +140,11 @@ void screen_shape(float wide_over_high) {
 /* Buttons to touch lie in the lower corners, so the styles' names move up to under the health bars. */
 int native_style_y, native_by_touch;
 void screen_touch(int on) {
-    extern void native_realm_sign(int high), native_skip_text(int on);
+    extern void native_realm_sign(int high), native_skip_text(int on), native_fstyle_signs_follow(void);
     extern int mode_of_play;
     native_by_touch = on;
     native_style_y = !on || renderer_is_upright() /* then they are under the picture */ ? 0 : mode_of_play == 8 ? 318 : 352 + NATIVE_BARS_UP;       /* lessons have their own signs there */
+    native_fstyle_signs_follow();
     if (touch_layout() == TOUCH_KONQUEST) native_realm_sign(on);
     if (touch_layout() == TOUCH_TALK) native_skip_text(!on);        /* there is a button that says so */
 }
