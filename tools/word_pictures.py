@@ -2,6 +2,7 @@
 """Makes data/word_pictures.bin: the words of the game that are pictures, in the languages the game offers (src/sections.c shows them).
 
     tools/word_pictures.py FOLDER [data]       FOLDER: the GameCube disc's files of sections, converted; setup.py runs this
+    tools/word_pictures.py --deadly [data]     adds EXIT and PURCHASE of Deadly Alliance's Krypt, once data/da_krypt.ssf is there
 
 The weekdays, the messages and the buttons of Konquest and the Krypt, some words in Chess Kombat and LOADING are pictures. The GameCube disc has them
 in English, Spanish, German, French and Italian, and the French ones are taken as they are. The Portuguese ones are put together here from the letters in those, on the player's own computer:
@@ -58,7 +59,8 @@ def over(to, p, left):
             c[0] = (r * s + c[0] * u) / o; c[1] = (g * s + c[1] * u) / o; c[2] = (b * s + c[2] * u) / o; c[3] = o * 255
 INSIDE = {      # which dots are a letter's own, without its outline and glow
     'day': lambda r, g, b, a: a > 128 and r + g + b > 330, 'message': lambda r, g, b, a: a > 128 and r > 150, 'red': lambda r, g, b, a: a > 128 and r > 120 and b < 90,
-    'green': lambda r, g, b, a: a > 100 and g > 75 and r < 80, 'fire': lambda r, g, b, a: a > 120 and (g < 70 and r > 105 and b < 80 and a > 200 or b > 105), 'grey': lambda r, g, b, a: a > 90 and r > 90}
+    'green': lambda r, g, b, a: a > 100 and g > 75 and r < 80, 'fire': lambda r, g, b, a: a > 120 and (g < 70 and r > 105 and b < 80 and a > 200 or b > 105), 'grey': lambda r, g, b, a: a > 90 and r > 90,
+    'plain': lambda r, g, b, a: a > 128 and max(r, g, b) > 20}
 def inside(p, style): f = INSIDE[style]; return [[f(*c) for c in row] for row in p]
 def pieces(m):
     """What hangs together in a mask: lists of (x, y), in reading order."""
@@ -277,14 +279,71 @@ def loading(disc, out):
         x += r - l + 4
     out['LOADING_IMAGE'] = p
 
+# ---- EXIT and PURCHASE in Deadly Alliance's Krypt, which its disc has in English only
+
+def decode_ps2(d):
+    """A picture with 256 colours as the PS2 keeps them: dots and colours each behind a list of commands, the dots shuffled if they travel as wider ones."""
+    TAG = bytes.fromhex('0300000000000010'); i = d.index(bytes.fromhex('0100000040000000ffff0318')); w, h, depth = struct.unpack_from('<3I', d, i + 12)
+    if depth != 8: sys.exit(f'word pictures: a picture with {depth} bits')
+    a = i + 76
+    while True:
+        a = d.index(TAG, a)
+        if a % 128 == 0 and struct.unpack_from('<Q', d, a + 8)[0] == 14: break
+        a += 4
+    c = a + 80 + (struct.unpack_from('<I', d, a + 64)[0] & 0x7FFF) * 16
+    if d[c:c + 8] != TAG: sys.exit('word pictures: a picture without colours')
+    sent = next(struct.unpack_from('<2I', d, a + 16 * q) for q in (1, 2, 3) if struct.unpack_from('<Q', d, a + 16 * q + 8)[0] == 0x52)
+    dots, colours = d[a + 80:a + 80 + w * h], [d[c + 80 + 4 * k:c + 84 + 4 * k] for k in range(256)]; out = []
+    for y in range(h):
+        row = []; out.append(row)
+        for x in range(w):
+            at = y * w + x
+            if sent != (w, h): swap = (y + 2 >> 2 & 1) * 4; at = ((y & ~15) * w + (x & ~15) * 2 + ((y & ~3) // 2 + (y & 1) & 7) * w * 2 + (x + swap & 7) * 4 + (y >> 1 & 1) + (x >> 2 & 2)) % (w * h)
+            v = dots[at]; r, g, b, alpha = colours[v & ~24 | (v & 8) << 1 | (v & 16) >> 1]; row.append([r, g, b, min(255, alpha * 255 // 128)])
+    return out
+def rows_of(d):
+    for i in range(struct.unpack_from('<I', d, 4)[0]): language, name, w, h, at = struct.unpack_from('<I32s3I', d, 8 + 48 * i); yield language, name.rstrip(b'\0').decode(), w, h, d[at:at + w * h * 4]
+def save(rows, file):
+    at = 8 + 48 * len(rows); head, body = b'MKDP' + struct.pack('<I', len(rows)), b''
+    for language, name, w, h, dots in rows: head += struct.pack('<I32s3I', language, name.encode(), w, h, at + len(body)); body += dots
+    with open(file, 'wb') as f: f.write(head + body)
+    print(f'{len(rows)} pictures, {len(head + body)} bytes')
+def dots_of(p): return bytes(min(255, max(0, int(v))) for row in p for c in row for v in c)
+def deadly(to):
+    with open(os.path.join(to, 'da_krypt.ssf'), 'rb') as f:
+        head = f.read(44); f.seek(struct.unpack_from('<I', head, 32)[0]); room = f.read(struct.unpack_from('<I', head, 36)[0])
+    n, = struct.unpack_from('<I', room, 16); disc = {}
+    for i in range(n):
+        _, at, size, spot = struct.unpack_from('<4I', room, 28 + 16 * i); spot += 28 + 16 * n; name = room[spot:room.index(b'\0', spot)].decode()
+        if name in ('EXIT_BUTTON', 'OK_BUTTON', 'OPEN_BUTTON'): disc[name] = decode_ps2(room[at:at + size])
+    leave, buy = disc['EXIT_BUTTON'], disc['OPEN_BUTTON']; LEFT, RIGHT = 31, 100       # the buttons end and begin there
+    found = {}; learn(found, columns(leave, LEFT, None), 'plain', 'EXIT'); learn(found, columns(buy, 0, RIGHT), 'plain', 'PURCHASE'); learn(found, columns(disc['OK_BUTTON'], 0, RIGHT), 'plain', 'OK')
+    green, blue = (max((c for row in columns(p, a, b) for c in row), key=lambda c: sum(c[:3]))[:3] for p, a, b in ((leave, LEFT, None), (buy, 0, RIGHT)))
+    def dyed(colour):
+        out = {}
+        for c, (p, begins, wide) in found.items(): most = max(max(d[:3]) for row in p for d in row); out[c] = [[[v * max(d[:3]) / most for v in colour] + [d[3]] for d in row] for row in p], begins, wide
+        return out
+    used = [y for y, row in enumerate(inside(buy, 'plain')) if any(row[:RIGHT - 2])]; top, bottom = used[0], used[-1]; rows = []
+    p, begins, wide = found['O']; lower = next(y for y, row in enumerate(inside(p, 'plain')) if any(row)) - top; found['O'] = p[lower:] + blank(len(p[0]), lower), begins, wide        # the OK stands a dot lower
+    for language, out, take in ((PORTUGUESE, 'SAIR', 'COMPRAR'), (FRENCH, 'QUITTER', 'ACHETER')):
+        for name, like, word, colour in (('DA_EXIT_BUTTON', leave, out, green), ('DA_OPEN_BUTTON', buy, take, blue)):
+            a = dyed(colour); p, begins, wide = a['I']; stem = wide; m = blank(len(p[0]) + 9, 32); x = begins + stem / 2
+            over(m, p, 0); over(m, p, 9); accent(m, [(x, top + 2), (x + 4.5, top + 8), (x + 9, top + 2)], 2.6, colour, 2); a['M'] = m, begins, stem + 9
+            p, begins, wide = a['O']; q = [row + [[0., 0., 0., 0.] for _ in range(3)] for row in copy(p)]; a['Q'] = accent(q, [(begins + wide - 4.5, bottom - 3), (begins + wide, bottom + 1)], 2.4, colour, 1.6), begins, wide
+            p, wide = write(a, word); o = blank(128, 32)
+            if like is leave: over(o, columns(like, 0, LEFT), 0); over(o, p, LEFT + 2 - 6)
+            else: over(o, p, RIGHT - 2 - wide - 6); over(o, columns(like, RIGHT, None), RIGHT)
+            rows.append((language, name, 128, 32, dots_of(o)))
+    file = os.path.join(to, 'word_pictures.bin')
+    with open(file, 'rb') as f: save([r for r in rows_of(f.read()) if not r[1].startswith('DA_')] + rows, file)
+
 def make(folder, to):
     disc, out = pictures_of(folder), {}
     for part in (weekdays, buttons, messages, chess, loading): part(disc, out)
-    rows = [(PORTUGUESE, name, p) for name, p in out.items()] + [(FRENCH, name, disc[name, FRENCH]) for name in out]       # the French ones are the disc's own
-    at = 8 + 48 * len(rows); head, body = b'MKDP' + struct.pack('<I', len(rows)), b''
-    for language, name, p in rows:
-        h, w = len(p), len(p[0]); head += struct.pack('<I32s3I', language, name.encode(), w, h, at + len(body)); body += bytes(min(255, max(0, int(v))) for row in p for c in row for v in c)
-    with open(os.path.join(to, 'word_pictures.bin'), 'wb') as f: f.write(head + body)
-    print(f'{len(rows)} pictures, {len(head + body)} bytes'); return out
+    save([(PORTUGUESE, name, len(p[0]), len(p), dots_of(p)) for name, p in out.items()] + [(FRENCH, name, len(p[0]), len(p), dots_of(p)) for name in out for p in [disc[name, FRENCH]]],     # the French ones are the disc's own
+         os.path.join(to, 'word_pictures.bin'))
 
-if __name__ == '__main__': make(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'data'))
+if __name__ == '__main__':
+    to = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'data')
+    if sys.argv[1] == '--deadly': deadly(to)
+    else: make(sys.argv[1], to)

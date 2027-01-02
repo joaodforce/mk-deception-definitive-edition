@@ -264,6 +264,7 @@ def main():
         if a.deadly_alliance:
             unpacked_away(); image = disc_image(a.deadly_alliance, folder); game('deadly-alliance', image, folder).close()
             add('deadly_alliance', 'Test Your Might, Test Your Sight, fifteen stages, the outfits, the training, the arcade ladder, the endings and the Krypt from the Deadly Alliance disc', image)
+            run(sys.executable, 'tools/word_pictures.py', '--deadly', path('data'))
             if a.deadly_alliance_gamecube:
                 second = os.path.join(folder, 'gamecube'); os.makedirs(second, exist_ok=True)
                 other = disc_image(a.deadly_alliance_gamecube, second); game('deadly-alliance-gamecube', other, second).close()

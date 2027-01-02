@@ -356,8 +356,11 @@ static RwTexture* word_picture(const Section* s, const char* name) {
     static const char* const files[] = {"konquest_common.", "kq_", "kon_nexus_1_fight.", "krypt.", "mk_chess.", "loading_images."};      /* others have different pictures of the same name */
     static unsigned char* file; static size_t size; static int tried; static RwTexture* made[64];
     const int language = game_language(); int known = 0;
-    if (language == ENGLISH || name == 0 || s->info->table == 0 || s->info->table[0].info == 0) return 0;
-    for (int i = 0; i < 6; i++) known |= !strncmp(s->info->table[0].info->name, files[i], strlen(files[i]));
+    if (language == ENGLISH || name == 0) return 0;
+    if (s->info->table && s->info->table[0].info) for (int i = 0; i < 6; i++) known |= !strncmp(s->info->table[0].info->name, files[i], strlen(files[i]));
+    char deadly[32];        /* the buttons in Deadly Alliance's Krypt have the same names, but that game's letters */
+    const char* listed = name;
+    if (!known && s->info->name && !strcmp(s->info->name, "da_krypt_0")) { snprintf(deadly, sizeof deadly, "DA_%s", name); listed = deadly; known = 1; }
     if (!known) return 0;
     if (!tried) {
         tried = 1; file = data_load("data/word_pictures.bin", &size);
@@ -366,7 +369,7 @@ static RwTexture* word_picture(const Section* s, const char* name) {
     if (file == 0) return 0;
     const WordPicture* p = (const WordPicture*)(file + 8);
     for (unsigned int i = 0; i < ((unsigned int*)file)[1] && i < 64; i++) {
-        if ((int)p[i].language != language || strncmp(p[i].name, name, sizeof p[i].name)) continue;
+        if ((int)p[i].language != language || strncmp(p[i].name, listed, sizeof p[i].name)) continue;
         if (made[i]) return made[i];
         const size_t w = p[i].wide, h = p[i].high;
         if (w == 0 || h == 0 || w > 1024 || h > 1024 || p[i].at > size || w * h * 4 > size - p[i].at) return 0;
