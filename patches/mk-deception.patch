@@ -1174,7 +1174,7 @@ index 26a015c7..3f266ef7 100644
  
  #endif
 diff --git a/src/game/acb.c b/src/game/acb.c
-index e0c8d4de..134da3ac 100644
+index e0c8d4de..d6c16301 100644
 --- a/src/game/acb.c
 +++ b/src/game/acb.c
 @@ -26,7 +26,18 @@
@@ -1219,7 +1219,7 @@ index e0c8d4de..134da3ac 100644
      } while (!move_count);
  
      movelist_show_style(screen_pdata);
-@@ -235,6 +254,73 @@ static void add_move_desc(int style_index, const char* name, const char* button_
+@@ -235,6 +254,74 @@ static void add_move_desc(int style_index, const char* name, const char* button_
      style->max_move++;
  }
  
@@ -1229,11 +1229,12 @@ index e0c8d4de..134da3ac 100644
 +/* which: as finisher_inputs has them, and from: the least distance it gives */
 +const char* finisher_name(PlyrPdata* pdata, int which) {
 +    extern int deadly_more_inputs(int fighter, int which, int* directions, float* to);
++    extern int deadly_fatality_inputs(int fighter, int* directions, float* to);
 +    static const char* const names[2][7] = {{"FATALITY 1", "FATALITY 2", "HARA-KIRI", "FATALITY 3", "FATALITY 4", "FATALITY 5", "FATALITY 6"}, {"FATALITY AS NOOB", "FATALITY AS SMOKE", "HARA-KIRI"}};
 +    static const char* const deadly[] = {"FATALITY 1", "FATALITY 2", "FATALITY 3", "FATALITY 4"};       /* who is only from there has none of the first two */
 +    int directions[12];
 +    float to;
-+    if (which >= 3 && pdata->runtime_data->fatality_definition == 0) return deadly_more_inputs(pdata->character_id, 0, directions, &to) >= 0 ? deadly[which - 3] : "FATALITY";
++    if (which >= 3 && pdata->runtime_data->fatality_definition == 0) return deadly_more_inputs(pdata->character_id, 0, directions, &to) >= 0 ? deadly[which - 3 - (deadly_fatality_inputs(pdata->character_id, directions, &to) < 0)] : "FATALITY";      /* Onaga has none of his own, only those */
 +    return names[pdata->character_id == 27][which];
 +}
 +const char* finisher_distance(int which, float from) {      /* every fatality has one of three: 0 to 2, 2 to 4 or 5 to 9 */
@@ -1293,11 +1294,18 @@ index e0c8d4de..134da3ac 100644
  static void init_movelist(MovelistPdata* movelist_pdata) {
      int row_count;
      int style_slot;
-@@ -262,6 +348,17 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
+@@ -262,6 +349,24 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
      move_table = table_container->move_table;
      if (move_table != 0) {
          row_count = get_row_count_for_table_by_pointer(cmo, move_table);
 +#ifdef MKD_NATIVE
++        if (char_data->character_id == 29) {       /* Onaga's own are only there to be filled in */
++            extern int onaga_listed(int row, int* style, const char** name, char* buttons);
++            static char buttons[24][16];
++            for (row_index = 0; row_index < 24 && onaga_listed(row_index, &row_style_index, &row_name, buttons[row_index]); row_index++)
++                add_move_desc(row_style_index, row_name, space, buttons[row_index], 0);
++            row_count = 0;
++        }
 +        for (row_index = 0; row_index < row_count; row_index++) {
 +            DiscMovelistRow* row = (DiscMovelistRow*)move_table + row_index;
 +#ifdef MKD_PS2
@@ -1311,7 +1319,7 @@ index e0c8d4de..134da3ac 100644
          for (row_index = 0; row_index < row_count; row_index++) {
  #ifdef VERSION_GQNE5D
              row_rewrite_src = move_table[row_index].rewrite_src;
-@@ -316,6 +413,9 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
+@@ -316,6 +421,9 @@ static void init_movelist(MovelistPdata* movelist_pdata) {
              named_pfx->y = screen_height - 0x188;
          }
      }
@@ -3699,7 +3707,7 @@ index 5bdcea38..b3a292ef 100644
      int winner;
  
 diff --git a/src/game/game.c b/src/game/game.c
-index 92b1c369..01fa78a2 100644
+index 92b1c369..2ea25c20 100644
 --- a/src/game/game.c
 +++ b/src/game/game.c
 @@ -1,3 +1,5 @@
@@ -4155,7 +4163,15 @@ index 92b1c369..01fa78a2 100644
      pdata->meter = 0;
      pdata->meter_instance = 0;
      pdata->image_index = get_loading_image_offset();
-@@ -2091,6 +2293,11 @@ int ck_fatality_available(void) {
+@@ -2087,10 +2289,19 @@ int ck_fatality_available(void) {
+         return 0;
+     }
+ 
++#ifdef MKD_NATIVE
++    if ((is_big_boss(victor->pdata) != 0 && (!boss_finishes(victor->pdata->character_id) || victor->pdata->drone_request != 0)) ||
++#else
+     if (is_big_boss(victor->pdata) != 0 ||
++#endif
          is_big_boss(defeated->pdata) != 0) {
          return 0;
      }
@@ -4167,7 +4183,7 @@ index 92b1c369..01fa78a2 100644
  
      fatality = victor->pdata->runtime_data->fatality_definition;
      if (fatality != 0) {
-@@ -2101,9 +2308,17 @@ int ck_fatality_available(void) {
+@@ -2101,9 +2312,19 @@ int ck_fatality_available(void) {
          if (fatality->primary_script == 0) {
              return 0;
          }
@@ -4175,7 +4191,9 @@ index 92b1c369..01fa78a2 100644
 +    } else {                /* those from Deadly Alliance have the one of src/deadly_fatal.c */
 +        extern int deadly_fatality_inputs(int fighter, int* directions, float* to);
 +        int way[12]; float furthest;
-+        if (deadly_fatality_inputs(victor->pdata->character_id, way, &furthest) < 0) return 0;
++        extern int deadly_more_inputs(int fighter, int which, int* directions, float* to);
++        if (deadly_fatality_inputs(victor->pdata->character_id, way, &furthest) < 0 &&
++            deadly_more_inputs(victor->pdata->character_id, 0, way, &furthest) < 0) return 0;
 +    }
 +#else
      } else {
@@ -4185,7 +4203,7 @@ index 92b1c369..01fa78a2 100644
      if (mode_of_play == 8) {
          return 0;
      }
-@@ -2145,7 +2360,7 @@ static float p_say_finish_him(void) {
+@@ -2145,7 +2366,7 @@ static float p_say_finish_him(void) {
              first->x = -((float)combined_width * first->scale_x -
                           (float)(screen_width / 2));
              first->y = -((float)(first->pfx2d->tex_h / 2) *
@@ -4194,7 +4212,7 @@ index 92b1c369..01fa78a2 100644
              second->scale_x = scale;
              second->scale_y = scale;
              second->x = (float)first->pfx2d->tex_w * first->scale_x +
-@@ -2236,6 +2451,9 @@ static void ck_do_fatality(void) {
+@@ -2236,6 +2457,9 @@ static void ck_do_fatality(void) {
                  break;
              }
              _mkproc_sleep_ticks = 1.0f;
@@ -4204,7 +4222,7 @@ index 92b1c369..01fa78a2 100644
              timeout--;
              aproc->vtbl->sleep();
          }
-@@ -2285,11 +2503,27 @@ static void ck_do_fatality(void) {
+@@ -2285,11 +2509,27 @@ static void ck_do_fatality(void) {
          }
          ending_ticks = plyr_ending_timings[timeout].defeated;
          break;
@@ -4232,7 +4250,7 @@ index 92b1c369..01fa78a2 100644
      if (victim->player_index == 0x1D) {
          ending_ticks = 600.0f;
      }
-@@ -2484,6 +2718,9 @@ float p_game_loop(void) {
+@@ -2484,6 +2724,9 @@ float p_game_loop(void) {
  
      if (round_over() != 0) {
          game_loop_count++;
@@ -4242,7 +4260,7 @@ index 92b1c369..01fa78a2 100644
          game_save_loop_count++;
          force_bgnd_num = -1;
  
-@@ -2517,12 +2754,18 @@ float p_game_loop(void) {
+@@ -2517,12 +2760,18 @@ float p_game_loop(void) {
              break;
          }
  
@@ -4262,7 +4280,7 @@ index 92b1c369..01fa78a2 100644
                      fade_to_black(12, 1);
                      save_both_profiles(2);
                      game_save_loop_count = 0;
-@@ -2553,7 +2796,7 @@ float p_game_loop(void) {
+@@ -2553,7 +2802,7 @@ float p_game_loop(void) {
              }
              gamelogic_jump(0, p_attract_mode);
          }
@@ -4271,7 +4289,7 @@ index 92b1c369..01fa78a2 100644
              fade_to_black(12, 1);
              save_both_profiles(2);
              game_save_loop_count = 0;
-@@ -2619,27 +2862,36 @@ float p_gamelogic(void) {
+@@ -2619,27 +2868,36 @@ float p_gamelogic(void) {
      }
  
      g_game_info.pselect.round_number = 1;
@@ -4311,7 +4329,7 @@ index 92b1c369..01fa78a2 100644
      _mkproc_sleep_ticks = 6.0f;
      g_game_info.flag_bits.load_complete = 1;
      aproc->vtbl->sleep();
-@@ -2648,6 +2900,12 @@ float p_gamelogic(void) {
+@@ -2648,6 +2906,12 @@ float p_gamelogic(void) {
      aproc->vtbl->sleep();
      end_first_pass_render();
      turn_camera_off();
@@ -8711,7 +8729,7 @@ index 2ba832a1..dca6ba8a 100644
          coffin_data, kontent_pdata->items[kontent_pdata->current_selection], KONTENT_ITEM_COUNT,
          gallery_data_loaded);
 diff --git a/src/game/ladder.c b/src/game/ladder.c
-index d047b141..9e045149 100644
+index d047b141..45a3ad13 100644
 --- a/src/game/ladder.c
 +++ b/src/game/ladder.c
 @@ -1,3 +1,9 @@
@@ -8788,7 +8806,7 @@ index d047b141..9e045149 100644
 +
 +/* The option RANDOM TOWER: a list of our own in place of the original's. It is drawn when the tower is first shown, because
 +   only then is it known whose profile says what is open, and it stays until the tower is over. */
-+enum { NOOB_SMOKE = 27, ONAGA = 29, ONAGAS_ARENA = 4, FIGHTERS = 50, ARENAS = 22 };
++enum { SHUJINKO = 25, NOOB_SMOKE = 27, ONAGA = 29, ONAGAS_ARENA = 4, FIGHTERS = 50, ARENAS = 22 };
 +static OUTLIVES struct LadderEntry random_ladder[8];
 +static OUTLIVES int random_looks[8];
 +static OUTLIVES int ladder_drawn;
@@ -8890,7 +8908,31 @@ index d047b141..9e045149 100644
          if (position > 6) return 0;
          award = pz_koin_award_table[position] * 5;
  #ifdef VERSION_GQNE5D
-@@ -624,23 +736,64 @@ static const char* get_rnd_pz_ladder_koin_type(void)
+@@ -601,8 +713,23 @@ static char* fetch_plyr_ladder_model_name(
+     return 0;
+ }
+ 
++#ifdef MKD_NATIVE
++/* Who climbs the tower as Onaga meets nobody like himself at the top, but the one who put an end to him: Shujinko. */
++static int shujinko_on_top(void) {
++    PlyrInfo* player = g_game_info.plyr0.player_state == 0 ? &g_game_info.plyr1 : &g_game_info.plyr0;
++
++    return mode_of_play != 6 && !deadly_ladder() &&
++        (curr_ladder_pos > 0 && curr_ladder_char != -1 ? curr_ladder_char : player->player_index) == ONAGA;
++}
++#endif
++
+ static int ladder_get_char_at_pos(int position)
+ {
++#ifdef MKD_NATIVE
++    if (current_ladder_tbl[position].character_id == ONAGA && shujinko_on_top()) {
++        return SHUJINKO;
++    }
++#endif
+     if (is_char_locked(current_ladder_tbl[position].character_id, 0)) {
+         return current_ladder_tbl[position].locked_character_id;
+     }
+@@ -624,23 +751,64 @@ static const char* get_rnd_pz_ladder_koin_type(void)
      return coin;
  }
  
@@ -8955,7 +8997,7 @@ index d047b141..9e045149 100644
      if (object == 0) {
          return;
      }
-@@ -651,6 +804,12 @@ static void place_plyr_on_ladder(int position, int alternate_model) {
+@@ -651,6 +819,12 @@ static void place_plyr_on_ladder(int position, int alternate_model) {
          object->pos.value.x = 1.437f;
          object->ang.y = -0.5f;
      }
@@ -8968,7 +9010,7 @@ index d047b141..9e045149 100644
  
      if (curr_ladder_pos > position) {
          gxVectCopy(&object->pos.value, &dead_pos_tbl[position].position);
-@@ -683,6 +842,14 @@ static void place_plyr_on_ladder(int position, int alternate_model) {
+@@ -683,6 +857,14 @@ static void place_plyr_on_ladder(int position, int alternate_model) {
          return;
      }
  
@@ -8983,13 +9025,13 @@ index d047b141..9e045149 100644
      sobj_set_priority(first_sobj, 0x12);
      object->flags.launched = 1;
      object->flags.bit09_6 = 1;
-@@ -708,6 +875,41 @@ static void place_plyr_on_ladder(int position, int alternate_model) {
+@@ -708,6 +890,41 @@ static void place_plyr_on_ladder(int position, int alternate_model) {
          break;
      }
  
 +#ifdef MKD_NATIVE
 +    if (full) {
-+        if (position == ONAGA_POSITION) {
++        if (position == ONAGA_POSITION && ladder_get_char_at_pos(position) == ONAGA) {
 +            static AnimScript* own[96];
 +            load_ssf(dragonking_file_table);
 +            add_anim_section_async(FULL_MODEL_SLOT + ONAGA_ANIMATIONS, &sec_dragon_king_anims, own, 0, 1);
@@ -9025,7 +9067,7 @@ index d047b141..9e045149 100644
      animation = animate_obj(
          object,
          piece_animation,
-@@ -728,6 +930,21 @@ static void place_plyr_on_ladder(int position, int alternate_model) {
+@@ -728,6 +945,21 @@ static void place_plyr_on_ladder(int position, int alternate_model) {
      }
  }
  
@@ -9047,7 +9089,7 @@ index d047b141..9e045149 100644
  float p_ladder_select(void) {
      int i;
      PlyrInfo* player;
-@@ -751,6 +968,9 @@ float p_ladder_select(void) {
+@@ -751,6 +983,9 @@ float p_ladder_select(void) {
      }
      push_game_state(5);
      turn_controllers_off();
@@ -9057,7 +9099,7 @@ index d047b141..9e045149 100644
      if (g_game_info.plyr0.player_state == 0) {
          opponent = &g_game_info.plyr0;
          opponent->plyr_num = 0;
-@@ -770,6 +990,28 @@ float p_ladder_select(void) {
+@@ -770,6 +1005,28 @@ float p_ladder_select(void) {
      load_font(0);
      load_font(1);
      load_font(3);
@@ -9086,7 +9128,7 @@ index d047b141..9e045149 100644
      load_font(LADDER_ARENA_FONT);
      setup_sound_banks(11);
      wait_for_sound_banks_to_load();
-@@ -803,9 +1045,19 @@ float p_ladder_select(void) {
+@@ -803,9 +1060,19 @@ float p_ladder_select(void) {
          }
      } else {
          for (i = 0; i < 8; i++) {
@@ -9106,7 +9148,7 @@ index d047b141..9e045149 100644
              if (i != curr_ladder_pos && i != 7) {
                  place_plyr_on_ladder(i, 0);
                  if (i == 6) place_plyr_on_ladder(i, 1);
-@@ -819,6 +1071,9 @@ float p_ladder_select(void) {
+@@ -819,6 +1086,9 @@ float p_ladder_select(void) {
      if (curr_ladder_pos > 0 && curr_ladder_char != -1)
          player->player_index = curr_ladder_char;
      opponent->field_14 = 0;
@@ -9116,7 +9158,7 @@ index d047b141..9e045149 100644
      resolve_alternate_palettes(player);
      flags = opponent->field_14;
      load_plyr_model_async(opponent->plyr_num, opponent->player_index, &flags);
-@@ -964,12 +1219,18 @@ float p_ladder_select(void) {
+@@ -964,12 +1234,18 @@ float p_ladder_select(void) {
                  active_cmdscript = &global_script_interpreter;
                  cmdscript_setup_execution(opponent->pdata->cmo, script);
                  cmdscript_execute(opponent->pdata->cmo);
@@ -9135,7 +9177,7 @@ index d047b141..9e045149 100644
              xfer_proc(animation_proc, p_animate);
          }
      }
-@@ -1021,11 +1282,23 @@ static void build_ladder_hud_data(void) {
+@@ -1021,11 +1297,23 @@ static void build_ladder_hud_data(void) {
      int minutes;
      int seconds;
      int ladder_position;
@@ -9159,7 +9201,7 @@ index d047b141..9e045149 100644
      text = get_string_by_id(
          global_background_data[background_id].field8 |
          0x10000u);
-@@ -1035,12 +1308,21 @@ static void build_ladder_hud_data(void) {
+@@ -1035,12 +1323,21 @@ static void build_ladder_hud_data(void) {
  
          x = ladder_data_table[background_id].x;
          y = ladder_data_table[background_id].y;
@@ -9182,7 +9224,7 @@ index d047b141..9e045149 100644
              text,
              x,
              y,
-@@ -1063,7 +1345,7 @@ static void build_ladder_hud_data(void) {
+@@ -1063,7 +1360,7 @@ static void build_ladder_hud_data(void) {
              minutes,
              seconds);
          string_left_xy(
@@ -9191,7 +9233,7 @@ index d047b141..9e045149 100644
      } else {
          sprintf(
              text_buffer,
-@@ -1071,13 +1353,13 @@ static void build_ladder_hud_data(void) {
+@@ -1071,13 +1368,13 @@ static void build_ladder_hud_data(void) {
              minutes,
              seconds);
          string_left_xy(
@@ -9207,7 +9249,7 @@ index d047b141..9e045149 100644
  
      if ((g_game_info.plyr0.player_state == 2 && p1_profile_status == 1) ||
          (g_game_info.plyr1.player_state == 2 && p2_profile_status == 1)) {
-@@ -1090,7 +1372,7 @@ static void build_ladder_hud_data(void) {
+@@ -1090,7 +1387,7 @@ static void build_ladder_hud_data(void) {
                  0,
                  g_game_info.pselect.award_koin_amount,
                  g_game_info.pselect.award_koin_type,
@@ -9216,7 +9258,7 @@ index d047b141..9e045149 100644
          }
      }
  }
-@@ -1133,24 +1415,45 @@ static int get_curr_difficulty(void) {
+@@ -1133,24 +1430,45 @@ static int get_curr_difficulty(void) {
          display_difficulty = 0;
      }
      step = (difficulty_ranges[display_difficulty * 2 + 1] -
@@ -9263,7 +9305,7 @@ index d047b141..9e045149 100644
          ladder_data_tbl_offset = table_index;
          current_ladder_tbl = ladder_data_table_list[table_index];
      }
-@@ -1172,6 +1475,11 @@ int advance_ladder_position(void) {
+@@ -1172,6 +1490,11 @@ int advance_ladder_position(void) {
      } else {
          ladder_size = 8;
      }
@@ -9275,7 +9317,7 @@ index d047b141..9e045149 100644
  
      if (curr_ladder_pos == 0 || curr_ladder_char == -1) {
          if (g_game_info.plyr0.player_state == 2) {
-@@ -1192,6 +1500,14 @@ int advance_ladder_position(void) {
+@@ -1192,6 +1515,14 @@ int advance_ladder_position(void) {
  }
  
  int get_ladder_position(void) {
@@ -11283,7 +11325,7 @@ index 6d5eb8d6..5a42f3be 100644
          Vec beam_position;
          gxVectCopy(&beam_position, &cell->position); beam_position.y = 0.0f;
 diff --git a/src/game/moves.c b/src/game/moves.c
-index 678b5d20..82647cde 100644
+index 678b5d20..0de6e637 100644
 --- a/src/game/moves.c
 +++ b/src/game/moves.c
 @@ -151,6 +151,9 @@ static float do_my_2nd_fatality_remote(void);
@@ -11296,7 +11338,26 @@ index 678b5d20..82647cde 100644
  #include "runtime/cam_shake.h"
  #include "game/game.h"
  #include "game/collision.h"
-@@ -380,6 +383,28 @@ static inline int moves_has_nearby_pickup(MkObj* object, MkPtr** pickup_list) {
+@@ -270,6 +273,18 @@ static int am_i_allowed_to_drop_a_weapon(
+ 
+ static inline void moves_dispatch_attack(AiFightstyleAttack* action) {
+     plyr_going_to_attack_with(action);
++#ifdef MKD_NATIVE
++    {       /* a player's Onaga has attacks of his own: src/onaga.c */
++        extern MkProcEntryFn onaga_attack(int button, int way);
++        int which = (int)(action - plyr_pdata->fighter_definition->definition->attacks);
++        MkProcEntryFn own = which >= 0 && which < 20 ? onaga_attack(which / 5, which % 5) : 0;
++
++        if (own != 0) {
++            aproc->vtbl->jump_sleep(own, 0.0f);
++            return;
++        }
++    }
++#endif
+     switch (action->opcode) {
+     case 0:
+         cmdscript_reset_stack();
+@@ -380,6 +395,28 @@ static inline int moves_has_nearby_pickup(MkObj* object, MkPtr** pickup_list) {
      return 0;
  }
  
@@ -11325,7 +11386,7 @@ index 678b5d20..82647cde 100644
  static inline void j_flying_kick2_airborne(void) {
      while (plyr_anim_pdata->frame < 8.0f) {
          ani_1_frame();
-@@ -809,6 +834,10 @@ float wall_dodge(void) {
+@@ -809,6 +846,10 @@ float wall_dodge(void) {
  void big_boss_death(void) {
      int function;
  
@@ -11336,7 +11397,7 @@ index 678b5d20..82647cde 100644
      start_gore2_update();
      function = get_script_function_by_name(
          plyr_pdata->cmo, "dragonking_death");
-@@ -823,6 +852,10 @@ void big_boss_death(void) {
+@@ -823,6 +864,10 @@ void big_boss_death(void) {
  float big_boss_end_of_round(void) {
      int ticks;
  
@@ -11347,7 +11408,7 @@ index 678b5d20..82647cde 100644
      if (do_i_have_life_left() == 0 || does_he_have_life_left() == 0) {
          init_ground_move_no_aniproc();
          set_my_state(0x4200);
-@@ -1106,7 +1139,11 @@ float victory(void) {
+@@ -1106,7 +1151,11 @@ float victory(void) {
      wait_for_me_to_finish_animating();
  
      plyr_weapon_hide(plyr_pdata, 0, plyr_pdata->mirror_slots);
@@ -11360,7 +11421,7 @@ index 678b5d20..82647cde 100644
          clear_both_face_opponent_flags();
          xfer_proc(plyr_anim_proc, p_animate);
          blend_to_stance(0.1f);
-@@ -1129,6 +1166,9 @@ float victory(void) {
+@@ -1129,6 +1178,9 @@ float victory(void) {
  
      clear_both_face_opponent_flags();
      xfer_proc(plyr_anim_proc, p_anim_idle);
@@ -11370,7 +11431,7 @@ index 678b5d20..82647cde 100644
      if (is_big_boss(plyr_pdata) != 0) {
          active_cmdscript->unk28 =
              plyr_pdata->runtime_data->script_138;
-@@ -1143,6 +1183,12 @@ float victory(void) {
+@@ -1143,6 +1195,12 @@ float victory(void) {
              shared_ani[SHARED_ANI_REVERSE_TO_STANCE], victory_proper_flip_flags | 3, 0.1f);
          ani_to_blend_frame(10.0f);
      }
@@ -11383,47 +11444,61 @@ index 678b5d20..82647cde 100644
      active_cmdscript->unk28 =
          plyr_pdata->runtime_data->script_138;
      aproc->vtbl->jump_sleep(r_call_player_char_script_function, 0.0f);
-@@ -1263,6 +1309,9 @@ static float walk_backward(void) {
+@@ -1250,6 +1308,9 @@ int check_for_dead_movement(void) {
+     return 0;
+ }
+ 
++#ifdef MKD_NATIVE
++extern void onaga_walks(float one, float other);      /* src/onaga.c */
++#endif
+ static float walk_backward(void) {
+     int pad_position;
+ 
+@@ -1263,6 +1324,10 @@ static float walk_backward(void) {
          }
          face_opponent_now();
          advance_anim(plyr_anim_pdata);
 +#ifdef MKD_NATIVE
 +        moloch_walks(16.0f, 37.0f);
++        onaga_walks(16.0f, 37.0f);
 +#endif
          pose_anim(plyr_anim_pdata, 1);
          moves_sleep(1.0f);
      }
-@@ -1294,6 +1343,9 @@ static float walk_forward(void) {
+@@ -1294,6 +1359,10 @@ static float walk_forward(void) {
              head_tracking_off();
          }
          advance_anim(plyr_anim_pdata);
 +#ifdef MKD_NATIVE
 +        moloch_walks(16.0f, 37.0f);
++        onaga_walks(16.0f, 37.0f);
 +#endif
          pose_anim(plyr_anim_pdata, 1);
          moves_sleep(1.0f);
      }
-@@ -1315,6 +1367,9 @@ static float walk_left(void) {
+@@ -1315,6 +1384,10 @@ static float walk_left(void) {
              break;
          }
          advance_anim(plyr_anim_pdata);
 +#ifdef MKD_NATIVE
 +        moloch_walks(12.0f, 33.0f);
++        onaga_walks(12.0f, 33.0f);
 +#endif
          pose_anim(plyr_anim_pdata, 1);
          moves_sleep(1.0f);
      }
-@@ -1387,6 +1442,9 @@ static float walk_right(void) {
+@@ -1387,6 +1460,10 @@ static float walk_right(void) {
              break;
          }
          advance_anim(plyr_anim_pdata);
 +#ifdef MKD_NATIVE
 +        moloch_walks(12.0f, 33.0f);
++        onaga_walks(12.0f, 33.0f);
 +#endif
          pose_anim(plyr_anim_pdata, 1);
          moves_sleep(1.0f);
      }
-@@ -1461,6 +1519,9 @@ static float jump_landing(void) {
+@@ -1461,6 +1538,9 @@ static float jump_landing(void) {
      ground_me(object);
      plyr_obj->gravity = 0.0f;
      plyr_obj->flags.moving = 0;
@@ -11433,7 +11508,7 @@ index 678b5d20..82647cde 100644
      high_frame = plyr_anim_pdata->high_frame;
      plyr_anim_pdata->landing_start = high_frame - 10.0f;
      plyr_anim_pdata->landing_end = plyr_anim_pdata->high_frame;
-@@ -1482,11 +1543,20 @@ static float jump_away_opponent_j_exit(void) {
+@@ -1482,11 +1562,20 @@ static float jump_away_opponent_j_exit(void) {
      dead_liukang_snd_chain_check(plyr_pdata, 0, 0x1E, 0x50);
      random_voice(9);
      plyr_anim_pdata->flags |= 0x40;
@@ -11454,7 +11529,7 @@ index 678b5d20..82647cde 100644
      wait_to_land();
      jump_landing();
      aproc->vtbl->jump_sleep(j_exit_blend_stance, 0.0f);
-@@ -1721,11 +1791,20 @@ float jump_away_opponent(void) {
+@@ -1721,11 +1810,20 @@ float jump_away_opponent(void) {
      dead_liukang_snd_chain_check(plyr_pdata, 0, 0x1E, 0x50);
      random_voice(9);
      plyr_anim_pdata->flags |= 0x40;
@@ -11475,7 +11550,7 @@ index 678b5d20..82647cde 100644
      wait_to_land();
      return jump_landing();
  }
-@@ -1751,6 +1830,9 @@ void attack_to_frame_x(AnimScript* animation, float frame, float blend_rate,
+@@ -1751,6 +1849,9 @@ void attack_to_frame_x(AnimScript* animation, float frame, float blend_rate,
      float whoosh_frame;
      float voice_frame;
  
@@ -11485,7 +11560,7 @@ index 678b5d20..82647cde 100644
      plyr_pdata->last_collision_tick = game_tick_ctr;
      plyr_pdata->throw_restriction = 1;
      clear_collision_result();
-@@ -2935,6 +3017,9 @@ void advance_active_moveset(PlyrPdata* player) {
+@@ -2935,6 +3036,9 @@ void advance_active_moveset(PlyrPdata* player) {
          player->player_slot = 0;
      }
  
@@ -11495,7 +11570,7 @@ index 678b5d20..82647cde 100644
      player->fighter_definition = player->weapon_styles[player->player_slot];
      if (player->fighter_definition->definition == 0) {
          player->player_slot++;
-@@ -2958,6 +3043,9 @@ void advance_active_moveset(PlyrPdata* player) {
+@@ -2958,6 +3062,9 @@ void advance_active_moveset(PlyrPdata* player) {
  
  static float weapon_block(void) {
      set_my_state(0xA00);
@@ -11505,7 +11580,7 @@ index 678b5d20..82647cde 100644
      blend_to_ani(
          plyr_pdata->fighter_definition->weapon_block_animation,
          3, 0.1f);
-@@ -3748,6 +3836,9 @@ static float do_my_suicide_remote(void) {
+@@ -3748,6 +3855,9 @@ static float do_my_suicide_remote(void) {
  }
  
  float do_my_fatality(void) {
@@ -11515,7 +11590,7 @@ index 678b5d20..82647cde 100644
      if (((f_fatality_available != 0 && his_pdata->state == 0x4203) ||
           g_game_info.feature_flags.online_game != 0) &&
          (plyr_pdata->character_id != 0x1B ||
-@@ -3761,6 +3852,9 @@ float do_my_fatality(void) {
+@@ -3761,6 +3871,9 @@ float do_my_fatality(void) {
  }
  
  float do_my_2nd_fatality(void) {
@@ -11525,7 +11600,7 @@ index 678b5d20..82647cde 100644
      if (((f_fatality_available != 0 && his_pdata->state == 0x4203) ||
           g_game_info.feature_flags.online_game != 0) &&
          (plyr_pdata->character_id != 0x1B ||
-@@ -3773,7 +3867,42 @@ float do_my_2nd_fatality(void) {
+@@ -3773,7 +3886,42 @@ float do_my_2nd_fatality(void) {
      return 0.0f;
  }
  
@@ -11568,7 +11643,7 @@ index 678b5d20..82647cde 100644
      if (f_fatality_available != 0 ||
          g_game_info.feature_flags.online_game != 0) {
          f_fatality_was_done = 1;
-@@ -3837,6 +3966,9 @@ float x_attack_1(void) {
+@@ -3837,6 +3985,9 @@ float x_attack_1(void) {
          set_my_state(0x1300);
      }
  
@@ -11578,7 +11653,7 @@ index 678b5d20..82647cde 100644
      switch (plyr_pdata->character_id) {
      case 0:
          if (his_pdata->hit_count < 2) {
-@@ -3986,6 +4118,9 @@ float x_attack_2(void) {
+@@ -3986,6 +4137,9 @@ float x_attack_2(void) {
          set_my_state(0x1200);
      }
  
@@ -11588,7 +11663,7 @@ index 678b5d20..82647cde 100644
      switch (plyr_pdata->character_id) {
      case 11:
          scan_switch_sequences(&scan_hotaru_2[0].value);
-@@ -4110,6 +4245,9 @@ float x_attack_3(void) {
+@@ -4110,6 +4264,9 @@ float x_attack_3(void) {
          set_my_state(0x1300);
      }
  
@@ -11598,7 +11673,7 @@ index 678b5d20..82647cde 100644
      switch (plyr_pdata->character_id) {
      case 6:
          scan_switch_sequences(&scan_ermac_3[0].value);
-@@ -4229,6 +4367,9 @@ float x_attack_4(void) {
+@@ -4229,6 +4386,9 @@ float x_attack_4(void) {
          set_my_state(0x1300);
      }
  
@@ -11608,7 +11683,17 @@ index 678b5d20..82647cde 100644
      switch (plyr_pdata->character_id) {
      case 6:
          if (his_pdata->hit_count < 5 && moves_his_state_is_not(0x3203) == 1) {
-@@ -4366,6 +4507,12 @@ float x_attack_5(void) {
+@@ -4349,6 +4509,9 @@ static float x_attack_5_remote(void) {
+ 
+ float x_attack_5(void) {
+     unsigned int throw_script;
++#ifdef MKD_NATIVE
++    extern int onaga_throw(void);
++#endif
+ 
+     my_attack_switch_begin();
+     trial_increment_state_value(
+@@ -4366,6 +4529,15 @@ float x_attack_5(void) {
      my_joypad_state_5();
      pre_attack_chores();
      throw_script = plyr_pdata->runtime_data->throw_script;
@@ -11616,12 +11701,15 @@ index 678b5d20..82647cde 100644
 +    if (deadly_style(plyr_pdata)) {
 +        AiFightstyleAttack own = {2, {deadly_own_button(my_joypad_state_5())}};
 +        moves_dispatch_attack(own.argument ? &own : plyr_pdata->fighter_definition->definition->attacks + 20 + my_joypad_state_5());
++    } else if (onaga_throw() != 0) {        /* his flight with the other is the only throw he has */
++        AiFightstyleAttack own = {2, {onaga_throw()}};
++        moves_dispatch_attack(&own);
 +    } else
 +#endif
      if (throw_script == 0) {
          register_temp_throw(0x8F);
          moves_dispatch_attack(&temp_throw_switch);
-@@ -4897,8 +5044,15 @@ float p_swap_levels(void) {
+@@ -4897,8 +5069,15 @@ float p_swap_levels(void) {
          return -1.0f;
      }
  
@@ -11637,7 +11725,7 @@ index 678b5d20..82647cde 100644
      current_level++;
      if (current_level >= row_count - 1) {
          current_level = 0;
-@@ -4913,6 +5067,13 @@ float p_swap_levels(void) {
+@@ -4913,6 +5092,13 @@ float p_swap_levels(void) {
      return -1.0f;
  }
  
@@ -11651,7 +11739,7 @@ index 678b5d20..82647cde 100644
  void kill_spear(void) {
      MkProc* proc = MK_LIVE(plyr_pdata->spear_proc, plyr_pdata->spear_proc_instance);
  
-@@ -4936,7 +5097,7 @@ static float tug_in_spear(void) {
+@@ -4936,7 +5122,7 @@ static float tug_in_spear(void) {
      if (plyr_pdata->character_id == 0x19 ||
          plyr_pdata->character_id == 0x1A) {
          snd_req(0x30D);
@@ -11660,7 +11748,7 @@ index 678b5d20..82647cde 100644
          snd_req(0x2CF);
      }
      if (plyr_pdata->character_id != 0x19 &&
-@@ -4951,7 +5112,7 @@ static float tug_in_spear(void) {
+@@ -4951,7 +5137,7 @@ static float tug_in_spear(void) {
          play_sound_1(0x30E);
      } else if (plyr_pdata->character_id == 0x1A) {
          play_sound_1(0x310);
@@ -11669,7 +11757,7 @@ index 678b5d20..82647cde 100644
          play_sound_1(0x2D4);
      }
      reaction_xfer_him_nohit(0xA4);
-@@ -4985,7 +5146,7 @@ float throw_spear(void) {
+@@ -4985,7 +5171,7 @@ float throw_spear(void) {
      ani_to_frame_x(12.0f);
      if (plyr_pdata->character_id == 0x19 || plyr_pdata->character_id == 0x1A) {
          play_sound_1(0x30A);
@@ -11678,7 +11766,7 @@ index 678b5d20..82647cde 100644
          play_sound_1(0x2CC);
      }
      ani_to_end();
-@@ -5616,3 +5777,79 @@ void kobra_teleport_position(void) {
+@@ -5616,3 +5802,79 @@ void kobra_teleport_position(void) {
      clear_my_face_opponent_flag();
      bgnd_clear_danger_zone_callback(plyr_pdata);
  }
@@ -12980,7 +13068,7 @@ index aa136118..b727041c 100644
  }
  
 diff --git a/src/game/pselect.c b/src/game/pselect.c
-index 5afc6cb1..1a4dedfe 100644
+index 5afc6cb1..d8f63161 100644
 --- a/src/game/pselect.c
 +++ b/src/game/pselect.c
 @@ -1,3 +1,7 @@
@@ -13074,7 +13162,7 @@ index 5afc6cb1..1a4dedfe 100644
      {12, 86, "HEAD_KENSHI", "HEAD_KENSHI_LOCKED", "BODY_KENSHI", "body_kenshi_alt.sec", "4", "TAI CHI", "JUDO", "KATANA"},
      {21, 84, "HEAD_JADE", "HEAD_JADE_LOCKED", "BODY_JADE", "body_jade_alt.sec", "5", "FAN ZI", "KUO SHOU", "BOJUTSU"},
      {0, 95, "HEAD_SCORPION", "HEAD_SCORPION", "BODY_SCORPION", "body_scorpion_alt.sec", "2", "HAPKIDO", "MOI FAH", "MUGAI RYU"},
-@@ -214,8 +253,65 @@ struct PselectCharEntry pselect_char_tbl[27] = {
+@@ -214,8 +253,66 @@ struct PselectCharEntry pselect_char_tbl[27] = {
      {24, 80, "HEAD_DARRIUS", "HEAD_SHINJINKO_LOCKED", "BODY_DARRIUS", "body_darrius_alt.sec", "5", "SHINTO RYU", "LEOPARD", "GAUNTLETS"},
      {18, 87, "HEAD_KIRA", "HEAD_KIRA_LOCKED", "BODY_KIRA", "body_kira_alt.sec", "5", "XING YI", "KENPO", "DRAGON TEETH"},
      {16, 90, "HEAD_LIUKANG", "HEAD_LIUKANG_LOCKED", "BODY_LIUKANG", "body_liukang_alt.sec", "5", "JUN FAN", "PAO CHUI", "NUNCHAKU"},
@@ -13094,6 +13182,7 @@ index 5afc6cb1..1a4dedfe 100644
 +    {36, DEADLY_NAME + 95, "HEAD_KUNG_LAO", "HEAD_KUNG_LAO", "BODY_KUNG_LAO", 0, "3", "MANTIS", "SHAOLIN FIST", "BROADSWORD"},
 +    {48, DEADLY_NAME + 83, "HEAD_MAVADO", "HEAD_MAVADO", "BODY_MAVADO", 0, "3", "LONG FIST", "WING CHUN", "HOOKSWORDS"},
 +    {43, DEADLY_NAME + 86, "HEAD_DRAHMIN", "HEAD_DRAHMIN", "BODY_DRAHMIN", 0, "3", "NETHERREALM", "ONI", "IRON CLUB"},
++    {29, ONAGA_NAME, "HEAD_ONAGA", "HEAD_ONAGA", "BODY_ONAGA", 0, "3", "DRAGON", " ", " "},
 +    {MOLOCH, DEADLY_NAME + 96, "HEAD_MOLOCH", "HEAD_MOLOCH", "BODY_MOLOCH", 0, "3", "ONI", " ", " "},
 +    {DA_SCORPION, DEADLY_NAME + 75, "HEAD_DA_SCORPION", "HEAD_DA_SCORPION", "BODY_DA_SCORPION", 0, "3", "HAPKIDO", "PI GUA", "NINJA SWORD"},
 +    {DA_SUBZERO, DEADLY_NAME + 78, "HEAD_DA_SUBZERO", "HEAD_DA_SUBZERO", "BODY_DA_SUBZERO", 0, "3", "SHOTOKAN", "DRAGON", "KORI BLADE"},
@@ -13140,7 +13229,7 @@ index 5afc6cb1..1a4dedfe 100644
  struct PselectCharEntry pselect_pz_char_tbl[12] = {
      {0, 95, "PZ_HEAD_SCORPION", "PZ_HEAD_SCORPION", "SCORPION_PZ_BODY", 0, "JUMBLE", "JUMBLE_RIGHT", 0, 0},
      {1, 77, "PZ_HEAD_BARAKA", "PZ_HEAD_BARAKA", "BARAKA_PZ_BODY", 0, "EDGER", "EDGER_RIGHT", 0, 0},
-@@ -297,9 +393,31 @@ void pselect_update_profile_settings(void) {
+@@ -297,9 +394,31 @@ void pselect_update_profile_settings(void) {
      check_reset_player_selection(1, p2_selbox_start_pos);
  }
  
@@ -13172,7 +13261,7 @@ index 5afc6cb1..1a4dedfe 100644
      if (g_game_info.feature_flags.online_game) {
          return g_game_info.feature_flags.field_bit6 != 0;
      }
-@@ -359,7 +477,11 @@ void pselect_random_select(int player) {
+@@ -359,7 +478,11 @@ void pselect_random_select(int player) {
      if (pselect_mode == 2) {
          pdata->num_chars = 0xC;
      } else {
@@ -13184,7 +13273,7 @@ index 5afc6cb1..1a4dedfe 100644
      }
  
      plyr = &(&g_game_info.plyr0)[player];
-@@ -368,7 +490,11 @@ void pselect_random_select(int player) {
+@@ -368,7 +491,11 @@ void pselect_random_select(int player) {
  }
  
  static int is_char_valid(unsigned long long char_id) {
@@ -13196,7 +13285,7 @@ index 5afc6cb1..1a4dedfe 100644
          return 0;
      }
      return 1;
-@@ -432,6 +558,11 @@ static float p_random_player_select(void) {
+@@ -432,6 +559,11 @@ static float p_random_player_select(void) {
          }
      }
  
@@ -13208,7 +13297,7 @@ index 5afc6cb1..1a4dedfe 100644
      pselect_update_selbox_pos(pdata->player, slot);
      return rnd_sleep_tbl[pdata->step++];
  }
-@@ -783,7 +914,7 @@ static int pselect_bgnd_check_flag(int flag) {
+@@ -783,7 +915,7 @@ static int pselect_bgnd_check_flag(int flag) {
      switch (pselect_mode) {
      case 0:
          tbl = pselect_bgnd_tbl;
@@ -13217,7 +13306,7 @@ index 5afc6cb1..1a4dedfe 100644
          break;
      case 1:
          tbl = bg_pselect_bgnd_table;
-@@ -851,6 +982,9 @@ void pselect_start_code_entry(int player, int port) {
+@@ -851,6 +983,9 @@ void pselect_start_code_entry(int player, int port) {
      pdata->player = player;
      pdata->port = port;
      profile_code_state[player] = 0;
@@ -13227,7 +13316,7 @@ index 5afc6cb1..1a4dedfe 100644
  }
  
  static float p_enter_profile_code(void) {
-@@ -906,6 +1040,11 @@ static float p_enter_profile_code(void) {
+@@ -906,6 +1041,11 @@ static float p_enter_profile_code(void) {
              fire_screen_studio_event(0x1FAA, player + 1);
              break;
          case 3:
@@ -13239,7 +13328,7 @@ index 5afc6cb1..1a4dedfe 100644
              profile_code_state[player] = 9;
              fire_screen_studio_event(0x1FAA, player + 1);
              break;
-@@ -971,7 +1110,7 @@ int pselect_get_arena_index(void) {
+@@ -971,7 +1111,7 @@ int pselect_get_arena_index(void) {
      switch (pselect_mode) {
      case 0:
          tbl = pselect_bgnd_tbl;
@@ -13248,7 +13337,7 @@ index 5afc6cb1..1a4dedfe 100644
          break;
      case 1:
          tbl = bg_pselect_bgnd_table;
-@@ -1010,7 +1149,7 @@ void pselect_set_arena(int new_pos) {
+@@ -1010,7 +1150,7 @@ void pselect_set_arena(int new_pos) {
      switch (pselect_mode) {
      case 0:
          table = pselect_bgnd_tbl;
@@ -13257,7 +13346,7 @@ index 5afc6cb1..1a4dedfe 100644
          break;
      case 1:
          table = bg_pselect_bgnd_table;
-@@ -1070,7 +1209,7 @@ void pselect_init_arena_select(void) {
+@@ -1070,7 +1210,7 @@ void pselect_init_arena_select(void) {
  int get_num_selectable_bgnds(void) {
      switch (pselect_mode) {
      case 0:
@@ -13266,7 +13355,7 @@ index 5afc6cb1..1a4dedfe 100644
      case 1:
          return 5;
      case 2:
-@@ -1112,7 +1251,7 @@ void get_background_select_textures(PselectTexOut out) {
+@@ -1112,7 +1252,7 @@ void get_background_select_textures(PselectTexOut out) {
      switch (pselect_mode) {
      case 0:
          tbl = pselect_bgnd_tbl;
@@ -13275,7 +13364,7 @@ index 5afc6cb1..1a4dedfe 100644
          break;
      case 1:
          tbl = bg_pselect_bgnd_table;
-@@ -1129,6 +1268,9 @@ void get_background_select_textures(PselectTexOut out) {
+@@ -1129,6 +1269,9 @@ void get_background_select_textures(PselectTexOut out) {
      i = 0;
      while (i < n) {
          out.colors[dst] =
@@ -13285,7 +13374,7 @@ index 5afc6cb1..1a4dedfe 100644
              load_named_tga_from_slot(PSELECT_SEC_SLOT, tbl[i].tex_name);
          out.alphas[dst] = load_named_alpha_texture_from_slot(
              PSELECT_SEC_SLOT, tbl[i].tex_name);
-@@ -1147,7 +1289,11 @@ void get_pselect_body_textures(PselectTexOut out) {
+@@ -1147,7 +1290,11 @@ void get_pselect_body_textures(PselectTexOut out) {
          n = 0xC;
          tbl = pselect_pz_char_tbl;
      } else {
@@ -13297,7 +13386,7 @@ index 5afc6cb1..1a4dedfe 100644
          tbl = pselect_char_tbl;
      }
  
-@@ -1156,10 +1302,24 @@ void get_pselect_body_textures(PselectTexOut out) {
+@@ -1156,10 +1303,24 @@ void get_pselect_body_textures(PselectTexOut out) {
  
      for (i = 0; i < n; i++) {
          name = tbl[i].body_name;
@@ -13322,7 +13411,7 @@ index 5afc6cb1..1a4dedfe 100644
          }
      }
  
-@@ -1178,6 +1338,12 @@ void get_pselect_body_textures(PselectTexOut out) {
+@@ -1178,6 +1339,12 @@ void get_pselect_body_textures(PselectTexOut out) {
              out.colors[n + 1] = out.colors[p2_selbox_pos];
              out.alphas[n + 1] = out.alphas[p2_selbox_pos];
          }
@@ -13335,7 +13424,7 @@ index 5afc6cb1..1a4dedfe 100644
      }
  }
  
-@@ -1185,16 +1351,29 @@ int get_num_pselect_body_textures(void) {
+@@ -1185,16 +1352,29 @@ int get_num_pselect_body_textures(void) {
      switch (mode_of_play) {
      case 6:
          return 0xC;
@@ -13365,7 +13454,7 @@ index 5afc6cb1..1a4dedfe 100644
      for (slot = 0; slot < 0x1B; slot++) {
          if (pselect_char_tbl[slot].char_id == pchr) {
              if (alpha != 0) {
-@@ -1247,10 +1426,16 @@ static inline void pselect_update_team_preview(int player) {
+@@ -1247,10 +1427,16 @@ static inline void pselect_update_team_preview(int player) {
      if (player == 0) {
          sel_pos = p1_selbox_pos;
      }
@@ -13382,7 +13471,7 @@ index 5afc6cb1..1a4dedfe 100644
          pdata->teams[player].colors[count - 1] = tex;
      }
      pdata->teams[player].focus =
-@@ -1298,17 +1483,47 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
+@@ -1298,17 +1484,47 @@ void get_pselect_head_textures(PselectHeadTexOut out) {
          n = 0xC;
          tbl = pselect_pz_char_tbl;
      } else {
@@ -13430,7 +13519,7 @@ index 5afc6cb1..1a4dedfe 100644
          } else {
              PSELECT_HEAD_COLORS(out)[i] = 0;
              PSELECT_HEAD_SET_ALPHA(out, i, 0);
-@@ -1328,7 +1543,7 @@ char* pselect_get_style_name(int player, int style_idx) {
+@@ -1328,7 +1544,7 @@ char* pselect_get_style_name(int player, int style_idx) {
      if (pos < 0 || pos >= 0x2C) {
          return 0;
      }
@@ -13439,7 +13528,7 @@ index 5afc6cb1..1a4dedfe 100644
  }
  
  char* pselect_get_difficulty_level(int player) {
-@@ -1343,7 +1558,7 @@ char* pselect_get_difficulty_level(int player) {
+@@ -1343,7 +1559,7 @@ char* pselect_get_difficulty_level(int player) {
      if (pos < 0 || pos >= 0x2C) {
          return 0;
      }
@@ -13448,7 +13537,7 @@ index 5afc6cb1..1a4dedfe 100644
  }
  
  char* pselect_get_arena_name(void) {
-@@ -1361,6 +1576,11 @@ char* pselect_get_arena_name(void) {
+@@ -1361,6 +1577,11 @@ char* pselect_get_arena_name(void) {
          bgnd_id = pz_pselect_bgnd_table[background_selbox_pos].bgnd_id;
          break;
      }
@@ -13460,7 +13549,7 @@ index 5afc6cb1..1a4dedfe 100644
      if (bgnd_id != 0x23) {
          return get_string_by_id(
              (unsigned int)global_background_data[bgnd_id].field8 | 0x10000u);
-@@ -1382,7 +1602,7 @@ char* pselect_get_player_name(int player) {
+@@ -1382,7 +1603,7 @@ char* pselect_get_player_name(int player) {
          return 0;
      }
  
@@ -13469,7 +13558,7 @@ index 5afc6cb1..1a4dedfe 100644
      return global_player_data[char_id].name;
  }
  
-@@ -1405,10 +1625,16 @@ void pselect_player_moved(int player) {
+@@ -1405,10 +1626,16 @@ void pselect_player_moved(int player) {
      if (player == 0) {
          sel_pos = p1_selbox_pos;
      }
@@ -13486,7 +13575,7 @@ index 5afc6cb1..1a4dedfe 100644
          pdata->teams[player].colors[count - 1] = tex;
      }
      pdata->teams[player].focus =
-@@ -1431,7 +1657,7 @@ void bg_pselect_player_canceled(int player) {
+@@ -1431,7 +1658,7 @@ void bg_pselect_player_canceled(int player) {
      }
  
      count = pdata->teams[player].stage;
@@ -13495,7 +13584,7 @@ index 5afc6cb1..1a4dedfe 100644
  
      if (count >= 1 && count <= 5) {
          pdata->teams[player].chars[count - 1] = 0x2C;
-@@ -1442,6 +1668,11 @@ void bg_pselect_player_canceled(int player) {
+@@ -1442,6 +1669,11 @@ void bg_pselect_player_canceled(int player) {
      if (count >= 2 && count <= 6) {
          tex = load_named_tga_from_slot(PSELECT_SEC_SLOT,
                                         pselect_char_tbl[sel_pos].head_name);
@@ -13507,7 +13596,7 @@ index 5afc6cb1..1a4dedfe 100644
          pdata->teams[player].colors[count - 2] = tex;
          pdata->teams[player].chars[count - 2] = 0x2C;
          char_id = get_char_from_tbl(sel_pos);
-@@ -1462,6 +1693,109 @@ static void stop_alternate_load(int player) {
+@@ -1462,6 +1694,109 @@ static void stop_alternate_load(int player) {
      }
  }
  
@@ -13617,7 +13706,7 @@ index 5afc6cb1..1a4dedfe 100644
  void pselect_player_canceled(int player) {
      int other_player;
      int start;
-@@ -1473,9 +1807,17 @@ void pselect_player_canceled(int player) {
+@@ -1473,9 +1808,17 @@ void pselect_player_canceled(int player) {
  
      g_game_info.players[player].player_state = 1;
      name_sound_state -= 1;
@@ -13635,7 +13724,7 @@ index 5afc6cb1..1a4dedfe 100644
  
      refresh_active_screen();
      if (mode_of_play == 4) {
-@@ -1497,7 +1839,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
+@@ -1497,7 +1840,11 @@ void resolve_alternate_palettes(PlyrInfo* plyr) {
  
      if (g_game_info.plyr0.player_index != g_game_info.plyr1.player_index ||
          g_game_info.plyr0.flags_14_bits.alternate_costume !=
@@ -13648,7 +13737,7 @@ index 5afc6cb1..1a4dedfe 100644
          plyr->flags_14_bits.alternate_palette = 0;
          return;
      }
-@@ -1569,6 +1915,9 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1569,6 +1916,9 @@ void pselect_player_selected(PlyrInfo* plyr) {
                      other = &g_game_info.players[1];
                  }
                  set_player_state(other, 1);
@@ -13658,7 +13747,7 @@ index 5afc6cb1..1a4dedfe 100644
              } else {
                  set_player_state(plyr, 3);
              }
-@@ -1587,10 +1936,16 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1587,10 +1937,16 @@ void pselect_player_selected(PlyrInfo* plyr) {
          return;
      }
  
@@ -13676,7 +13765,7 @@ index 5afc6cb1..1a4dedfe 100644
  
      if (mode_of_play == 4) {
          pad = g_game_info.players[menu_player].pad_index;
-@@ -1601,13 +1956,22 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1601,13 +1957,22 @@ void pselect_player_selected(PlyrInfo* plyr) {
      if (pselect_mode == 0 && check_switch(pad, 0xB) != 0) {
          locked = is_char_locked(plyr->player_index, 1);
          if (locked == 0) {
@@ -13699,7 +13788,7 @@ index 5afc6cb1..1a4dedfe 100644
      resolve_alternate_palettes(plyr);
  
      if (mode_of_play != 9) {
-@@ -1619,13 +1983,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1619,13 +1984,13 @@ void pselect_player_selected(PlyrInfo* plyr) {
          play_name_sound(pselect_pz_char_tbl[*sel_pos].name_sound);
      } else if (pselect_mode == 0) {
          vdebug_print_message(STR_SELECTING_FMT,
@@ -13716,7 +13805,7 @@ index 5afc6cb1..1a4dedfe 100644
          focus = bg_char_already_used(plyr->plyr_num, char_id);
          if (focus >= 0) {
              struct BgPselectPdata* preview = get_screen_pdata();
-@@ -1636,12 +2000,23 @@ void pselect_player_selected(PlyrInfo* plyr) {
+@@ -1636,12 +2001,23 @@ void pselect_player_selected(PlyrInfo* plyr) {
      }
  }
  
@@ -13740,7 +13829,7 @@ index 5afc6cb1..1a4dedfe 100644
  
      pdata = (struct AltBodyPdata*)apdata;
      if (pdata->player == 0) {
-@@ -1656,6 +2031,17 @@ static float p_load_alternate_body(void) {
+@@ -1656,6 +2032,17 @@ static float p_load_alternate_body(void) {
          slot = PSELECT_ALT_SLOT_P2;
      }
  
@@ -13758,7 +13847,7 @@ index 5afc6cb1..1a4dedfe 100644
      load_ssf(pselect_file_table);
      unload_section_slot(slot);
      add_art_section_by_name_async(slot, sec_name);
-@@ -1664,6 +2050,13 @@ static float p_load_alternate_body(void) {
+@@ -1664,6 +2051,13 @@ static float p_load_alternate_body(void) {
      *color_out = load_named_tga_from_slot(slot, STR_BODY_ALT);
      if (*color_out != 0) {
          *alpha_out = load_named_alpha_texture_from_slot(slot, STR_BODY_ALT);
@@ -13772,7 +13861,7 @@ index 5afc6cb1..1a4dedfe 100644
          refresh_active_screen();
      }
      return sleep_ticks_neg_one;
-@@ -1688,6 +2081,13 @@ static float p_play_name_sound(void) {
+@@ -1688,6 +2082,13 @@ static float p_play_name_sound(void) {
      }
  
      name_sound_active = 1;
@@ -13786,7 +13875,7 @@ index 5afc6cb1..1a4dedfe 100644
      snd_req_delay(pdata->sound_id, 0x14);
      vtbl = aproc->vtbl;
      jump_sleep = vtbl->jump_sleep;
-@@ -1705,10 +2105,23 @@ int pselect_get_body_texture_index(int player) {
+@@ -1705,10 +2106,23 @@ int pselect_get_body_texture_index(int player) {
      int pos;
  
      if (pselect_mode == 0) {
@@ -13810,7 +13899,7 @@ index 5afc6cb1..1a4dedfe 100644
      pos = p2_selbox_pos;
      if (player != 0) {
          return pos;
-@@ -1726,6 +2139,30 @@ int pselect_get_selbox_pos(int player) {
+@@ -1726,6 +2140,30 @@ int pselect_get_selbox_pos(int player) {
      return 0;
  }
  
@@ -13841,7 +13930,7 @@ index 5afc6cb1..1a4dedfe 100644
  void pselect_update_selbox_pos(int player, int new_pos) {
      int* pos_p;
      int n_cells;
-@@ -1748,6 +2185,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+@@ -1748,6 +2186,11 @@ void pselect_update_selbox_pos(int player, int new_pos) {
          return;
      }
  
@@ -13853,7 +13942,7 @@ index 5afc6cb1..1a4dedfe 100644
      switch (mode_of_play) {
      case 6:
          cols = 6;
-@@ -1813,12 +2255,24 @@ void pselect_update_selbox_pos(int player, int new_pos) {
+@@ -1813,12 +2256,24 @@ void pselect_update_selbox_pos(int player, int new_pos) {
      }
  
      *pos_p = new_pos;
@@ -13880,7 +13969,7 @@ index 5afc6cb1..1a4dedfe 100644
  }
  
  static void check_reset_player_selection(int player, int start_pos) {
-@@ -1876,7 +2330,7 @@ void bg_pselect_set_character(int team) {
+@@ -1876,7 +2331,7 @@ void bg_pselect_set_character(int team) {
      }
      count = pdata->teams[team].stage;
      if (count >= 1 && count <= 5) {
@@ -13889,7 +13978,7 @@ index 5afc6cb1..1a4dedfe 100644
          pdata->teams[team].chars[count - 1] = char_id;
          pdata->teams[team].focus = bg_char_already_used(team, char_id);
      }
-@@ -2051,6 +2505,12 @@ float p_bg_pselect(void) {
+@@ -2051,6 +2506,12 @@ float p_bg_pselect(void) {
  
      unload_section_slot(PSELECT_SEC_SLOT);
      load_ssf(pselect_file_table);
@@ -13902,7 +13991,7 @@ index 5afc6cb1..1a4dedfe 100644
      load_art_section_by_name(PSELECT_SEC_SLOT, STR_BG_ART);
      load_screen(STR_BG_SELECT, PSELECT_SEC_SLOT, &pdata->hdr, 0);
      turn_camera_on();
-@@ -2163,6 +2623,10 @@ float p_pz_pselect(void) {
+@@ -2163,6 +2624,10 @@ float p_pz_pselect(void) {
                  f1 = &gi->plyr1.flags_14_bits;
                  f0->alternate_costume = 0;
                  f1->alternate_costume = 0;
@@ -13913,7 +14002,7 @@ index 5afc6cb1..1a4dedfe 100644
                  pop_game_state();
                  if (gi->plyr0.player_state == 0) {
                      gi->field_1FC = 1;
-@@ -2192,6 +2656,76 @@ float p_pz_pselect(void) {
+@@ -2192,6 +2657,76 @@ float p_pz_pselect(void) {
      return sleep_ticks_one;
  }
  
@@ -13990,7 +14079,7 @@ index 5afc6cb1..1a4dedfe 100644
  float p_pselect(void) {
      GameInfo* gi;
      PlyrInfo* plyr1;
-@@ -2200,9 +2734,17 @@ float p_pselect(void) {
+@@ -2200,9 +2735,17 @@ float p_pselect(void) {
      int n_selecting;
  
      turn_controllers_off();
@@ -14008,7 +14097,7 @@ index 5afc6cb1..1a4dedfe 100644
  
      if (mode_of_play == 4) {
          disable_all_ports_but_me((&g_game_info.plyr0)[menu_player].pad_index);
-@@ -2223,6 +2765,17 @@ float p_pselect(void) {
+@@ -2223,6 +2766,17 @@ float p_pselect(void) {
          ck_for_controller_removed();
      }
  
@@ -14026,7 +14115,7 @@ index 5afc6cb1..1a4dedfe 100644
      gi = &g_game_info;
      plyr1 = &gi->plyr1;
      plyr0 = &gi->plyr0;
-@@ -2245,6 +2798,9 @@ float p_pselect(void) {
+@@ -2245,6 +2799,9 @@ float p_pselect(void) {
  
              wait_for_name_sound();
              wait_for_screen_close();
@@ -14036,7 +14125,7 @@ index 5afc6cb1..1a4dedfe 100644
              pop_game_state();
  
              if (target_game_mode == 0) {
-@@ -2262,11 +2818,24 @@ float p_pselect(void) {
+@@ -2262,11 +2819,24 @@ float p_pselect(void) {
                          gi->field_1FC = 0;
                          gamelogic_jump(6, p_ladder_select);
                      } else {
@@ -14061,7 +14150,7 @@ index 5afc6cb1..1a4dedfe 100644
                      pad2->connected = 1;
                      assign_player(2);
                      pad2->connected = 0;
-@@ -2303,6 +2872,14 @@ static void init_startup_selboxes(void) {
+@@ -2303,6 +2873,14 @@ static void init_startup_selboxes(void) {
          p1_selbox_start_pos = 0;
          p2_selbox_start_pos = 5;
      }
@@ -14076,7 +14165,7 @@ index 5afc6cb1..1a4dedfe 100644
  
      switch (mop) {
      case 6:
-@@ -2357,6 +2934,12 @@ static void pselect_init(void) {
+@@ -2357,6 +2935,12 @@ static void pselect_init(void) {
  
      p1_selbox_pos = p1_selbox_start_pos;
      p2_selbox_pos = p2_selbox_start_pos;
@@ -14089,7 +14178,7 @@ index 5afc6cb1..1a4dedfe 100644
      p1_alternate = 0;
      p2_alternate = 0;
      p1_alternate_alpha = 0;
-@@ -2385,4 +2968,11 @@ static void pselect_init(void) {
+@@ -2385,4 +2969,11 @@ static void pselect_init(void) {
      g_game_info.bgnd_id = 0x23;
      init_wagering();
      init_current_ladder_char();
@@ -14593,7 +14682,7 @@ index 973c45d4..0c842a53 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
 diff --git a/src/game/reactions.c b/src/game/reactions.c
-index 8375705a..06f106f0 100644
+index 8375705a..c96e58b7 100644
 --- a/src/game/reactions.c
 +++ b/src/game/reactions.c
 @@ -66,6 +66,11 @@ static float p_image_fader(void);
@@ -14645,7 +14734,7 @@ index 8375705a..06f106f0 100644
          reaction = big_boss_reaction_remap(reaction);
          if (victim_obj == g_game_info.plyr0.mirror_a &&
              g_game_info.plyr1.pdata->secondary_state & 0x100) {
-@@ -507,6 +526,11 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
+@@ -507,8 +526,18 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
              }
          } else if (victim->drone_request != 0) {
              damage_scale *= drone_ai_get_big_boss_damage_scale(victim);
@@ -14655,9 +14744,26 @@ index 8375705a..06f106f0 100644
 +            damage_scale *= moloch_takes();
 +#endif
          } else {
++#ifdef MKD_NATIVE
++            extern float boss_takes(int character);
++            damage_scale = boss_takes(victim->character_id) * damage_scale;
++#else
              damage_scale = 0.9f * damage_scale;
++#endif
          }
-@@ -753,6 +777,9 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
+     }
+     selected_reaction = reaction;
+@@ -686,6 +715,9 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
+         damage_scale *= 0.1f;
+     } else {
+         damage_scale *= plyr_pdata->damage_multiplier;
++#ifdef MKD_NATIVE
++        { extern void boss_wears(PlyrPdata* victim); if (big_boss != 0) boss_wears(plyr_pdata); }
++#endif
+     }
+     if (opponent_proc->pid == 0x1001) {
+         if (check_damage_valid_fc(0, damage_scale) != 0) {
+@@ -753,6 +785,9 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
          if (tbl_xfer_addresses[reaction].power_level == 0x64) {
              selected_reaction = 0xF6;
          }
@@ -14667,7 +14773,7 @@ index 8375705a..06f106f0 100644
      } else {
          plyr_pdata->hit_flash_enabled = plyr_pdata->blocking_disabled;
          if (plyr_pdata->blocking_disable_tick_1 >
-@@ -781,6 +808,9 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
+@@ -781,6 +816,9 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
                       ? &g_game_info.plyr0.fighting_lights
                       : &g_game_info.plyr1.fighting_lights;
          if (lights->airborne_active ||
@@ -14677,7 +14783,7 @@ index 8375705a..06f106f0 100644
              plyr_pdata->combo_hit_count == 0) {
              plyr_pdata->combo_hit_count++;
          } else {
-@@ -880,6 +910,14 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
+@@ -880,6 +918,14 @@ int reaction_xfer_him(int reaction, float damage_scale, int block_type) {
              dispatch_pair =
                  tbl_xfer_addresses[dispatch_reaction].dispatch;
          }
@@ -14692,7 +14798,7 @@ index 8375705a..06f106f0 100644
          if (dispatch_reaction >= 0xE6 && dispatch_reaction <= 0xED) {
              dispatch_pair =
                  g_loadable_reaction_scripts[dispatch_reaction - 0xE6].dispatch;
-@@ -1298,6 +1336,9 @@ static float r_fan_lift(void) {
+@@ -1298,6 +1344,9 @@ static float r_fan_lift(void) {
  float j_counter_caught(void) {
      int reaction;
  
@@ -14702,7 +14808,7 @@ index 8375705a..06f106f0 100644
      init_ground_move_no_aniproc();
      stop_me();
      random_voice(9);
-@@ -1344,6 +1385,9 @@ static float r_counter_catch_med(void) {
+@@ -1344,6 +1393,9 @@ static float r_counter_catch_med(void) {
      blend_to_ani(shared_ani[SHARED_ANI_COUNTER_CAUGHT], 0, 0.1f);
      plyr_anim_pdata->step = 1.0f;
      xfer_proc(plyr_anim_proc, p_animate);
@@ -14712,7 +14818,7 @@ index 8375705a..06f106f0 100644
      set_my_state(0x4202);
      _mkproc_sleep_ticks = 20.0f;
      aproc->vtbl->sleep();
-@@ -1461,6 +1505,9 @@ static float r_block_hit_p5(void) {
+@@ -1461,6 +1513,9 @@ static float r_block_hit_p5(void) {
      stop_me();
      init_ground_move();
      blocked_fx(0xB, 5, 0, 0, 0);
@@ -14722,7 +14828,7 @@ index 8375705a..06f106f0 100644
      force_away(0.2f, 3, 0.85f, 8);
      aproc->vtbl->jump_sleep(j_block_common_reaction, 0.0f);
      return 0.0f;
-@@ -1506,6 +1553,9 @@ static float j_block_common_reaction(void) {
+@@ -1506,6 +1561,9 @@ static float j_block_common_reaction(void) {
          trial_increment_state_value(plyr_pdata->plyr_num, 0x13, 0);
          init_ground_move();
          set_my_state(0xF00);
@@ -14732,7 +14838,7 @@ index 8375705a..06f106f0 100644
          force_away(0.15f, 2, 0.85f, 8);
          if (should_i_weapon_block() != 0) {
              xfer_proc(plyr_anim_proc, p_anim_idle);
-@@ -1885,7 +1935,7 @@ float r_enough_air_already(void) {
+@@ -1885,7 +1943,7 @@ float r_enough_air_already(void) {
      random_hit(4);
      myvel_his_angle_y(0.0f, 0.07f, 0.07f);
      launch_n_land_ani(
@@ -14741,7 +14847,7 @@ index 8375705a..06f106f0 100644
          0.05f, -0.008f, 0.33f);
      shake_hit_voice(2, 0.02f, 9, 8);
      back_rollup_check();
-@@ -1909,7 +1959,7 @@ static float r_airborn_small_lift(void) {
+@@ -1909,7 +1967,7 @@ static float r_airborn_small_lift(void) {
      }
      myvel_his_angle_y(0.0f, 0.06f, 0.06f);
      launch_n_land_ani(
@@ -14750,7 +14856,7 @@ index 8375705a..06f106f0 100644
          0.0325f, -0.006f, 0.33f);
      shake_hit_voice(2, 0.02f, 9, 8);
      back_rollup_check();
-@@ -1937,7 +1987,7 @@ static float r_hit_airborn1(void) {
+@@ -1937,7 +1995,7 @@ static float r_hit_airborn1(void) {
          myvel_his_angle_y(0.0f, 0.04f, 0.04f);
      }
      launch_n_land_ani(
@@ -14759,7 +14865,7 @@ index 8375705a..06f106f0 100644
          0.08f, -0.006f, 0.33f);
      enable_all_my_blocking();
      shake_hit_voice(2, 0.02f, 9, 8);
-@@ -2006,7 +2056,7 @@ static float r_sidehead3_dive(void) {
+@@ -2006,7 +2064,7 @@ static float r_sidehead3_dive(void) {
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
@@ -14768,7 +14874,7 @@ index 8375705a..06f106f0 100644
      got_hit_fx(4, 9, 1, 0, 0, 0.0f, 0);
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_3, 0.0f);
-@@ -2048,7 +2098,7 @@ static float r_feet3_sweptout_rev(void) {
+@@ -2048,7 +2106,7 @@ static float r_feet3_sweptout_rev(void) {
          0.2f, 1.0f, 0.8f);
      myvel_his_angle_y_inout(-1.57f, 0.08f, 0.08f);
      ani_to_frame_x(fpick_a_float(20.0f, 20.0f));
@@ -14777,7 +14883,7 @@ index 8375705a..06f106f0 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
      return 0.0f;
-@@ -2065,7 +2115,7 @@ static float r_feet3_swept_in(void) {
+@@ -2065,7 +2123,7 @@ static float r_feet3_swept_in(void) {
          0.2f, 0.8f, 1.0f);
      myvel_his_angle_y_inout(1.57f, 0.08f, 0.08f);
      ani_to_frame_x(fpick_a_float(20.0f, 20.0f));
@@ -14786,7 +14892,7 @@ index 8375705a..06f106f0 100644
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
-@@ -2088,7 +2138,7 @@ static float r_feet3_swept_out(void) {
+@@ -2088,7 +2146,7 @@ static float r_feet3_swept_out(void) {
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
@@ -14795,7 +14901,7 @@ index 8375705a..06f106f0 100644
      back_rollup_check();
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
-@@ -2105,7 +2155,7 @@ static float r_feet3_sweptin_rev(void) {
+@@ -2105,7 +2163,7 @@ static float r_feet3_sweptin_rev(void) {
          0.2f, 1.0f, 0.8f);
      myvel_his_angle_y_inout(1.57f, 0.08f, 0.08f);
      ani_to_frame_x(fpick_a_float(20.0f, 20.0f));
@@ -14804,7 +14910,7 @@ index 8375705a..06f106f0 100644
      ani_to_end();
      aproc->vtbl->jump_sleep(j_getup_back_9, 0.0f);
      return 0.0f;
-@@ -2177,7 +2227,7 @@ static float r_gut3_onbutt(void) {
+@@ -2177,7 +2235,7 @@ static float r_gut3_onbutt(void) {
      if (large_ground_fx != 0) {
          large_ground_fx();
      }
@@ -14813,7 +14919,7 @@ index 8375705a..06f106f0 100644
      _mkproc_sleep_ticks = 10.0f;
      aproc->vtbl->sleep();
      aproc->vtbl->jump_sleep(j_getup_sit_12, 0.0f);
-@@ -2388,10 +2438,16 @@ static float r_subzero_iceball(void) {
+@@ -2388,10 +2446,16 @@ static float r_subzero_iceball(void) {
      stop_me();
      init_ground_move();
      his_character = his_pdata->character_id;
@@ -14830,7 +14936,7 @@ index 8375705a..06f106f0 100644
          if (my_character == 3) {
              blend_to_ani(
                  plyr_pdata->animation_data[PLYR_ANI_REACTION], 3, 0.2f);
-@@ -2443,7 +2499,7 @@ static float r_throw(void) {
+@@ -2443,7 +2507,7 @@ static float r_throw(void) {
      blend_to_ani(shared_ani[SHARED_ANI_THROW_FALL], 3, 0.2f);
      plyr_anim_pdata->step = 1.0f;
      ani_to_frame_x(39.0f);
@@ -14839,7 +14945,7 @@ index 8375705a..06f106f0 100644
      ani_to_end();
      plyr_obj->ang.y += 3.14f;
      set_anim_script(plyr_anim_pdata, shared_ani[SHARED_ANI_BACK_GETUP_12], 3);
-@@ -2519,9 +2575,17 @@ float r_hit_wall(void) {
+@@ -2519,9 +2583,17 @@ float r_hit_wall(void) {
      return 0.0f;
  }
  
@@ -14857,7 +14963,7 @@ index 8375705a..06f106f0 100644
  
      blend_to_ani(
          his_pdata->animation_data[PLYR_ANI_SCORPION_SPEAR_PULL], 3, 0.1f);
-@@ -2533,11 +2597,19 @@ static float r_scorpion_spear_2(void) {
+@@ -2533,11 +2605,19 @@ static float r_scorpion_spear_2(void) {
      plyr_anim_pdata->step = 0.75f;
      ticks = 0;
      while (xz_distance_between_players() > 1.0f && ticks < 0x50) {
@@ -16874,7 +16980,7 @@ index 968307d6..5353da1c 100644
                       !is_special_move_available(plyr_pdata, 0x4244)))
                      goto next_sequence;
 diff --git a/src/runtime/cam.c b/src/runtime/cam.c
-index 4c9cb066..a2518815 100644
+index 4c9cb066..5447613e 100644
 --- a/src/runtime/cam.c
 +++ b/src/runtime/cam.c
 @@ -40,6 +40,9 @@
@@ -17056,7 +17162,19 @@ index 4c9cb066..a2518815 100644
      restore_fn = old_camera_function;
      if (camera_info.proc != 0) {
          xfer_proc(camera_info.proc, restore_fn);
-@@ -4087,6 +4182,14 @@ int keep_camera_out_of_danger_zones(Vec* position) {
+@@ -2833,6 +2928,11 @@ void run_camera_script(
+     MkProc* monitor = camera_script_monitor_item.proc;
+     MkProc* process;
+ 
++#ifdef MKD_NATIVE
++    extern int onaga_watched(const ScriptSlot* script, unsigned int which);      /* his throw in places with a roof: src/onaga.c */
++    if (onaga_watched(script_slot, function_index)) return;
++    monitor = camera_script_monitor_item.proc;
++#endif
+     monitor = MK_LIVE(monitor, camera_script_monitor_item.instance);
+     if (monitor != 0 && monitor->instance != 0) {
+         monitor->vtbl->destroy(monitor);
+@@ -4087,6 +4187,14 @@ int keep_camera_out_of_danger_zones(Vec* position) {
  }
  
  
@@ -17071,7 +17189,7 @@ index 4c9cb066..a2518815 100644
  void toggle_danger_zone(int index) {
      if (index < 0 || index > number_of_danger_zones) {
          return;
-@@ -4261,6 +4364,9 @@ static float p_animate_camera_move(void) {
+@@ -4261,6 +4369,9 @@ static float p_animate_camera_move(void) {
      pause_ticks = camera_info.pdata->pause_ticks;
      camera_info.pdata->pause_ticks = 0.0f;
  
@@ -17081,7 +17199,7 @@ index 4c9cb066..a2518815 100644
      RwMatrixSetIdentityMacro(&camera_anim_fixup_matrix);
      camera_anim_fixup_matrix.right.x = -1.0f;
      camera_anim_fixup_matrix.at.z = -1.0f;
-@@ -4291,6 +4397,12 @@ static float p_animate_camera_move(void) {
+@@ -4291,6 +4402,12 @@ static float p_animate_camera_move(void) {
          world_offset.x += camera_info.pdata->mat_parent.pos.x;
          world_offset.y += camera_info.pdata->mat_parent.pos.y;
          world_offset.z += camera_info.pdata->mat_parent.pos.z;
@@ -17094,7 +17212,7 @@ index 4c9cb066..a2518815 100644
          camera_mat->pos.x = world_offset.x;
          camera_mat->pos.y = world_offset.y;
          camera_mat->pos.z = world_offset.z;
-@@ -4330,7 +4442,7 @@ static float p_animate_camera_move(void) {
+@@ -4330,7 +4447,7 @@ static float p_animate_camera_move(void) {
                          }
                          break;
                      case 1:
@@ -17103,7 +17221,7 @@ index 4c9cb066..a2518815 100644
                                          event->volume);
                          break;
                      case 2:
-@@ -5206,3 +5318,19 @@ static void mkproc_sleep(void) {
+@@ -5206,3 +5323,19 @@ static void mkproc_sleep(void) {
  static void mkproc_jump_sleep(MkProcEntryFn entry) {
      aproc->vtbl->jump_sleep(entry, 0.0f);
  }
@@ -18193,7 +18311,7 @@ index 7f00a1e8..a6c99368 100644
      g_game_info.feature_flags_word = 0;
      atm_reset_current_page(0);
 diff --git a/src/runtime/script_functions.c b/src/runtime/script_functions.c
-index f4c15883..eee77077 100644
+index f4c15883..4bef5edd 100644
 --- a/src/runtime/script_functions.c
 +++ b/src/runtime/script_functions.c
 @@ -1,3 +1,6 @@
@@ -18325,7 +18443,27 @@ index f4c15883..eee77077 100644
  static void _get_new_mkobj(void) {
      active_cmdscript->registers[0].pointer =
          get_mkobj_frame(current_args->slots[0].i, 0);
-@@ -823,6 +845,10 @@ static void _if_switching_to(void) {
+@@ -782,6 +804,9 @@ static void _camera_set_lookat_offset_obj_rel(void) {
+     camera_set_lookat_offset_obj_rel(&offset);
+ }
+ 
++#ifdef MKD_NATIVE
++extern float onaga_looks_at(float y);        /* src/onaga.c */
++#endif
+ static void _camera_set_lookat_offset(void) {
+     struct ScriptRawArgs* args;
+     Vec offset;
+@@ -790,6 +815,9 @@ static void _camera_set_lookat_offset(void) {
+     offset.x = args->slots[0].f;
+     offset.y = args->slots[1].f;
+     offset.z = args->slots[2].f;
++#ifdef MKD_NATIVE
++    offset.y = onaga_looks_at(offset.y);
++#endif
+     camera_set_lookat_offset(&offset);
+ }
+ 
+@@ -823,6 +851,10 @@ static void _if_switching_to(void) {
      if (style >= 3 || (player->sidekick_available != 0 && style >= 2)) {
          style = 0;
      }
@@ -18336,7 +18474,7 @@ index f4c15883..eee77077 100644
      if (command == player->weapon_styles[style]->fighter_id) {
          if (player->drone_request != 0) {
              if (drone_ai_check_switching_to(command) != 0) {
-@@ -1209,6 +1235,9 @@ static void _true_xfer_him(void) {
+@@ -1209,6 +1241,9 @@ static void _true_xfer_him(void) {
      int condition = active_cmdscript->registers[0].i;
      int reaction = current_args->slots[0].i;
  
@@ -18346,7 +18484,7 @@ index f4c15883..eee77077 100644
      if (condition != 0) {
          reaction_xfer_him_nohit(reaction);
      }
-@@ -3056,7 +3085,12 @@ static void _are_death_traps_on(void) {
+@@ -3056,7 +3091,12 @@ static void _are_death_traps_on(void) {
  static void _get_string_by_id(void) {
      char* string;
  
@@ -18359,7 +18497,7 @@ index f4c15883..eee77077 100644
      active_cmdscript->registers[0].pointer = string;
  }
  
-@@ -3299,8 +3333,13 @@ static void _obj_add_to_skinned_obj_light_list_with_ambient(void) {
+@@ -3299,8 +3339,13 @@ static void _obj_add_to_skinned_obj_light_list_with_ambient(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -18373,7 +18511,7 @@ index f4c15883..eee77077 100644
  }
  
  static void _obj_change_to_bgnd_obj_light_list(void) {
-@@ -3315,8 +3354,13 @@ static void _obj_change_to_skinned_obj_light_list(void) {
+@@ -3315,8 +3360,13 @@ static void _obj_change_to_skinned_obj_light_list(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -18387,7 +18525,27 @@ index f4c15883..eee77077 100644
  }
  
  static void _yinyang_stop_lensflare(void) {
-@@ -8197,11 +8241,17 @@ static void _npc_switch_camera_focus(void) {
+@@ -5792,10 +5842,19 @@ static void _camera_get_pos(void) {
+     active_cmdscript->registers[0].f = camera_get_pos(current_args->slots[0].i);
+ }
+ 
++#ifdef MKD_NATIVE
++/* Onaga's throw in places with a roof: src/onaga.c */
++extern float onaga_camera_height(float y);
++extern void onaga_launched(float* up, float* pull);
++#endif
+ static void _camera_set_movement_offset_explicit(void) {
+     struct ScriptRawArgs* args;
+ 
+     args = current_args;
++#ifdef MKD_NATIVE
++    camera_set_movement_offset_explicit(args->slots[0].f, onaga_camera_height(args->slots[1].f), args->slots[2].f);
++    return;
++#endif
+     camera_set_movement_offset_explicit(args->slots[0].f, args->slots[1].f, args->slots[2].f);
+ }
+ 
+@@ -8197,11 +8256,17 @@ static void _npc_switch_camera_focus(void) {
      npc_switch_camera_focus(current_args->slots[0].i);
  }
  
@@ -18406,7 +18564,7 @@ index f4c15883..eee77077 100644
  }
  
  static void _kill_dynamic_pui(void) {
-@@ -8447,7 +8497,7 @@ static void _npc_set_his_flags(void) {
+@@ -8447,7 +8512,7 @@ static void _npc_set_his_flags(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -18415,7 +18573,7 @@ index f4c15883..eee77077 100644
  }
  
  static void _npc_ignore_his_events(void) {
-@@ -8465,7 +8515,7 @@ static void _npc_set_flags(void) {
+@@ -8465,7 +8530,7 @@ static void _npc_set_flags(void) {
      struct ScriptRawArgs* args;
  
      args = current_args;
@@ -18424,6 +18582,28 @@ index f4c15883..eee77077 100644
  }
  
  static void _npc_enable_event(void) {
+@@ -9179,7 +9244,11 @@ static void _camera_setup_radial_position(void) {
+     struct ScriptRawArgs* args;
+ 
+     args = current_args;
++#ifdef MKD_NATIVE
++    camera_setup_radial_position(args->slots[0].f, args->slots[1].f, onaga_camera_height(args->slots[2].f));
++#else
+     camera_setup_radial_position(args->slots[0].f, args->slots[1].f, args->slots[2].f);
++#endif
+ }
+ 
+ static void _camera_unpause_player(void) {
+@@ -9743,6 +9812,9 @@ static void _launch_me_up(void) {
+     struct ScriptRawArgs* args;
+ 
+     args = current_args;
++#ifdef MKD_NATIVE
++    { float up = args->slots[0].f, pull = args->slots[1].f; onaga_launched(&up, &pull); launch_me_up(up, pull); return; }
++#endif
+     launch_me_up(args->slots[0].f, args->slots[1].f);
+ }
+ 
 diff --git a/src/runtime/utils.c b/src/runtime/utils.c
 index 0990f54e..dc6a330d 100644
 --- a/src/runtime/utils.c

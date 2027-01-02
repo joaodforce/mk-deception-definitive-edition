@@ -7,7 +7,7 @@ typedef struct EndingStep { unsigned int what, a, ticks; } EndingStep;      /* a
 typedef struct NativeEnding {
     int fighter;
     const MkFileEntry* file; MkFileInfo* art;                   /* the pictures: two halves of the first, two of the second */
-    const char *picture[4], *thumbnail, *bank;                  /* a sound bank whose first sound is the speech */
+    const char *picture[4], *thumbnail, *bank;                  /* a sound bank whose first sound is the speech; Onaga has none */
     int left, up, second_up;                                    /* where the pictures stand on a screen of 640, from the bottom */
     const EndingStep* steps; int count; const char* texts;
 } NativeEnding;

@@ -20,8 +20,8 @@ const struct ReactionXferAddress* deadly_reactions(const struct ReactionXferAddr
 int their_shout(int group);       /* a group of Deadly Alliance's shouts, as Deception numbers it */
 int deadly_voice(const struct PlyrPdata* who, int asked, unsigned int* handle);       /* 0: he is not one of them */
 int deadly_here(void);                                  /* whether tools/deadly_fighters.py has made them */
-enum { DECEPTIONS = 27, DEADLY_FIGHTERS = 15, BOSSES = 1 };          /* places on the character select: those of its own table, then theirs, then the boss who can be played, Moloch (bosses.h) */
-enum { BOSS_AT = DECEPTIONS + DEADLY_FIGHTERS, BEHIND = BOSS_AT + BOSSES };        /* in the select's table */
+enum { DECEPTIONS = 27, DEADLY_FIGHTERS = 15, BOSSES = 2 };          /* places on the character select: those of its own table, then theirs, then the bosses who can be played (bosses.h) */
+enum { BOSS_AT = DECEPTIONS + DEADLY_FIGHTERS, BEHIND = BOSS_AT + BOSSES };        /* in the select's table; without that disc Onaga's place is the one after Deception's own */
 /* Who is in both games is there twice, as in Mortal Kombat Trilogy: Deception's own, and as he is in Deadly Alliance, a fighter of his own with these numbers. SELECT turns the portrait. */
 enum { DA_SCORPION = 50, DA_SUBZERO, DA_RAIDEN, DA_KENSHI, DA_LIMEI, DA_BORAICHO, DEADLY_BOTH = 6, MOLOCH = 56 };
 int deadly_usual(int fighter);                          /* Deception's number for one of those; for anybody else the same */

@@ -2,6 +2,8 @@
    table, its lights, and the script that sets the scene. */
 #include "fullmodel.h"
 #include "standins.h"
+#include "game/constrain.h"
+#include "runtime/mk_particle.h"
 #include "runtime/light.h"
 #include "assets.h"
 #include "outfits.h"
@@ -855,9 +857,10 @@ static void publish_levels(void) {
 }
 
 /* A script gives one of the place's lamps another colour, as each stroke of lightning does. The numbers are those load_light gives the lamps. */
+static int left_behind;         /* the fight has gone on to another arena (arena_goes_there): this one's lightning is not seen there */
 void native_lamp_color(int lamp, float red, float green, float blue) {
     float color[3] = {red, green, blue};
-    if (scene_lights == 0) return;
+    if (scene_lights == 0 || left_behind) return;
     if (lamp == 0x2005) { memcpy(scene_lights->color[0], color, 12); memcpy(scene_lights->shine_color, color, 12); }
     else if (lamp == 0x2006) memcpy(scene_lights->color[1], color, 12);
     else if (lamp == 0x2007) memcpy(scene_lights->scenery_color[0], color, 12);
@@ -913,6 +916,14 @@ ScriptSlot* native_own_script(int slot, const char* name) {
 static int arena_number;
 extern int mode_of_play;        /* 9 is the chess board, 10 a fight for one of its squares, 11 the Krypt */
 #define ART_SLOT (arena_number == 22 ? 0x18006D : mode_of_play == 9 || mode_of_play == 10 ? 0x8003D : mode_of_play == 11 ? 0x140064 : 0x2001E)       /* the tower stays in memory next to an arena, and the chess pieces too; the Krypt has a place of its own */
+/* Which effects came with the arena, for when a fight leaves it (arena_goes_there). All others belong to the fight: blood, dust, sparks */
+static struct { const MkHdr* h; unsigned int life; } its_own[512]; static int own_effects;
+static void counts_effect(MkHdr* h) { if (own_effects < 512) { its_own[own_effects].h = h; its_own[own_effects++].life = h->instance; } }
+static void effects_came(void) {        /* what was there before is at the front of the list */
+    const int before = own_effects; int n = before; apply_to_mklist(counts_effect, &pfx_render_list);
+    for (int i = before; i < own_effects; i++) { int old = 0; for (int k = 0; k < before; k++) old |= its_own[k].h == its_own[i].h && its_own[k].life == its_own[i].life; if (!old) its_own[n++] = its_own[i]; }
+    own_effects = n - before; memmove(its_own, its_own + before, own_effects * sizeof *its_own);
+}
 static void load_arena_effects(MkObj* back) {
     LoadBgndCtx context = {0};
     CmdScript* before = active_cmdscript;
@@ -1080,6 +1091,7 @@ int arena_load(const char* path, SceneLights* lights) {
     native_missing_ok = 1;
     initialize_bgnd_collisions(g_game_info.section);        /* the walls; the scripts add more */
     racing = table->art_name && !strncmp(WIDE(table->art_name), "MOTOR_", 6);
+    left_behind = own_effects = 0; apply_to_mklist(counts_effect, &pfx_render_list);
     load_arena_effects(back);
     if (g_game_info.section->anims) load_background_anims(g_game_info.section->anims, arena_number);      /* after the art, which empties their slot first */
     run_script(table->load_script);
@@ -1099,12 +1111,62 @@ int arena_load(const char* path, SceneLights* lights) {
     }
     deadly = table->art_name && !strncmp(WIDE(table->art_name), "DA_", 3); on_globe = 0;
     stage_begin(WIDE(table->art_name));
+    effects_came();
     update_objects();   /* new objects settle on their first update */
     asset_file = keep;
     printf("arena: %d parts, fog %s\n", count, table->fog_on ? "on" : "off");
     return 1;
 }
 
+
+/* Another arena's scenery, read beside this one's and out of sight until arena_goes_there puts it in this one's place, with its lamps and its fog: where Onaga's flight ends
+   (src/onaga_fatal.h). Only what is to be seen comes along, not its scripts, walls or effects. The way back is the next arena_load, which drops all of it. */
+static struct { MkObj* o; unsigned int life; ScriptSlot* script; } other;
+MkObj* arena_other(const char* path, int slot) {
+    size_t size; unsigned char* file = read_file(path, &size); other.o = 0; other.script = 0;
+    if (file == 0) return 0;
+    const unsigned int* head = (const unsigned int*)file; const Member* m = (const Member*)(file + 28);
+    for (unsigned int i = 0; i < head[4] && other.script == 0; i++) if ((m[i].type & 0x3FFFFFFF) == 2) other.script = native_load_script(slot, file + m[i].offset, m[i].size);
+    if (other.script == 0 || (other.o = arena_model_from(file, "BACKGROUND", 0x6007, 0)) == 0) return 0;
+    other.life = other.o->hdr.instance; other.o->flags.hidden = 1;
+    return other.o;
+}
+const void* arena_other_table(int n) { return other.script ? get_data_table(other.script, n) : 0; }
+static void lets_through(MkHdr* h) { ((ArenaObstacle*)h)->flags.disabled = 1; }
+static void empties(MkHdr* h) { extern void reset_effect_ppfx(MkPfx*); for (int i = 0; i < own_effects; i++) if (its_own[i].h == h && its_own[i].life == h->instance) return; reset_effect_ppfx((MkPfx*)h); }
+void arena_effects_end(void) { apply_to_mklist(empties, &pfx_render_list); }        /* what the fight still throws about */
+int arena_effect_stays(const PfxVm* vm) {         /* what flies in the air of the arena they have left; its scripts go on showing and hiding it */
+    if (!left_behind) return 0;
+    const MkHdr* h = &((const MkPfx*)((const char*)vm - offsetof(MkPfx, vm)))->hdr;
+    for (int i = 0; i < own_effects; i++) if (its_own[i].h == h && its_own[i].life == h->instance) return 1;
+    return 0;
+}
+float arena_goes_there(void) {         /* gives how high its floor is */
+    if (MK_HDR_LIVE(other.o, other.life) == 0) return 0;
+    ArenaTable* const here = table; ArenaLevel* const on = level; const int levels = level_count;
+    for (int i = 0; i < count; i++) if (owners[i] != other.o) list[i].put_away = 1;
+    extern void stage_air_clears(void); apply_to_mklist(lets_through, &constrain_info.obstacles); constrain_info.callback = 0; stage_air_clears();        /* its walls stay, for whoever minds them, but hold nobody */
+    other.o->flags.hidden = 0; table = get_data_table(other.script, other.script->table_count); level = floors();
+    other.o->light_flags = level->lights_bgnd ? 0x1009 : 0x1000; light_place(stage_lights()); left_behind = 1; const float ground = level->ground;
+    table = here; level = on; level_count = levels;
+    return ground;
+}
+
+/* Blood on that other scenery, along a line and as far as `wide` from it */
+void arena_stains(Vec from, Vec to, float wide) {
+    if (!left_behind || MK_HDR_LIVE(other.o, other.life) == 0) return;
+    const Vec d = {to.x - from.x, to.y - from.y, to.z - from.z}; const float l = d.x * d.x + d.y * d.y + d.z * d.z;
+    for (int i = 0; i < count; i++) if (owners[i] == other.o && atomics[i]->geometry->flags & 8) {
+        NativeMesh* mesh = list[i].mesh; const RwMatrix* w = RwFrameGetLTM(atomics[i]->object.parent); int more = 0;
+        for (unsigned v = 0; v < mesh->vertex_count; v++) {
+            const float* p = mesh->vertices[v].pos; float at[3], far = 0; for (int k = 0; k < 3; k++) at[k] = p[0] * (&w->right.x)[k] + p[1] * (&w->up.x)[k] + p[2] * (&w->at.x)[k] + (&w->pos.x)[k] - (&from.x)[k];
+            const float k = fmaxf(0, fminf(1, (at[0] * d.x + at[1] * d.y + at[2] * d.z) / l)); for (int c = 0; c < 3; c++) { const float o = at[c] - k * (&d.x)[c]; far += o * o; }
+            unsigned char* color = mesh->vertices[v].color; if (far > wide * wide || (color[0] == 120 && color[1] == 4)) continue;
+            color[0] = 120; color[1] = 4; color[2] = 4; more = 1;
+        }
+        if (more) mesh->moved = 1;
+    }
+}
 
 /* Puzzle Kombat's place: a script with everything an arena has, but nothing to see. */
 void native_place_without_scenery(void) {
@@ -1681,3 +1743,33 @@ static void list_state(void) {
 
 void arena_state(void) { list_state(); }
 SceneModel* arena_parts(int* n) { *n = count; return list; }
+
+/* How high the lowest solid thing above a place is, from this height on; far up if there is only sky. For what flies up in a fight: nothing in the game knows of ceilings. */
+float arena_ceiling(float x, float z, float from) {
+    float lowest = 1e6f;
+    for (int i = 0; i < count; i++) {
+        const SceneModel* m = &list[i]; const NativeMesh* n = m->mesh;
+        /* what is shown and where, from the game itself: what was drawn last may be from another tick, and online both computers must find the same */
+        if (!n || !m->scenery || m->put_away || (atomics[i]->object.flags & 4) == 0 || owners[i]->flags.hidden || m->sky || m->bones || m->copy_count || m->blend_to == 2 || owners[i]->oid != 0x1004) continue;
+        const RwMatrix* at = RwFrameGetLTM(atomics[i]->object.parent); const float w[4][3] = {{at->right.x, at->right.y, at->right.z}, {at->up.x, at->up.y, at->up.z}, {at->at.x, at->at.y, at->at.z}, {at->pos.x, at->pos.y, at->pos.z}};
+        for (int j = 0; j < n->sub_count; j++) {
+            const SceneMaterial* s = &m->materials[n->subs[j].material];
+            if (s->hidden || s->color[3] < 0.5f) continue;
+            for (unsigned t = 0; t + 2 < n->subs[j].index_count; t += 3) {
+                float p[3][3];
+                for (int c = 0; c < 3; c++) { const float* v = n->vertices[n->indices[n->subs[j].first_index + t + c]].pos; for (int k = 0; k < 3; k++) p[c][k] = v[0] * w[0][k] + v[1] * w[1][k] + v[2] * w[2][k] + w[3][k]; }
+                float ax = p[1][0] - p[0][0], az = p[1][2] - p[0][2], bx = p[2][0] - p[0][0], bz = p[2][2] - p[0][2], all = ax * bz - az * bx, a, b, y;
+                if (fabsf(all) < 1e-6f) continue;
+                a = ((x - p[0][0]) * bz - (z - p[0][2]) * bx) / all; b = ((z - p[0][2]) * ax - (x - p[0][0]) * az) / all;
+                if (a < 0 || b < 0 || a + b > 1) continue;
+                y = p[0][1] + a * (p[1][1] - p[0][1]) + b * (p[2][1] - p[0][1]);
+                if (y > from && y < lowest) lowest = y;
+            }
+        }
+    }
+    return lowest;
+}
+void arena_ceilings(void) {     /* for tests (MKD_CEILING): over every place of a square, above the ground */
+    float ground = g_game_info.ground_height; 
+    for (int z = -14; z <= 14; z += 2) { printf("ceiling %3d:", z); for (int x = -14; x <= 14; x += 2) { float h = arena_ceiling(x, z, ground + 2.5f) - ground; if (h > 99) printf("    ."); else printf(" %4.1f", h); } printf("\n"); }
+}

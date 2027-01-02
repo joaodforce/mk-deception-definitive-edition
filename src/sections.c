@@ -399,6 +399,7 @@ RwTexture* load_tga(int handle, unsigned int id) {
     return s ? picture(s, id & 0xFFFF) : 0;
 }
 RwTexture* load_named_tga_from_slot(int handle, const char* name) {
+    if (name && name[0] == '#') return load_tga(handle, strtoul(name + 1, 0, 16));          /* ours: a picture by its number, for those that all have one name */
     if (getenv("MKD_NAMES")) { Section* t; if (look(handle, name, &t) < 0) fprintf(stderr, "no picture %s in %x\n", name, handle); }
     Section* s; int i = look(handle, name, &s);
     return i < 0 ? 0 : picture(s, i);

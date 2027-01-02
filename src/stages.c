@@ -514,6 +514,7 @@ static void draw_motes(void) {
         }
     }
 }
+void stage_air_clears(void) { air.life = 0; }        /* the fight has left for another arena: src/arena.c */
 void stage_draw(void) {
     if (camera_obj == 0 || air.proc == 0 || air.proc->hdr.instance != air.life) return;
     draw_motes();

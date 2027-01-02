@@ -38,8 +38,10 @@
 #include "flames.h"
 #include "files.h"
 #include "outfits.h"
+#include "bosses.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { F = 1, B, U, D };
@@ -839,3 +841,4 @@ static AnimScript* winning_pose(int style, int loop) {
 #include "home_run.h"
 #include "saber.h"
 #include "mask_off.h"
+#include "onaga_fatal.h"

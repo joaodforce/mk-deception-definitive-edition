@@ -252,6 +252,7 @@ unsigned int older_sum(void) {          /* what the players at two computers com
 }
 void older_fatality(MkProc* his_proc, MkProc* his_anim_proc, AnimPdata* his_anim, PlyrInfo* him, AnimScript* limp) {
     if (deadly_usual(plyr_pdata->character_id) == 0) { extern void mask_off(MkProc*, MkProc*, AnimPdata*, PlyrInfo*); mask_off(his_proc, his_anim_proc, his_anim, him); return; }
+    if (plyr_pdata->character_id == ONAGA_PLAYED) { extern void onaga_finishes(MkProc*, MkProc*, AnimPdata*, PlyrInfo*, int); onaga_finishes(his_proc, his_anim_proc, his_anim, him, deadly_which); return; }
     switch (older_load() ? plyr_pdata->character_id : 0) {
     case 37: take_over(his_proc, his_anim_proc, his_anim, him, older.rows[CAGE_TEARS][0], cage_poses, cage_watches); cage_older(); break;
     case 47: take_over(his_proc, his_anim_proc, his_anim, him, older.rows[REPTILE_BITES][0], reptile_poses, reptile_watches); reptile_older(); break;

@@ -54,9 +54,9 @@ int deadly_usual(int fighter) { static const unsigned char usual[] = {0, 3, 23, 
 int deadly_ready(int which) { return heads[which].ready ? heads[which].fighter : -1; }
 /* The bosses: neither disc has pictures of them for this screen, so tools/stage_pictures.py takes two of each, all of him and the face. From this corner of the second on, and so wide, is what the place shows. */
 static const struct { const char *name, *file, *face; short left, top, wide; signed char column, row; unsigned char high[3], low[3]; float light; short less; } bosses[BOSSES] = {
-    {"MOLOCH", "moloch", "moloch_face", 190, 265, 440, 10, 3, {200, 90, 30}, {40, 14, 10}, 1.25f, 12}};
-static int boss_at(int place) { place -= BOSS_AT; return place >= 0 && place < BOSSES ? place : -1; }
-int board_places(int bosses) { return deadly_here() ? DECEPTIONS + DEADLY_FIGHTERS + (bosses ? BOSSES : 0) : DECEPTIONS; }       /* Moloch is on that disc */
+    {"ONAGA", "onaga", "onaga_face", 110, 215, 600, 5, 3, {190, 70, 20}, {34, 14, 12}, 2, 46}, {"MOLOCH", "moloch", "moloch_face", 190, 265, 440, 10, 3, {200, 90, 30}, {40, 14, 10}, 1.25f, 12}};
+static int boss_at(int place) { place -= deadly_here() ? BOSS_AT : DECEPTIONS; return place >= 0 && place < BOSSES ? place : -1; }
+int board_places(int bosses) { return deadly_here() ? DECEPTIONS + DEADLY_FIGHTERS + (bosses ? BOSSES : 0) : DECEPTIONS + (bosses != 0); }       /* Moloch is on that disc */
 void deadly_place(int place, int* column, int* row) {
     int boss = boss_at(place);
     if (boss >= 0) { *column = bosses[boss].column; *row = bosses[boss].row; }

@@ -10,7 +10,7 @@ Use the USA versions. Only the first one is required.
 
 | Disc | What it adds |
 |---|---|
-| *Deception*, GameCube | The whole game, and Frozen Katakombs, a stage that is unfinished on the disc and completed here |
+| *Deception*, GameCube | The whole game, and Frozen Katakombs, a stage that is unfinished on the disc and completed here. Onaga can be played, with fatalities of his own |
 | *Deception*, PS2 | Sharper textures, clearer music and voices |
 | *Deadly Alliance*, PS2 | Fifteen arenas, Test Your Might, Test Your Sight, its Krypt, the endings of its fighters, and two outfits and a third fatality each for six fighters |
 | *Deadly Alliance*, GameCube | Fifteen fighters and that game's versions of six more, with their full move sets, including weapon impalement and reversals. Also the boss Moloch, its arcade ladder, and the training lessons of all 21 in Konquest. Needs the PS2 disc of *Deadly Alliance* too |

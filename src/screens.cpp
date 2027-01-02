@@ -657,6 +657,7 @@ struct GridShape {
     float roof, seam, end, low, tip;        /* where the frame is cut: the right end of the roof's middle, the first picture's end, the frame's right end and lower end; how much higher the roof's ends are cut */
 };
 static const GridShape grid_fight = {27, 11, 4, 0.75f, 30, 40, 54.25f, 39.5f, 480, 514, 642, 201, 7},
+    grid_fight_small = {27, 9, 4, 0.75f, 30, 40, 103.75f, 39.5f, 480, 514, 642, 201, 7},
     grid_chess = {24, 11, 4, 0.75f, 29, 33, 20.25f, 32.5f, 420, 513, 566, 193, 0}, grid_chess_small = {24, 9, 3, 528 / 594.0f, 29, 33, 29, 33, 420, 513, 566, 193, 0};
 class WideGrid : LineCopy {
     enum { MOST = 18, LIKE = 9, ACROSS = 66, DOWN_BY = 50, LEFT = 0x3F0, RIGHT = 0x3F1, GO = 0x1F40, IF = 0x2AF9, FOCUS = 0x3F6 };
@@ -2145,7 +2146,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         SEScreen_t** to = &made->screens[i];
         *to = r.screen();
         if (!strcmp(made->names[i], "op_options")) add_options(*to);
-        if (deadly_here() && (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_practice"))) WideGrid wide(*to, grid_fight, 1);
+        if (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_practice")) WideGrid wide(*to, deadly_here() ? grid_fight : grid_fight_small, 1);
 #ifdef MKD_GAMECUBE
         if (deadly_here() && !strcmp(made->names[i], "bg_player_select")) WideGrid wide(*to, grid_fight, 0);      /* the same board on that disc */
 #endif

@@ -1,6 +1,7 @@
 /* The second fatalities of Deadly Alliance's fighters. That game gave each of them one; these are lent by fighters of Deception, whose
    scripts and animations are on the same disc. The lender's script goes into a slot of its own and runs as if it were the fighter's. */
 #include "deadly.h"
+#include "bosses.h"
 #include "datafile.h"
 #include "tables.h"
 #include "game/fatality.h"
@@ -38,6 +39,7 @@ enum { FIRST_ONE, SECOND_ONE, OLD = -1 };
 enum { SCORPION, SUBZERO = 3, MILEENA, NIGHTWOLF = 5, LIMEI = 9, BORAICHO, KENSHI = 12, LIU_KANG = 16, KIRA = 18, KABAL, KOBRA, RAIDEN = 23, DARRIUS, SHUJINKO, SHAO_KAHN = 31 };
 /* OLD is one that he had in Mortal Kombat 4 (src/older_fatal.h), and `more` that it needs the player's disc of that game. What goes with a lent move besides its script and its animations comes from the lender's files when `more` is set: things and effects. */
 static const struct { int fighter, lender, which, more, button, directions[4]; } seconds[] = {
+    {ONAGA_PLAYED, OLD, 0, 0, 0, {F, D, D}}, {ONAGA_PLAYED, OLD, 1, 0, 1, {D, F, F}}, {ONAGA_PLAYED, OLD, 2, 0, 2, {F, D, F}},        /* src/onaga_fatal.h */
     {QUAN_CHI, OLD, 0, 0, 3, {F, D, F}}, {CAGE, OLD, 0, 1, 2, {F, D, D}}, {REPTILE, OLD, 0, 1, 0, {D, F, F}},
     {JAX, DARRIUS, FIRST_ONE, 0, 3, {B, D, B}}, {KANO, KIRA, FIRST_ONE, 0, 2, {F, D, B}},
     {SHANG_TSUNG, LIU_KANG, SECOND_ONE, 1, 3, {D, F, D}}, {KUNG_LAO, NIGHTWOLF, SECOND_ONE, 1, 2, {B, D, F}},

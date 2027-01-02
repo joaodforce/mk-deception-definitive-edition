@@ -1,4 +1,4 @@
-"""Takes a picture of each of Deadly Alliance's stages and of the Katakombs for the arena choice, as the discs have none, and of the Monster, Liu Kang's ghost and Moloch for the character select. build.sh runs this once the game can draw them.
+"""Takes a picture of each of Deadly Alliance's stages and of the Katakombs for the arena choice, as the discs have none, and of the Monster, Liu Kang's ghost, Onaga and Moloch for the character select. build.sh runs this once the game can draw them.
    stage_pictures.py <the built program>"""
 import glob, os, subprocess, sys
 __file__ = os.path.abspath(__file__)
@@ -13,6 +13,7 @@ for stage in sorted(set(glob.glob('data/da_*.ssf') + glob.glob('data/katakombs.s
 # before black and before white: src/outfits.c works out from the two what one sees through
 BUST = '0,4,0.66,-27,-0.32'
 for who, file, look, name, seen in (('scorpion', 'data/freak.ssf', '8,0', 'monster', BUST), ('liu kang', 'data/liukang_ghost.ssf', '10,0', 'ghost', BUST),
+                                     ('onaga', 'data/dragonking.ssf', '0,0', 'onaga', '0,6,1.35,-27,-0.22'), ('onaga', 'data/dragonking.ssf', '0,0', 'onaga_face', '0,2.5,0.3,-30 0.1'),
                                      ('#56', 'data/mkda_moloch.ssf', '0,0', 'moloch', '0,6,1.05,-27,-0.42'), ('#56', 'data/mkda_moloch.ssf', '0,0', 'moloch_face', '0,2.5,0.36,-30 0.1')):
     for back, picture in enumerate((f'data/outfit_{name}.png', f'data/outfit_{name}_white.png')):
         if not os.path.exists(file) or os.path.exists(picture) and os.path.getmtime(picture) > os.path.getmtime(file): continue
