@@ -531,6 +531,14 @@ João wants it borderless only, never exclusive. The window is given no screen m
 - It is remembered in a file of its own beside the profiles, `profiles.mkd.window`. It belongs to one computer's screen, so it is not shared with other devices, and it is known before the window is made.
 - In an online match the pause menu leaves the line out: the game goes back over ticks there and would switch it again. The keys work.
 
+### Scorpion's spear in his Deadly Alliance form
+
+Two of his fatalities there are Deception's. The spear is thrown by the same code as a special move, where he makes the sound himself, so it was silent in the fatality. It now has Deadly Alliance's own throw there.
+
+### RETURN TO MAP after a lesson
+
+With the PS2's files the box after a failed lesson or challenge only listened to square, while its sign, Esc and a controller's back button all stand for triangle. Both go back now, and so does a click on the words.
+
 ### Options in the pause menu
 
 The pause menus of the fights, Chess, Puzzle and Konquest have a line OPTIONS that the original does not have. It opens a page at the side of the paused picture, without the menu's dimming, so each change shows at once.
@@ -935,6 +943,7 @@ It is the game's own code, with the scripts, people and realms of whichever disc
   - The hall's windows get dark in the evening, by the hour at which he went in.
   - Test Your Might uses the port's own version of it, with Shujinko, in up to three rounds from an easy, middle or hard start. It needs Deadly Alliance's file, like the one in the main menu; without it the sign and the door's prompt are not there.
 - For tests, `MKD_HOUSES=ticks` goes from house to house, `MKD_TRADER=1` prints his koins, and `MKD_DUEL=mission,who,flags,arena` starts a fight.
+- **Somebody beside a door** (`angle_to_door` in `konquest.c`). In the original one press of the button did two things when a villager stood beside a door: it spoke to the villager and it marked the door. The door then opened by itself once the talk was over, and a second press in that moment began another talk on the way in. When that one ended, the game put back the camera and the compass of the open world while he stood in the room, and one saw the side that has no wall. Now the button does the one that he faces more directly. Nobody outdoors comes up to him while he goes in, and a talk that ends in a room gives back the room's own view (`interior_view_back`). `MKD_HOUSE_BESIDE` and `MKD_HOUSE_WHO` put a villager beside a door for tests.
 - **Lit windows** (`window_kinds` in `src/arena.c`, `at_home` in `src/renderer.c`). Many houses are painted with paper or glass windows that turned grey-blue at night. Now the bright parts of those pictures shine warmly from within in the evening, and the wood in front of them stays dark.
   - Each house goes by a clock of its own: it is lit between 17:15 and 18:50 and goes dark between 22:00 and 1:30. One in eight stays lit until morning. Windows the original already painted as lit stay as they were, for instance in Outworld and Chaosrealm.
   - The windows light nothing around them. `MKD_WINDOWS=0` turns them off for tests.

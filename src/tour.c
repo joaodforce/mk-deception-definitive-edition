@@ -582,6 +582,7 @@ void tour_houses(void) {
             printf("trigger id %u type %d flags %x fn %u state %d at %.1f %.1f %.1f\n", k->id, k->owned_data->type, k->owned_data->flags, k->owned_data->script_index, k->owned_data->state, k->owned_data->position.x, k->owned_data->position.y, k->owned_data->position.z);
             if (n < 256 && getenv("MKD_HOUSE_FN") && strstr(getenv("MKD_HOUSE_FN"), tag)) { id[n] = k->id; fn[n++] = k->owned_data->script_index; }
         }
+        if (getenv("MKD_HOUSE_BESIDE")) for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) { KonquestNpc* m = (KonquestNpc*)p->hdr; if (p->instance == m->hdr.instance && m->name) printf("person %s %d %d\n", m->name, m->events[3].enabled, m->events[1].enabled); }
         printf("houses %d\n", n); fflush(stdout);
     }
     int inside = get_game_state() == 0x14;
@@ -589,10 +590,28 @@ void tour_houses(void) {
         if (g_game_info.flag_bits.controllers_disabled || get_konquest_game_mode()) { if (++t < all + 900) return; }
         if (++at >= n) { printf("houses over\n"); fflush(stdout); exit(0); }
         struct KonquestTriggerStruct* k = find_trigger_by_id(id[at]); t = in = 0;
+        if (k && getenv("MKD_HOUSE_BESIDE")) {       /* he stands before the door, somebody beside it, turned away that far: the button is pressed by --input */
+            float from = getenv("MKD_HOUSE_WAY") ? atof(getenv("MKD_HOUSE_WAY")) : 0, x = k->owned_data->position.x, z = k->owned_data->position.z;
+            set_monk_position(x + sinf(from), konquest_hero()->pos.value.y, z + cosf(from), from + 3.14159265f + (getenv("MKD_HOUSE_TURN") ? atof(getenv("MKD_HOUSE_TURN")) : 0));
+            return;
+        }
         if (k) { set_monk_position(k->owned_data->position.x, konquest_hero()->pos.value.y, k->owned_data->position.z, 0); execute_trigger(k); }
         return;
     }
     t++;
+    if (getenv("MKD_HOUSE_BESIDE") && t < 62) {
+        struct KonquestTriggerStruct* k = find_trigger_by_id(id[at]); float way = atof(getenv("MKD_HOUSE_BESIDE")), from = getenv("MKD_HOUSE_WAY") ? atof(getenv("MKD_HOUSE_WAY")) : 0, x = k->owned_data->position.x, z = k->owned_data->position.z;
+            for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) { KonquestNpc* m = (KonquestNpc*)p->hdr; if (p->instance != m->hdr.instance || !m->name || strcmp(m->name, getenv("MKD_HOUSE_WHO") ? getenv("MKD_HOUSE_WHO") : "npc_old_lady_1")) continue;
+                float a = from + 3.14159265f + way; m->data->position.x = x + sinf(from) + sinf(a) * 1.2f; m->data->position.z = z + cosf(from) + cosf(a) * 1.2f;
+                if (m->animation && m->animation->object) { m->animation->object->pos.value.x = m->data->position.x; m->animation->object->pos.value.z = m->data->position.z; } }
+    }
+    if (getenv("MKD_HOUSE_NPC")) { static int was; int now = get_game_state() * 1000 + get_konquest_game_mode() * 10 + g_game_info.flag_bits.controllers_disabled; if (now != was) printf("house %d, %d after the door: state %x, mode %d, controls %s\n", exec_tick_ctr, t, now / 1000, now / 10 % 100, now % 10 ? "off" : "on"); was = now; }
+    if (getenv("MKD_HOUSE_NPC") && t == atoi(getenv("MKD_HOUSE_NPC"))) {      /* somebody outside speaks to him just as he goes in */
+        extern void npc_signal_event(KonquestNpc*, int); struct KonquestTriggerStruct* k = find_trigger_by_id(id[at]); KonquestNpc* who = 0; float far = 1e9f;
+        for (MkPtr* p = konquest_pdata->npc_list; p; p = p->next) { KonquestNpc* m = (KonquestNpc*)p->hdr; if (p->instance != m->hdr.instance || m->flags_1D_bit6 || !m->model_visible || !m->events[3].enabled) continue;
+            float d = hypotf(m->data->position.x - k->owned_data->position.x, m->data->position.z - k->owned_data->position.z); if (d < far) { far = d; who = m; } }
+        printf("house %d: %s speaks from %.1f away\n", exec_tick_ctr, who ? who->name : "nobody", far); if (who) npc_signal_event(who, 3);
+    }
     if (inside && !in && !g_game_info.flag_bits.controllers_disabled) { in = exec_tick_ctr; printf("house fn %u in at %d\n", fn[at], in); fflush(stdout); }
     if (in > 0 && exec_tick_ctr == in + 20 && getenv("MKD_TALK")) { extern void homes_talk(void); homes_talk(); }
     if (in > 0 && exec_tick_ctr == in + all) { interior_exit_button_script(); t = all; in = -1; }
