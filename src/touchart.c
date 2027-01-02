@@ -13,7 +13,7 @@
 enum { ACROSS = 6, CELL = 152 };        /* points; the stick is the largest */
 static const float radius[SIGNS] = {[SIGN_STICK] = 72, [SIGN_KNOB] = 32, [SIGN_1] = 29, [SIGN_2] = 29, [SIGN_3] = 29, [SIGN_4] = 29, [SIGN_BLOCK] = 33, [SIGN_STYLE] = 26,
     [SIGN_THROW] = 26, [SIGN_PICK_UP] = 26, [SIGN_PAUSE] = 17, [SIGN_BACK] = 17, [SIGN_RUN] = 20, [SIGN_INTERACT] = 36, [SIGN_PUNCH] = 29, [SIGN_ITEMS] = 26, [SIGN_SKIP] = 26, [SIGN_TURN_LEFT] = 29, [SIGN_TURN_RIGHT] = 29, [SIGN_SUPER] = 29,
-    [SIGN_SELECT] = 36, [SIGN_OUTFIT] = 29, [SIGN_VERSION] = 29, [SIGN_STEER] = 72, [SIGN_FIRE] = 34, [SIGN_SLIDE] = 38, [SIGN_BRAKE] = 29, [SIGN_BUMP_LEFT] = 29, [SIGN_BUMP_RIGHT] = 29, [SIGN_LOOK] = 26, [SIGN_GAS] = 38};
+    [SIGN_SELECT] = 36, [SIGN_OUTFIT] = 29, [SIGN_VERSION] = 29, [SIGN_STEER] = 72, [SIGN_FIRE] = 34, [SIGN_SLIDE] = 38, [SIGN_BRAKE] = 29, [SIGN_BUMP_LEFT] = 29, [SIGN_BUMP_RIGHT] = 29, [SIGN_LOOK] = 26, [SIGN_GAS] = 38, [SIGN_DPAD] = 72};
 enum { DOWN = (2 * SIGNS + ACROSS - 1) / ACROSS };
 
 void touch_part(int sign, int pressed, float part[4]) {
@@ -42,6 +42,21 @@ static void words(CGContextRef c, const char* text, float x, float y, float size
 }
 #endif
 
+/* The D-pad's outline: twelve corners, the eight outer ones round. */
+static void cross(CGContextRef c, float x, float y, float r) {
+    static const float ROUND = 9; const float a = DPAD_ARM / 2;
+    for (int arm = 0; arm < 4; arm++) {
+        const float ox = arm == 0 ? 1 : arm == 2 ? -1 : 0, oy = arm == 1 ? 1 : arm == 3 ? -1 : 0;       /* out along the arm; to its left is (-oy, ox) */
+        for (int side = -1; side <= 1; side += 2) for (int k = 0; k <= 6; k++) {
+            float turn = (side < 0 ? k : 6 - k) * (float)M_PI / 12, along = r - ROUND + ROUND * sinf(turn), off = side * (a - ROUND + ROUND * cosf(turn));
+            float px = x + ox * along - oy * off, py = y + oy * along + ox * off;
+            if (arm == 0 && side < 0 && k == 0) CGContextMoveToPoint(c, px, py); else CGContextAddLineToPoint(c, px, py);
+        }
+        CGContextAddLineToPoint(c, x + ox * a - oy * a, y + oy * a + ox * a);       /* the inner corner to the next arm */
+    }
+    CGContextClosePath(c);
+}
+
 unsigned char* touch_picture(float dots, int* w, int* h) {
     static const char* const said[SIGNS] = {[SIGN_BLOCK] = "BLOCK", [SIGN_STYLE] = "STYLE", [SIGN_THROW] = "THROW", [SIGN_PICK_UP] = "PICK", [SIGN_RUN] = "RUN", [SIGN_INTERACT] = "INTERACT", [SIGN_PUNCH] = "PUNCH", [SIGN_ITEMS] = "ITEMS", [SIGN_SKIP] = "SKIP", [SIGN_SUPER] = "SUPER",
         [SIGN_SELECT] = "SELECT", [SIGN_OUTFIT] = "OUTFIT", [SIGN_VERSION] = "VERSION", [SIGN_FIRE] = "FIRE", [SIGN_SLIDE] = "SLIDE", [SIGN_BRAKE] = "BRAKE", [SIGN_BUMP_LEFT] = "BUMP", [SIGN_BUMP_RIGHT] = "BUMP", [SIGN_LOOK] = "BACK", [SIGN_GAS] = "GAS"};
@@ -64,10 +79,10 @@ unsigned char* touch_picture(float dots, int* w, int* h) {
         CGContextSetRGBFillColor(c, lit || sign == SIGN_KNOB, lit || sign == SIGN_KNOB, lit || sign == SIGN_KNOB, lit ? 0.85f : sign == SIGN_STICK || sign == SIGN_STEER ? 0.27f : 0.37f);
         CGContextSetRGBStrokeColor(c, 1, 1, 1, 0.85f);
         CGContextSetLineWidth(c, 1.7f);
+        if (sign == SIGN_DPAD) cross(c, x, y, r); else CGContextAddEllipseInRect(c, CGRectMake(x - r, y - r, 2 * r, 2 * r));
 #ifdef __ANDROID__
-        CGContextAddEllipseInRect(c, CGRectMake(x - r, y - r, 2 * r, 2 * r)); pen_say(c, "b\n");
+        pen_say(c, "b\n");
 #else
-        CGContextAddEllipseInRect(c, CGRectMake(x - r, y - r, 2 * r, 2 * r));
         CGContextDrawPath(c, kCGPathFillStroke);
 #endif
         CGContextSetRGBStrokeColor(c, ink, ink, ink, 0.92f); CGContextSetRGBFillColor(c, ink, ink, ink, 0.92f);
@@ -88,6 +103,10 @@ unsigned char* touch_picture(float dots, int* w, int* h) {
             CGContextMoveToPoint(c, x + way * 9, y + round); CGContextAddLineToPoint(c, x, y + round + 6.5f); CGContextAddLineToPoint(c, x, y + round - 6.5f); CGContextClosePath(c); CGContextFillPath(c);
         }
         if (sign == SIGN_STEER) for (int k = -1; k <= 1; k += 2) { CGContextMoveToPoint(c, x + k * 50, y + 9); CGContextAddLineToPoint(c, x + k * 59, y); CGContextAddLineToPoint(c, x + k * 50, y - 9); CGContextStrokePath(c); }
+        if (sign == SIGN_DPAD) for (int k = 0; k < 4; k++) {      /* an arrow's head at the end of each arm */
+            float ox = k == 0 ? 1 : k == 2 ? -1 : 0, oy = k == 1 ? 1 : k == 3 ? -1 : 0;
+            CGContextMoveToPoint(c, x + ox * 58, y + oy * 58); CGContextAddLineToPoint(c, x + ox * 46 - oy * 9, y + oy * 46 + ox * 9); CGContextAddLineToPoint(c, x + ox * 46 + oy * 9, y + oy * 46 - ox * 9); CGContextClosePath(c); CGContextFillPath(c);
+        }
         if (sign == SIGN_BUMP_LEFT || sign == SIGN_BUMP_RIGHT) {      /* an arrow under the word */
             float way = sign == SIGN_BUMP_RIGHT ? 1 : -1;
             CGContextMoveToPoint(c, x - way * 9, y - 9); CGContextAddLineToPoint(c, x + way * 9, y - 9);

@@ -119,6 +119,7 @@ static int buttons(Button* b) {
     return n;
 }
 static bool with_stick(void) { return !(layout == TOUCH_MOTOR && tilts()) && layout != TOUCH_MIGHT && layout != TOUCH_SIGHT && (layout != TOUCH_MOTOR || driving == MOTOR_DRIVES); }
+static bool dpad(void) { return layout == TOUCH_FIGHT && fight_dpad(); }      /* only what is drawn differs: each of its arms is where the stick gives one direction alone, and between two arms it gives both */
 static bool floating(void) { return layout == TOUCH_KONQUEST || layout == TOUCH_MOTOR; }      /* the stick is where the thumb comes down */
 static void stick_home(void) { stick_at[0] = SDL_max(safe[0] + 9, 40) + STICK - (layout == TOUCH_PUZZLE ? 10 : 0); stick_at[1] = height - (height > 600 ? 158 : 115); }
 static void pause_at(float at[2]) { bool races = layout == TOUCH_MOTOR; at[0] = width * (races ? 0.67f : 0.5f); at[1] = races ? SDL_max(safe[1], 16) + PAUSE : height - 32; }      /* a race tells its news at the bottom and the wrong way at the top */
@@ -315,9 +316,11 @@ void touch_step(int gamepad) {
 }
 
 unsigned int touch_buttons(void) {
-    unsigned int b = tapped;
+    unsigned int b = tapped, now = shown ? directions() : 0;
     tapped = 0;
-    if (shown) b |= directions();
+    if (now & (PAD_LEFT | PAD_RIGHT)) b &= ~(PAD_LEFT | PAD_RIGHT);      /* a quick slide went over both sides since the last step: where the thumb is now counts */
+    if (now & (PAD_UP | PAD_DOWN)) b &= ~(PAD_UP | PAD_DOWN);
+    b |= now;
     const bool races = shown && layout == TOUCH_MOTOR && driving == MOTOR_DRIVES;
     if (races && motor_gas_itself()) b |= PAD_BLOCK;
     if (skipping % 8 >= 2 && skipping % 8 <= 4) b |= PAD_3;
@@ -383,6 +386,23 @@ static void sign(TouchSign* to, int* n, int most, int which, float x, float y, f
     *s = (TouchSign){x - full, y - full, 2 * full, 2 * full, {0}, strength};
     touch_part(which, pressed, s->part);
 }
+/* The D-pad, and over it the lit one's arms that are pressed: one, or two for a slanted direction. */
+static void dpad_signs(TouchSign* to, int* n, int most) {
+    static const float HALF = DPAD_ARM / 2 + 1;
+    unsigned int held = directions();
+    sign(to, n, most, SIGN_DPAD, stick_at[0], stick_at[1], STICK, 0, 0.8f);
+    for (int i = 0; i < 4; i++) {
+        static const unsigned int bits[] = {PAD_UP, PAD_RIGHT, PAD_DOWN, PAD_LEFT};
+        static const float out_x[] = {0, 1, 0, -1}, out_y[] = {-1, 0, 1, 0};
+        if (!(held & bits[i]) || *n == most) continue;
+        sign(to, n, most, SIGN_DPAD, stick_at[0], stick_at[1], STICK, 1, 1);
+        TouchSign* s = &to[*n - 1];
+        float half = s->w / 2, from = HALF - 1, x = half + (out_x[i] > 0 ? from : out_x[i] < 0 ? -half : -HALF), y = half + (out_y[i] > 0 ? from : out_y[i] < 0 ? -half : -HALF);
+        float w = out_x[i] ? half - from : 2 * HALF, h = out_y[i] ? half - from : 2 * HALF;       /* this arm in the whole sign, in points */
+        s->part[0] += s->part[2] * x / s->w; s->part[1] += s->part[3] * y / s->h; s->part[2] *= w / s->w; s->part[3] *= h / s->h;
+        s->x += x; s->y += y; s->w = w; s->h = h;
+    }
+}
 int touch_signs(TouchSign* to, int most) {
     Button b[BUTTONS];
     int n = 0, count = buttons(b);
@@ -394,8 +414,11 @@ int touch_signs(TouchSign* to, int most) {
         if (layout == TOUCH_MOTOR) { knob[0] += SDL_clamp(x, -most_far, most_far); continue; }
         knob[0] += x * k; knob[1] += y * k;
     }
-    if (shown && with_stick()) sign(to, &n, most, layout == TOUCH_MOTOR ? SIGN_STEER : SIGN_STICK, stick_at[0], stick_at[1], STICK, 0, 0.8f);
-    if (shown && with_stick()) sign(to, &n, most, SIGN_KNOB, knob[0], knob[1], KNOB, 0, 0.8f);
+    if (shown && dpad()) dpad_signs(to, &n, most);
+    else if (shown && with_stick()) {
+        sign(to, &n, most, layout == TOUCH_MOTOR ? SIGN_STEER : SIGN_STICK, stick_at[0], stick_at[1], STICK, 0, 0.8f);
+        sign(to, &n, most, SIGN_KNOB, knob[0], knob[1], KNOB, 0, 0.8f);
+    }
     for (int i = 0; i < count; i++) {
         int pressed = b[i].sign == SIGN_RUN && running;
         for (int k = 0; k < FINGERS; k++) pressed |= fingers[k].use == ON_BUTTONS && (fingers[k].button == b[i].sign || (fingers[k].gas && b[i].sign == SIGN_GAS)) && b[i].sign != SIGN_RUN;

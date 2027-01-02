@@ -1425,6 +1425,7 @@ const struct { const char *name, *text; } extra_options[] = {      /* numbers 0x
     {"TILT_TO_STEER", "TILT TO STEER"}, {"AUTO_ACCELERATE", "AUTO ACCELERATE"},      /* only an iPhone or iPad */
     {"FIGHTER_TRAINING", "FIGHTER TRAINING"},
     {"TOWER_KATAKOMBS", "TOWER KATAKOMBS"},
+    {"TOUCH_DPAD", "TOUCH D-PAD"},      /* only a phone or tablet */
 };
 enum { EXTRA_OPTIONS = sizeof extra_options / sizeof *extra_options };
 

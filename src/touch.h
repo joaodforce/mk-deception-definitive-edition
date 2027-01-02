@@ -20,7 +20,8 @@ int touch_shown(void);                              /* the buttons are there */
 int touch_signs(TouchSign* to, int most);
 /* touchart.c: all signs in one picture, dots for each point; the caller frees it */
 enum { SIGN_STICK, SIGN_KNOB, SIGN_1, SIGN_2, SIGN_3, SIGN_4, SIGN_BLOCK, SIGN_STYLE, SIGN_THROW, SIGN_PICK_UP, SIGN_PAUSE, SIGN_BACK, SIGN_RUN, SIGN_INTERACT, SIGN_PUNCH, SIGN_ITEMS, SIGN_SKIP, SIGN_TURN_LEFT, SIGN_TURN_RIGHT, SIGN_SUPER,
-       SIGN_SELECT, SIGN_OUTFIT, SIGN_VERSION, SIGN_STEER, SIGN_FIRE, SIGN_SLIDE, SIGN_BRAKE, SIGN_BUMP_LEFT, SIGN_BUMP_RIGHT, SIGN_LOOK, SIGN_GAS, SIGNS };
+       SIGN_SELECT, SIGN_OUTFIT, SIGN_VERSION, SIGN_STEER, SIGN_FIRE, SIGN_SLIDE, SIGN_BRAKE, SIGN_BUMP_LEFT, SIGN_BUMP_RIGHT, SIGN_LOOK, SIGN_GAS, SIGN_DPAD, SIGNS };
+#define DPAD_ARM 50.0f       /* how wide its arms are */
 unsigned char* touch_picture(float dots, int* w, int* h);
 void touch_part(int sign, int pressed, float part[4]);
 #else

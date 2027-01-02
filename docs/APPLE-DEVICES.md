@@ -10,6 +10,7 @@ Without a controller, an iPhone or iPad shows buttons on the screen. They go awa
 
 - **Menus:** tap what you want. Swipe up or down to go through a list. To change the profile, tap it at the bottom of the main menu.
 - **Select screen:** tap a portrait, change the outfit with OUTFIT if you like, and tap SELECT.
+- **Fights:** move with the stick on the left. TOUCH D-PAD in Game Options, Kombat, or in the pause menu's options, shows a D-pad instead.
 - **Konquest:** drag in the middle of the screen to look round. RUN starts and stops running. Tap the compass for the map and the calendar to meditate.
 - **Motor Kombat:** the kart drives by itself, and you steer with the left thumb. Motor Kombat in Game Options has a GAS button instead, and steering by tilting the device.
 

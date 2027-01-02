@@ -147,6 +147,8 @@ int konquest_display(void);                  /* fight.c: the compass and the cal
 int touch_layout(void);                     /* fight.c: what buttons there are to touch now */
 enum { MOTOR_AWAY, MOTOR_FLIES, MOTOR_DRIVES, MOTOR_OVER };     /* no race; the camera's flight before it, which any button ends; the race; it is over */
 int motor_running(void), motor_stage(void), motor_by_touch(void), motor_tilting(void), motor_gas_itself(void);     /* flow.c, motorgame.c */
+int by_touch(void);                        /* main.c: the options for playing by touch are there */
+int fight_dpad(void);                      /* pauseoptions.c: a D-pad in place of the stick there */
 int touch_skips(void);                      /* in a talk: the main button ends it now */
 int weapon_near(void);                      /* player 1 stands by a weapon that can be picked up */
 void screen_touch(int on);                  /* there are buttons to touch in the lower corners */

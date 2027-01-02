@@ -195,6 +195,11 @@ The same program as on the Apple TV, built by `ios/build.sh` for iOS 15 and late
 - The attack buttons lie as on a PlayStation controller. Pick up is above them on the left and only appears next to a weapon that can be picked up. Style is above on the right, throw below on the left and block below on the right.
 - A finger may slide from one button to the next, and a button takes touches a little beside it.
 - The stick gives eight directions. In fights it stays in its place; in Konquest it is where the thumb comes down.
+- TOUCH D-PAD puts a D-pad in the stick's place in fights, for those who want to see and hit each direction, such as for combos. Off at first. Everything else keeps the stick.
+  - It is in Game Options under Kombat and in the pause menu's Kombat page, and only on phones and tablets (`by_touch`). In an online match the pause menu leaves it out, as the page runs on both devices alike and the other may not have the line.
+  - Each arm is exactly where the stick gives one direction alone, and between two arms it gives both, so a thumb can slide all the way round without lifting. The arms that are pressed light up, two for a slanted direction (`dpad_signs`).
+  - If a quick slide crosses the middle between two steps of the game, only the side where the thumb is now counts, with the stick too. Before, left and right could arrive together.
+  - For tests, `MKD_DPAD`, 0 or 1, stands for the option.
 - In Konquest a drag in the middle of the screen turns the camera, and run stays on until it is touched again.
 - Konquest has its own buttons, which say what they do: interact, punch and items, and a small one beside the stick for running. A tap on the compass opens the map, and one on the calendar starts or ends meditating. Hints that name a button say this instead.
 - Puzzle Kombat has three buttons beside the right board: SUPER, and two arrows that turn the pieces the way they point. Cross turns to the left and circle to the right.
