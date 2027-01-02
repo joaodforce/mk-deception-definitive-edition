@@ -880,7 +880,7 @@ int main(int argc, char** argv) {
         cursor_show();
         if (fighting) sound_start();
         Uint64 last = SDL_GetTicksNS();
-        int ticks = 0, pictures = 0, late = 0, uneven = 0, moved = 1;
+        int ticks = 0, pictures = 0, late = 0, drawn = 0, uneven = 0, moved = 1;
         float longest = 0, spent[3] = {0}, most[3] = {0};
         if (!window_test || getenv("MKD_CENTER")) center_start(0);        /* at the start, because an invitation may be what started the game */
         for (int run = 1; run;) {
@@ -961,6 +961,7 @@ int main(int argc, char** argv) {
             gathered = SDL_GetTicksNS(); ours = (gathered - now) / 1e6f;
             renderer_draw(models, model_count, lights, vp);
             if (window_test && ticks > 60) {
+                drawn++;
                 float ms[3] = {(stepped - now) / 1e6f, (gathered - stepped) / 1e6f, (SDL_GetTicksNS() - gathered) / 1e6f};
                 for (int i = 0; i < 3; i++) { spent[i] += ms[i]; most[i] = SDL_max(most[i], ms[i]); }
             }
@@ -968,6 +969,7 @@ int main(int argc, char** argv) {
         if (window_test && getenv("MKD_LAST")) renderer_save(getenv("MKD_LAST"));       /* the last picture of the test */
         if (window_test && online_on()) online_report();
         if (window_test) printf("%d pictures in %d ticks, %d late, the longest took %.1f ms; %d did not move the game by one tick\n", pictures, ticks - 60, late, longest, uneven);
+        if (window_test) printf("%d were drawn\n", drawn);       /* a phone goes round without drawing while the game has not moved, and those are in the number above */
         if (window_test && pictures) printf("the game %.2f ms (most %.1f), gathering %.2f (%.1f), drawing with waiting %.2f (%.1f)\n", spent[0] / pictures, most[0], spent[1] / pictures, most[1], spent[2] / pictures, most[2]);
 #if defined(SDL_PLATFORM_TVOS) || defined(SDL_PLATFORM_IOS)
         if (window_test) printf("%dx%d, %zu MB left\n", renderer_width(), renderer_height(), os_proc_available_memory() >> 20);

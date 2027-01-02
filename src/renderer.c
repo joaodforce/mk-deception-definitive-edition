@@ -1980,7 +1980,12 @@ void renderer_follow_window(void) {
     if (!window || !SDL_GetWindowSizeInPixels(window, &w, &h) || w <= 0 || h <= 0) return;
     static float last_upright; float now = touch_upright(window);
     if (w != last_w || h != last_h || now != last_upright) { if (last_w) still = 0; last_w = w; last_h = h; last_upright = now; }
-    if (still <= 6 && still++ == 6) { upright = now; renderer_resize((float)w / h); }
+    if (still <= 6 && still++ == 6) {
+        upright = now; renderer_resize((float)w / h);
+#ifdef __ANDROID__
+        extern int own_clock; if (own_clock) android_sixty(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, 0));      /* turning can make a new surface, which was not told yet */
+#endif
+    }
 }
 void renderer_point(float* x, float* y) {
     int w = width, h = height;
