@@ -550,6 +550,15 @@ João wants it borderless only, never exclusive. The window is given no screen m
 - It is remembered in a file of its own beside the profiles, `profiles.mkd.window`. It belongs to one computer's screen, so it is not shared with other devices, and it is known before the window is made.
 - In an online match the pause menu leaves the line out: the game goes back over ticks there and would switch it again. The keys work.
 
+### Deadly Alliance's fighters falling off the Sky Temple
+
+The deadly fall takes seven seconds, and the longest screams from Deadly Alliance last one and a half to three. Armageddon has the same arena and all of these fighters, and each fighter's bank ends with a scream of about seven seconds. With Armageddon's disc they have those, for this one fall only.
+
+- `tools/armageddon.py` writes `data/sound/armageddon_falls.bank`, one scream for each of the 21 fighters. `falls_from_temple` in `src/deadly.c` plays it where the arena asks for shout 90.
+- Armageddon gives Sonya and Li Mei the same recording.
+- Without that file the longest scream from Deadly Alliance is heard, as before.
+- **Online** the game counts with the length of that one in either case (`sound_in_place_of` in `src/msl.c`), so who has the disc and who has not stay in step.
+
 ### Scorpion's spear in his Deadly Alliance form
 
 Two of his fatalities there are Deception's. The spear is thrown by the same code as a special move, where he makes the sound himself, so it was silent in the fatality. It now has Deadly Alliance's own throw there.

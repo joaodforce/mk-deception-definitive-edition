@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Takes Motor Kombat, the kart racing, from your own Armageddon disc (USA, PlayStation 2).
    armageddon.py <disc image, .iso, or a folder with its files>
+Also the scream that each of Deadly Alliance's fighters has there for the long fall off the Sky Temple: data/sound/armageddon_falls.bank, see FALLS.
 Writes data/motor_*.ssf, a file for each track in the shape of Deception's arenas, and data/motor.ssf with the karts, their drivers and
 the numbers they drive by. Armageddon keeps its models and pictures as Deception does; its scripts are a version newer.
 Nothing else in the game needs that disc."""
@@ -186,6 +187,10 @@ SHARED_SOUNDS = [(0xF9, 0x2417, 0x2450), (0xFA, 0x2451, 0x2475), (0xFC, 0x240D, 
 TRACK_SOUNDS = {'volcano': (0xFF, 0x2482, 0x248D), 'desert': (0x100, 0x249B, 0x24A0), 'jungle': (0x101, 0x248E, 0x249A), 'linkuei': (0xFE, 0x2476, 0x2481), 'motortown': (0x102, 0x24A1, 0x24A4)}
 WAIT_SCREENS = 205, 215, 210, 200, 225       # in the menu's order of the tracks
 MENU_SOUNDS, MENU_ASKS, MENU_NAMES, SCREEN_SOUNDS = (0x2533, 0x253D), (1, 7, 9, 0x48, 0x49, 0x4C, 0x4D), (0x23, 0x25, 0x36, 0x27, 0x35, 0x3D, 0x44, 0x50, 0x55, 0x61), 0x5CB090      # the select screen's, those it asks for by a number of its own, the drivers as they are announced there, and which number of a screen's sound is which
+# The sound banks with the voices of Deadly Alliance's fighters, in the order of that game's sounds (src/deadly.c). Every fighter's has 78 sounds, and the last is the scream for that fall: seven seconds, as long as it takes. The game keeps
+# one list of sounds for each bank, all alike, so the first list's number for it serves for everybody.
+FALLS = ('scorp', 'sonya', 'jax', 'sz', 'limei', 'kenshi', 'qc', 'st', 'mav', 'nit', 'brc', 'drahm', 'kano', 'cage', 'kit', 'cyrax', 'rept', 'raiden', 'hsu', 'frost', 'kl')
+VOICE_BANKS, LAST_SHOUT = range(187, 249), 0x646
 class Sounds:
     def __init__(self, iso):
         self.iso = iso; self.elf = iso.read(*iso.find('SLUS_214.10')); e = self.elf; at, = struct.unpack_from('<I', e, 28); n, = struct.unpack_from('<H', e, 44)
@@ -199,6 +204,11 @@ class Sounds:
         version, _, waves, sounds, ids, _ = struct.unpack_from('<2I4H', d); p = struct.unpack_from('<5I', d, 16); assert version == 11
         many = [struct.unpack_from('<4I', d, p[2] + 16 * i)[2] for i in range(sounds)]; all = [struct.unpack_from('<iibBh5ihhi', d, p[3] + 40 * i) for i in range(sum(many))]
         return {w[2]: w for w in (struct.unpack_from('<9I', d, p[0] + 36 * i) for i in range(waves))}, [all[sum(many[:i]):sum(many[:i + 1])] for i in range(sounds)], struct.unpack_from('<%dH' % ids, d, p[4])
+    def falls(self):                                # -> the last scream of each of Deadly Alliance's fighters
+        e = self.elf; names = {}
+        for n in VOICE_BANKS: at = self.place(struct.unpack_from('<I', e, self.place(SOUND_BANKS) + 40 * n + 12)[0]); names[e[at:e.index(b'\0', at)].decode('latin1')] = n
+        if any('fighter_' + who not in names for who in FALLS): stop('the voices of the fighters are not as expected')
+        return [names['fighter_' + who] << 16 | LAST_SHOUT for who in FALLS]
     def write(self, name, wanted, which):           # one bank with these sounds, numbered as they come -> what each is: the disc's number, this bank, its number there, how loud, by which setting
         data, W, S, C, rows, number, banks = [], [], [], [], [], {}, {}; size = 0
         for sound in wanted:
@@ -319,6 +329,7 @@ def main():
     called = sounds[0].write('motor_menu', list(dict.fromkeys([1 << 16 | i for i in range(*MENU_SOUNDS)] + [shown_by[i] for i in MENU_ASKS] + [8 << 16 | i for i in MENU_NAMES])), 0)
     heard = [(6, 'MOTOR_SOUNDS', b''.join(called)), (6, 'SCREEN_SOUNDS', words(shown_by))]
     write('motor_screens.ssf', (1, section(number, art(items + frame) + heard, 256)), *((1, section(n, art(m), 256)) for n, m in waits))
+    sounds[0].write('armageddon_falls', sounds[0].falls(), 0)
     write('motor.ssf', (1, section(1, rules, 256)), (3, section(number, clips, 16)), (1, shown), (1, things), *sections)
     trailer = 'MOVIEPS2/KRYPT/V_MOTORK.SFD'          # a disc that was made smaller may lack it; then the line has no video
     if iso.has(trailer):

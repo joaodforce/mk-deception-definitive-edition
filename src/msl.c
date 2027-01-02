@@ -464,6 +464,10 @@ void sound_setting(int which, float volume) {
 static void stop(Playing* p) { if (by_ticks) p->stopped = account.tick + 1, p->hushed = 0; else p->dying = 1, p->paused = 0; }
 static Playing* find(unsigned int handle) { for (int i = 0; handle && i < SOUNDS; i++) if (playing[i].handle == handle && !playing[i].dying && !playing[i].loose && !playing[i].stopped) return &playing[i]; return 0; }
 
+/* The next sound is heard in place of this one, whose length the account by ticks takes: for what only some players have the files of */
+static int next_length;
+void sound_in_place_of(Bank* b, int id) { int which = b->sound_count && (uint32_t)id < b->id_count ? b->ids[id] - 1 : -1; next_length = which < 0 ? 0 : lasts(b->commands + b->sounds[which].first, b->sounds[which].count); }
+
 unsigned int mslBankPlayVolPanPitch(Bank* b, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags) {
     int which = b && id >= 0 && (uint32_t)id < b->id_count ? b->ids[id] - 1 : -1;
     Playing* p = 0;
@@ -482,7 +486,7 @@ unsigned int mslBankPlayVolPanPitch(Bank* b, int id, int track, int priority, fl
         p = 0;
         if (free < 0) goto done;
         const Sound* s = &b->sounds[which];
-        int length = lasts(b->commands + s->first, s->count);
+        int length = next_length ? next_length : lasts(b->commands + s->first, s->count);
         if (++account.handles == 0) account.handles = 1;
         handle = account.handles;
         account.sound[free].handle = handle; account.sound[free].track = track; account.sound[free].priority = priority;
@@ -502,7 +506,7 @@ unsigned int mslBankPlayVolPanPitch(Bank* b, int id, int track, int priority, fl
         p->track = track; p->priority = priority; p->asked = p->level = (Levels){volume, pan, pitch}; p->next = now; belongs(p);
     }
 done:
-    leave();
+    leave(); next_length = 0;
     if (say) {
         printf("sound %s %d%s: volume %.2f pan %.2f pitch %.2f", b->name, id, handle ? "" : " has no room", volume, pan, pitch);
         if (everything.volume != 1 || duck.volume != 1) printf(", all %.2f, ducked %.2f", everything.volume, duck.volume);

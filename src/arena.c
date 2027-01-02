@@ -1018,7 +1018,10 @@ int arena_middle(float at[3], float* from) {
     at[1] = level->ground; *from = x || z ? atan2f(z, -x) : 0;
     return 1;
 }
+static char arena_file[64];
+int arena_is(const char* name) { return strstr(arena_file, name) != 0; }
 int arena_load(const char* path, SceneLights* lights) {
+    snprintf(arena_file, sizeof arena_file, "%s", path);
     place = 2166136261u; for (const char* p = path; *p; p++) place = (place ^ (unsigned char)*p) * 16777619u;
     unsigned char *keep = asset_file, *data = 0;
     unsigned int* head;

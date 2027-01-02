@@ -1,6 +1,7 @@
 /* Fighters from Deadly Alliance (tools/deadly_fighters.py). Their attacks are scripts and need nothing here; this is what that game
    did in its own code: which buttons lead to the special moves, and the moves that are more than an animation. */
 #include "deadly_own.h"
+#include "runtime/outlive.h"
 
 enum { NONE = 0xFFFFFFFF, TOWARDS = 0x80000001, AWAY, UP, DOWN, OWN_SCRIPT = 0x03000000 };
 
@@ -86,15 +87,18 @@ static float leave(int ticks, int attacks, int input, int block, int a, int b) {
 extern unsigned int mslBankPlayVolPanPitch(void* bank, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags);
 extern void mslBankLoadAsync(void* system, unsigned int flags, char* file, void* response), sound_of_setting(int which, float share);
 enum { VOICES = 117 };
-unsigned int heard(int id, int setting, float volume) {
+static void* da_fighters(void) {
     static void* bank; static int asked;
     if (!asked) {
         static struct { void (*callback)(void*); int status; void* result; } response;
         asked = 1; mslBankLoadAsync(0, 0, "da_fighters.msb", &response); bank = response.status ? 0 : response.result;
     }
-    if (bank == 0) return 0;
+    return bank;
+}
+unsigned int heard(int id, int setting, float volume) {
+    if (da_fighters() == 0) return 0;
     sound_of_setting(setting, volume);
-    return mslBankPlayVolPanPitch(bank, id, -1, 1, volume * game_settings.volume[setting], 0, 1, 1);
+    return mslBankPlayVolPanPitch(da_fighters(), id, -1, 1, volume * game_settings.volume[setting], 0, 1, 1);
 }
 void noise(int old) { heard(OF_FIGHTS + old, 3, 1); }
 typedef struct Later { MkHdr hdr; int sound; } Later;
@@ -126,6 +130,25 @@ static const struct { unsigned char fighter, voice, name, wins; } heard_as[] = {
     {DA_SCORPION, 3, 75, 51}, {DA_SUBZERO, 8, 78, 54}, {DA_RAIDEN, 2, 92, 68}, {DA_KENSHI, 3, 80, 56}, {DA_LIMEI, 4, 79, 55}, {DA_BORAICHO, 1, 85, 61}};
 enum { HEARD_AS = sizeof heard_as / sizeof *heard_as, REVERSAL = 455 };
 static int voice_of(int fighter) { for (int i = 0; i < HEARD_AS; i++) if (heard_as[i].fighter == fighter) return heard_as[i].voice * VOICES; return -1; }
+/* Whoever falls off the Sky Temple falls for seven seconds, and the longest scream there is in Deadly Alliance lasts three. Armageddon has that arena and all of these
+   fighters, each with a scream as long as the fall, so with its disc they have those there (tools/armageddon.py). The game counts with the length of the other one: who has
+   the disc and who has not stay in step online. */
+enum { OFF_THE_TEMPLE = 90, FIRST_NAME = 75 };
+extern int data_there(const char* path), arena_is(const char* name); extern void sound_in_place_of(void* bank, int id);
+static unsigned int falls_from_temple(int fighter, int instead) {
+    static OUTLIVES void* bank; static OUTLIVES int asked;
+    if (!arena_is("skytemple") || da_fighters() == 0) return 0;
+    if (!asked) {
+        static OUTLIVES struct { void (*callback)(void*); int status; void* result; } response;
+        asked = 1;
+        if (data_there("data/sound/armageddon_falls.bank")) { mslBankLoadAsync(0, 0, "armageddon_falls.msb", &response); bank = response.status ? 0 : response.result; }
+    }
+    for (int i = 0; bank && i < HEARD_AS; i++) if (heard_as[i].fighter == fighter) {
+        sound_of_setting(4, 0.9f); sound_in_place_of(da_fighters(), instead);
+        return mslBankPlayVolPanPitch(bank, heard_as[i].name - FIRST_NAME + 1, -1, 1, 0.9f * game_settings.volume[4], 0, 1, 1);      /* a bank's sounds count from 1 */
+    }
+    return 0;
+}
 int deadly_voice(const PlyrPdata* who, int asked, unsigned int* handle) {
     extern int f_fatality_was_done;
     int first = voice_of(who->character_id);
@@ -133,6 +156,7 @@ int deadly_voice(const PlyrPdata* who, int asked, unsigned int* handle) {
     *handle = 0;
     int cry = asked >= FIRST_OF_TRAPS && asked < FIRST_OF_TRAPS + (int)sizeof trapped && (asked == 86 || !f_fatality_was_done) ? trapped[asked - FIRST_OF_TRAPS] : 0;
     if (who->character_id == CYRAX && (cry == SCREAMS || cry == 100)) cry = LONGEST_OF_CYRAX;      /* where the others scream the machine is silent */
+    if (cry && asked == OFF_THE_TEMPLE && (*handle = falls_from_temple(who->character_id, first + cry))) return 1;
     if (cry) { *handle = heard(first + cry, 4, 0.9f); return 1; }
     for (int i = 0; i < (int)(sizeof shouts / sizeof *shouts); i++) if (asked >= shouts[i][0] && asked <= shouts[i][1]) {
         int n = 0; while (n < 5 && shouts[i][2 + n] != 255) n++;
