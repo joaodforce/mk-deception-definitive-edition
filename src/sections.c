@@ -134,10 +134,10 @@ static void put_outfit_on(int handle) {
     Slot* slot = get_slot(handle);
     int n = outfit_section(handle);
     unsigned int head[4];
-    int own = n >= 2 * DEADLY_OUTFITS;
+    int own = n >= 2 * DEADLY_OUTFITS && n < 2 * BOSS_OUTFITS, row = own ? n % 2 : n >= 2 * BOSS_OUTFITS ? 2 * DEADLY_OUTFITS + 1 + n / 2 - BOSS_OUTFITS : n;      /* the bosses' come after the pictures */
     MkFileInfo* info = &over[own ? n / 2 - DEADLY_OUTFITS + 1 : 0];
     File* f = n < 0 || slot->first == 0 ? 0 : disc_file(info->name);
-    if (f && disc_read(f, head, 28 + 16 * (own ? n % 2 : n), 16)) { Section* s = put(slot, info, f, head[1], head[2]); if (s) s->outfit = n; }
+    if (f && disc_read(f, head, 28 + 16 * row, 16)) { Section* s = put(slot, info, f, head[1], head[2]); if (s) s->outfit = n; }
 }
 /* Deadly Alliance's lightning by itself, for a Raiden who wears clothes of this game: 0 or 1 says for which player. It comes with that game's first outfit, whose trousers his are like.
    The slot it is in, or -1 without the file. */

@@ -152,14 +152,14 @@ int native_pass_trials(void) {
 }
 /* The buttons of a list for this tick; see below. */
 static unsigned int scripted(const char* list, int tick) {
-    if (list && !strncmp(list, "any", 3)) {              /* "any7": random buttons, always the same ones for the same number */
+    if (list && !strncmp(list, "any", 3)) {              /* "any7": random buttons, always the same ones for the same number; with MKD_NO_START nobody pauses */
         static unsigned int seed[4], held[4];
         int which = atoi(list + 3) & 3;
         if (tick == 0) seed[which] = atoi(list + 3) * 2654435761u + 1;
         if (tick % 7 == 0) {
             seed[which] = seed[which] * 1103515245u + 12345u;
             unsigned int r = seed[which] >> 8;
-            held[which] = (r >> 9 & 63 ? 0 : PAD_START) | (r & 3 ? 0x1000u << (r >> 2 & 3) : 0) | (r >> 4 & 1 ? 1u << (r >> 5 & 7) : 0);
+            held[which] = (r >> 9 & 63 || getenv("MKD_NO_START") ? 0 : PAD_START) | (r & 3 ? 0x1000u << (r >> 2 & 3) : 0) | (r >> 4 & 1 ? 1u << (r >> 5 & 7) : 0);
         }
         return tick < 20 ? 0 : held[which];
     }

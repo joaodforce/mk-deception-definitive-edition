@@ -642,6 +642,7 @@ static void skull(void) {
 #include "deadly_moves_later.h"
 #include "deadly_moves_last.h"
 #include "deadly_moves_both.h"
+#include "deadly_moves_boss.h"
 
 /* ---- which number is which ---- */
 
@@ -669,6 +670,7 @@ int deadly_moves(int n) {
         {DA_KENSHI, 4, mind_slam}, {DA_KENSHI, 113, computer_push}, {DA_KENSHI, 114, computer_throw}, {DA_KENSHI, 200 + 17, mind_glows}, {DA_LIMEI, 20, star},
         {DA_BORAICHO, 0, stomp_hits}, {DA_BORAICHO, 17, puddle}, {DA_BORAICHO, 200 + 0, sick}, {DA_BORAICHO, 200 + 1, belly_dust}, {DA_BORAICHO, 4000 + 3, stomp_dust}};
     int who = plyr_pdata->character_id;
+    if ((who == MOLOCH || his_pdata && his_pdata->character_id == MOLOCH && n == 200 + 26) && moloch_moves(n)) return 1;
     if (n == STARTS && who == KUNG_LAO) { holds(hat_place(plyr_pdata)); hair(plyr_obj, outfit_look(plyr_pdata->plyr_info) == LOOK_DEADLY_2); return 1; }
     if (n == STARTS && who == FROST) { mist(); return 1; }
     if (n == STARTS && who == DA_SUBZERO) { chill(); return 1; }

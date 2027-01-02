@@ -18,6 +18,7 @@
 #include "runtime/section.h"
 #include "runtime/mtRand2.h"
 #include "scene.h"
+#include "bosses.h"
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -37,7 +38,7 @@ enum { ARENAS = 22 };
 static const signed char roster[] = {12, 21, 0, 4, 30, 1, 3, 14, 8, 23, 11, 19, 6, 5, 10, 27, 15, 25, 9, 7, 22, 31, 20, 24, 18, 16};
 enum { ROSTER = sizeof roster, SOURCE_ROSTER = 27 };
 typedef struct Entry { int number, voice; const char* texts[8]; } Entry;
-extern Entry pselect_char_tbl[SOURCE_ROSTER], pselect_pz_char_tbl[12];
+extern Entry pselect_char_tbl[BEHIND + DEADLY_BOTH], pselect_pz_char_tbl[12];
 
 /* The console has some of them to be won in Konquest, which the port lacks so far, and in the Krypt with keys from there. */
 void open_everything(void) {
@@ -45,6 +46,7 @@ void open_everything(void) {
     for (int i = 0; i < ROSTER; i++) default_char_bits.value |= 1ull << roster[i];
     default_alt_char_bits = default_char_bits;
     if (deadly_here()) for (int i = 0; i < DEADLY_FIGHTERS + DEADLY_BOTH; i++) if (deadly_ready(i) >= 0) default_char_bits.value |= 1ull << deadly_ready(i);
+    if (deadly_here() && disc_file("mkda_moloch.ssf")) default_char_bits.value |= 1ull << MOLOCH_PLAYED;
     default_bgnd_bits.value = (1ull << ARENAS) - 1;
     for (int i = 0; i < 12; i++) default_pz_char_bits.value |= 1ull << pselect_pz_char_tbl[i].number;
     default_pz_bgnd_bits.value |= 1ull << 9 | 1ull << 21;       /* Liu Kang's Tomb and Yin Yang; the other four are open already */

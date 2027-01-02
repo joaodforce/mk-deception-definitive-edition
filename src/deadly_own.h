@@ -56,6 +56,12 @@ extern int simple_3d_projectile_collision(Vec*, Vec*, Vec*, int, float, float, f
 extern void load_aux_weapon(WeaponDefinition* definition);
 static inline void rest(float ticks) { _mkproc_sleep_ticks = ticks; aproc->vtbl->sleep(); }
 static inline float go(MkProcEntryFn next) { aproc->vtbl->jump_sleep(next, 0); return 0; }
+/* an attack ends: for so long he stands before he attacks, reads the buttons and blocks again */
+static inline float leave(int ticks, int attacks, int input, int block, int a, int b) {
+    plyr_pdata->script_exit_value_int = ticks; plyr_pdata->script_exit_args[0] = attacks; plyr_pdata->input_unlock_tick = input;
+    plyr_pdata->blocking_disable_tick_1 = block; plyr_pdata->script_exit_args[1] = a; plyr_pdata->script_exit_arg_2 = b;
+    return go(j_exit_6);
+}
 static inline float to_stance(float ticks) { plyr_pdata->summon_position_x = ticks; return go(j_blend_to_stance_in_x); }
 static inline PlyrInfo* him(void) { return plyr_pdata == g_game_info.plyr0.pdata ? &g_game_info.plyr1 : &g_game_info.plyr0; }
 static inline int art_slot(void) { return get_shared_art_section_for_plyr_pdata(plyr_pdata); }
@@ -63,8 +69,8 @@ static inline int art_slot(void) { return get_shared_art_section_for_plyr_pdata(
 void noise(int old);                                /* a sound by its number in Deadly Alliance */
 void noise_later(int old, int ticks);
 unsigned int heard(int id, int setting, float volume);      /* one of data/sound/da_fighters.bank */
+void fighters_tune(int old);                        /* one of its tunes, by the same numbers */
 int mslSoundIsValid(unsigned int handle);
-enum { OF_FIGHTS = 10 * 117 };                      /* the bank has what ten voices shout, then every sound by its number in Deadly Alliance */
 void laser_burns(MkObj* mine, MkObj* his);
 #define HIT (0.75f / 0.8f)                          /* a hit takes 0.75 of its number there and 0.8 here */
 
@@ -94,6 +100,10 @@ void smoke_on(MkObj* obj, int bone, Puffs how);     /* behind a hand or a foot, 
 void cloud_fades(Cloud* c, float by, float least);
 enum { STARTS = 100, HIS_GUN };
 const char* hat_place(const PlyrPdata* me); void hat_to(PlyrPdata* me, MkObj* hat, const char* place), hair(MkObj* obj, int covered);     /* Kung Lao's hat */
+/* Moloch: his blows on others, then what blows do to him; both follow the others in the table of src/deadly.c */
+enum { MOLOCHS_BLOWS = 5, MOLOCH_REELS = 7 };
+float r_molochs_throw(void), r_molochs_other_throw(void), r_molochs_blow(void), r_molochs_fist(void), r_molochs_breath(void);
+float r_moloch_1(void), r_moloch_2(void), r_moloch_3(void), r_moloch_4(void), r_moloch_5(void), r_moloch_6(void), r_moloch_7(void);
 int deadly_moves(int n);                            /* src/deadly_moves.c: whether that call is one of theirs */
 const char* deadly_worn(const PlyrInfo* who, MkObj* body);
 WeaponDefinition* gun_place(const char* name);      /* where something is held, by the name that the fighter's script has for it */

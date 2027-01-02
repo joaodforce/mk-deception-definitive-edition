@@ -11,6 +11,7 @@
 #include "input.h"
 #include "scene.h"
 #include "deadly.h"
+#include "bosses.h"
 #include "runtime/outlive.h"
 #include "game/pselect.h"
 #include <math.h>
@@ -51,16 +52,23 @@ static const struct { const char* name; short left, top, wide; signed char fight
     {"DA_LIMEI", 42, 5, 136, DA_LIMEI, 2, 2, 1}, {"DA_BORAICHO", 50, 29, 139, DA_BORAICHO, 7, 1, 1}};
 int deadly_usual(int fighter) { static const unsigned char usual[] = {0, 3, 23, 12, 9, 10}; return fighter >= DA_SCORPION && fighter <= DA_BORAICHO ? usual[fighter - DA_SCORPION] : fighter; }
 int deadly_ready(int which) { return heads[which].ready ? heads[which].fighter : -1; }
+/* The bosses: neither disc has pictures of them for this screen, so tools/stage_pictures.py takes two of each, all of him and the face. From this corner of the second on, and so wide, is what the place shows. */
+static const struct { const char *name, *file, *face; short left, top, wide; signed char column, row; unsigned char high[3], low[3]; float light; short less; } bosses[BOSSES] = {
+    {"MOLOCH", "moloch", "moloch_face", 190, 265, 440, 10, 3, {200, 90, 30}, {40, 14, 10}, 1.25f, 12}};
+static int boss_at(int place) { place -= BOSS_AT; return place >= 0 && place < BOSSES ? place : -1; }
+int board_places(int bosses) { return deadly_here() ? DECEPTIONS + DEADLY_FIGHTERS + (bosses ? BOSSES : 0) : DECEPTIONS; }       /* Moloch is on that disc */
 void deadly_place(int place, int* column, int* row) {
-    if (place < DECEPTIONS) { *column = 1 + place % 9; *row = place / 9; } else { *column = heads[place - DECEPTIONS].column; *row = heads[place - DECEPTIONS].row; }
+    int boss = boss_at(place);
+    if (boss >= 0) { *column = bosses[boss].column; *row = bosses[boss].row; }
+    else if (place < DECEPTIONS) { *column = 1 + place % 9; *row = place / 9; } else { *column = heads[place - DECEPTIONS].column; *row = heads[place - DECEPTIONS].row; }
 }
-/* the next place to the left, right, up or down, around the edge if there is none; the last row has two empty ones */
-int deadly_step(int place, int way) {
+/* the next place to the left, right, up or down, around the edge if there is none; empty ones are passed over */
+int deadly_step(int place, int way, int places) {
     int column, row, c, r;
     deadly_place(place, &column, &row);
     for (;;) {
         if (way < 2) column = (column + (way ? 1 : 10)) % 11; else row = (row + (way == 3 ? 1 : 3)) % 4;
-        for (int i = 0; i < DECEPTIONS + DEADLY_FIGHTERS; i++) { deadly_place(i, &c, &r); if (c == column && r == row) return i; }
+        for (int i = 0; i < places; i++) { deadly_place(i, &c, &r); if (c == column && r == row) return i; }
     }
 }
 static const unsigned char* pixel(const RwTexture* t, int x, int y) { return (const unsigned char*)t->raster->unk04 + (y * t->raster->unk0C + x) * 4; }
@@ -125,10 +133,67 @@ static unsigned char* head(int slot, int who) {
     face(to, own, part(slot, "BODY", who, "_TOP"), part(slot, "BODY", who, ""), who);
     return to;
 }
+/* The small one is the head before a warm light from above, as Deception's own have a colour behind them. */
+extern unsigned char* picture_taken(const char* file, int* w, int* h);
+static RwTexture* boss_picture(int who, int large, int dark) {
+    static OUTLIVES unsigned char* made[BOSSES][3];
+    static OUTLIVES int side[BOSSES];
+    unsigned char** to = &made[who][large ? 0 : 1 + dark];
+    if (*to == 0) {
+        int wide, high;
+        unsigned char* from = picture_taken(large ? bosses[who].file : bosses[who].face, &wide, &high);
+        if (from == 0) return 0;
+        for (int i = 0; i < wide * high * 4; i++) if (i % 4 < 3) { int v = large ? from[i] * 4 / 3 : (int)(from[i] * bosses[who].light) - bosses[who].less; from[i] = (unsigned char)(v > 255 ? 255 : v < 0 ? 0 : v); }       /* he is dark, and so is the screen behind him; the small face needs more contrast to be seen */
+        if (large) { *to = from; side[who] = wide; return texture(*to, wide, wide); }
+        float dots = bosses[who].wide / (float)SMALL;
+        *to = picture_room(SMALL * SMALL * 4);
+        memset(*to, 0, SMALL * SMALL * 4);
+        for (int y = 0; y < SMALL_HIGH; y++) for (int x = 0; x < SMALL; x++) {
+            float q[4] = {0}, across = (x - SMALL / 2) / (SMALL * 0.5f), down = y / (SMALL_HIGH - 1.0f), lit = (1 - down) * (1 - across * across * 0.6f);
+            unsigned char* d = *to + (y * SMALL + x) * 4;
+            int n = 0;
+            for (int v = (int)(bosses[who].top + y * dots); v < bosses[who].top + (y + 1) * dots; v++) for (int u = (int)(bosses[who].left + x * dots); u < bosses[who].left + (x + 1) * dots; u++, n++) {
+                const unsigned char* p = from + (v * wide + u) * 4;
+                for (int c = 0; c < 3; c++) q[c] += p[c] * p[3] / 255.0f;
+                q[3] += p[3] / 255.0f;
+            }
+            for (int c = 0; c < 3; c++) { float back = bosses[who].low[c] + (bosses[who].high[c] - bosses[who].low[c]) * lit; d[c] = (unsigned char)(q[c] / n + back * (1 - q[3] / n) + 0.5f); }
+            if (dark) d[0] = d[1] = d[2] = (unsigned char)((d[0] * 3 + d[1] * 6 + d[2]) / 38);
+            d[3] = 255;
+        }
+        picture_room_back(from);
+    }
+    return texture(*to, large ? side[who] : SMALL, large ? side[who] : SMALL);
+}
+/* The strip with the eyes that stands under the life bar, 46 by 17 dots in the corner of a picture, as the others have. */
+RwTexture* boss_bar_face(int fighter, RwTexture* own) {
+    enum { WIDE = 46, HIGH = 17, LEFT = 10, TOP = 7, DOTS = 8, EYES_X = 480, EYES_Y = 500 };
+    static OUTLIVES unsigned char* made;
+    static RwTexture* shown;                /* once: nothing lets go of a picture here */
+    if (fighter != MOLOCH_PLAYED || own == 0) return own;
+    if (shown) return shown;
+    int w = own->raster->unk0C, h = own->raster->unk10;
+    if (made == 0) {
+        int wide, high;
+        unsigned char* from = picture_taken("moloch_face", &wide, &high);
+        if (from == 0) return own;
+        made = picture_room(w * h * 4); memset(made, 0, w * h * 4);
+        for (int y = 0; y < HIGH; y++) for (int x = 0; x < WIDE; x++) {
+            int sum[4] = {0};
+            for (int v = 0; v < DOTS; v++) for (int u = 0; u < DOTS; u++) { const unsigned char* p = from + ((EYES_Y + (y - 8) * DOTS + v) * wide + EYES_X + (x - WIDE / 2) * DOTS + u) * 4; for (int c = 0; c < 4; c++) sum[c] += p[c]; }
+            unsigned char* d = made + ((TOP + y) * w + LEFT + x) * 4;
+            for (int c = 0; c < 4; c++) d[c] = (unsigned char)(sum[c] / (DOTS * DOTS));
+        }
+        picture_room_back(from);
+    }
+    return shown = texture(made, w, h);
+}
+static int boss_named(const char* name) { for (int i = 0; i < BOSSES; i++) if (!strcmp(name + 5, bosses[i].name)) return i; return -1; }
 RwTexture* deadly_picture(int slot, const char* name) {
     static OUTLIVES unsigned char* made[2 * EVERY];
     int large = !strncmp(name, "BODY_", 5), who = 0, n;
     if (!large && strncmp(name, "HEAD_", 5)) return 0;
+    if (boss_named(name) >= 0) return boss_picture(boss_named(name), large, 0);
     while (who < EVERY && strcmp(name + 5, heads[who].name)) who++;
     if (who == EVERY) return 0;
     n = 2 * who + large;
@@ -142,8 +207,10 @@ RwTexture* deadly_picture(int slot, const char* name) {
     return made[n] ? texture(made[n], large ? SIDE : SMALL, large ? SIDE : SMALL) : 0;
 }
 /* Who is not in the game yet stands on the board all the same, dark and without colour, as Deception shows who is still locked. */
-RwTexture* deadly_to_come(int slot, int which) {
+RwTexture* deadly_to_come(int slot, int place) {
     static OUTLIVES unsigned char* made[DEADLY_FIGHTERS];
+    int which = place - DECEPTIONS;
+    if (boss_at(place) >= 0) return boss_picture(boss_at(place), 0, 1);
     if (made[which] == 0 && (made[which] = head(slot, which)) != 0)
         for (unsigned char *p = made[which], *end = p + SMALL * SMALL * 4; p < end; p += 4) p[0] = p[1] = p[2] = (unsigned char)((p[0] * 3 + p[1] * 6 + p[2]) / 38);
     return made[which] ? texture(made[which], SMALL, SMALL) : 0;

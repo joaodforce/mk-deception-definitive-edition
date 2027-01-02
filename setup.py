@@ -97,11 +97,11 @@ def needs(kind):
     if kind == 'ps2': return banks + [f'MOVIEPS2/{n}.SFD' for n in MOVIES + [f'KRYPT/{n}' for n in KRYPT_MOVIES] + CARD_MOVIES], [f + '.ssf' for f in PS2_FILES]
     if kind == 'deadly-alliance':
         import deadly_alliance, deadly_fighters, deadly_krypt, deadly_training
-        return banks[:1] + [f'MOVIEPS2/{f.upper()}.PSS' for f in deadly_krypt.FILMS], ['coffintomb.ssf', 'krypt_art.ssf', 'tymight.ssf', 'tysight.ssf', 'gameart.ssf', 'pselart.ssf', 'doublebroadsword_kata.ssf', 'ladder_minis.ssf', 'loading_images.ssf', 'endings.ssf', 'galleryart.ssf'] + [stage['from'] for stage in deadly_alliance.STAGES] + [who + '.ssf' for who, *_ in deadly_fighters.CAST] + [
+        return banks[:1] + [f'MOVIEPS2/{f.upper()}.PSS' for f in deadly_krypt.FILMS], ['coffintomb.ssf', 'krypt_art.ssf', 'tymight.ssf', 'tysight.ssf', 'gameart.ssf', 'pselart.ssf', 'doublebroadsword_kata.ssf', 'ladder_minis.ssf', 'loading_images.ssf', 'endings.ssf', 'galleryart.ssf'] + [stage['from'] for stage in deadly_alliance.STAGES] + [who + '.ssf' for who, *_ in deadly_fighters.CAST] + ['moloch.ssf'] + [
             'journey.ssf'] + [f'journey_{lessons}.ssf' for _, lessons, *_ in deadly_training.FIGHTERS] + [moves + '.ssf' for _, _, moves, *_ in deadly_training.FIGHTERS]
     if kind == 'deadly-alliance-gamecube':
         import deadly_fighters
-        return ['files/mk5gc_release.elf'] + [f'files/artgc/{f}.ssf' for f in ['misc_anims_list', 'movelist_data'] + [who for who, *_ in deadly_fighters.CAST]], []
+        return ['files/mk5gc_release.elf'] + [f'files/artgc/{f}.ssf' for f in ['misc_anims_list', 'movelist_data'] + [who for who, *_ in deadly_fighters.CAST] + ['moloch']], []
     return banks, ['kart.ssf', 'screen_engine.ssf'] + [f'kart_track_{t}.ssf' for t in ('volcano', 'desert', 'jungle', 'linkuei', 'motortown')]
 
 def check_tools():

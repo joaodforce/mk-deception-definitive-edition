@@ -12,7 +12,7 @@ int deadly_style(const PlyrPdata* pdata) {
 }
 
 /* As in the original: once it is in the opponent, the fighter goes without for the rest of the round. */
-int deadly_one_armed(const PlyrPdata* pdata) { return pdata && pdata->character_id == DRAHMIN; }
+int deadly_one_armed(const PlyrPdata* pdata) { return pdata && (pdata->character_id == DRAHMIN || pdata->character_id == MOLOCH); }
 /* The last blow of Cage's square, square, triangle, away and triangle is played as its mirror image in Deadly Alliance: he strikes with the empty hand and
    never hits. Deception gave Liu Kang the same combo without that, and so has Cage here. The same blow by itself is right. */
 int deadly_same_hand(AnimScript* animation, int how) {
@@ -77,11 +77,6 @@ void deadly_scan(int button) {
 int deadly_own_button(int way) { return plyr_pdata->character_id == CAGE && way == 4 ? get_script_function_by_name(plyr_pdata->cmo, "cage_splits_uppercut") : 0; }
 
 extern float r_enough_air_already(void);
-static float leave(int ticks, int attacks, int input, int block, int a, int b) {
-    plyr_pdata->script_exit_value_int = ticks; plyr_pdata->script_exit_args[0] = attacks; plyr_pdata->input_unlock_tick = input;
-    plyr_pdata->blocking_disable_tick_1 = block; plyr_pdata->script_exit_args[1] = a; plyr_pdata->script_exit_arg_2 = b;
-    return go(j_exit_6);
-}
 
 /* ---- sounds: the bank that tools/deadly_fighters.py makes has all that they shout, then what belongs to their moves ---- */
 extern unsigned int mslBankPlayVolPanPitch(void* bank, int id, int track, int priority, float volume, float pan, float pitch, unsigned int flags);
@@ -99,6 +94,13 @@ unsigned int heard(int id, int setting, float volume) {
     if (da_fighters() == 0) return 0;
     sound_of_setting(setting, volume);
     return mslBankPlayVolPanPitch(da_fighters(), id, -1, 1, volume * game_settings.volume[setting], 0, 1, 1);
+}
+/* A tune by its number in Deadly Alliance, where the stages' tunes play too: the next one ends it, and it is as loud as the music is set. */
+void fighters_tune(int old) {
+    stop_tunes();
+    if (da_fighters() == 0) return;
+    sound_of_setting(0, 0.55f);
+    bgnd_music_ptr1 = mslBankPlayVolPanPitch(da_fighters(), OF_FIGHTS + old, 0, 0x40, 0.55f * game_settings.volume[0], 0, 1, 0);
 }
 void noise(int old) { heard(OF_FIGHTS + old, 3, 1); }
 typedef struct Later { MkHdr hdr; int sound; } Later;
@@ -127,7 +129,7 @@ static const unsigned char trapped[] = {
 static const struct { unsigned char fighter, voice, name, wins; } heard_as[] = {
     {JAX, 0, 77, 53}, {SHANG_TSUNG, 1, 82, 58}, {KUNG_LAO, 2, 95, 71}, {CAGE, 3, 88, 64}, {SONYA, 5, 76, 52}, {KITANA, 5, 89, 65}, {FROST, 5, 94, 70}, {NITARA, 4, 84, 60}, {QUAN_CHI, 1, 81, 57},
     {DRAHMIN, 7, 86, 62}, {KANO, 1, 87, 63}, {MAVADO, 8, 83, 59}, {REPTILE, 9, 91, 67}, {CYRAX, 6, 90, 66}, {HSU_HAO, 2, 93, 69},
-    {DA_SCORPION, 3, 75, 51}, {DA_SUBZERO, 8, 78, 54}, {DA_RAIDEN, 2, 92, 68}, {DA_KENSHI, 3, 80, 56}, {DA_LIMEI, 4, 79, 55}, {DA_BORAICHO, 1, 85, 61}};
+    {DA_SCORPION, 3, 75, 51}, {DA_SUBZERO, 8, 78, 54}, {DA_RAIDEN, 2, 92, 68}, {DA_KENSHI, 3, 80, 56}, {DA_LIMEI, 4, 79, 55}, {DA_BORAICHO, 1, 85, 61}, {MOLOCH, 10, 96, 72}};       /* Blaze and Mokap: names 97 and 98, wins 73 and 74 */
 enum { HEARD_AS = sizeof heard_as / sizeof *heard_as, REVERSAL = 455 };
 static int voice_of(int fighter) { for (int i = 0; i < HEARD_AS; i++) if (heard_as[i].fighter == fighter) return heard_as[i].voice * VOICES; return -1; }
 /* Whoever falls off the Sky Temple falls for seven seconds, and the longest scream there is in Deadly Alliance lasts three. Armageddon has that arena and all of these
@@ -423,7 +425,7 @@ static float r_head_on_seat(void) {                 /* a blow on the head that s
 /* In the order that tools/deadly_fighters.py numbers them, after the game's own; the last twenty are scripts that it puts at the end of those of all fighters. */
 #define SCRIPT(n) {4, (ReactionEntry)(147 + n)}
 enum { HEAD = 93, OPEN_HEAD = OWN_REACTIONS + 51 };
-static ReactionXferAddress reactions[OWN_REACTIONS + 53] = {
+static ReactionXferAddress reactions[OWN_REACTIONS + 53 + MOLOCHS_BLOWS + MOLOCH_REELS] = {
     [OWN_REACTIONS] = {{1, r_impaled_gut}, 0, 0, 1}, {{1, r_chin3a}, 5, 2, 0x12}, {{1, r_fireball}, 0, 0, 1}, {{1, r_soul_steal}, 0, 0, 0x12},
     {{1, r_shot_close}, 3, 0, 0x12}, {{1, r_shot_far}, 3, 0, 0x12},
     {{1, r_holds_face}, 3, 2, 0x101}, {{1, r_holds_face}, 3, 1, 0x301}, {{1, r_falls_on_knee}, 3, 2, 2}, {{1, r_falls_on_knee}, 3, 1, 2}, {{1, r_bounces}, 4, 1, 0x212},
@@ -434,7 +436,9 @@ static ReactionXferAddress reactions[OWN_REACTIONS + 53] = {
     {SCRIPT(15), 0, 0, 0x12}, {SCRIPT(16), 0, 0, 0x12}, {SCRIPT(17), 0, 0, 0x12}, {SCRIPT(18), 0, 0, 0x12}, {SCRIPT(19), 0, 0, 0x12},
     {{1, r_skull}, 0, 0, 1}, {{1, r_impaled_face}, 0, 0, 1}, {SCRIPT(20), 0, 0, 1}, {SCRIPT(21), 0, 0, 1}, {SCRIPT(22), 3, 1, 0x201}, {SCRIPT(23), 5, 2, 1}, {{1, r_eye_laser}, 0, 2, 0x12},
     {{4, (ReactionEntry)0x3E}, 0, 1, 0x212},      /* the game's own 222, whose strength has no block there: a blocked one threw him into the air */
-    {SCRIPT(24), 0, 0, 1}, {SCRIPT(25), 0, 0, 0x12}, {SCRIPT(26), 0, 2, 1}
+    {SCRIPT(24), 0, 0, 1}, {SCRIPT(25), 0, 0, 0x12}, {SCRIPT(26), 0, 2, 1},
+    [OWN_REACTIONS + 53] = {{1, r_molochs_throw}, 0, 0, 0x11}, {{1, r_molochs_other_throw}, 0, 0, 0x11}, {{1, r_molochs_blow}, 3, 2, 1}, {{1, r_molochs_fist}, 0, 0, 0x12}, {{1, r_molochs_breath}, 0, 2, 0x11},
+    {{1, r_moloch_1}, 0, 0, 1}, {{1, r_moloch_2}, 0, 0, 1}, {{1, r_moloch_3}, 0, 0, 1}, {{1, r_moloch_4}, 0, 0, 1}, {{1, r_moloch_5}, 0, 0, 1}, {{1, r_moloch_6}, 0, 0, 1}, {{1, r_moloch_7}, 0, 0, 1}
 };
 const ReactionXferAddress* deadly_reactions(const ReactionXferAddress* own) {
     if (reactions[0].dispatch.call_type == 0) {
@@ -453,6 +457,19 @@ int deadly_holds(int reaction) {
 void deadly_tumble(void) { if (his_pdata && deadly_style(his_pdata) && his_pdata->pending_reaction == 162) plyr_obj->flags.launched = 0; }
 /* A blow to the head that sends him reeling ends a combo in Deception, and in Deadly Alliance, whose lessons want such combos, it goes on after it. */
 int deadly_hit(int reaction) { return lessons_fight() && (reaction == HEAD || reaction == HEAD + 2) ? OPEN_HEAD + (reaction - HEAD) / 2 : reaction; }
+
+/* Deception's list of what a blow does to its boss ends before ours begin, and each of them went through as it was: an uppercut threw Onaga into the air, again and again. So each has the place here that the list gives to the one most like it. Moloch has his own way (moloch_hit). */
+int deadly_boss_hit(int reaction) {
+    enum { GUT = 0x115, CHIN = 0x114, BODY = 0x116, FACE = 0x117, FEET = 0x118 };       /* the boss's own five, by where it hits him */
+    static const short to[] = {
+        GUT, CHIN, BODY, BODY, BODY, BODY, CHIN, FACE, FEET, FEET, FACE, GUT, GUT, GUT, GUT, FACE, BODY, BODY, CHIN, FACE,      /* impaled_gut to head_on_seat; a light blow to the face counts as one to the gut, as there */
+        GUT, GUT, GUT, FEET, FEET, FEET, FEET, FACE, CHIN, CHIN, BODY, BODY, BODY, BODY, BODY, BODY, BODY, BODY, BODY, BODY,    /* SCRIPT(0) to (19) */
+        BODY, FACE, BODY, BODY, BODY, BODY, BODY, BODY, BODY, BODY, BODY, FACE, FACE,       /* skull to SCRIPT(26), then the two of OPEN_HEAD */
+        BODY, BODY, BODY, BODY, BODY };     /* Moloch's blows, when he meets Onaga */
+    _Static_assert(sizeof to / sizeof *to == 53 + MOLOCHS_BLOWS, "one for each");
+    if (reaction == 269) return FACE;       /* Onaga's own heavy blow (STAGGERS in src/onaga.c): the list leaves it as it was, for there he never meets another boss */
+    return reaction >= OWN_REACTIONS && reaction < OWN_REACTIONS + 53 + MOLOCHS_BLOWS ? to[reaction - OWN_REACTIONS] : 0;
+}
 
 /* ---- flames ---- */
 

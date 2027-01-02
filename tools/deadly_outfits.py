@@ -24,6 +24,8 @@ OUTFITS = [
     ('alt_kunglao', 'KUNGLAO_1', (1, 6), 0x3677A0, 24, 'kl_face', 'kl_face'), ('kunglao', 'KUNGLAO_2', (8, 0), 0x3672F0, 30, 'kl_face', 'kl_face'),
     ('mavado', 'MAVADO_1', (0, 55), 0x3653A0, 32, 'm_face', 'm_face'), ('alt_mavado', 'MAVADO_2', (21, 0), 0x361A40, 0, 'm_face', 'm_face'),
     ('drahmin', 'DRAHMIN_1', (0, 51), 0x362770, 14, 'Dface', 'Dface'), ('alt_drahmin', 'DRAHMIN_2', (20, 0), 0x3629A0, 16, 'Dface', 'Dface')]
+# the same for the boss, who has only this one; it comes after the pictures
+BOSSES = [('moloch', None, None, 0x363510, 18, 'mol-face_hi')]
 NUMBERS = 0x7D00                    # of the sections: no other has them
 MATERIAL = struct.pack('<I', 0x895303)
 # where each of the fifteen parts that can come off begins, as in limb_root_bids (mk_obj.c)
@@ -142,26 +144,27 @@ def shaper(tool):                       # -> costume, below, and how a material 
 
 def convert(tool, load, program):       # -> what goes into outfits.ssf: for each outfit both colours, then the pictures of the character select
     costume, name = shaper(tool)
-    effects = tool.members(load('gameart.ssf')[0][1])[1]; art = [tool.members(x)[1] for kind, x in load('pselart.ssf') if x[:4] == b' CES']; out, pictures = [], []
-    for n, (file, title, (page, first), table, rows, *faces) in enumerate(OUTFITS):
-        parts = load(file + '.ssf'); sets = [tool.members(x)[1] for _, x in parts[:3]]
-        looks_of = [x for x in sets if x[0][0] == 1 and x[1][0] in (1, 4)] if 'subzerette' in file else sets[:2]; shared = next(x for x in sets if x not in looks_of)      # Frost's stand in another order
-        clips = tool.members(parts[10][1])[1]; looks = [clips[51 + i][1] or clips[51][1] for i in range(6)] if clips[51][1] else []       # the face at rest, blinking, grinning, in pain, mad and snarling: each head has bones of its own for it
+    effects = tool.members(load('gameart.ssf')[0][1])[1]; art = [tool.members(x)[1] for kind, x in load('pselart.ssf') if x[:4] == b' CES']; out, pictures, bosses = [], [], []
+    for n, (file, title, where, table, rows, *faces) in enumerate(OUTFITS + BOSSES):
+        parts = load(file + '.ssf'); boss = where is None; sets = [tool.members(x)[1] for _, x in parts[:2 if boss else 3]]
+        looks_of = [sets[0]] * 2 if boss else [x for x in sets if x[0][0] == 1 and x[1][0] in (1, 4)] if 'subzerette' in file else sets[:2]; shared = sets[1] if boss else next(x for x in sets if x not in looks_of)      # Frost's stand in another order
+        clips = tool.members(parts[9 if boss else 10][1])[1]; looks = [clips[51 + i][1] or clips[51][1] for i in range(6)] if clips[51][1] else []       # the face at rest, blinking, grinning, in pain, mad and snarling: each head has bones of its own for it
         assert all(b'_rest' in x[:24].lower() if i == 0 else x[:4] == b'MKA1' for i, x in enumerate(looks))
-        for colors in range(2):
+        for colors in range(len(faces)):
             items = looks_of[colors]; models = [x for kind, x in items if kind == 4]; textures = [tool.picture(x) for kind, x in items if kind == 3]
             body, depth = costume(models[0], gown=file in ('shangtsung', 'rayden')); whole = lambda x: x[:8] + tool.chunks(x[8:])
             def ranged(x):              # a model says between which pictures its own are
                 at = [i for i, picture in enumerate(textures) if name(picture) in x]
                 return struct.pack('<2I', at[0], at[-1]) + x[8:] if at else struct.pack('<2i', 0, -1) + x[8:]
-            inside = [(1, 'FACEDAM', items[0][1]), (4, 'COSTUME', ranged(body)), (4, 'REFLECT', ranged(whole(models[1]))), (1, 'FACE', faces[colors].encode() + b'\0'), (1, 'DEPTH', depth),
+            inside = [(1, 'FACEDAM', struct.pack('<3I', 1, next(i for i, x in enumerate(textures) if x[1:12] == b'mol-face_hi'), 0) if boss else items[0][1]), (4, 'COSTUME', ranged(body)), (4, 'REFLECT', ranged(whole(models[1]))), (1, 'FACE', faces[colors].encode() + b'\0'), (1, 'DEPTH', depth),
                       (1, 'CLOTH', program.b[table - 0xFFF00:table - 0xFFF00 + 40 * rows])] + [(1, 'FACE_ANI_%d' % i, tool.animation(x)) for i, x in enumerate(looks)]
-            if len(items) > 1 and items[1][0] == 1: inside.append((1, 'LIGHTS', items[1][1]))     # the flip book of Cyrax's lamps
+            if items[0][0] == 1 and items[1][0] == 1: inside.append((1, 'LIGHTS', items[1][1]))     # the flip book of Cyrax's lamps
             if 'rayden' in file:        # the lightning about him: a skin of its own, and its flip book
                 count, at, _ = struct.unpack('<3I', shared[1][1]); frames = [x for kind, x in shared if kind == 3][at:at + count]; assert len(frames) == count and len(models) == 3
                 inside += [(4, 'ENERGY', ranged(whole(models[2]))), (1, 'ENERGY_BOOK', struct.pack('<3I', count, len(textures), 0))]; textures += [tool.picture(x) for x in frames]
             if file == 'alt_scorpion': inside.append((2, 'HEAD_FIRE', tool.picture(shared[20][1])))
             if 'subzero' in file: inside.append((2, 'ARM_MIST', tool.picture(effects[0x82][1])))
-            out.append((1, tool.section(NUMBERS + 2 * n + colors, inside + [(3, 'TEXTURE_%d' % i, x) for i, x in enumerate(textures)], 256)))
-        pictures += [(2, title + '_TOP', tool.picture(art[page][first][1])), (2, title, tool.picture(art[page][first + 1][1]))]
-    return out + [(1, tool.section(NUMBERS + 2 * len(OUTFITS), pictures, 256))]
+            (bosses if boss else out).append((1, tool.section(NUMBERS + (n + len(OUTFITS) + 1 if boss else 2 * n + colors), inside + [(3, 'TEXTURE_%d' % i, x) for i, x in enumerate(textures)], 256)))
+        if boss: continue                       # nobody could choose him there, so there is no picture
+        page, first = where; pictures += [(2, title + '_TOP', tool.picture(art[page][first][1])), (2, title, tool.picture(art[page][first + 1][1]))]
+    return out + [(1, tool.section(NUMBERS + 2 * len(OUTFITS), pictures, 256))] + bosses

@@ -884,6 +884,8 @@ Fifteen fighters whom Deception does not let you choose come from Deadly Allianc
 - **Their portraits** are cut so that each head is centered and as large as Deception's own. When Select turns one over, the new picture pushes the old one out in half a second, to the left for Deadly Alliance's and back to the right.
 - **The announcer** says the winner's name half a second after it is on the screen. After a fatality the name comes at once, and "Fatality" waits until it has been said: the names of Deadly Alliance's fighters take longer than Deception's. When the winner is named goes by the moment the victim is done for, as with Deception's own fatalities; a lent one takes the time of its lender. The scene plays on behind the words.
 
+A boss cannot be thrown into the air. Deception has a list that turns every reaction into one of five for its boss, and the reactions we added for Deadly Alliance's blows were not in it, so an uppercut launched Onaga, again and again. Each has its place now (`deadly_boss_hit`). Onaga reacts to all fighters as he does to Deception's. Moloch already had his own. And bosses cannot seize each other, as nobody else can seize them: the grabs of Onaga and Moloch miss a boss (`boss_meets_boss`).
+
 #### Another fighter from Deadly Alliance, step by step
 
 1. In `tools/deadly_fighters.py`, make a `Fighter` with the three styles (the row in `fstyle_table`, and a style of Deception's to take the shape from) and the special moves (`moves`).
@@ -913,6 +915,28 @@ For polishing one by one later.
 - **Scorpion, Sub-Zero, Raiden, Kenshi, Li Mei and Bo' Rai Cho** (their Deadly Alliance versions): the blood and pieces of their fatalities are Deception's own, as in the third fatality below. How fast the smoke, dust, ice and sparks of their special moves fade was set from that game's program and not compared side by side with the running game.
 - **Kenshi:** the computer uses his slam seldom, because that game allows it at one distance only.
 - **Hsu Hao:** the light that runs round in his chest and back is drawn at full strength, although its picture is marked as nearly see-through, because the PS2 does the same. It is missing on the chess board, where only its red frame shows. The blood of the fatality is Deception's own.
+
+### Moloch
+
+Deadly Alliance's boss is there for the player too, although nobody can choose him in that game. He needs both of its discs, like the fighters; without them his place is not shown. The rules for bosses are in `src/bosses.c`: no finishing move is done to him, and he is not in Chess Kombat, online or in fatality training. The game never picks him by chance.
+
+- **Where he comes from.** Model, movements, voice and effects are the PS2 disc's. His script and the numbers of his attacks come from the GameCube program, which still has the names of everything (`tools/deadly_moloch.py`). What his program does by itself is written anew in `src/deadly_moves_boss.h`: the breath, the ground pound, his footsteps and chain, what blows do to him, his two deaths and the cameras of his intro and victory.
+- **The computer's Moloch** is the original's: he takes 0.9 of each blow at every difficulty, goes on into his combos by himself, and blows do not throw him down.
+- **A player's Moloch** has the same attacks. A combo goes on only with another press, some buttons that do nothing there have the attack of the plain button, and the throw is on the throw button. That game has no moves list for him, so the names in it are ours.
+- **His breath** ends as in the original: whoever it pulls to him is thrown onto his back with the fall that the rising ball gives. That fall is number 48 in Deadly Alliance's list, and the port ran Deception's 48, a jolt of the head, after which the other landed on his feet. It also catches somebody who jumps, as in the original (0x10 in the list of reactions); before, he only fell out of the air.
+- **Ducking.** In Deception a blow of the ordinary kind always misses whoever ducks. Deadly Alliance has no such rule: the swinging ball, the crushing ball and the leap reach down to him, also when he blocks there, and the backhand and the throw pass over. So it is for Moloch here (`ani_to_frame_x_col`), measured against the PS2 game.
+- **Blocks.** Moloch's rising ball and his breath can be blocked standing or ducking (kind 4 there is kind 5 here, `reaction_xfer_him`). Only the throw and the ground pound's shaking ground cannot be blocked. Whoever blocks him ducking stays in place, and is not pushed back as by Deception's fighters.
+- **His strength** in a player's hands. A blow takes from him what it takes from anybody else (`moloch_takes`), and further hits of a combo take less. It used to be 1.15 times as much, because the game counts a boss as holding a weapon. With random buttons on both sides against the same four opponents (Scorpion, Sub-Zero, Kenshi and Jade), he wins 72 of 90 rounds, and before that he won 66 of 95. Goro wins 64 of 99 and Sub-Zero 39 of 89. `MKD_TAKES` tries another number: 1 is how it was.
+- **He is never mirrored** (`deadly_one_armed`, as for Drahmin). Deception turns fighters into their mirror image on the right side and after some moves, which would put his ball on the other arm. The original keeps the ball on his left arm on both sides.
+- **His footsteps** are as heavy when a player moves him as when the computer does. They come at two frames of each walk (`moloch_walks`).
+- **The camera** is the original's, with the distance that game sets for him, except that it stays at least 3.4 m away instead of 2.6 (`moloch_room`). In the original his head leaves the picture when he rises to his full height close to the other fighter.
+- **His jump backwards** is a low leap (`moloch_leaps_back`), not the somersault that all fighters share. It goes as far as theirs, and he comes down feet first with dust and a heavy step. After any jump he goes straight into his stance, because the common landing rises from a crouch and he cannot crouch.
+- **His throw** lifts the other fighter to about 4 m, which stays under the ceilings where people fight.
+- **His pictures** on the character select and the eyes under the life bar are taken from his model at the end of a build (`tools/stage_pictures.py`), as neither disc has any.
+- **His own tunes** after winning and losing play where the stages' music does (`fighters_tune`), so the next tune ends them and the music's volume counts.
+- **One style.** Moloch leaves two of the three places for styles empty. The original clears them between fights, the port did not, so the style button changed to a style of whoever was played before, and the moves list looked for ever for a move in it. Loading a fighter now empties the places he does not use (`load_player_style_scripts`), and the list gives up after one round (`movelist_change_style`).
+- **Falling Cliffs.** No boss falls, and the ground breaks away there, so he stayed in the air. A boss leaps back onto what is left (`boss_stays_up`).
+- **He has no ending**, as in the original.
 
 ### A third fatality
 

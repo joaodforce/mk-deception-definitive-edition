@@ -662,8 +662,8 @@ class WideGrid : LineCopy {
     enum { MOST = 18, LIKE = 9, ACROSS = 66, DOWN_BY = 50, LEFT = 0x3F0, RIGHT = 0x3F1, GO = 0x1F40, IF = 0x2AF9, FOCUS = 0x3F6 };
     const GridShape& is;
     const int CELLS, ADDED;
-    float column(int n) const { int c, r; if (is.columns < 11) return n % 9; deadly_place(n, &c, &r); return c; }
-    float row(int n) const { int c, r; if (is.columns < 11) return n / 9; deadly_place(n, &c, &r); return r; }
+    float column(int n) const { int c, r; deadly_place(n, &c, &r); return is.columns < 11 ? c - 1 : c; }
+    float row(int n) const { int c, r; deadly_place(n, &c, &r); return r; }
     static bool is_frame(const SEBaseElement_t* e) { return e->typeTag == kScreenTagPOLY && ((const SEPoly_t*)e)->textureString && !strcmp(((const SEPoly_t*)e)->textureString, "ps_frameBkgd_Clarge"); }
     static SEObject_t* inside(SEObject_t* o) { return holds(o) && o->children && o->children->count ? (SEObject_t*)o->children->entries[0] : 0; }
     static SEObject_t* grid(SEObject_t* o, int deep = 0) {          /* the object with the frame and the places */
@@ -721,7 +721,7 @@ class WideGrid : LineCopy {
         }
     }
 public:
-    WideGrid(SEScreen_t* s, const GridShape& shape) : LineCopy(s, 0xFFFFFFFF, 0, "\1", ""), is(shape), CELLS(shape.cells), ADDED((shape.columns < 11 ? 27 : DECEPTIONS + DEADLY_FIGHTERS) - shape.cells) {
+    WideGrid(SEScreen_t* s, const GridShape& shape, int bosses) : LineCopy(s, 0xFFFFFFFF, 0, "\1", ""), is(shape), CELLS(shape.cells), ADDED(board_places(bosses) - shape.cells) {
         const float SIZE = is.size, HEAD_X = is.head_x, HEAD_Y = is.head_y, BOARD_X = is.board_x, BOARD_Y = is.board_y;
         const int COLUMNS = is.columns, ROWS = is.rows;
         SEObject_t* whole = grid(s->objects);
@@ -773,7 +773,7 @@ public:
             }
             for (int n = 0; n < CELLS + ADDED; n++) {
                 static const unsigned int ways[4] = {LEFT, RIGHT, UP, DOWN};
-                for (int w = 0; w < 4; w++) go((SEObject_t*)cells[user]->children->entries[n], ways[w], native_step(n, w));
+                for (int w = 0; w < 4; w++) go((SEObject_t*)cells[user]->children->entries[n], ways[w], deadly_step(n, w, CELLS + ADDED));
             }
             also(whole, user ? 8169 : 8168, added[user]);
         }
@@ -2145,12 +2145,12 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         SEScreen_t** to = &made->screens[i];
         *to = r.screen();
         if (!strcmp(made->names[i], "op_options")) add_options(*to);
-        if (deadly_here() && (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_practice"))) WideGrid wide(*to, grid_fight);
+        if (deadly_here() && (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_practice"))) WideGrid wide(*to, grid_fight, 1);
 #ifdef MKD_GAMECUBE
-        if (deadly_here() && !strcmp(made->names[i], "bg_player_select")) WideGrid wide(*to, grid_fight);      /* the same board on that disc */
+        if (deadly_here() && !strcmp(made->names[i], "bg_player_select")) WideGrid wide(*to, grid_fight, 0);      /* the same board on that disc */
 #endif
 #ifdef MKD_PS2
-        if (!strcmp(made->names[i], "bg_player_select")) WideGrid wide(*to, deadly_here() ? grid_chess : grid_chess_small);
+        if (!strcmp(made->names[i], "bg_player_select")) WideGrid wide(*to, deadly_here() ? grid_chess : grid_chess_small, 0);
         if (!strcmp(made->names[i], "p_select") || !strcmp(made->names[i], "p_arena") || !strcmp(made->names[i], "p_practice")) { usual_back((*to)->objects, false); usual_back((*to)->objects, true); }
 #endif
         if (!strcmp(made->names[i], "pp_view_profile")) { ProfileScreens change(*to); change.view(); }

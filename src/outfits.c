@@ -282,7 +282,7 @@ static const Step drahmin_2[] = {
 
 /* ---- which there are ---- */
 
-enum { RAIDEN = 23, SCORPION = 0, SUBZERO = 3, LIMEI = 9, KENSHI = 12, BORAICHO = 10, JAX = 33, QUAN_CHI = 35, KUNG_LAO, CAGE, SONYA, NITARA, SHANG, FROST, KITANA, DRAHMIN, KANO = 45, CYRAX, REPTILE, MAVADO, HSU_HAO, LIU_KANG = 16, MONSTER = DEADLY_OUTFITS, GHOST, OUTFITS };
+enum { RAIDEN = 23, SCORPION = 0, SUBZERO = 3, LIMEI = 9, KENSHI = 12, BORAICHO = 10, JAX = 33, QUAN_CHI = 35, KUNG_LAO, CAGE, SONYA, NITARA, SHANG, FROST, KITANA, DRAHMIN, KANO = 45, CYRAX, REPTILE, MAVADO, HSU_HAO, LIU_KANG = 16, MONSTER = DEADLY_OUTFITS, GHOST, MOLOCHS = BOSS_OUTFITS, OUTFITS };
 /* face: which of the ten bones of the face it has */
 /* The Monster is Deception's own, from freak.ssf and the start of freak.mko: a fighter by himself there, who fights just as Scorpion does. */
 static const Step monster[] = {
@@ -296,6 +296,13 @@ static ClothInitEntry monster_cloth[3] = {{1, 0.7f, 0.03f, 0.3f, 0, 0.3f}, {2, 0
 static const Step ghost[] = {{0}};
 static ClothInitEntry ghost_cloth[5] = {{1, 0.48f, 0.05f, 0.5f}, {2, 0.48f, 0.05f, 0.5f}, {3, 0.48f, 0.05f, 0.5f}, {4, 0.48f, 0.05f, 0.5f}, {5, 0.48f, 0.05f, 0.5f}};
 
+static const Step moloch_1[] = {
+    {FLOOR, 1, 0, -0.05f}, {FLOOR, 2, 0, -0.05f}, {FLOOR, 3, 0, -0.05f}, {FLOOR, 4, 0, -0.05f}, {FLOOR, 5, 0, -0.05f}, {TOWARDS, 6, 7}, {FLOOR, 7, 0, 0.03f}, {TOWARDS, 7, 8}, {FLOOR, 8, 0, 0.03f},
+    {TOWARDS, 8, 9}, {FLOOR, 9, 0, 0.03f}, {TOWARDS, 9, 10}, {FLOOR, 10, 0, 0.03f}, {TOWARDS, 11, 12}, {FLOOR, 12, 0, 0.03f}, {TOWARDS, 12, 13}, {FLOOR, 13, 0, 0.03f}, {TOWARDS, 13, 14},
+    {FLOOR, 14, 0, 0.03f}, {TOWARDS, 14, 18}, {TOWARDS, 15, 16}, {FLOOR, 16, 0, 0.03f}, {TOWARDS, 16, 17}, {FLOOR, 17, 0, 0.03f}, {TOWARDS, 17, 18}, {FLOOR, 18, 0, 0.03f}, {TOWARDS, 18, 14},
+    {BETWEEN, 14, 18, 0.03f, 1}, {BETWEEN, 13, 17, 0.15f, 0.1f}, {BETWEEN, 12, 16, 0.35f, 0.1f}, {ROUND, 4, 0, 0.21f, 0, 0}, {HANGS, 7}, {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {ROUND, 7, 0, 0.18f, 0, 0},
+    {HANGS, 8}, {HANGS, 9}, {HANGS, 10}, {0}};
+
 static const struct { int fighter, face; const Step* steps; const char* picture; } deadly[OUTFITS] = {
     {RAIDEN, 0x3FF, raiden_1, "RAIDEN_1"}, {RAIDEN, 0x3FF, raiden_2, "RAIDEN_2"}, {SCORPION, 0x3E1, scorpion, "SCORPION_1"}, {SCORPION, 0xC1, scorpion, "SCORPION_2"},
     {SUBZERO, 0x3FF, subzero, "SUBZERO_1"}, {SUBZERO, 0x3E0, subzero, "SUBZERO_2"}, {LIMEI, 0xFF, limei_1, "LIMEI_1"}, {LIMEI, 0xFF, limei_2, "LIMEI_2"},
@@ -307,7 +314,7 @@ static const struct { int fighter, face; const Step* steps; const char* picture;
     {FROST, 0xFF, frost_2, "FROST_2"}, {REPTILE, 0x3FF, reptile_1, "REPTILE_1"}, {REPTILE, 0x3FF, reptile_2, "REPTILE_2"}, {NITARA, 0x3FF, nitara_1, "NITARA_1"}, {NITARA, 0xFF, nitara_2, "NITARA_2"},
     {KUNG_LAO, 0x3FF, kunglao_1, "KUNGLAO_1"}, {KUNG_LAO, 0x3FF, kunglao_2, "KUNGLAO_2"}, {MAVADO, 0xFF, mavado_1, "MAVADO_1"}, {MAVADO, 0xFF, plain, "MAVADO_2"}, {DRAHMIN, 0x0, drahmin_1, "DRAHMIN_1"},
     {DRAHMIN, 0x0, drahmin_2, "DRAHMIN_2"},
-    {SCORPION, 0, monster, "MONSTER"}, {LIU_KANG, 0x3FF, ghost, "GHOST"}};
+    {SCORPION, 0, monster, "MONSTER"}, {LIU_KANG, 0x3FF, ghost, "GHOST"}, {MOLOCH, 0, moloch_1, "MOLOCH"}};
 
 static int there(int which) {      /* the files; Deadly Alliance's are made from its disc, which not everyone has */
     static int found[3];                /* 1: yes, 2: no */
@@ -319,6 +326,7 @@ static int deadly_fighter(int fighter) { return fighter >= JAX; }
 static int number(int fighter, int look) {      /* in the list above, or -1 */
     if (look == LOOK_MONSTER) return fighter == SCORPION && there(1) ? MONSTER : -1;
     if (look == LOOK_GHOST) return fighter == LIU_KANG && there(2) ? GHOST : -1;
+    if (fighter == MOLOCH) return look != LOOK_DEADLY_2 && there(0) ? MOLOCHS : -1;      /* he has one, whatever anybody asks for */
     if (look == LOOK_FIRST && deadly_fighter(fighter)) look = LOOK_DEADLY_1;     /* whoever is only in that game has no others */
     if (look != LOOK_DEADLY_1 && look != LOOK_DEADLY_2 || !there(0)) return -1;
     for (int i = 0; i < MONSTER; i += 2) if (deadly[i].fighter == deadly_usual(fighter)) return i + look - LOOK_DEADLY_1;
@@ -387,15 +395,15 @@ int outfit_section(int slot) {
 
 /* What the game knows about the fighter, with what is different in the outfit. */
 FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
-    static int tags[OUTFITS][62];
-    static const struct { const char *face, *other; } faces[MONSTER + 1] = {{"rd_bruise", "rd_bruise"}, {"rd_bruise", "rd_bruise"}, {"sc_face", "sc_face"}, {"alt_face", "alt_face"}, {"SZ_HEAD", "SZ_HEAD"},
+    static int tags[OUTFITS][80];
+    static const struct { const char *face, *other; } faces[OUTFITS] = {{"rd_bruise", "rd_bruise"}, {"rd_bruise", "rd_bruise"}, {"sc_face", "sc_face"}, {"alt_face", "alt_face"}, {"SZ_HEAD", "SZ_HEAD"},
         {"altSZ_face", "altSZ_face"}, {"lm_face", "APLM_face"}, {"lmface_256", "APALTLM_face"}, {"HI-FACE", "HI-FACE"}, {"blindALT_face", "blindALT_face"}, {"BRC_head", "APBRC_head"}, {"AltBRC_head", "APAltBRC_head"},
         {"jx_face", "jx_face"}, {"jx_face", "jx_face"}, {"ShangTsungTexture3", "ShangTsungTexture3AP"}, {"AltSTface", "APAltSTface"},
         {"sb_face", "sb_face"}, {"sb_face", "sb_face"}, {"hi-face", "hi-face"}, {"hi-face", "hi-face"}, {"jc_face", "jc_face"}, {"jc_face", "jc_face"}, {"QHead", "QHead"}, {"QHEAD", "QHEAD"},
         {"kano_face", "kano_face"}, {"alt_kano_face", "alt_kano_face"}, {"cyrax_head", "ap_cyrax_head"}, {"alt_cyrax_face", "alt_cyrax_face"}, {"HH_head2", "APHH_head2"}, {"AltHH_head2", "APAltHH_head2"},
         {"FR_face", "APFR_face"}, {"AltFR_face", "APAltFR_face"}, {"face", "ap_face"}, {"face", "ap_face"}, {"vamp_damage", "vamp_damage"}, {"alt_vamp_damage", "alt_vamp_damage"}, {"kl_face", "kl_face"},
         {"kl_face", "kl_face"}, {"m_face", "m_face"}, {"m_face", "m_face"}, {"Dface", "Dface"}, {"Dface", "Dface"},
-        {"altsc_head", "altsc_head"}};
+        {"altsc_head", "altsc_head"}, [MOLOCHS] = {"mol-face_hi", "mol-face_hi"}};
     int n = d ? number_of(p) : -1, *t;
     if (n < 0 || n == GHOST) return d;
     t = tags[n];
@@ -404,7 +412,13 @@ FighterRuntimeData* outfit_data(FighterRuntimeData* d, const PlyrInfo* p) {
     static const int frost_face[10] = {4, -1, -1, -1, -1, 1, 2, 3, -1, -1};      /* jaw, lids and brows: in her first outfit they are numbered in an order of their own */
     for (int i = 0; i < 10; i++) *t++ = deadly[n].steps == frost_1 ? frost_face[i] : deadly[n].face >> i & 1 ? i + 1 : -1;
     if (deadly[n].fighter == CYRAX) { *t++ = 51; *t++ = 52; }       /* the two doors in his chest, which his animations count as bones 58 and 59 */
-    *t++ = 0x2001; *t = 0;
+    if (n == MOLOCHS) {     /* his face has thirteen, in an order of their own, and his movements bend his hair and his chains too */
+        static const unsigned char face[] = {1, 2, 3, 4, 5, 7, 9, 10, 6, 8, 11, 12, 13};
+        t -= 10;
+        for (int i = 0; i < 13; i++) *t++ = face[i];
+        for (int i = 1; i <= 18; i++) *t++ = 0x2000 + i;
+        *t = 0;
+    } else { *t++ = 0x2001; *t = 0; }
     d->primary_bone_tags = tags[n];
     d->primary_face_texture = faces[n].face; d->palette_face_texture = faces[n].other;
     return d;
@@ -508,7 +522,7 @@ int outfit_other_cloth(void) {
 
 int outfit_from_deadly(const MkObj* body) {
     const PlyrInfo* p[2] = {&g_game_info.plyr0, &g_game_info.plyr1};
-    for (int i = 0; i < 2; i++) if (body && p[i]->mirror_a == body) return number_of(p[i]) >= 0 && number_of(p[i]) < MONSTER;
+    for (int i = 0; i < 2; i++) if (body && p[i]->mirror_a == body) return number_of(p[i]) >= 0 && number_of(p[i]) != MONSTER && number_of(p[i]) != GHOST;
     return 0;
 }
 
@@ -528,7 +542,7 @@ static void start_lightning(int slot, int bareheaded), start_fire(int side, int 
 void outfit_faces(PlyrPdata* p) {
     int slot = p->plyr_info->plyr_num == 0 ? 0x3000A : 0x4000A, n = outfit_section(slot), size = 0;
     char name[16];
-    if (n < 0 || n >= 2 * MONSTER) return;
+    if (n < 0 || n / 2 == MONSTER || n / 2 == GHOST) return;
     for (int i = 0; i < 6; i++) {
         snprintf(name, sizeof name, "FACE_ANI_%d", i);
         AnimScript* a = load_named_binary_block(slot, name, &size);
@@ -872,10 +886,12 @@ static void paste(unsigned char* to, const RwTexture* t, int top) {
         if (edge < SOFT) d[3] = (unsigned char)(d[3] * edge / SOFT);
     }
 }
-/* The Monster and the ghost have no picture on the disc. tools/stage_pictures.py takes one of each before black and one before white, and what differs between them is what one sees through. */
-static unsigned char* taken_picture(int n, int* w, int* h) {
+/* The Monster, the ghost and the bosses have no picture on the disc. tools/stage_pictures.py takes one of each before black and one before white, and what differs between them is what one sees through. */
+unsigned char* picture_taken(const char* who, int* w, int* h) {
     int w2 = 0, h2 = 0;
-    unsigned char *p = picture_file(n == GHOST ? "outfit_ghost.png" : "outfit_monster.png", w, h), *white = picture_file(n == GHOST ? "outfit_ghost_white.png" : "outfit_monster_white.png", &w2, &h2);
+    char name[2][40];
+    snprintf(name[0], sizeof name[0], "outfit_%s.png", who); snprintf(name[1], sizeof name[1], "outfit_%s_white.png", who);
+    unsigned char *p = picture_file(name[0], w, h), *white = picture_file(name[1], &w2, &h2);
     if (p == 0 || white == 0 || *w != w2 || *h != h2) { picture_room_back(p); picture_room_back(white); return 0; }
     for (int i = 0; i < *w * *h * 4; i += 4) {
         int through = (white[i] + white[i + 1] + white[i + 2] - p[i] - p[i + 1] - p[i + 2]) / 3, a = 255 - (through < 0 ? 0 : through);
@@ -893,7 +909,7 @@ RwTexture* outfit_picture(int fighter, int look) {
     int n = number(fighter, look);
     if (n < 0) return 0;
     if (made[n]) return made[n];
-    if (pixels[n] == 0 && n >= MONSTER) pixels[n] = taken_picture(n, &w[n], &h[n]);
+    if (pixels[n] == 0 && (n == MONSTER || n == GHOST)) pixels[n] = picture_taken(n == GHOST ? "ghost" : "monster", &w[n], &h[n]);
     else if (pixels[n] == 0) {
         char top[40];
         snprintf(top, sizeof top, "%s_TOP", deadly[n].picture);

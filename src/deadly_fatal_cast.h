@@ -4,7 +4,7 @@
 extern unsigned int heard(int id, int setting, float volume);
 extern void hat_to(PlyrPdata* me, MkObj* hat, const char* place), hair(MkObj* obj, int covered); extern const char* hat_place(const PlyrPdata* me);
 extern void swap_active_plyr_proc(void), plyr_bleed_mouth(PlyrPdata* pdata);
-static void old(int n) { heard(1170 + n, 3, 1); }       /* a sound by its number there */
+static void old(int n) { heard(OF_FIGHTS + n, 3, 1); }       /* a sound by its number there */
 static int art_of(PlyrPdata* who) { return get_shared_art_section_for_plyr_pdata(who); }
 static MkObj* own_model(const char* name, int kind) {
     MkObj* o = load_named_model_from_slot(art_of(plyr_pdata), name, kind, 0);
@@ -887,7 +887,7 @@ static void hsuhao(void) {
     MkObj* legs = second_body(0); hh_torso = own_model("DA_7", 0x600D); if (hh_torso) hide_obj(hh_torso);
     transition_to_anim_script(victim_anim, OWN(38), 3, 0.1f); he_does(hh_burns);
     plyr_anim_pdata->step = 0.5f; victim_anim->step = 0.25f; ani_to_end(); victim_anim->step = 0.75f;
-    set_anim_script(plyr_anim_pdata, OWN(34), 0); MslSoundHandle hum = heard(1170 + 238, 3, 1); hh_laser();
+    set_anim_script(plyr_anim_pdata, OWN(34), 0); MslSoundHandle hum = heard(OF_FIGHTS + 238, 3, 1); hh_laser();
     do { plyr_anim_pdata->frame = 0; ani_to_end(); } while (reacting);
     if (legs) { legs_stand(legs); stream(0, his_pdata, legs, 1, none, (Vec){0.3f, 0.5f, 0}); }
     hh_on &= ~1; he_does(hh_falls); if (hum) snd_stop(hum);

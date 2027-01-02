@@ -108,7 +108,7 @@ ID = 0x100                                          # a style's number here is t
 class Convert:
     """Writes Deadly Alliance's functions into one of Deception's scripts, in the place of those it has."""
     def __init__(self, script, reactions, shared, slots, keep=False):
-        self.s, self.reactions, self.shared, self.slots, self.impale = script, reactions, shared, slots, None; self.first = len(script.functions) if keep else 0
+        self.s, self.reactions, self.shared, self.slots, self.impale = script, reactions, shared, slots, None; self.more = None; self.first = len(script.functions) if keep else 0
         if not keep: script.functions = []; script.code = bytearray()
     def pose(self, n):
         if n >= 200 and n < 400: return 100 + self.shared[n - 200]
@@ -121,6 +121,7 @@ class Convert:
         said = None                                 # a press is used up once a check here has found it; there the same check may be made again, first to hold the opponent and then to go on
         for n, a in calls:
             f = CALLS.get(n); a = list(a)
+            if self.more and self.more(self, n, a, target): continue
             if f is None or f == '_print': continue
             if name == 'kahn_foot_yes' and f == '_ani_to_frame_x' and 60 in (a[0], whole(a[0])): self.call('_ejb_call', 5000)      # a wall keeps the opponent near: he goes back himself
             if f in ('_was_button_pressed', '_was_button_and_direction', '_if_switching_to'):
@@ -189,9 +190,12 @@ STAY = 0xFFFFFFFF
 BY_CALL = {'throw_spear': 110, 'throw_iceball': 111, 'subzero_shaker': 112, 'blind_esp_push': 113, 'blind_esp_throw': 114, 'jax_fire_gun': 101, 'super_slide': 102, 'kano_ball': 103, 'kano_eye_laser2': 104, 'cyrax_spin': 105, 'cyrax_slice_and_dice': 106, 'the_whip_switch': 107, 'cyrus_stomp': 108}
 START = 100                         # what src/deadly.c does as a fighter begins
 class Fighter:
+    OWN, COMMON, POSES, CLIPS = 3, 2, 10, {5: 11, 7: 12, 9: 13}      # which part of the file has the fighter's own script, what goes with it, the own movements, and those of each style
+    like = {}                       # attacks of a style that lead nowhere, and which ones to put there: five for each button, by where the stick is
+    more = None                     # what else a function of the scripts may mean: tools/deadly_moloch.py
     def __init__(self, cube, two, program, files, name, row, here):
         self.program, self.files, self.here, self.cube, self.who, self.row = program, files, here, cube, name, row
-        self.parts = cube_members(cube.file('artgc/%s.ssf' % name)); self.two = two(name + '.ssf')
+        self.parts = cube_members(cube.file('artgc/%s.ssf' % name)); self.two = two(name + '.ssf'); self.programs = {}       # its functions that a script of this one's calls
         self.common = Old(cube_members(cube.file('artgc/misc_anims_list.ssf'))[0][1])
         hands = [clip_name(x, True) for _, x in cube_members(cube_members(cube.file('artgc/misc_anims_list.ssf'))[2][1])]
         there = {i[1].split(b'__')[-1].decode(): k for k, i in enumerate(Section(files.part('misc_anims_list', 'shared_anims.sec')).items) if i[2]}
@@ -219,9 +223,9 @@ class Fighter:
     def style(self, part, row, new, base, poses, keep, weapon=None, impale=0, weapons=()):
         """One style: its script and its animations, both in the shape of one that Deception has, and the sign with its name in that game's lettering."""
         old = Old(self.parts[part][1]); s = Script(self.files.part(*base)); u = self.program.u; 
-        there = self.clips({5: 11, 7: 12, 9: 13}[part]); slots = Slots(); slots.prepare([i for i, x in enumerate(there) if x])
+        there = self.clips(self.CLIPS[part]); slots = Slots(); slots.prepare([i for i, x in enumerate(there) if x])
         d = s.defs[s.unused - 1]; label = s.string(s.names, d[0]).decode(); word = u32(s.cells, 4 * d[2], 110)   # what the style is, and its lists for the computer
-        moves_kind = next(t[1] for t in s.defs if s.types[t[1] + 3] == 16); s.defs = s.defs[:keep]; s.cells = s.cells[:4 * (s.defs[-1][2] + s.types[s.defs[-1][1] + 3] * s.defs[-1][3]) if s.defs else 0]; c = Convert(s, self.reactions, self.shared, slots)
+        moves_kind = next(t[1] for t in s.defs if s.types[t[1] + 3] == 16); s.defs = s.defs[:keep]; s.cells = s.cells[:4 * (s.defs[-1][2] + s.types[s.defs[-1][1] + 3] * s.defs[-1][3]) if s.defs else 0]; c = Convert(s, self.reactions, self.shared, slots); c.more = self.more
         target = lambda at: old.starts[at] + 1
         for name, calls in old.functions: c.add(name, calls, target)
         at = self.program.at['fstyle_table'] + 332 * row; r = u(at, 83)
@@ -233,7 +237,9 @@ class Fighter:
             elif kind == 3:                         # from the script that all fighters share: this style gets one of its own
                 name, calls = self.common.functions[which]; have = [s.string(s.names, f[0]).decode() for f in s.functions]
                 attacks += [0, have.index(name) + 1 if name in have else c.add(name, calls, target)]
+            elif self.program.name(which) in self.programs: attacks += [2, self.programs[self.program.name(which)]]
             else: attacks += [0, attacks[1]]; print('a button that leads to the program:', self.program.name(which))
+        for empty, like in self.like.items(): attacks[2 * empty:2 * empty + 2] = attacks[2 * like:2 * like + 2]
         word[0] = ID + row; word[7:32] = r[7:32]
         for i in (13, 17, 26): word[i] = SOUND.get(word[i], 0)
         word[60:110] = attacks; word[32:60] = [0] * 28
@@ -495,12 +501,13 @@ def main():
     count = collections.Counter(x for who, *_ in CAST for kind, x in members(two(who + '.ssf')[2][1])[1] if kind == 2)
     for who, row, here, *styles in CAST[2:]:
         f = Fighter(cube, two, program, files, who, row, here); f.gameart = two('gameart.ssf'); name = 'DA_' * f.both + here[5:].upper().replace('HSUHAO', 'HSU_HAO'); f.face = name in EYES and (*(members(two('pselart.ssf')[LARGE[name][0]][1])[1][LARGE[name][1] + i][1] for i in (0, 1)), EYES[name]); make(f, count, styles); lost |= f.reactions.lost
+    deadly_moloch.add(files, cube, two, program)
     files.changed['sound/da_fighters.bank'] = sounds(iso.read(*iso.find('SNDSPS2/MSLASSET.MS2')), cues(program)); deadly_kata.add(files, iso); files.save()
     print('reactions not found:', lost)
 # The PS2's numbers of the banks of sounds: what the fighters shout, and by the GameCube's number the announcer, the sounds of fights and the fighters' own
-SHOUTS = (72, 71, 67, 70, 73, 75, 68, 69, 77, 76)
+SHOUTS = (72, 71, 67, 70, 73, 75, 68, 69, 77, 76, 74)      # the last is Moloch's
 BANKS = {1: 1, 2: 2, 3: 66, 62: 25, 63: 41, 64: 36, 65: 39, 66: 42, 67: 29, 68: 28, 70: 24, 71: 21, 72: 27, 73: 31, 74: 33, 75: 30, 76: 22, 78: 40, 80: 26, 81: 35, 83: 38, 69: 23, 77: 37, 79: 32, 82: 34, 84: 20, 85: 78, 86: 79, 87: 80,
-         95: 72, 90: 71, 89: 67, 88: 70, 91: 73, 92: 75, 93: 68, 94: 69, 97: 77, 98: 76}
+         95: 72, 90: 71, 89: 67, 88: 70, 91: 73, 92: 75, 93: 68, 94: 69, 97: 77, 98: 76, 96: 74, 19: 96}
 def cues(program):
     """What the fighters shout, then every sound by its number in Deadly Alliance: src/deadly.c counts on it. Those of others are left empty."""
     at = program.at['mk_sound_table']; out = [(bank, i) for bank in SHOUTS for i in range(117)]
@@ -508,5 +515,6 @@ def cues(program):
         bank, cue = program.u(at + 28 * i, 2); out.append((BANKS[bank], cue) if bank in BANKS else (1, 0xFFFFFF))
     return out
 if __name__ == '__main__':
+    sys.modules['deadly_fighters'] = sys.modules['__main__']; import deadly_moloch
     try: main()
     except discs.Problem as e: stop(str(e))
