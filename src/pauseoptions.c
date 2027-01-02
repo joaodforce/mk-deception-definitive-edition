@@ -152,7 +152,12 @@ static void set(int r, int v) {
 /* Motor Kombat by touch. For tests MKD_TILTS and MKD_GAS, 0 or 1. */
 int motor_tilting(void) { return getenv("MKD_TILTS") ? atoi(getenv("MKD_TILTS")) : (game_settings.more & MORE_TILT) != 0; }
 int motor_gas_itself(void) { return getenv("MKD_GAS") ? atoi(getenv("MKD_GAS")) : (game_settings.more & MORE_GAS_BUTTON) == 0; }
-int fight_dpad(void) { return getenv("MKD_DPAD") ? atoi(getenv("MKD_DPAD")) : (game_settings.more & MORE_DPAD) != 0; }      /* fights by touch; MKD_DPAD for tests */
+int fight_dpad(void) { return getenv("MKD_DPAD") ? atoi(getenv("MKD_DPAD")) : !(game_settings.more & MORE_DPAD) ? 0 : touch_both() ? 2 : 1; }      /* fights by touch; MKD_DPAD for tests */
+void fight_choose_dpad(int how) {
+    touch_set_both(how == 2);           /* kept with the buttons' places, so TOUCH D-PAD stays a switch: on brings back both */
+    game_settings.more = how ? game_settings.more | MORE_DPAD : game_settings.more & ~MORE_DPAD;
+    look_save(1);
+}
 static void heard(void) { menu_sound(0); }        /* only where the menu is seen */
 
 /* Every tick: takes the buttons of both while the page is up. */
