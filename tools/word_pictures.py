@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Makes data/word_pictures.bin: the words of the game that are pictures, in the languages the disc does not have (src/sections.c shows them).
+"""Makes data/word_pictures.bin: the words of the game that are pictures, in the languages the game offers (src/sections.c shows them).
 
     tools/word_pictures.py FOLDER [data]       FOLDER: the GameCube disc's files of sections, converted; setup.py runs this
 
 The weekdays, the messages and the buttons of Konquest and the Krypt, some words in Chess Kombat and LOADING are pictures. The GameCube disc has them
-in English, Spanish, German, French and Italian. The Portuguese ones are put together here from the letters in those, on the player's own computer:
+in English, Spanish, German, French and Italian, and the French ones are taken as they are. The Portuguese ones are put together here from the letters in those, on the player's own computer:
 each letter is cut out with its outline, what is missing (Q, X and the accents) is made from other letters or drawn, and the glow around the red and
 the fiery words is laid anew. Nothing of the pictures is in the repository, only which letters to take and where they go.
 It needs nothing but Python. Pictures are lists of rows, a dot is [red, green, blue, alpha] with 0 to 255 each."""
@@ -280,10 +280,11 @@ def loading(disc, out):
 def make(folder, to):
     disc, out = pictures_of(folder), {}
     for part in (weekdays, buttons, messages, chess, loading): part(disc, out)
-    at = 8 + 48 * len(out); head, body = b'MKDP' + struct.pack('<I', len(out)), b''
-    for name, p in out.items():
-        h, w = len(p), len(p[0]); head += struct.pack('<I32s3I', PORTUGUESE, name.encode(), w, h, at + len(body)); body += bytes(min(255, max(0, int(v))) for row in p for c in row for v in c)
+    rows = [(PORTUGUESE, name, p) for name, p in out.items()] + [(FRENCH, name, disc[name, FRENCH]) for name in out]       # the French ones are the disc's own
+    at = 8 + 48 * len(rows); head, body = b'MKDP' + struct.pack('<I', len(rows)), b''
+    for language, name, p in rows:
+        h, w = len(p), len(p[0]); head += struct.pack('<I32s3I', language, name.encode(), w, h, at + len(body)); body += bytes(min(255, max(0, int(v))) for row in p for c in row for v in c)
     with open(os.path.join(to, 'word_pictures.bin'), 'wb') as f: f.write(head + body)
-    print(f'{len(out)} pictures, {len(head + body)} bytes'); return out
+    print(f'{len(rows)} pictures, {len(head + body)} bytes'); return out
 
 if __name__ == '__main__': make(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'data'))
