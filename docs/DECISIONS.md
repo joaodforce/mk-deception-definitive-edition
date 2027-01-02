@@ -188,7 +188,7 @@ We ran the same fights on a Mac and on a Windows 10 PC with a GeForce GTX 960, a
 
 ## iPhone and iPad
 
-The same program as on the Apple TV, built by `ios/build.sh` for iOS 15 and later. The picture has the screen's own shape, with at most 1440 lines, as more would only cost battery. A screen with 120 pictures a second still gets 60, because the game moves 60 times a second. An iPad can be held upright; the picture is then above the buttons.
+The same program as on the Apple TV, built by `ios/build.sh` for iOS 15 and later. The picture has the screen's own shape, with at most 1440 lines, as more would only cost battery. A screen with 120 pictures a second still gets 60, because the game moves 60 times a second. With PORTRAIT MODE an iPhone, iPad or Android phone can be held upright, see below. Without it the game always lies down.
 
 `src/touch.c` turns fingers into the original controller's buttons, and `src/touchart.c` draws the signs with the system's fonts:
 - The buttons only show while no controller is connected. Touch is a device of its own in `src/input.c`.
@@ -197,6 +197,12 @@ The same program as on the Apple TV, built by `ios/build.sh` for iOS 15 and late
 - The stick gives eight directions. In fights it stays in its place; in Konquest it is where the thumb comes down.
 - TOUCH D-PAD puts a D-pad in the stick's place in fights, for those who want to see and hit each direction, such as for combos. Off at first. Everything else keeps the stick.
 - The fight buttons can be moved and resized, in Controls, TOUCH. Only those: João finds Konquest, Puzzle Kombat and Motor Kombat good as they are. The stick and the D-pad are placed separately and can both be there.
+- **PORTRAIT MODE** (Video, off at first) lets the screen turn upright with the phone. It is stored beside the saves and not in them, as it belongs to the device.
+  - The picture is at the top and as wide as the screen. The camera sees as much from side to side as in the original's 4:3, and more above and below, so the fighters and the play area keep their size and only more sky and floor show (`renderer_taller`). The life bars and everything else that lies flat stay on the 4:3 in the middle, clear of the phone's camera.
+  - At least 300 points stay free for the thumbs, so on a short phone the picture is less tall.
+  - Menus are laid out for 4:3 then, and their lines are small on a phone, so a D-pad and SELECT are under them. Tapping a line still works.
+  - Online both still run the same 16:9 game. Only the picture differs, so one player can hold the phone upright and the other not.
+  - Turned in the middle of a fight, the life bars stay as they were laid out until the next fight.
 - A window that is higher than wide has places of its own. Each place is kept from the nearest edges, in points, so it stays under the same thumb in another window. What was never moved stays where `buttons()`, `usual_stick()` and `pause_at()` in `touch.c` put it; `buttons_now()`, `stick_home()` and `pause_now()` are the player's.
 - The places belong to the device, so they are in a file beside the saves (`profiles.mkd.touch`) and are not shared. They are written after every change, as a phone can close the game at any time.
   - It is in Game Options under Kombat and in the pause menu's Kombat page, and only on phones and tablets (`by_touch`). In an online match the pause menu leaves it out, as the page runs on both devices alike and the other may not have the line.
