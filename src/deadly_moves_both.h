@@ -100,27 +100,33 @@ static MkObj* thing_of(Tra* t) { return MK_HDR_LIVE(t->thing, t->thing_life); }
 static void carries(Tra* t, MkObj* m) { if (m) { t->thing = m; t->thing_life = m->hdr.instance; m->pos.value = t->at; m->ang = (Vec){0, t->obj->ang.y, 0}; mk_insert(&m->hdr, &aproc->pdata_list_b); } }
 
 enum { COLD_MIST = 240, COLD_TAIL = 148, COLD_BITS = 80 };
-typedef struct Cold { MkHdr hdr; MkObj* ball; unsigned int life; Vec at; float bits; int hits; Cloud mist, tail, bit; Flame a[COLD_MIST], b[COLD_TAIL], c[COLD_BITS]; } Cold;
+static Vec out_of(float least, float most) {        /* somewhere around, that far away */
+    Vec way = around((Vec){0, 0, 0}, 1); normalize_v3(&way); scale_v3(&way, &way, least + frand(most - least)); return way;
+}
+static float left_of(const Flame* f, float whole) { return f->age < whole ? 1 : f->age >= f->life ? 0 : 1 - (f->age - whole) / (f->life - whole); }
+typedef struct Cold { MkHdr hdr; MkObj* ball; unsigned int life; Vec at, way; float bits, ticks; int hits; Cloud mist, tail, bit; Flame a[COLD_MIST], b[COLD_TAIL], c[COLD_BITS]; } Cold;
 static float p_cold(void) {
     Cold* s = (Cold*)pdata_of_proc(aproc); MkObj* ball = MK_HDR_LIVE(s->ball, s->life);
     if (ball) {
         s->at = ball->pos.value; s->hits = ball->flags.hidden;
-        for (int i = 0; i < 8; i++) { Flame* f = flame(&s->mist, around(s->at, 0.12f), 0.4f, 30); f->alpha = 100; f->speed = around((Vec){0, 0, 0}, 0.004f); }
-        for (int i = 0; i < 2; i++) { Flame* f = flame(&s->tail, around(s->at, 0.1f), 0.2f, 60); f->r = 95; f->g = 230; f->b = 247; f->grow = -0.003f; f->speed = around((Vec){0, 0, 0}, 0.005f); }
+        for (int i = 0; i < 8; i++) flame(&s->mist, plus(s->at, out_of(0.05f, 0.2f)), 0.28f, 30)->speed = out_of(0.005f, 0.02f);
+        for (int i = 0; i < 2; i++) { Flame* f = flame(&s->tail, plus(s->at, out_of(0.05f, 0.15f)), 0.1f, 240); f->r = 95; f->g = 230; f->b = 247; f->speed = out_of(0.005f, 0.01f); }
     }
-    if ((ball == 0 || s->hits) && s->bits < 4) {
+    if ((ball == 0 || s->hits) && s->bits < 4) {    /* they fly on past him */
         s->ball = 0; s->bits += game_speed;
-        for (int i = 0; i < 25; i++) flame(&s->bit, s->at, 0.2f, 40)->speed = around((Vec){0, 0, 0}, 0.07f);
+        for (int i = 0; i < 20; i++) flame(&s->bit, around(s->at, 0.2f), 0.2f, 60)->speed = plus(s->way, around((Vec){0, 0, 0}, 0.08f));
     }
-    for (int i = 0; i < s->tail.count; i++) s->tail.flame[i].speed.y -= along(0.0003f);
-    cloud_fades(&s->mist, 3.3f, 5); cloud_fades(&s->tail, 4.2f, 5); cloud_fades(&s->bit, 8, 10);
+    s->ticks += game_speed;
+    for (int i = 0; i < s->mist.count; i++) { Flame* f = &s->mist.flame[i]; f->at.y += along(0.0003f * s->ticks); f->size = 0.28f * left_of(f, 9); f->alpha = 50 * left_of(f, 9); }
+    for (int i = 0; i < s->tail.count; i++) { Flame* f = &s->tail.flame[i]; f->at.y -= along(0.0003f * s->ticks); f->alpha = 76 * left_of(f, 192); }
+    for (int i = 0; i < s->bit.count; i++) { Flame* f = &s->bit.flame[i]; f->size *= 1 - along(0.05f); if (f->size < 0.07f) f->life = 0; }
     cloud_tick(&s->mist); cloud_tick(&s->tail); cloud_tick(&s->bit);
     return s->ball || s->mist.count || s->tail.count || s->bit.count ? 1 : -1;
 }
-static void cold_behind(MkObj* ball, int slot) {
+static void cold_behind(MkObj* ball, Vec way, int slot) {
     Cold* s = 0;
     if (_create_mkproc_generic_nostack(0xA057, 0x1F, p_cold, sizeof *s, &s) == 0 || s == 0) return;
-    s->ball = ball; s->life = ball->hdr.instance; s->at = ball->pos.value; s->bits = 0; s->hits = 0;
+    s->ball = ball; s->life = ball->hdr.instance; s->at = ball->pos.value; s->way = way; s->bits = s->ticks = 0; s->hits = 0;
     flames_start(&s->hdr, &s->mist, s->a, COLD_MIST, slot, "DA_19", 0, 0, 1, 1, -2000);
     flames_start(&s->hdr, &s->tail, s->b, COLD_TAIL, slot, "DA_21", 0, 0, 1, 1, -2000);
     flames_start(&s->hdr, &s->bit, s->c, COLD_BITS, slot, "DA_22", 64, 16, 16, 2, -2000);
@@ -133,7 +139,7 @@ static void iceball_moves(Tra* t) {
         t->state = FLIES; t->life = 120; t->speed = facing(t->obj, 0.14f);
         m = own_thing(t->me, "DA_5", 0x600B, 1.3f);
         if (m == 0) return;
-        carries(t, m); m->ang.y += 1.57f; configure_iceball(m); cold_behind(m, get_shared_art_section_for_plyr_pdata(t->me));
+        carries(t, m); m->ang.y += 1.57f; configure_iceball(m); cold_behind(m, t->speed, get_shared_art_section_for_plyr_pdata(t->me));
     }
     if (t->state == SPENT) return;
     flies(t); if (m) { m->pos.value = t->at; update_mkobj(m); }
@@ -150,22 +156,40 @@ static float p_drawn(void) {                        /* light that comes together
     Drawn* s = (Drawn*)pdata_of_proc(aproc); Vec hand;
     if (MK_HDR_LIVE(s->obj, s->life) == 0) return -1;
     get_bone_world_pos(s->obj, s->bone, &hand);
-    if (s->left > 0) {
-        s->left -= game_speed;
-        for (int i = 0; i < 6; i++) {
-            Vec way = around((Vec){0, 0, 0}, 1); normalize_v3(&way); scale_v3(&way, &way, 0.45f);
-            Flame* f = flame(&s->cloud, plus(hand, way), 0.1f, 30); f->alpha = 40; f->r = f->g = 150;
-        }
-    }
-    for (int i = 0; i < s->cloud.count; i++) { Flame* f = &s->cloud.flame[i]; interp_v3(&f->at, &f->at, &hand, 0.15f * (game_speed < 1 ? game_speed : 1)); f->alpha += f->age < 12 ? along(18) : -along(14); if (f->alpha > 255) f->alpha = 255; }
+    for (int i = 0; i < 10 && s->left > 0; i++, s->left--) { Flame* f = flame(&s->cloud, plus(hand, out_of(1.3f, 1.3f)), 0.1f, 30); f->r = f->g = 150; }
+    for (int i = 0; i < s->cloud.count; i++) { Flame* f = &s->cloud.flame[i]; interp_v3(&f->at, &hand, &f->at, along(0.15f)); f->alpha = 255 * left_of(f, 18); }
     cloud_tick(&s->cloud);
     return s->left > 0 || s->cloud.count ? 1 : -1;
 }
 static void draws_cold(void) {
     Drawn* s = 0;
     if (_create_mkproc_generic_nostack(0xA058, 0x1F, p_drawn, sizeof *s, &s) == 0 || s == 0) return;
-    s->obj = plyr_obj; s->life = plyr_obj->hdr.instance; s->bone = am_i_flipped() ? HAND_R : HAND_L; s->left = 18;
+    s->obj = plyr_obj; s->life = plyr_obj->hdr.instance; s->bone = am_i_flipped() ? HAND_R : HAND_L; s->left = DRAWN;
     flames_start(&s->hdr, &s->cloud, s->flames, DRAWN, art_slot(), "DA_21", 0, 0, 1, 1, -2000);
+}
+/* His breath, for 45 ticks out of 105. The cold that comes off his arms is in src/outfits.c: both games' Sub-Zero have it in these clothes. */
+enum { BREATH_OUT = 100 };
+typedef struct Chill { MkHdr hdr; MkObj* obj; unsigned int life; PlyrPdata* me; float ticks; Cloud cloud; Flame flames[BREATH_OUT]; } Chill;
+static float p_chill(void) {
+    Chill* s = (Chill*)pdata_of_proc(aproc);
+    if (MK_HDR_LIVE(s->obj, s->life) == 0) return -1;
+    if (s->me->state != 0x4200 && s->me->state != 0x4203 && !s->obj->flags.hidden) {
+        if ((s->ticks += game_speed) > 105) s->ticks = 0;
+        RwMatrix m = bone_frame(s->obj, 16); const RwMatrix* b = &m;
+        for (int i = 0; i < 2 && s->ticks <= 45; i++) {
+            Flame* f = flame(&s->cloud, plus(*(Vec*)&b->pos, turned(b, 0, 0.05f, 0.13f)), 0.01f, 46);
+            f->speed = turned(b, -0.001f + frand(0.003f), -0.004f + frand(0.002f), 0.002f + frand(0.002f)); f->r = f->g = f->b = 200;
+        }
+    }
+    for (int i = 0; i < s->cloud.count; i++) { Flame* f = &s->cloud.flame[i]; f->size = 0.01f + 0.1f * f->age / 46; f->alpha = 3 + 97 * (1 - f->age / 46); }
+    cloud_tick(&s->cloud);
+    return 1;
+}
+static void chill(void) {
+    Chill* s = 0;
+    if (_create_mkproc_generic_nostack(0xA060, 0x1F, p_chill, sizeof *s, &s) == 0 || s == 0) return;
+    s->obj = plyr_obj; s->life = plyr_obj->hdr.instance; s->me = plyr_pdata; s->ticks = 0;
+    flames_start(&s->hdr, &s->cloud, s->flames, BREATH_OUT, art_slot(), "DA_MIST", 0, 0, 1, 1, -1000);
 }
 float throw_ice(void) {
     trial_register_attack(plyr_pdata->plyr_num, 3, 0x33);

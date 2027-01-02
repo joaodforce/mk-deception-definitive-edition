@@ -161,7 +161,7 @@ def convert(tool, load, program):       # -> what goes into outfits.ssf: for eac
                 count, at, _ = struct.unpack('<3I', shared[1][1]); frames = [x for kind, x in shared if kind == 3][at:at + count]; assert len(frames) == count and len(models) == 3
                 inside += [(4, 'ENERGY', ranged(whole(models[2]))), (1, 'ENERGY_BOOK', struct.pack('<3I', count, len(textures), 0))]; textures += [tool.picture(x) for x in frames]
             if file == 'alt_scorpion': inside.append((2, 'HEAD_FIRE', tool.picture(shared[20][1])))
-            if 'subzero' in file: inside.append((2, 'ARM_MIST', tool.picture(effects[0x83][1])))
+            if 'subzero' in file: inside.append((2, 'ARM_MIST', tool.picture(effects[0x82][1])))
             out.append((1, tool.section(NUMBERS + 2 * n + colors, inside + [(3, 'TEXTURE_%d' % i, x) for i, x in enumerate(textures)], 256)))
         pictures += [(2, title + '_TOP', tool.picture(art[page][first][1])), (2, title, tool.picture(art[page][first + 1][1]))]
     return out + [(1, tool.section(NUMBERS + 2 * len(OUTFITS), pictures, 256))]

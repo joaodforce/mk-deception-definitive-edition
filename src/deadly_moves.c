@@ -671,6 +671,7 @@ int deadly_moves(int n) {
     int who = plyr_pdata->character_id;
     if (n == STARTS && who == KUNG_LAO) { holds(hat_place(plyr_pdata)); hair(plyr_obj, outfit_look(plyr_pdata->plyr_info) == LOOK_DEADLY_2); return 1; }
     if (n == STARTS && who == FROST) { mist(); return 1; }
+    if (n == STARTS && who == DA_SUBZERO) { chill(); return 1; }
     if (n == STARTS && who == DRAHMIN) { holds("mask_desc"); swarm(); return 1; }
     if (n == STARTS && who == CYRAX) { holds(arm_place(plyr_pdata->plyr_info)); chest(); return 1; }
     if (n == STARTS && who == HSU_HAO) { heart(); return 1; }
