@@ -25,6 +25,7 @@
 #include "msl.h"
 #include "movies.h"
 #include "might.h"
+#include "ladders.h"
 #include "motorgame.h"
 #include "motormenu.h"
 #include "online.h"
@@ -136,6 +137,7 @@ static int fills_screen(MainProcEntryFn entry) {
 static void begin(MainProcEntryFn entry) {
     snapshot_drop(SNAPSHOT_PRACTICE); snapshot_drop(SNAPSHOT_FINISH); motor_tracks_forget(); stage_page_forget();
     fight_new_screen();
+    if (entry == p_main_menu || entry == p_attract_mode || entry == p_online_page) deadly_ladder_leave();
     puzzle = entry == p_puzzle_fighter; running = entry;
     in_3d = entry == p_gamelogic || entry == p_ladder_select || entry == p_mk_chess || entry == p_mk_chess_continue || entry == p_krypt_mode || entry == p_deadly_krypt || entry == p_konquest_mode || entry == p_might_mode || entry == p_sight_mode || entry == p_motor_mode || puzzle;
     wide_screen = in_3d || entry == p_champion_screen || entry == p_konquest_ending;
@@ -289,7 +291,9 @@ extern void native_chess_match(int computer_0, int computer_1);
 /* Which screen to start with: 0 the game's own beginning, 1 the main menu, 2 one player's select screen, 3 two players', 4 the credits,
    5 a chess match of two players, 6 of player 1 against the computer, 7 of the computer against itself as the game shows itself off,
    8 the same but to the end, 9 and 10 Puzzle Kombat's select screen for one and two players, 11 the Krypt, 12 Konquest, 13 the controls,
-   14 and 15 Test Your Might for one and two players, 16 and 17 Test Your Sight, with the fighters in MKD_WHO, 21 Deadly Alliance's Krypt. */
+   14 and 15 Test Your Might for one and two players, 16 and 17 Test Your Sight, with the fighters in MKD_WHO, 18 the arcade ladder with
+   that fighter (Deadly Alliance's if MKD_DEADLY is set), 19 what comes after its last fight, 20 only the ending,
+   21 Deadly Alliance's Krypt. */
 void flow_start(int with) {
     native_fill_move_tables();
     number_functions_as_ps2();
@@ -330,6 +334,17 @@ void flow_start(int with) {
         one_player_ladder_init();
     }
     if (with == 11 || with == 12 || with == 21) { bind_player_to_port(&g_game_info.players[0], 0); g_game_info.players[0].player_state = 1; }
+    if (with >= 18 && with <= 20) {
+        extern int char_for_ending, winner_for_ending; extern float p_character_ending_sequence(void);
+        PlyrInfo* p = &g_game_info.players[0];
+        mode_of_play = 0;
+        bind_player_to_port(p, 0); p->player_state = 2; g_game_info.assigned_player_count = 1;
+        p->player_index = char_for_ending = getenv("MKD_WHO") ? atoi(getenv("MKD_WHO")) : 0; winner_for_ending = 0;
+        if (getenv("MKD_DEADLY")) deadly_ladder_begin();
+        one_player_ladder_init();
+        begin(with == 18 ? p_ladder_select : with == 19 ? p_champion_screen : p_character_ending_sequence);
+        return;
+    }
     if (with >= 14 && with <= 17) {
         const char* who = getenv("MKD_WHO");
         mode_of_play = 0;

@@ -80,6 +80,7 @@ OTHERS => OUTROS
   Not now =>   Agora não
 Select A Track => Escolha uma pista
 Race karts against\nthe other fighters => Corridas de kart contra\nos outros lutadores
+The arcade ladder of\nMortal Kombat:\nDeadly Alliance => A torre do arcade de\nMortal Kombat:\nDeadly Alliance
 FATALITY TRAINING => TREINO DE FATALITY
 Practice and watch\nthe finishing moves => Pratique e assista\naos golpes finais
 Close the game => Fechar o jogo

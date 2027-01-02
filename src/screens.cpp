@@ -15,6 +15,7 @@
 extern "C" {
 #include "deadly.h"
 #include "deadly_krypt.h"
+#include "ladders.h"
 }
 #include <math.h>
 #include <stdio.h>
@@ -1617,20 +1618,50 @@ class ListMenus : LineCopy {
     }
 
 public:
-    /* FATALITY TRAINING, below PRACTICE in the same list, which hides that line behind KOMBAT (src/practice.c) */
-    static void training(SEScreen_t* s) {
-        enum { KOMBAT = 1, FOURTH = 3, KOMBAT_FOURTH = 0x68, MODE_TRAINING = 32 };
+    /* The list behind KOMBAT: ARCADE, DEADLY ALLIANCE with that game's ladder when its files are there (src/deadly_ladder.c), VERSUS and PRACTICE, one line
+       lower then, and FATALITY TRAINING (src/practice.c). The original hides the lines after the third. */
+    static void kombat(SEScreen_t* s) {
+        enum { KOMBAT = 1 };
+        static const struct { const char *name, *help; int chosen, mode; } own[] = {{"DEADLY_LADDER", "DEADLY_LADDER_HELP", 0x69, 33}, {"FATALITY_TRAINING", "FATALITY_TRAINING_HELP", 0x68, 32}};
         SEObject_t *all = list(s->objects), *line[LINES] = {0}, *parent;
-        SEText_t* help;
-        if (all == 0 || lines_of(all, line, 0, &parent) <= FOURTH || (help = help_text(line[0])) == 0) return;
-        Event lit, light, choose;
-        lit.when(KOMBAT); lit.says(line[FOURTH], "FATALITY_TRAINING"); lit.shows(line[FOURTH], true);
+        const int ladder = deadly_ladder_there(), count = lines_of(all, line, 0, &parent);
+        SEText_t* help; SEEvent_t* e = 0;
+        if (all == 0 || count <= 3 + ladder || (help = help_text(line[0])) == 0) return;
+        Event lit;
+        lit.when(KOMBAT);
+        if (ladder) {
+            const char* names[3] = {0}; int n = 0;
+            if (SEAction_t* a = branch(all, LIGHT_UP, KOMBAT, &e)) for (unsigned int k = 0; k < a->numOfSubActions; k++) {
+                SEAction_t* t = &e->actions[a->startOfSubAction + k];
+                if (t->actionType != SET_TEXT) continue;
+                const char* name = (const char*)t->attrs->attributes[1]->value;
+                if (n == 0 || strcmp(names[n - 1], name)) { if (n < 3) names[n++] = name; }
+            }
+            if (n < 3) return;
+            for (int i = 2; i >= 1; i--) {          /* what VERSUS and PRACTICE do, one line lower */
+                const int does[] = {LIGHT_UP, CHOOSE};
+                for (int which : does) {
+                    SEAction_t* a = branch(line[i], which, KOMBAT, &e);
+                    if (a == 0) continue;
+                    Event same; same.when(KOMBAT);
+                    for (unsigned int k = 0; k < a->numOfSubActions; k++) same.put(e->actions[a->startOfSubAction + k]);
+                    silence(line[i], which, KOMBAT);
+                    same.add(line[i + 1], which);
+                }
+                lit.says(line[i + 1], names[i]); lit.shows(line[i + 1], true);
+            }
+        }
+        for (int i = !ladder; i < 2; i++) {
+            SEObject_t* to = line[i ? 3 + ladder : 1];
+            Event light, choose;
+            lit.says(to, own[i].name); lit.shows(to, true);
+            light.when(KOMBAT); light.does(SET_TEXT, 2, V(PART, (size_t)help), V(NAME, (size_t)own[i].help));
+            light.add(to, LIGHT_UP);
+            choose.when(KOMBAT);
+            choose.does(SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, own[i].chosen)); choose.does(LEAVE_FOR, 2, V(WHOLE, own[i].mode), V(FLAG, 0));
+            choose.add(to, CHOOSE);
+        }
         lit.add(all, LIGHT_UP);
-        light.when(KOMBAT); light.does(SET_TEXT, 2, V(PART, (size_t)help), V(NAME, (size_t)"FATALITY_TRAINING_HELP"));
-        light.add(line[FOURTH], LIGHT_UP);
-        choose.when(KOMBAT);
-        choose.does(SET_NUMBER, 2, V(VARIABLE, LINE_CHOSEN), V(WHOLE, KOMBAT_FOURTH)); choose.does(LEAVE_FOR, 2, V(WHOLE, MODE_TRAINING), V(FLAG, 0));
-        choose.add(line[FOURTH], CHOOSE);
     }
     /* THE KRYPT opens a list too when Deadly Alliance's is there (src/deadly_krypt.c): Deception's first, then that one. */
     static void krypt(SEScreen_t* s) {
@@ -2017,6 +2048,8 @@ extern "C" char* extra_option_text(const char* name) {
     if (!strcmp(name, "KRYPT_DECEPTION_HELP")) return (char*)"The graveyard with\n400 koffins";
     if (!strcmp(name, "KRYPT_DEADLY")) return (char*)"DEADLY ALLIANCE";
     if (!strcmp(name, "KRYPT_DEADLY_HELP")) return (char*)"The 676 koffins of\nMortal Kombat:\nDeadly Alliance";
+    if (!strcmp(name, "DEADLY_LADDER")) return (char*)"DEADLY ALLIANCE";
+    if (!strcmp(name, "DEADLY_LADDER_HELP")) return (char*)"The arcade ladder of\nMortal Kombat:\nDeadly Alliance";
     if (!strcmp(name, "FATALITY_TRAINING")) return (char*)"FATALITY TRAINING";
     if (!strcmp(name, "FATALITY_TRAINING_HELP")) return (char*)"Practice and watch\nthe finishing moves";
     if (!strcmp(name, "QUIT_GAME_HELP")) return (char*)"Close the game";
@@ -2127,7 +2160,7 @@ int ScreenInstancer::LoadSetData(ScreenSet* set, void* data, unsigned int size, 
         if (!strcmp(made->names[i], "bg_player_select") || !strcmp(made->names[i], "pf_player_select")) { int n = 0; join_text[0] = join_text[1] = 0; join_screen = *to; find_joins((SEBaseElement_t*)(*to)->objects, &n); }
         Places::edges(*to, made->names[i]);
         if (getenv("MKD_DUMP_SCREEN") && !strcmp(made->names[i], getenv("MKD_DUMP_SCREEN"))) { dump_part((SEBaseElement_t*)(*to)->objects, 0); dump_scenes(*to); }
-        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to);  QuitLine::show_online(*to); QuitLine::add(*to); ListMenus::training(*to); ListMenus::krypt(*to); ListMenus::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
+        if (!strcmp(made->names[i], "m_mode_select")) { KontentList::without_trailer(*to);  QuitLine::show_online(*to); QuitLine::add(*to); ListMenus::kombat(*to); ListMenus::krypt(*to); ListMenus::make(*to, *native_menu_mode()); QuitLine::lead_online(*to); if (page_wanted) QuitLine::online_page(*to); required = 0; find_required((*to)->objects); }
         game_free(r.seen);
         screen->m_data = *to;
         CreateScreen(screen, *to);

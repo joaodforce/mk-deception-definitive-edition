@@ -59,7 +59,7 @@ static unsigned char* own_file;
 static int count;
 static SceneLights skinned_lights;   /* what flags and bodies are lit by */
 static SceneLights struck_lights;    /* what is to be broken in Test Your Might */
-static int in_might;
+static int in_might, on_globe;
 static ArenaTable* table;
 static ArenaLevel* level;
 static ArenaLevel* floors(void);
@@ -988,6 +988,18 @@ void arena_deadly_krypt(SceneLights* lights) {
     lights->near_clip = 0.2f; lights->far_clip = sight = 170;
 }
 
+/* The globe between the fights of its ladder (src/deadly_ladder.c). */
+void arena_ladder(SceneLights* lights) {
+    static const float lamps[2][2] = {{1.25f, 2.17f}, {5.24f, 0.18f}}, colors[2][3] = {{1, 0.76f, 0.92f}, {0.42f, 0.48f, 0.69f}};
+    arena_none(lights, 0);
+    memset(lights->scenery_dir, 0, sizeof lights->scenery_dir); memset(lights->scenery_color, 0, sizeof lights->scenery_color);
+    for (int i = 0; i < 2; i++) { lamp_direction(lights->scenery_dir[i], lamps[i]); memcpy(lights->scenery_color[i], colors[i], 12); }
+    deadly = on_globe = 1;
+    set_background_color(0x3A, 0x39, 0x60, 255); fog_color_real[0] = fog_color_real[1] = 0.09f; fog_color_real[2] = 0.14f; fog_distance = 0; turn_fog_on();
+    if (Camera) Camera->farPlane = 970;
+    lights->near_clip = 25; lights->far_clip = sight = 6000;      /* 3000 there for the sky, which cut nothing off */
+}
+
 /* Lamps, fog, shadows and how far one sees, from the script's tables. */
 static void light_place(SceneLights* lights) {
     scene_lights = lights; in_might = 0; memset(lights->lamp_at, 0, sizeof lights->lamp_at); grass_begin(); lights->lantern_count = lights->soft = lights->soft_shadows = 0; lights->evening = -1; lights->wet = lights->ice = lights->ground = lights->lava = 0;
@@ -1310,7 +1322,7 @@ void arena_update(const float eye[4][4]) {
     if (motor_tracks_hides()) memset(scene_lights->back, 0, sizeof(float[3]));       /* the drivers' page is black at its sides */
     /* full fog at the end of the camera's view, which fatalities pull in to 10 units */
     for (int c = 0; c < 3; c++) scene_lights->fog[c] = fog_color_real[c];
-    if (deadly && fog_on) memcpy(scene_lights->back, scene_lights->fog, 12);        /* that game empties the picture in the fog's colour; it shows through the sky of the Palace Grounds */
+    if (deadly && fog_on && !on_globe) memcpy(scene_lights->back, scene_lights->fog, 12);        /* that game empties the picture in the fog's colour; it shows through the sky of the Palace Grounds */
     scene_lights->fog[3] = fog_on != 0 && Camera != 0; scene_lights->fog_from = fog_distance; if (Camera) scene_lights->fog_to = Camera->farPlane;
     if (Camera && sight) scene_lights->far_clip = fmaxf(sight, Camera->farPlane);     /* the Sky Temple's script looks further, up from the ground */
     turn_lamps();
